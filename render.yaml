@@ -45,14 +45,26 @@ services:
       # Use a different Google project when you need independent Gemini quota.
       - key: ADMIN_GEMINI_API_KEY
         sync: false
-      - key: ADMIN_GEMINI_MODEL
-        value: gemini-flash-latest
+      # Ordered admin models; verify every entry with this admin project.
+      # Explicit lists override a legacy ADMIN_GEMINI_MODEL setting.
+      - key: ADMIN_GEMINI_MODELS
+        value: gemini-3.5-flash-lite,gemini-4-hydrogen
       - key: ADMIN_CLOUDFLARE_ACCOUNT_ID
         sync: false
       - key: ADMIN_CLOUDFLARE_API_TOKEN
         sync: false
       - key: ADMIN_CLOUDFLARE_MODEL
         value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+      # Optional admin-only TEXT backup. Never reuse the student Groq key.
+      - key: ADMIN_GROQ_API_KEY
+        sync: false
+      - key: ADMIN_GROQ_MODELS
+        value: openai/gpt-oss-20b
+      - key: ADMIN_GROQ_TOKENS_PER_MINUTE
+        value: "8000"
+      # One total budget, including every question batch in a past-paper import.
+      - key: ADMIN_AI_TIMEOUT_MS
+        value: "90000"
       # OpenRouter key: https://openrouter.ai/keys (free backup models, used
       # only when Gemini is busy or out of free quota).
       - key: OPENROUTER_API_KEY

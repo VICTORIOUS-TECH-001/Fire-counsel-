@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as admin from "../src/services/documents/adminProviders.js";
 
 const env = { ADMIN_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), ADMIN_CLOUDFLARE_API_TOKEN: "private-admin-cloudflare",
-  ADMIN_GEMINI_API_KEY: "private-admin-gemini", ADMIN_GEMINI_MODEL: "admin-model", GEMINI_API_KEY: "never-use-student" };
+  ADMIN_GEMINI_API_KEY: "private-admin-gemini", ADMIN_GEMINI_MODEL: "admin-model", ADMIN_GEMINI_MODELS: "admin-model", GEMINI_API_KEY: "never-use-student" };
 const request = { system: "Document rules", messages: [{ role: "user", text: "[Page 2]\nOriginal legal source, names and citations." }], maxTokens: 100 };
 const response = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const gemini = text => response(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }] });
@@ -42,14 +42,14 @@ for (const [label, failure] of [["outage", () => response(503, { error: { messag
 test("Cloudflare auth, billing, model, request-size and timeout errors are classified before falling back to admin Gemini", async () => {
   for (const [status, code] of [[401, "ADMIN_PROVIDER_AUTH"], [402, "ADMIN_PROVIDER_QUOTA"], [404, "ADMIN_MODEL_UNAVAILABLE"],
     [408, "ADMIN_PROVIDER_TIMEOUT"], [413, "ADMIN_REQUEST_TOO_LARGE"], [429, "ADMIN_PROVIDER_QUOTA"], [503, "ADMIN_PROVIDER_UNAVAILABLE"]]) {
-    const result = await generator()(request, { env, fetchImpl: async url => url.includes("cloudflare") ? response(status, { error: env.ADMIN_CLOUDFLARE_API_TOKEN }) : gemini("Healthy admin fallback") });
+    const result = await generator()(request, { env, provider: "cloudflare", fetchImpl: async url => url.includes("cloudflare") ? response(status, { error: env.ADMIN_CLOUDFLARE_API_TOKEN }) : gemini("Healthy admin fallback") });
     assert.equal(result.provider, "gemini"); assert.equal(result.attempts[0].code, code); assert.equal(result.attempts.length, 2);
     assert.equal(JSON.stringify(result).includes(env.ADMIN_CLOUDFLARE_API_TOKEN), false);
   }
 });
 
-test("Auto still falls back in the other direction, and an unconfigured preference does not disable a configured writer", async () => {
-  for (const options of [{ env, provider: "auto" }, { env: { ...env, ADMIN_CLOUDFLARE_API_TOKEN: "" }, provider: "cloudflare" }]) {
+test("an explicit Cloudflare preference falls back, and an unconfigured preference does not disable a configured writer", async () => {
+  for (const options of [{ env, provider: "cloudflare" }, { env: { ...env, ADMIN_CLOUDFLARE_API_TOKEN: "" }, provider: "cloudflare" }]) {
     const calls = [];
     const result = await generator()(request, { ...options, fetchImpl: async (url, init) => {
       calls.push(url);
@@ -66,7 +66,7 @@ test("malformed, non-object and truncated structured replies try the next provid
   for (const [text, finish_reason] of [["Not JSON", "stop"], ["null", "stop"], ["[]", "stop"], ['{"questions":[]}', "length"]]) {
     const calls = [];
     const good = JSON.stringify({ questions: [{ question_text: "Discuss negligence and duty of care." }] });
-    const result = await generator()({ ...request, json: true }, { env, fetchImpl: async url => {
+    const result = await generator()({ ...request, json: true }, { env, provider: "cloudflare", fetchImpl: async url => {
       calls.push(url);
       return url.includes("cloudflare") ? response(200, { success: true, result: { response: text, finish_reason } }) : gemini(good);
     } });
@@ -75,7 +75,7 @@ test("malformed, non-object and truncated structured replies try the next provid
 });
 
 test("the importer can reject unusable question JSON inside the provider chain, without altering the prompt", async () => {
-  const result = await generator()({ ...request, json: true }, { env,
+  const result = await generator()({ ...request, json: true }, { env, provider: "cloudflare",
     validateReply: reply => Array.isArray(JSON.parse(reply.text).questions) && JSON.parse(reply.text).questions.some(q => typeof q.question_text === "string" && q.question_text.length >= 5),
     fetchImpl: async url => url.includes("cloudflare") ? cloudflare('{"questions":[]}') : gemini('{"questions":[{"question_text":"State the elements of negligence."}]}') });
   assert.equal(result.provider, "gemini"); assert.equal(result.fallback, true);
@@ -116,9 +116,9 @@ test("a failed provider cools down for subsequent sections, recovers after expir
 test("bad JSON is document-specific, not a global outage; healthy subsequent primary work is not mislabeled", async () => {
   const generate = generator(); let bad = true;
   const fetchImpl = async url => url.includes("cloudflare") ? cloudflare(bad ? "invalid JSON" : '{"text":"fine"}') : gemini('{"text":"fallback"}');
-  assert.equal((await generate({ ...request, json: true }, { env, fetchImpl })).provider, "gemini");
+  assert.equal((await generate({ ...request, json: true }, { env, provider: "cloudflare", fetchImpl })).provider, "gemini");
   bad = false;
-  const good = await generate({ ...request, json: true }, { env, fetchImpl });
+  const good = await generate({ ...request, json: true }, { env, provider: "cloudflare", fetchImpl });
   assert.equal(good.provider, "cloudflare"); assert.equal(good.fallback, false);
 });
 
@@ -186,7 +186,7 @@ test("safety rejections stop rather than routing around the provider's content p
 
 test("an explicit Cloudflare safety finish reason is terminal, not mistaken for an empty provider outage", async () => {
   let calls = 0;
-  await assert.rejects(generator()(request, { env, fetchImpl: async () => {
+  await assert.rejects(generator()(request, { env, provider: "cloudflare", fetchImpl: async () => {
     calls++; return response(200, { success: true, result: { finish_reason: "content_filter", response: "" } });
   } }), { code: "ADMIN_PROVIDER_SAFETY", status: 422 });
   assert.equal(calls, 1);

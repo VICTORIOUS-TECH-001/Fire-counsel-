@@ -14,8 +14,9 @@ import { createHash } from "node:crypto";
 import { getPool } from "../../config/database.js";
 import { ensureAdminUser } from "../../routes/adminDatabase.js";
 import { parseJsonReply } from "../ai/providers.js";
-import { adminExtractionEnv, generateAdmin as defaultGenerate } from "./adminProviders.js";
+import { adminExtractionEnv, adminProviderConfig, generateAdmin as defaultGenerate } from "./adminProviders.js";
 import { chunkPages, extractDocument, pagesToText, textToPages } from "./extract.js";
+import { readPaper } from "./paperBatches.js";
 
 const STALE_MINUTES = 20;
 const MAX_TEXT = 2_000_000;
@@ -24,10 +25,6 @@ const CASE_READER = `You read Nigerian and Commonwealth court judgments and law 
 Respond with JSON only:
 {"case_name":"","citation":"","court":"","jurisdiction":"","year":null,"subject_area":"","material_facts":"","legal_issues":"","decision":"","ratio_decidendi":"","obiter_dicta":""}
 material_facts, legal_issues, decision, ratio_decidendi and obiter_dicta should be clear summaries (one to three paragraphs each) in the court's own terms.`;
-
-const PAPER_READER = `You split a university law examination paper into its questions. Copy each question's full text exactly (including the facts of problem questions and all sub-parts (a), (b)...). Do not answer or shorten anything. Put general instructions (rubric) only in "instructions".
-Respond with JSON only:
-{"examination_year":null,"semester":"","duration_minutes":null,"instructions":"","questions":[{"question_number":"1","question_text":"","marks":null}]}`;
 
 const CASE_FIELDS = ["case_name", "citation", "court", "jurisdiction", "year", "subject_area", "material_facts", "legal_issues", "decision", "ratio_decidendi", "obiter_dicta"];
 const FIELD_LIMITS = { case_name: 500, citation: 4_000, court: 255, jurisdiction: 255, subject_area: 255 };
@@ -67,8 +64,8 @@ export function createDocumentImporter({
   let running = false;
   let current = null;
   let idleWaiters = [];
-  const gen = async (request, { warnings, validateReply } = {}) => {
-    const reply = await generate(request, { env, fetchImpl, validateReply });
+  const gen = async (request, { warnings, validateReply, timeoutMs } = {}) => {
+    const reply = await generate(request, { env, fetchImpl, validateReply, timeoutMs });
     warnings?.push(...(reply.warnings || []));
     return reply;
   };
@@ -131,7 +128,8 @@ export function createDocumentImporter({
   }
 
   /** Saves extracted text into the library according to the upload purpose. */
-  async function saveToLibrary(row, fullText, aiInfo, transaction = null) {
+  async function saveToLibrary(row, fullText, aiInfo, transaction = null, { expectedStatus, finalize } = {}) {
+    if (typeof fullText !== "string" || fullText.length > MAX_TEXT) throw new ImportError("This text exceeds the 2,000,000-character library limit. Split complete documents first; nothing was truncated or saved.", "DOCUMENT_TOO_LONG", 413);
     const options = row.options || {};
     const actor = options._actor || {};
     const pages = textToPages(fullText).filter((page) => page.text);
@@ -158,16 +156,8 @@ export function createDocumentImporter({
       if (!caseFields.case_name && !options.case_id) caseFields.case_name = textValue(options.title, 500) || titleFrom(row.file_name);
     }
     if (purpose === "past_questions") {
-      aiInfo.progress("Splitting the paper into questions with AI…");
-      const reply = await gen({ json: true, system: PAPER_READER, messages: [{ role: "user", text: `EXAMINATION PAPER:\n${fullText.slice(0, 120_000)}` }], maxTokens: 16384, temperature: 0 },
-        { warnings: aiInfo.warnings, validateReply: result => {
-          const parsed = parseJsonReply(result.text);
-          return Array.isArray(parsed?.questions) && parsed.questions.some(question => typeof question?.question_text === "string" && question.question_text.trim().length >= 5);
-        } });
-      paper = parseJsonReply(reply.text) || {};
-      const questions = (Array.isArray(paper.questions) ? paper.questions : []).filter((q) => textValue(q?.question_text).length >= 5);
-      if (!questions.length) throw new ImportError("The AI could not find any questions in this paper. Check that it is the right file, then retry.", "NO_QUESTIONS");
-      paper.questions = questions.slice(0, 60);
+      paper = await readPaper(fullText, { generate: gen, warnings: aiInfo.warnings, progress: aiInfo.progress,
+        timeoutMs: adminProviderConfig(env).timeoutMs });
     }
 
     aiInfo.progress("Saving to Neon…");
@@ -217,8 +207,8 @@ export function createDocumentImporter({
         const duration = Number.parseInt(paper.duration_minutes, 10);
         let count = 0;
         for (const [index, question] of paper.questions.entries()) {
-          const marks = Number(question.marks);
-          const text = textValue(question.question_text);
+          const marks = question.marks == null ? NaN : Number(question.marks);
+          const text = question.question_text; // already source-checked; never silently truncate
           await client.query(
             `INSERT INTO past_questions (university_id, course_id, uploaded_by, examination_year, semester, question_number, question_text, marks,
                                          examination_duration_minutes, source_material_id, provenance, verification_status)
@@ -230,11 +220,23 @@ export function createDocumentImporter({
           count++;
         }
         result.questions = count;
-        if (textValue(paper.instructions)) result.instructions = textValue(paper.instructions, 2_000);
+        if (paper.instructions) result.instructions = paper.instructions;
       }
       return result;
     };
-    return transaction ? write(transaction) : runTransaction(write);
+    const persist = async client => {
+      if (expectedStatus) {
+        // AI work is complete BEFORE acquiring a row lock. Serialize deliberate
+        // duplicate approvals and commit the upload state with ALL library rows.
+        const current = await client.query("SELECT status FROM uploaded_files WHERE id = $1 FOR UPDATE", [row.id]);
+        if (!current.rows.length) throw new ImportError("The source upload no longer exists.", "UPLOAD_NOT_FOUND");
+        if (current.rows[0].status !== expectedStatus) throw new ImportError("This upload is no longer waiting for this save. Check Recent uploads; do not create another copy.", "UPLOAD_NOT_READY", 409);
+      }
+      const result = await write(client);
+      if (finalize) await finalize(client, result);
+      return result;
+    };
+    return transaction ? persist(transaction) : runTransaction(persist);
   }
 
   async function processOne(id) {
@@ -256,6 +258,7 @@ export function createDocumentImporter({
         if (!buffer.length) throw new ImportError("The original file was deleted, so it cannot be read again.", "FILE_DELETED");
         const extraction = await extract({ buffer, mimeType: row.mime_type, name: row.file_name }, { env: adminExtractionEnv(env), generate: (request) => gen(request), fetchImpl, onProgress: (text) => setProgress(db, id, text) });
         fullText = pagesToText(extraction.pages);
+        if (fullText.length > MAX_TEXT) throw new ImportError("The extracted document exceeds the 2,000,000-character text limit. The original file is retained; split complete documents and retry. No truncated text was saved.", "DOCUMENT_TOO_LONG", 413);
         warnings.push(...extraction.warnings);
         await db.query(
           `UPDATE uploaded_files SET extracted_text = $2, method = $3, page_count = $4, characters = $5, warnings = $6::jsonb, updated_at = NOW() WHERE id = $1`,
@@ -265,10 +268,11 @@ export function createDocumentImporter({
         await db.query("UPDATE uploaded_files SET status = 'ready', progress = 'Text ready for review', finished_at = NOW(), updated_at = NOW() WHERE id = $1", [id]);
         return;
       }
-      const result = await saveToLibrary(row, fullText, { warnings, progress: (text) => setProgress(db, id, text) });
-      await db.query(
-        `UPDATE uploaded_files SET status = 'saved', progress = 'Saved to the library', result = $2::jsonb, warnings = $3::jsonb, finished_at = NOW(), updated_at = NOW() WHERE id = $1`,
-        [id, JSON.stringify(result), JSON.stringify(warnings)]);
+      await saveToLibrary(row, fullText, { warnings, progress: (text) => setProgress(db, id, text) }, null, {
+        expectedStatus: "processing", finalize: (client, result) => client.query(
+          `UPDATE uploaded_files SET status = 'saved', progress = 'Saved to the library', result = $2::jsonb, warnings = $3::jsonb, finished_at = NOW(), updated_at = NOW() WHERE id = $1`,
+          [id, JSON.stringify(result), JSON.stringify([...new Set(warnings)])])
+      });
     } catch (error) {
       const code = error?.code && /^[A-Z_]{3,40}$/.test(error.code) ? error.code : "IMPORT_FAILED";
       const message = error?.status || error instanceof ImportError || code !== "IMPORT_FAILED"
@@ -340,12 +344,11 @@ export function createDocumentImporter({
     /** Saves (possibly edited) text of a "ready" upload into the library. */
     async saveReady(row, text) {
       const warnings = [];
-      const db = poolProvider();
-      const result = await saveToLibrary(row, text, { warnings, progress: () => {} });
-      await db.query(
-        `UPDATE uploaded_files SET status = 'saved', progress = 'Saved to the library', extracted_text = $2, result = $3::jsonb, warnings = $4::jsonb, finished_at = NOW(), updated_at = NOW() WHERE id = $1`,
-        [row.id, text.slice(0, MAX_TEXT), JSON.stringify(result), JSON.stringify([...(row.warnings || []), ...warnings])]);
-      return result;
+      return saveToLibrary(row, text, { warnings, progress: () => {} }, null, {
+        expectedStatus: "ready", finalize: (client, result) => client.query(
+          `UPDATE uploaded_files SET status = 'saved', progress = 'Saved to the library', extracted_text = $2, result = $3::jsonb, warnings = $4::jsonb, finished_at = NOW(), updated_at = NOW() WHERE id = $1`,
+          [row.id, text, JSON.stringify(result), JSON.stringify([...new Set([...(row.warnings || []), ...warnings])])])
+      });
     },
     /** Jobs cut off by a restart (Render sleeps/redeploys) are marked failed so they can be retried. */
     async markStale(db = poolProvider()) {

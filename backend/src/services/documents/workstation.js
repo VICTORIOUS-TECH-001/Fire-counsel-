@@ -25,7 +25,7 @@ export function validateStationRequest(body) {
   for (const key of Object.keys(body)) if (!["attachment", "text", "name", "instructions", "operation", "provider", "parent_id"].includes(key)) problem(`Unknown processing field: ${key}.`);
   const operation = body.operation || "correct";
   const provider = body.provider || "auto";
-  if (!OPERATIONS.has(operation) || !["auto", "cloudflare", "gemini"].includes(provider)) problem("Choose a valid document tool and admin provider.");
+  if (!OPERATIONS.has(operation) || !["auto", "cloudflare", "gemini", "groq"].includes(provider)) problem("Choose a valid document tool and admin provider.");
   const instructions = typeof body.instructions === "string" ? body.instructions.trim() : "";
   if (instructions.length > STATION_LIMITS.instruction_characters) problem("Instructions must be at most 6,000 characters.");
   if (operation === "custom" && !instructions) problem("Tell the AI what to do with this document.");

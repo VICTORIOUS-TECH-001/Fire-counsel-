@@ -18,8 +18,14 @@ DEEPSEEK_API_KEY=
 GEMINI_API_KEY=
 # Optional admin-only document resources (different key/project from students).
 ADMIN_GEMINI_API_KEY=
+# Only use models tested for this admin project; leave empty for code defaults.
+ADMIN_GEMINI_MODELS=
 ADMIN_CLOUDFLARE_ACCOUNT_ID=
 ADMIN_CLOUDFLARE_API_TOKEN=
+# Optional text-only backup: use a DISTINCT admin Groq credential/account.
+ADMIN_GROQ_API_KEY=
+ADMIN_GROQ_MODELS=openai/gpt-oss-20b
+ADMIN_GROQ_TOKENS_PER_MINUTE=8000
 OPENROUTER_API_KEY=
 # At least one independent search key is recommended; multiple keys enable failover.
 TAVILY_API_KEY=

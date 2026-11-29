@@ -26,7 +26,7 @@ async function fixture(page, { user = admin, result = {}, onPoll, onSave, onDocu
     if (path.includes("/database/options/")) return json(route, { data: [] });
     if (path === "/api/v1/admin/documents/usage") return json(route, { data: { used_bytes: 0, budget_bytes: 350 * 1048576, files: 0, max_file_bytes: 25 * 1048576, ocr: { ai: true } } });
     if (path === "/api/v1/admin/documents") return onDocuments ? onDocuments(route) : json(route, { data: [] });
-    if (path === "/api/v1/admin/workstation/status") return json(route, { data: { database, providers: { configured: true, cloudflare: { configured: true, model: "test-cf" }, gemini: { configured: true, model: "test-gemini" }, ocr: "admin_gemini" } } });
+    if (path === "/api/v1/admin/workstation/status") return json(route, { data: { database, providers: { configured: true, cloudflare: { configured: true, model: "test-cf", models: ["test-cf"] }, gemini: { configured: true, model: "test-gemini", models: ["test-gemini", "test-gemini-backup"] }, groq: { configured: true, model: "test-groq-20b", models: ["test-groq-20b", "test-groq-120b"] }, ocr: "admin_gemini" } } });
     if (path === "/api/v1/admin/workstation/providers/test") {
       const body = request.postDataJSON(); diagnostics.push(body);
       return onTest ? onTest(route, body) : json(route, { data: { ok: true, provider: body.provider, model: `test-${body.provider}` } });
@@ -362,10 +362,10 @@ test("provider diagnostics are explicit admin-only calls, explain rejected crede
   await page.getByRole("button", { name: "Test Admin Gemini", exact: true }).click();
   await expect(page.locator("#station-test-status")).toContainText("ADMIN_PROVIDER_AUTH");
   await expect(page.locator("#station-test-status")).toContainText("student key was not used");
-  expect(state.diagnostics).toEqual([{ provider: "gemini" }]);
+  expect(state.diagnostics).toEqual([{ provider: "gemini", model: "test-gemini" }]);
   await page.getByRole("button", { name: "Test Cloudflare", exact: true }).click();
   await expect(page.locator("#station-test-status")).toContainText("Cloudflare Workers AI accepted the test");
-  expect(state.diagnostics).toEqual([{ provider: "gemini" }, { provider: "cloudflare" }]);
+  expect(state.diagnostics).toEqual([{ provider: "gemini", model: "test-gemini" }, { provider: "cloudflare", model: "test-cf" }]);
   expect(state.processing).toHaveLength(0);
   expect(state.approvals).toHaveLength(0);
   for (const width of [320, 390, 768, 1440]) {
@@ -493,4 +493,42 @@ test("Classic recovery is bounded across tab switches and manual Refresh checks 
   await page.locator("#upload-refresh").click();
   await expect(page.locator("#upload-status")).toContainText("Connection restored");
   expect(state.mutations).toHaveLength(0);
+});
+
+test("each Gemini/Groq model diagnostic is pinned and explicit, and optional Groq processing still needs approval", async ({ page }) => {
+  const state = await fixture(page, { result: { providers: [{ provider: "groq", model: "test-groq-20b" }] },
+    onTest: (route, body) => body.model === "test-gemini-backup"
+      ? json(route, { error: "Admin Gemini returned HTTP 404. This model is unavailable to the admin project.", code: "ADMIN_MODEL_UNAVAILABLE" }, 503)
+      : json(route, { data: { ok: true, provider: body.provider, model: body.model } }) });
+  expect(state.diagnostics).toHaveLength(0);
+  await page.locator(".station-connection summary").click();
+  await expect(page.locator("#station-providers")).toContainText("test-gemini → test-gemini-backup");
+  await page.getByRole("button", { name: "Test Admin Gemini · test-gemini-backup", exact: true }).click();
+  await expect(page.locator("#station-test-status")).toContainText("ADMIN_MODEL_UNAVAILABLE");
+  expect(state.diagnostics).toEqual([{ provider: "gemini", model: "test-gemini-backup" }]);
+  await page.getByRole("button", { name: "Test Admin Groq", exact: true }).click();
+  await expect(page.locator("#station-test-status")).toContainText("Admin Groq accepted the test · test-groq-20b");
+  expect(state.diagnostics.at(-1)).toEqual({ provider: "groq", model: "test-groq-20b" });
+  expect(state.processing).toHaveLength(0); expect(state.approvals).toHaveLength(0);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 1000 }); await expectNoHorizontalOverflow(page);
+    if ([390, 1440].includes(width)) {
+      // Fit this whole element before capture so the unchanged sticky admin
+      // header is not composited through an offscreen screenshot.
+      await page.setViewportSize({ width, height: 4000 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.locator(".station-connection").screenshot({ path: `.cache/admin-improvements/diagnostics-${width}.png` });
+    }
+  }
+  await page.locator("#station-provider").selectOption("groq");
+  await paste(page); await ready(page);
+  expect(state.processing).toHaveLength(1); expect(state.processing[0].provider).toBe("groq");
+  await expect(page.locator("#station-result-meta")).toContainText("Admin Groq · test-groq-20b");
+  await expect(page.locator("#station-source")).toContainText(source);
+  await expect(page.locator("#station-save")).toBeDisabled(); expect(state.approvals).toHaveLength(0);
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#admin-signout").click();
+  await expect(page.locator("#station-model-tests button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Test Admin Groq", exact: true })).toBeDisabled();
+  await expect(page.locator("#station-test-status")).not.toContainText("accepted the test");
 });

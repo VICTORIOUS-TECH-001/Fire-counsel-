@@ -23,6 +23,7 @@ let pollFailures = 0;
 let pollExhausted = false;
 let activeInstructions = "";
 let testingProvider = false;
+const providerLabel = name => ({ gemini: "Admin Gemini", cloudflare: "Cloudflare Workers AI", groq: "Admin Groq" })[name] || "Admin AI";
 const busy = () => ["starting", "polling", "saving"].includes(phase);
 const setText = (selector, text, kind = "") => { const node = $(selector); node.textContent = text; node.dataset.kind = kind; };
 
@@ -129,16 +130,31 @@ async function loadConnections(mySession) {
     if (mySession !== session || !verified) return;
     config = data;
     const p = config.providers;
+    const models = name => p[name]?.models || (p[name]?.model ? [p[name].model] : []);
     const label = name => {
-      if (p[name]?.configured) return "ready (not a live key test)";
-      if (name === "gemini") {
-        const state = p.gemini?.setting_state;
-        return state === "same_as_student" ? "not configured — identical student key refused; set a different ADMIN_GEMINI_API_KEY"
-          : state ? `not configured — ADMIN_GEMINI_API_KEY: ${state.replaceAll("_", " ")}` : "not configured";
+      if (p[name]?.configured) return `configured: ${models(name).join(" → ")} (not a live key test)`;
+      if (p[name]?.model_state === "invalid_format") return "not configured — invalid admin model setting; use model IDs, not URLs or keys";
+      if (name !== "cloudflare") {
+        const state = p[name]?.setting_state, setting = `ADMIN_${name.toUpperCase()}_API_KEY`;
+        return state === "same_as_student" ? `not configured — identical student key refused; set a different ${setting}`
+          : state ? `not configured — ${setting}: ${state.replaceAll("_", " ")}` : "not configured";
       }
       return p.cloudflare?.account_state ? `not configured — account: ${p.cloudflare.account_state.replaceAll("_", " ")}; token: ${p.cloudflare.token_state.replaceAll("_", " ")}` : "not configured";
     };
-    setText("#station-providers", `Cloudflare Workers AI: ${label("cloudflare")}. Admin Gemini: ${label("gemini")}. Scan OCR: ${p.ocr || "not configured"}. Text processing automatically tries the next configured admin provider if the preferred one fails. Connection-test buttons test only their named service. Student Gemini is isolated from this desk.`);
+    const extraTests = $("#station-model-tests"); extraTests.replaceChildren();
+    for (const name of ["gemini", "cloudflare", "groq"]) {
+      const base = document.querySelector(`[data-station-test="${name}"]`);
+      delete base.dataset.stationModel;
+      if (models(name)[0]) base.dataset.stationModel = models(name)[0];
+      base.title = models(name)[0] ? `Test only ${models(name)[0]}; no automatic fallback` : "Configure this separate admin service first";
+      for (const model of models(name).slice(1)) {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "station-secondary";
+        button.dataset.stationTest = name; button.dataset.stationModel = model;
+        button.textContent = `Test ${providerLabel(name)} · ${model}`; extraTests.append(button);
+      }
+    }
+    setText("#station-providers", `Admin Gemini: ${label("gemini")}. Cloudflare Workers AI: ${label("cloudflare")}. Admin Groq (optional): ${label("groq")}. Scan OCR: ${p.ocr || "not configured"}. Auto tries the configured Gemini models in order, then Cloudflare, then Groq. An explicit provider preference changes the first writer. Tests stay pinned to the named model; a healthy sibling cannot hide a failed model. Student resources are isolated.`);
     setText("#station-neon", config.database === "ready" ? "Neon library tables are ready. Saving still requires your explicit approval." : `Neon: ${config.database.replaceAll("_", " ")}. You can process and download drafts; database saving stays locked.`);
     setText("#station-connection-summary", `${p.configured ? "Admin AI configured" : "Extract digital text without AI"} · Neon ${config.database === "ready" ? "ready" : "not ready"}`);
     if (phase === "idle" && !result) setText("#station-status", "Attach a file or paste source text. Your work is not saved until you approve it.");
@@ -175,7 +191,7 @@ function acceptJob(job) {
   const list = $("#station-warnings"); list.replaceChildren();
   for (const warning of result.warnings || []) { const item = document.createElement("li"); item.textContent = warning; list.append(item); }
   list.hidden = !list.childElementCount;
-  const providers = (result.providers || []).map(item => `${item.provider === "gemini" ? "Admin Gemini" : "Cloudflare"} · ${item.model}`).join(" / ");
+  const providers = (result.providers || []).map(item => `${item.provider === "cloudflare" ? "Cloudflare" : providerLabel(item.provider)} · ${item.model}`).join(" / ");
   const extractionLabel = /ai_ocr/.test(result.method) ? "Admin Gemini OCR — no correction pass" : /ocr_space/.test(result.method) ? "OCR.space — no correction pass" : "Local extraction — no correction AI call";
   setText("#station-result-meta", `${result.characters.toLocaleString()} characters${result.pages ? ` · ${result.pages} pages` : ""} · ${providers || extractionLabel} · source: ${result.method}`);
   setText("#station-status", "Your draft is ready. Edit it below or send a follow-up instruction. Nothing has been saved to Neon.", "ok");
@@ -368,16 +384,17 @@ $("#station-download").addEventListener("click", () => {
 });
 
 $("#station-refresh-connections").addEventListener("click", () => { if (verified) loadConnections(session); });
-for (const button of document.querySelectorAll("[data-station-test]")) button.addEventListener("click", async () => {
-  if (!verified || testingProvider || busy()) return;
-  const mySession = session;
+$(".station-connection").addEventListener("click", async event => {
+  const button = event.target.closest("[data-station-test]");
+  if (!button || !verified || testingProvider || busy() || !config?.providers?.[button.dataset.stationTest]?.configured) return;
+  const mySession = session, provider = button.dataset.stationTest, model = button.dataset.stationModel;
   testingProvider = true; controls();
-  setText("#station-test-status", `Testing ${button.dataset.stationTest === "gemini" ? "Admin Gemini" : "Cloudflare Workers AI"} with one small admin-only text request…`);
+  setText("#station-test-status", `Testing ${providerLabel(provider)}${model ? ` · ${model}` : ""} with one small admin-only text request; no fallback…`);
   try {
-    const data = await api("/api/v1/admin/workstation/providers/test", { method: "POST", body: JSON.stringify({ provider: button.dataset.stationTest }) });
+    const data = await api("/api/v1/admin/workstation/providers/test", { method: "POST", body: JSON.stringify({ provider, ...(model ? { model } : {}) }) });
     if (!verified || mySession !== session) return;
     if (data?.ok !== true) throw new Error("The provider test was not confirmed.");
-    setText("#station-test-status", `${data.provider === "gemini" ? "Admin Gemini" : "Cloudflare Workers AI"} accepted the test · ${data.model}. This does not publish documents or prove a photo/large PDF will fit the provider's limits.`, "ok");
+    setText("#station-test-status", `${providerLabel(data.provider)} accepted the test · ${data.model}. This does not publish documents or prove a photo/large PDF will fit the provider's limits.`, "ok");
   } catch (error) {
     if (!verified || mySession !== session) return;
     setText("#station-test-status", `${error.message}${error.code ? ` (${error.code})` : ""} No document was saved and the student key was not used.`, "error");
@@ -388,6 +405,10 @@ function adminState(state) {
   session++;
   verified = state === "verified" && Boolean(authClient);
   reset(); config = null;
+  $("#station-model-tests").replaceChildren();
+  for (const button of document.querySelectorAll("[data-station-test]")) {
+    delete button.dataset.stationModel; button.title = "Configure this separate admin service first";
+  }
   setText("#station-providers", "Admin provider status is available after sign-in.");
   setText("#station-neon", "Neon is checked separately from document processing.");
   setText("#station-connection-summary", verified ? "Checking admin connections…" : "Admin access required");
