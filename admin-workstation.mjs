@@ -138,7 +138,7 @@ async function loadConnections(mySession) {
       }
       return p.cloudflare?.account_state ? `not configured — account: ${p.cloudflare.account_state.replaceAll("_", " ")}; token: ${p.cloudflare.token_state.replaceAll("_", " ")}` : "not configured";
     };
-    setText("#station-providers", `Cloudflare Workers AI: ${label("cloudflare")}. Admin Gemini: ${label("gemini")}. Scan OCR: ${p.ocr || "not configured"}. Student Gemini is isolated from this desk.`);
+    setText("#station-providers", `Cloudflare Workers AI: ${label("cloudflare")}. Admin Gemini: ${label("gemini")}. Scan OCR: ${p.ocr || "not configured"}. Text processing automatically tries the next configured admin provider if the preferred one fails. Connection-test buttons test only their named service. Student Gemini is isolated from this desk.`);
     setText("#station-neon", config.database === "ready" ? "Neon library tables are ready. Saving still requires your explicit approval." : `Neon: ${config.database.replaceAll("_", " ")}. You can process and download drafts; database saving stays locked.`);
     setText("#station-connection-summary", `${p.configured ? "Admin AI configured" : "Extract digital text without AI"} · Neon ${config.database === "ready" ? "ready" : "not ready"}`);
     if (phase === "idle" && !result) setText("#station-status", "Attach a file or paste source text. Your work is not saved until you approve it.");

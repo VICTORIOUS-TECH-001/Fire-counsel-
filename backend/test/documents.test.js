@@ -7,6 +7,7 @@ import PDFDocument from "pdfkit";
 import { PGlite } from "@electric-sql/pglite";
 import { chunkPages, extractDocument, needsOcr, ocrSpace, pagesToText, readPdfText, sniffType, splitMarkedPages, textToPages } from "../src/services/documents/extract.js";
 import { createDocumentImporter } from "../src/services/documents/importer.js";
+import { createAdminGenerator } from "../src/services/documents/adminProviders.js";
 import { createAdminDocumentsRouter } from "../src/routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "../src/routes/adminWorkstation.js";
 import { createWorkstation } from "../src/services/documents/workstation.js";
@@ -314,6 +315,77 @@ test("a judgment PDF creates a case record linked to its full text; a past paper
   const { rows: questions } = await pool.query("SELECT course_id, examination_year, semester, question_number, marks::int AS marks, examination_duration_minutes, provenance, verification_status FROM past_questions ORDER BY question_number");
   assert.equal(questions.length, 2);
   assert.deepEqual(questions[0], { course_id: courseId, examination_year: 2023, semester: "First", question_number: "1", marks: 25, examination_duration_minutes: 180, provenance: "verified_past_question", verification_status: "pending" });
+});
+
+const FAILOVER_ENV = { ADMIN_GEMINI_API_KEY: "synthetic-admin-only", GEMINI_API_KEY: "synthetic-student-never-used", ADMIN_GEMINI_MODEL: "admin-model",
+  ADMIN_CLOUDFLARE_ACCOUNT_ID: "b".repeat(32), ADMIN_CLOUDFLARE_API_TOKEN: "synthetic-cloudflare-only" };
+const providerResponse = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+test("Classic Save to library automatically fails over on outages, invalid JSON and missing questions before a single atomic import", async t => {
+  const { courseId } = await seedCourse();
+  for (const [index, failure] of ["outage", "invalid-json", "empty-questions"].entries()) {
+    const calls = [], source = `Original paper ${index}. Discuss the elements of negligence.`, reviewed = `Human-reviewed paper ${index}. Discuss duty, breach and damage.`;
+    const importer = createDocumentImporter({ poolProvider: () => pool, env: FAILOVER_ENV, generate: createAdminGenerator(), fetchImpl: async (url, init) => {
+      calls.push(url);
+      const payload = JSON.parse(init.body), input = payload.contents?.[0]?.parts?.at(-1)?.text || payload.messages?.at(-1)?.content;
+      assert.ok(input.includes(reviewed), "each writer receives the exact reviewed text, not another OCR call");
+      if (url.includes("cloudflare")) return failure === "outage" ? providerResponse(503, {}) : providerResponse(200, { success: true, result: { response: failure === "invalid-json" ? "Invalid paper output" : '{"questions":[]}' } });
+      assert.equal(init.headers["x-goog-api-key"], FAILOVER_ENV.ADMIN_GEMINI_API_KEY);
+      return providerResponse(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ examination_year: 2023, questions: [{ question_number: "1", question_text: reviewed }] }) }] } }] });
+    } });
+    const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
+    const upload = await (await fetch(`${base}?purpose=past_questions&name=paper-${index}.txt&course_id=${courseId}&auto_save=0`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: source })).json();
+    const ready = await waitFor(base, upload.data.id); assert.equal(ready.status, "ready"); assert.equal(calls.length, 0);
+    const saved = await fetch(`${base}/${ready.id}/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: reviewed }) });
+    assert.equal(saved.status, 200, JSON.stringify(await saved.clone().json()));
+    assert.equal((await saved.json()).data.result.questions, 1);
+    assert.equal(calls.length, 2);
+    const detail = (await (await fetch(`${base}/${ready.id}`)).json()).data;
+    assert.equal(detail.status, "saved"); assert.equal(detail.text, reviewed);
+    assert.ok(detail.warnings.some(warning => /switched automatically to Admin Gemini/.test(warning)));
+    const counts = await pool.query("SELECT (SELECT COUNT(*)::int FROM materials) AS materials, (SELECT COUNT(*)::int FROM material_versions) AS versions, (SELECT COUNT(*)::int FROM past_questions) AS questions");
+    assert.deepEqual(counts.rows[0], { materials: index + 1, versions: index + 1, questions: index + 1 });
+    assert.equal((await pool.query("SELECT verification_status FROM past_questions WHERE question_text = $1", [reviewed])).rows[0].verification_status, "pending");
+  }
+});
+
+test("exhausted Classic providers retain the ready source and original, make no partial library writes, and a later explicit save imports once", async t => {
+  const { courseId } = await seedCourse(); let now = 1000, healthy = false, calls = 0;
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: FAILOVER_ENV, generate: createAdminGenerator({ now: () => now }), fetchImpl: async (url) => {
+    calls++;
+    if (!healthy || url.includes("generativelanguage")) return providerResponse(503, { error: { message: FAILOVER_ENV.ADMIN_GEMINI_API_KEY } });
+    return providerResponse(200, { success: true, result: { response: '{"questions":[{"question_text":"Discuss the elements of negligence."}]}' } });
+  } });
+  const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
+  const source = "Original paper text. Discuss the elements of negligence.";
+  const upload = (await (await fetch(`${base}?purpose=past_questions&name=retained.txt&course_id=${courseId}&auto_save=0`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: source })).json()).data;
+  await waitFor(base, upload.id);
+  const save = () => fetch(`${base}/${upload.id}/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "Human-reviewed source text. Discuss negligence." }) });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const failed = await save(); assert.equal(failed.status, 503);
+    const error = await failed.json(); assert.equal(error.code, "ADMIN_PROVIDERS_EXHAUSTED");
+    assert.match(error.error, /Cloudflare/); assert.match(error.error, /Admin Gemini/); assert.doesNotMatch(error.error, /synthetic-admin-only/);
+    const retained = (await (await fetch(`${base}/${upload.id}`)).json()).data;
+    assert.equal(retained.status, "ready"); assert.equal(retained.text, source); assert.equal(retained.has_file, true);
+    for (const table of ["materials", "material_versions", "past_questions"]) assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0].n, 0);
+  }
+  assert.equal(calls, 2, "cooling writers are not hammered by the second deliberate save");
+  healthy = true; now += 61_000;
+  assert.equal((await save()).status, 200); assert.equal(calls, 3);
+  for (const table of ["materials", "material_versions", "past_questions"]) assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0].n, 1);
+  assert.equal((await save()).status, 409, "a completed approval is not imported twice");
+  assert.equal(await (await fetch(`${base}/${upload.id}/file`)).text(), source);
+});
+
+test("Classic case metadata uses a second writer when the first returns unrelated JSON, retaining unverified status", async t => {
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: FAILOVER_ENV, generate: createAdminGenerator(), fetchImpl: async url => url.includes("cloudflare")
+    ? providerResponse(200, { success: true, result: { response: '{"not_case_fields":true}' } })
+    : providerResponse(200, { candidates: [{ content: { parts: [{ text: '{"case_name":"Synthetic v Test","citation":"[2023] SYN 1"}' }] } }] }) });
+  const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
+  const upload = (await (await fetch(`${base}?purpose=case&name=case.txt`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "Synthetic v Test [2023] SYN 1. Judgment source words." })).json()).data;
+  const done = await waitFor(base, upload.id); assert.equal(done.status, "saved", done.error_message);
+  assert.ok(done.warnings.some(warning => /switched automatically/.test(warning)));
+  assert.deepEqual((await pool.query("SELECT case_name, verification_status FROM legal_cases")).rows, [{ case_name: "Synthetic v Test", verification_status: "unverified" }]);
 });
 
 test("uploads reject bad files, respect the storage budget; failed jobs can be retried; review-first uploads save edited text", async (t) => {

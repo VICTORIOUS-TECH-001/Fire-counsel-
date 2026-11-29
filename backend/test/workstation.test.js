@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { test } from "node:test";
 import express from "express";
 import { PDFDocument } from "pdf-lib";
-import { adminExtractionEnv, adminProviderConfig, describeAdminProviders, generateAdmin, testAdminProvider } from "../src/services/documents/adminProviders.js";
+import { adminExtractionEnv, adminProviderConfig, createAdminGenerator, describeAdminProviders, generateAdmin, testAdminProvider } from "../src/services/documents/adminProviders.js";
 import { createWorkstation, STATION_LIMITS, validateStationRequest } from "../src/services/documents/workstation.js";
 import { createAdminWorkstationRouter } from "../src/routes/adminWorkstation.js";
 import { createAdminAiRouter } from "../src/routes/adminAi.js";
@@ -64,7 +64,7 @@ test("Cloudflare uses the fixed Workers AI REST endpoint and an admin Authorizat
   assert.equal(calls[0].url.includes(env.ADMIN_CLOUDFLARE_API_TOKEN), false);
 });
 
-test("Auto fallback uses ONLY the admin Gemini key; an explicitly selected provider does not silently switch", async () => {
+test("Auto and preferred-provider fallback use ONLY admin keys; diagnostic-only pinning remains available", async () => {
   const keys = [];
   const fetchImpl = async (url, init) => {
     if (url.includes("cloudflare")) return response(429, { errors: [{ message: env.ADMIN_CLOUDFLARE_API_TOKEN }] });
@@ -77,12 +77,15 @@ test("Auto fallback uses ONLY the admin Gemini key; an explicitly selected provi
   const result = await generateAdmin(request, { env, fetchImpl });
   assert.deepEqual(keys, [env.ADMIN_GEMINI_API_KEY]);
   assert.equal(result.fallback, true); assert.equal(result.warnings.length, 1);
-  await assert.rejects(generateAdmin(request, { env, fetchImpl, provider: "cloudflare" }), { code: "ADMIN_PROVIDER_QUOTA" });
-  assert.equal(keys.length, 1);
+  const preferred = await generateAdmin(request, { env, fetchImpl, provider: "cloudflare" });
+  assert.equal(preferred.provider, "gemini"); assert.equal(preferred.fallback, true);
+  assert.equal(keys.length, 2);
+  await assert.rejects(generateAdmin(request, { env, fetchImpl, provider: "cloudflare", allowFallback: false }), { code: "ADMIN_PROVIDER_QUOTA" });
+  assert.equal(keys.length, 2, "a deliberately pinned diagnostic does not spend the other provider's quota");
 });
 
 test("provider failures are redacted, and scan OCR requires admin Gemini rather than the student key", async () => {
-  await assert.rejects(generateAdmin(request, { env, provider: "cloudflare", fetchImpl: async () => response(401, { error: `bad token ${env.ADMIN_CLOUDFLARE_API_TOKEN}` }) }), error => {
+  await assert.rejects(generateAdmin(request, { env, provider: "cloudflare", allowFallback: false, fetchImpl: async () => response(401, { error: `bad token ${env.ADMIN_CLOUDFLARE_API_TOKEN}` }) }), error => {
     assert.equal(error.code, "ADMIN_PROVIDER_AUTH"); assert.equal(error.message.includes(env.ADMIN_CLOUDFLARE_API_TOKEN), false); return true;
   });
   const vision = { messages: [{ role: "user", text: "Read it", attachments: [{ data: "AA==", mimeType: "application/pdf", name: "x.pdf" }] }] };
@@ -120,6 +123,44 @@ test("digital TXT extract-only makes no AI/DB call; correction is sectioned with
   assert.ok(calls.every(call => call.messages[0].text.includes("[Page 8]")));
   assert.equal(done.status, "ready");
   assert.equal(done.result.source_text.startsWith("[Page 8]"), true);
+});
+
+test("a preferred Gemini outage switches a multi-section station job to Cloudflare once, preserves source and still requires approval", async () => {
+  const calls = [], source = "Original legal source and citation [1932] AC 562. ".repeat(500);
+  const station = createWorkstation({ env, generate: createAdminGenerator(), fetchImpl: async (url, init) => {
+    calls.push(url.includes("cloudflare") ? "cloudflare" : "gemini");
+    assert.equal(JSON.stringify(JSON.parse(init.body)).includes(env.GEMINI_API_KEY), false);
+    return url.includes("cloudflare") ? response(200, { success: true, result: { response: "Processed legal section for review." } }) : response(503, {});
+  } });
+  const job = station.start("admin-a", { text: source, provider: "gemini", operation: "format" });
+  await station.idle();
+  const done = station.get(job.id, "admin-a");
+  assert.equal(done.status, "ready", done.error?.message); assert.equal(done.result.source_text, source.trim());
+  assert.ok(done.result.sections > 1); assert.equal(calls.filter(name => name === "gemini").length, 1);
+  assert.equal(calls.filter(name => name === "cloudflare").length, done.result.sections);
+  assert.deepEqual(done.result.providers.map(item => item.provider), ["cloudflare"]);
+  assert.ok(done.result.warnings.some(warning => /switched automatically to Cloudflare/.test(warning)));
+  await assert.rejects(station.save(job.id, "admin-a", {}, () => assert.fail("failover never approves a save")), { code: "APPROVAL_REQUIRED" });
+});
+
+test("scan OCR falls back to configured OCR.space before Cloudflare processes the extracted text, without sending raw scans to it", async () => {
+  const calls = [];
+  const station = createWorkstation({ env: { ...env, OCR_SPACE_API_KEY: "private-ocr-key" }, generate: createAdminGenerator(), fetchImpl: async (url, init) => {
+    calls.push(url);
+    if (url.includes("generativelanguage")) { assert.equal(init.headers["x-goog-api-key"], env.ADMIN_GEMINI_API_KEY); return response(503, {}); }
+    if (url.includes("ocr.space")) { assert.equal(init.headers.apikey, "private-ocr-key"); return response(200, { ParsedResults: [{ ParsedText: "Original scanned legal source and citation." }] }); }
+    assert.match(url, /cloudflare/);
+    const body = JSON.parse(init.body);
+    assert.match(body.messages.at(-1).content, /Original scanned legal source/);
+    assert.doesNotMatch(JSON.stringify(body), /inline_data|base64|private-STUDENT/);
+    return response(200, { success: true, result: { response: "Reviewed scan text." } });
+  } });
+  const job = station.start("admin-a", { attachment: { name: "small.jpg", mimeType: "image/jpeg", data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64") } });
+  await station.idle();
+  const done = station.get(job.id, "admin-a");
+  assert.equal(done.status, "ready", done.error?.message); assert.equal(done.result.method, "ocr_space");
+  assert.equal(done.result.providers[0].provider, "cloudflare");
+  assert.match(done.result.warnings.join(" "), /OCR.space was used instead/); assert.equal(calls.length, 3);
 });
 
 test("draft ownership, capacity, cancellation and expiry fail closed without affecting stored versions", async () => {
@@ -185,6 +226,23 @@ test("the retained admin extraction helper cannot consume the student Gemini cre
   const server = app.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => server.close());
   const res = await fetch(`http://127.0.0.1:${server.address().port}/extract`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ attachment: { name: "scan.jpg", mimeType: "image/jpeg", data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64") } }) });
   assert.equal(res.status, 503); assert.equal((await res.json()).code, "OCR_NOT_CONFIGURED");
+});
+
+test("the retained admin extraction API passes its OCR.space transport through the same protected fallback path", async t => {
+  const calls = [];
+  const app = express(); app.use(express.json());
+  app.use(createAdminAiRouter({ env: { ...env, ADMIN_GEMINI_MODEL: "api-ocr-model", OCR_SPACE_API_KEY: "private-ocr-only" },
+    verifyToken: (req, _res, next) => { req.user = actor; next(); }, fetchImpl: async (url, init) => {
+      calls.push(url);
+      if (url.includes("generativelanguage")) { assert.equal(init.headers["x-goog-api-key"], env.ADMIN_GEMINI_API_KEY); return response(503, {}); }
+      assert.equal(url, "https://api.ocr.space/parse/image"); assert.equal(init.headers.apikey, "private-ocr-only");
+      return response(200, { ParsedResults: [{ ParsedText: "OCR fallback source text." }] });
+    } }));
+  const server = app.listen(0, "127.0.0.1"); await once(server, "listening"); t.after(() => server.close());
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/extract`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ attachment: { name: "photo.jpg", mimeType: "image/jpeg", data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64") } }) });
+  assert.equal(res.status, 200); const { data } = await res.json(); assert.equal(data.method, "ocr_space");
+  assert.match(data.text, /OCR fallback source text/); assert.equal(calls.length, 2);
 });
 
 test("scan-only Working Station uses the admin key once and surfaces a truncated OCR reply for mandatory review", async () => {
@@ -292,7 +350,7 @@ test("photo and fully scanned PDF jobs preserve classified admin-provider errors
   ];
   for (const attachment of attachments) {
     let requests = 0;
-    const station = createWorkstation({ env, fetchImpl: async (_url, init) => {
+    const station = createWorkstation({ env, generate: createAdminGenerator(), fetchImpl: async (_url, init) => {
       requests++; assert.equal(init.headers["x-goog-api-key"], env.ADMIN_GEMINI_API_KEY);
       return response(429, { error: { message: "quota" } });
     } });

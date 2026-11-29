@@ -379,6 +379,71 @@ test("provider diagnostics are explicit admin-only calls, explain rejected crede
 });
 
 
+test("a preferred-provider fallback is disclosed with the actual writer, while one job still needs explicit approval", async ({ page }) => {
+  const warning = "Admin Gemini failed with ADMIN_PROVIDER_UNAVAILABLE; switched automatically to Cloudflare. No student key was used.";
+  const state = await fixture(page, { result: { providers: [{ provider: "cloudflare", model: "test-fallback" }], warnings: [warning] } });
+  await expect(page.locator('#station-provider option[value="gemini"]')).toHaveText("Prefer Admin Gemini");
+  await page.locator("#station-provider").selectOption("gemini");
+  await paste(page); await ready(page);
+  expect(state.processing).toHaveLength(1); expect(state.processing[0].provider).toBe("gemini");
+  await expect(page.locator("#station-result-meta")).toContainText("Cloudflare · test-fallback");
+  await expect(page.locator("#station-warnings")).toContainText(warning);
+  await expect(page.locator("#station-source")).toContainText(source);
+  await expect(page.locator("#station-save")).toBeDisabled();
+  for (const width of [390, 1440]) {
+    // Fit the entire review in this capture viewport so the unchanged sticky
+    // admin header is not composited halfway through an element screenshot.
+    await page.setViewportSize({ width, height: 4000 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectNoHorizontalOverflow(page);
+    await page.locator("#station-review").screenshot({ path: `.cache/admin-failover-review/station-fallback-${width}.png` });
+  }
+  expect(state.approvals).toHaveLength(0); expect(state.diagnostics).toHaveLength(0);
+  expect(state.mutations.map(item => item.path)).toEqual(["/api/v1/admin/workstation/jobs"]);
+});
+
+test("Classic keeps edited review text when all providers fail, never auto-replays Save, then reports fallback on a deliberate save", async ({ page }) => {
+  let saved = false, healthy = false;
+  const posted = [];
+  const row = { id: rowId, purpose: "past_questions", file_name: "Reviewed tort paper.txt", size_bytes: 400, has_file: true, status: "ready", method: "text" };
+  const warning = "Cloudflare failed with ADMIN_PROVIDER_UNAVAILABLE; switched automatically to Admin Gemini. No student key was used.";
+  const state = await fixture(page, { onDocuments: route => json(route, { data: [{ ...row, ...(saved ? { status: "saved", result: { questions: 1 }, warnings: [warning] } : {}) }] }) });
+  await page.route("**/api/v1/admin/documents/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/usage")) return route.fallback();
+    if (path.endsWith("/save")) {
+      posted.push(route.request().postDataJSON());
+      if (!healthy) return json(route, { code: "ADMIN_PROVIDERS_EXHAUSTED", error: "All configured admin text providers failed (Cloudflare: ADMIN_PROVIDER_UNAVAILABLE; Admin Gemini: ADMIN_PROVIDER_UNAVAILABLE). Keep the reviewed text and check Connections & setup." }, 503);
+      saved = true;
+      return json(route, { data: { id: rowId, status: "saved", result: { questions: 1 } } });
+    }
+    return json(route, { data: { ...row, text: source } });
+  });
+  await page.locator("#classic-upload-mode").click();
+  await page.locator(`[data-upload-view="${rowId}"]`).click();
+  const edited = "Human-reviewed source: discuss Smart's liability in negligence, keeping all subparts.";
+  await page.locator("#upload-text").fill(edited); await controlTime(page);
+  await page.locator("#upload-save-text").click();
+  await expect(page.locator("#upload-viewer-status")).toContainText("All configured admin text providers failed");
+  await expect(page.locator("#upload-text")).toHaveValue(edited);
+  await expect(page.locator("#upload-save-text")).toBeEnabled();
+  await page.clock.runFor(120000);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expectNoHorizontalOverflow(page);
+    await expect(page.locator("#upload-text")).toHaveValue(edited);
+    if ([390, 1440].includes(width)) await page.locator("#upload-viewer").screenshot({ path: `.cache/admin-failover-review/classic-retained-${width}.png` });
+  }
+  expect(posted).toEqual([{ text: edited }]); expect(state.processing).toHaveLength(0);
+  healthy = true;
+  await page.locator("#upload-save-text").click();
+  await expect(page.locator("#upload-viewer")).toBeHidden();
+  await expect(page.locator("#upload-rows")).toContainText(warning);
+  await expect(page.locator("#upload-rows")).toContainText("1 question added");
+  expect(posted).toEqual([{ text: edited }, { text: edited }]);
+  expect(state.processing).toHaveLength(0); expect(state.diagnostics).toHaveLength(0);
+});
+
 test("neither job creation nor a raw Classic upload is replayed after an unconfirmed 503", async ({ page }) => {
   let creates = 0, uploads = 0;
   const state = await fixture(page, { onDocuments: async route => {
