@@ -107,6 +107,11 @@ test("Oracle settings keep new admin AI resources independent from the student k
   assert.equal(parsed.ADMIN_GEMINI_API_KEY, "admin-key");
   assert.equal(parsed.ADMIN_CLOUDFLARE_API_TOKEN, "admin-cf-token");
   assert.equal(parsed.ADMIN_GEMINI_MODEL, "admin-model");
+  const added = parseSecrets("ADMIN_GEMINI_MODELS=first,second\nADMIN_GROQ_API_KEY=dedicated-admin-groq\nADMIN_GROQ_MODELS=openai/gpt-oss-20b,openai/gpt-oss-120b\nADMIN_GROQ_TOKENS_PER_MINUTE=8000\n");
+  const built = buildEnv({ secrets: { ...secrets, ...added }, host: "study.example.com" });
+  for (const [key, value] of Object.entries(added)) assert.equal(dotenv.parse(built.text)[key], value);
+  assert.equal(built.settings.GROQ_API_KEY, undefined, "admin key cannot configure student Groq");
+  assert.throws(() => parseSecrets("ADMIN_GROQ_API_KEY=bad value"), /spaces/);
   assert.throws(() => parseSecrets("ADMIN_CLOUDFLARE_API_TOKEN=bad value"), /spaces/);
 });
 

@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { chunkPages, extractDocument, needsOcr, ocrSpace, pagesToText, readPdfText, sniffType, splitMarkedPages, textToPages } from "../src/services/documents/extract.js";
 import { createDocumentImporter } from "../src/services/documents/importer.js";
 import { createAdminGenerator } from "../src/services/documents/adminProviders.js";
+import { planPaperBatches } from "../src/services/documents/paperBatches.js";
 import { createAdminDocumentsRouter } from "../src/routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "../src/routes/adminWorkstation.js";
 import { createWorkstation } from "../src/services/documents/workstation.js";
@@ -278,7 +279,7 @@ test("a judgment PDF creates a case record linked to its full text; a past paper
     if (/court judgments/.test(request.system)) {
       return { text: JSON.stringify({ case_name: "Donoghue v Stevenson", citation: "[1932] AC 562", court: "House of Lords", jurisdiction: "United Kingdom", year: 1932, ratio_decidendi: "A manufacturer owes a duty of care to the ultimate consumer.", decision: "Appeal allowed" }), provider: "gemini", model: "m" };
     }
-    return { text: JSON.stringify({ examination_year: 2023, semester: "First", duration_minutes: 180, questions: [{ question_number: "1", question_text: "Discuss the neighbour principle.", marks: 25 }, { question_number: "2", question_text: "Ade bought a bottle of ginger beer... Advise Ade.", marks: 25 }] }), provider: "gemini", model: "m" };
+    return { text: JSON.stringify({ examination_year: 2023, semester: "First", duration_minutes: 180, instructions: "LAW 341 2023 First Semester. Time: 180 minutes.", questions: [{ question_number: "1", question_text: "Discuss the neighbour principle. (25 marks)", marks: 25 }, { question_number: "2", question_text: "Ade bought a bottle of ginger beer... Advise Ade. (25 marks)", marks: 25 }] }), provider: "gemini", model: "m" };
   };
   const importer = createDocumentImporter({ poolProvider: () => pool, env: { GEMINI_API_KEY: "k" }, generate });
   const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
@@ -309,7 +310,7 @@ test("a judgment PDF creates a case record linked to its full text; a past paper
   assert.match(brief, /JUDGMENT TEXT FROM THE FIRE COUNSEL LIBRARY/);
 
   assert.equal((await fetch(`${base}?purpose=past_questions&name=paper.txt`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "1. Discuss." })).status, 400, "a course is required");
-  const paper = (await (await fetch(`${base}?purpose=past_questions&name=paper.txt&course_id=${courseId}`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "LAW 341 2023 First Semester. 1. Discuss the neighbour principle. (25 marks) 2. Ade bought a bottle... Advise Ade. (25 marks)" })).json()).data;
+  const paper = (await (await fetch(`${base}?purpose=past_questions&name=paper.txt&course_id=${courseId}`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "LAW 341 2023 First Semester. Time: 180 minutes.\n1. Discuss the neighbour principle. (25 marks)\n2. Ade bought a bottle of ginger beer... Advise Ade. (25 marks)" })).json()).data;
   const paperDone = await waitFor(base, paper.id);
   assert.equal(paperDone.result.questions, 2, paperDone.error_message);
   const { rows: questions } = await pool.query("SELECT course_id, examination_year, semester, question_number, marks::int AS marks, examination_duration_minutes, provenance, verification_status FROM past_questions ORDER BY question_number");
@@ -317,7 +318,7 @@ test("a judgment PDF creates a case record linked to its full text; a past paper
   assert.deepEqual(questions[0], { course_id: courseId, examination_year: 2023, semester: "First", question_number: "1", marks: 25, examination_duration_minutes: 180, provenance: "verified_past_question", verification_status: "pending" });
 });
 
-const FAILOVER_ENV = { ADMIN_GEMINI_API_KEY: "synthetic-admin-only", GEMINI_API_KEY: "synthetic-student-never-used", ADMIN_GEMINI_MODEL: "admin-model",
+const FAILOVER_ENV = { ADMIN_GEMINI_API_KEY: "synthetic-admin-only", GEMINI_API_KEY: "synthetic-student-never-used", ADMIN_GEMINI_MODEL: "admin-model", ADMIN_GEMINI_MODELS: "admin-model",
   ADMIN_CLOUDFLARE_ACCOUNT_ID: "b".repeat(32), ADMIN_CLOUDFLARE_API_TOKEN: "synthetic-cloudflare-only" };
 const providerResponse = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -329,9 +330,11 @@ test("Classic Save to library automatically fails over on outages, invalid JSON 
       calls.push(url);
       const payload = JSON.parse(init.body), input = payload.contents?.[0]?.parts?.at(-1)?.text || payload.messages?.at(-1)?.content;
       assert.ok(input.includes(reviewed), "each writer receives the exact reviewed text, not another OCR call");
-      if (url.includes("cloudflare")) return failure === "outage" ? providerResponse(503, {}) : providerResponse(200, { success: true, result: { response: failure === "invalid-json" ? "Invalid paper output" : '{"questions":[]}' } });
-      assert.equal(init.headers["x-goog-api-key"], FAILOVER_ENV.ADMIN_GEMINI_API_KEY);
-      return providerResponse(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ examination_year: 2023, questions: [{ question_number: "1", question_text: reviewed }] }) }] } }] });
+      if (url.includes("generativelanguage")) {
+        assert.equal(init.headers["x-goog-api-key"], FAILOVER_ENV.ADMIN_GEMINI_API_KEY);
+        return failure === "outage" ? providerResponse(503, {}) : providerResponse(200, { candidates: [{ content: { parts: [{ text: failure === "invalid-json" ? "Invalid paper output" : '{"questions":[]}' }] } }] });
+      }
+      return providerResponse(200, { success: true, result: { response: JSON.stringify({ examination_year: 2023, questions: [{ question_number: "1", question_text: reviewed }] }) } });
     } });
     const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
     const upload = await (await fetch(`${base}?purpose=past_questions&name=paper-${index}.txt&course_id=${courseId}&auto_save=0`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: source })).json();
@@ -342,7 +345,7 @@ test("Classic Save to library automatically fails over on outages, invalid JSON 
     assert.equal(calls.length, 2);
     const detail = (await (await fetch(`${base}/${ready.id}`)).json()).data;
     assert.equal(detail.status, "saved"); assert.equal(detail.text, reviewed);
-    assert.ok(detail.warnings.some(warning => /switched automatically to Admin Gemini/.test(warning)));
+    assert.ok(detail.warnings.some(warning => /switched automatically to Cloudflare/.test(warning)));
     const counts = await pool.query("SELECT (SELECT COUNT(*)::int FROM materials) AS materials, (SELECT COUNT(*)::int FROM material_versions) AS versions, (SELECT COUNT(*)::int FROM past_questions) AS questions");
     assert.deepEqual(counts.rows[0], { materials: index + 1, versions: index + 1, questions: index + 1 });
     assert.equal((await pool.query("SELECT verification_status FROM past_questions WHERE question_text = $1", [reviewed])).rows[0].verification_status, "pending");
@@ -353,8 +356,8 @@ test("exhausted Classic providers retain the ready source and original, make no 
   const { courseId } = await seedCourse(); let now = 1000, healthy = false, calls = 0;
   const importer = createDocumentImporter({ poolProvider: () => pool, env: FAILOVER_ENV, generate: createAdminGenerator({ now: () => now }), fetchImpl: async (url) => {
     calls++;
-    if (!healthy || url.includes("generativelanguage")) return providerResponse(503, { error: { message: FAILOVER_ENV.ADMIN_GEMINI_API_KEY } });
-    return providerResponse(200, { success: true, result: { response: '{"questions":[{"question_text":"Discuss the elements of negligence."}]}' } });
+    if (!healthy) return providerResponse(503, { error: { message: FAILOVER_ENV.ADMIN_GEMINI_API_KEY } });
+    return providerResponse(200, { candidates: [{ content: { parts: [{ text: '{"questions":[{"question_text":"Human-reviewed source text. Discuss negligence."}]}' }] } }] });
   } });
   const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
   const source = "Original paper text. Discuss the elements of negligence.";
@@ -378,9 +381,9 @@ test("exhausted Classic providers retain the ready source and original, make no 
 });
 
 test("Classic case metadata uses a second writer when the first returns unrelated JSON, retaining unverified status", async t => {
-  const importer = createDocumentImporter({ poolProvider: () => pool, env: FAILOVER_ENV, generate: createAdminGenerator(), fetchImpl: async url => url.includes("cloudflare")
-    ? providerResponse(200, { success: true, result: { response: '{"not_case_fields":true}' } })
-    : providerResponse(200, { candidates: [{ content: { parts: [{ text: '{"case_name":"Synthetic v Test","citation":"[2023] SYN 1"}' }] } }] }) });
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: FAILOVER_ENV, generate: createAdminGenerator(), fetchImpl: async url => url.includes("generativelanguage")
+    ? providerResponse(200, { candidates: [{ content: { parts: [{ text: '{"not_case_fields":true}' }] } }] })
+    : providerResponse(200, { success: true, result: { response: '{"case_name":"Synthetic v Test","citation":"[2023] SYN 1"}' } }) });
   const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
   const upload = (await (await fetch(`${base}?purpose=case&name=case.txt`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "Synthetic v Test [2023] SYN 1. Judgment source words." })).json()).data;
   const done = await waitFor(base, upload.id); assert.equal(done.status, "saved", done.error_message);
@@ -599,4 +602,122 @@ test("Working Station enforces the existing Neon storage budget before approval"
   assert.equal(response.status, 507);
   assert.equal((await response.json()).code, "STORAGE_FULL");
   assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM uploaded_files")).rows[0].n, 0);
+});
+
+// ------------------------------------------------------------------ source-checked complete-paper batches
+
+const longQuestion = n => `${n}. Question ${n} facts: ${`Ada paid Bisi ${n * 100} naira for goods. `.repeat(60).trimEnd()}\n[Page ${n + 20}]\n(a) Discuss the original contract.\n(b) Advise both parties on damages.\n`;
+function faithfulBatch(request) {
+  const source = request.messages[0].text.split("<paper_batch>\n")[1].split("\n</paper_batch>")[0];
+  const units = planPaperBatches(source).batches.flatMap(batch => batch.units);
+  return { text: JSON.stringify({ instructions: units.map(unit => unit.prefix).join(""),
+    questions: units.map(unit => ({ question_number: unit.number, question_text: unit.body.trim(), marks: null })) }) };
+}
+async function reviewPaper(t, importer, courseId, source, name = "complete-paper.txt") {
+  const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
+  const uploadResponse = await fetch(`${base}?purpose=past_questions&name=${name}&course_id=${courseId}&auto_save=0`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: source });
+  assert.equal(uploadResponse.status, 202);
+  const { data: upload } = await uploadResponse.json();
+  assert.equal((await waitFor(base, upload.id)).status, "ready");
+  return { base, id: upload.id, save: (text = source) => fetch(`${base}/${upload.id}/save`, stationPost({ text })) };
+}
+
+test("a paper beyond 120k and 60 questions retains every complete problem/subpart in one import, with no silent caps", async t => {
+  const { courseId } = await seedCourse();
+  const source = Array.from({ length: 70 }, (_, i) => longQuestion(i + 1)).join("\n").trim();
+  assert.ok(source.length > 120_000);
+  const plan = planPaperBatches(source); let calls = 0;
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: {}, generate: async (request, options) => {
+    assert.ok(request.messages[0].text.includes(plan.batches[calls++].text));
+    assert.ok(request.maxTokens < 16384);
+    const reply = faithfulBatch(request); assert.equal(options.validateReply(reply), true); return reply;
+  } });
+  const upload = await reviewPaper(t, importer, courseId, source);
+  const saved = await upload.save(); assert.equal(saved.status, 200, JSON.stringify(await saved.clone().json()));
+  assert.equal((await saved.json()).data.result.questions, 70);
+  assert.equal(calls, plan.batches.length);
+  const { rows } = await pool.query("SELECT question_number, question_text, marks, verification_status FROM past_questions ORDER BY question_number::int");
+  assert.equal(rows.length, 70);
+  rows.forEach((row, index) => {
+    assert.equal(row.question_text, plan.batches.flatMap(batch => batch.units)[index].body.trim());
+    assert.match(row.question_text, /\(a\).*contract[\s\S]*\(b\).*damages/);
+    assert.equal(row.verification_status, "pending"); assert.equal(row.marks, null);
+  });
+  assert.match(rows.at(-1).question_text, /7000 naira/);
+  assert.equal((await pool.query("SELECT extracted_text FROM material_versions")).rows[0].extracted_text, source);
+  assert.equal((await pool.query("SELECT extracted_text, status FROM uploaded_files WHERE id = $1", [upload.id])).rows[0].status, "saved");
+});
+
+test("a late-batch missing subpart leaves zero library rows and the original ready source; a deliberate retry imports once", async t => {
+  const { courseId } = await seedCourse();
+  const source = [1, 2, 3, 4, 5, 6].map(longQuestion).join("\n").trim();
+  const plan = planPaperBatches(source); assert.ok(plan.batches.length >= 3);
+  let healthy = false, calls = 0;
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: {}, generate: async (request, options) => {
+    calls++;
+    const last = request.messages[0].text.includes(`batch ${plan.batches.length} of ${plan.batches.length}`);
+    const result = faithfulBatch(request);
+    if (!healthy && last) {
+      const parsed = JSON.parse(result.text); parsed.questions.at(-1).question_text = parsed.questions.at(-1).question_text.replace(/\(b\)[\s\S]*$/, "");
+      const bad = { text: JSON.stringify(parsed) };
+      assert.equal(options.validateReply(bad), false);
+      return bad; // Even a misbehaving injected adapter cannot bypass validation.
+    }
+    return result;
+  } });
+  const upload = await reviewPaper(t, importer, courseId, source, "late-batch.txt");
+  const edited = source.replace("Ada paid Bisi 100 naira", "Ada paid Bisi 105 naira");
+  const failed = await upload.save(edited); assert.equal(failed.status, 502);
+  assert.equal((await failed.json()).code, "ADMIN_PAPER_INCOMPLETE");
+  for (const table of ["materials", "material_versions", "material_chunks", "past_questions", "app_users"]) assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0].n, 0);
+  const detail = (await (await fetch(`${upload.base}/${upload.id}`)).json()).data;
+  assert.equal(detail.status, "ready"); assert.equal(detail.text, source); assert.equal(detail.has_file, true);
+  assert.equal(await (await fetch(`${upload.base}/${upload.id}/file`)).text(), source);
+  assert.equal(calls, plan.batches.length);
+  healthy = true;
+  assert.equal((await upload.save(edited)).status, 200);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM past_questions")).rows[0].n, 6);
+  assert.equal((await pool.query("SELECT extracted_text FROM material_versions")).rows[0].extracted_text, edited);
+  assert.equal((await upload.save(edited)).status, 409);
+});
+
+test("source-incomplete JSON falls back inside a later batch with the exact same facts before any transaction", async t => {
+  const { courseId } = await seedCourse();
+  const source = [1, 2, 3, 4].map(longQuestion).join("\n").trim(), calls = [];
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: FAILOVER_ENV, generate: createAdminGenerator(), fetchImpl: async (url, init) => {
+    const body = JSON.parse(init.body), input = body.contents?.[0]?.parts?.[0]?.text || body.messages?.at(-1)?.content;
+    calls.push({ provider: url.includes("generativelanguage") ? "gemini" : "cloudflare", input });
+    assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM materials")).rows[0].n, 0, "all inference finishes outside the library transaction");
+    const good = faithfulBatch({ messages: [{ text: input }] });
+    const text = url.includes("generativelanguage") && input.includes("batch 2 of") ? '{"questions":[{"question_text":"Only advise Ada; all source facts were lost."}]}' : good.text;
+    return url.includes("generativelanguage") ? providerResponse(200, { candidates: [{ content: { parts: [{ text }] } }] }) : providerResponse(200, { success: true, result: { response: text } });
+  } });
+  const upload = await reviewPaper(t, importer, courseId, source, "batch-fallback.txt");
+  const saved = await upload.save(); assert.equal(saved.status, 200, JSON.stringify(await saved.clone().json()));
+  const fallback = calls.findIndex(item => item.provider === "cloudflare"); assert.ok(fallback > 0);
+  assert.equal(calls[fallback].input, calls[fallback - 1].input);
+  const detail = (await (await fetch(`${upload.base}/${upload.id}`)).json()).data;
+  assert.match(detail.warnings.join(" "), /ADMIN_PROVIDER_INVALID_RESPONSE.*switched automatically to Cloudflare/);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM past_questions")).rows[0].n, 4);
+});
+
+test("failure marking a Classic upload saved rolls back the entire import, and concurrent deliberate saves cannot duplicate it", async t => {
+  const { courseId } = await seedCourse(); let failFinalize = true;
+  const guardedPool = { ...pool, async connect() {
+    const client = await pool.connect();
+    return { release: client.release, query(sql, args) {
+      if (failFinalize && sql.includes("UPDATE uploaded_files SET status = 'saved'")) throw new Error("Synthetic database acknowledgement failure");
+      return client.query(sql, args);
+    } };
+  } };
+  const importer = createDocumentImporter({ poolProvider: () => guardedPool, env: {}, generate: async request => faithfulBatch(request) });
+  const source = "1. Ada paid Bisi 500 naira.\n(a) Advise Ada.\n(b) Discuss damages.";
+  const upload = await reviewPaper(t, importer, courseId, source, "atomic-approval.txt");
+  assert.equal((await upload.save()).status, 500);
+  for (const table of ["materials", "material_versions", "material_chunks", "past_questions"]) assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0].n, 0);
+  assert.equal((await pool.query("SELECT status FROM uploaded_files WHERE id = $1", [upload.id])).rows[0].status, "ready");
+  failFinalize = false;
+  const results = await Promise.all([upload.save(), upload.save()]);
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+  for (const table of ["materials", "material_versions", "past_questions"]) assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0].n, 1);
 });

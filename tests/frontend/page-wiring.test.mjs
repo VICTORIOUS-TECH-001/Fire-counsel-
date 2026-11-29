@@ -217,7 +217,9 @@ test("Counsel Working Station is mounted next to the preserved uploader, uses sa
   assert.match(html, /ADMIN_GEMINI_API_KEY/); assert.match(html, /ADMIN_CLOUDFLARE_API_TOKEN/);
   assert.match(html, /different Gemini key from a separate Google project/);
   assert.ok(html.includes("Preferred admin AI provider — automatic fallback enabled"));
-  assert.ok(html.includes("Prefer Admin Gemini") && html.includes("Prefer Cloudflare"));
+  assert.ok(html.includes("Prefer Admin Gemini") && html.includes("Prefer Cloudflare") && html.includes("Prefer Admin Groq"));
+  for (const setting of ["ADMIN_GEMINI_MODELS", "ADMIN_GROQ_API_KEY", "ADMIN_GROQ_MODELS", "ADMIN_GROQ_TOKENS_PER_MINUTE"]) assert.ok(html.includes(setting));
+  assert.ok(html.includes('id="station-model-tests"')); assert.match(source, /stationModel/);
   assert.match(html, /Case and past-question text processing automatically tries the next configured admin AI/);
   assert.doesNotMatch(html, /id="(?:admin-gemini-key|cloudflare-token)"|type="password"/);
 });

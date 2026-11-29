@@ -11,7 +11,7 @@ import { createFirebaseTokenVerifier } from "../src/middleware/verifyFirebaseTok
 import { generate as studentGenerate } from "../src/services/ai/providers.js";
 
 const account = "a".repeat(32);
-const env = { ADMIN_CLOUDFLARE_ACCOUNT_ID: account, ADMIN_CLOUDFLARE_API_TOKEN: "private-admin-cf-token", ADMIN_GEMINI_API_KEY: "private-admin-gemini-key", GEMINI_API_KEY: "private-STUDENT-key", ADMIN_GEMINI_MODEL: "admin-model" };
+const env = { ADMIN_CLOUDFLARE_ACCOUNT_ID: account, ADMIN_CLOUDFLARE_API_TOKEN: "private-admin-cf-token", ADMIN_GEMINI_API_KEY: "private-admin-gemini-key", GEMINI_API_KEY: "private-STUDENT-key", ADMIN_GEMINI_MODEL: "admin-model", ADMIN_GEMINI_MODELS: "admin-model" };
 const request = { system: "Document rules", messages: [{ role: "user", text: "Document text" }], maxTokens: 100 };
 const response = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
@@ -51,7 +51,7 @@ test("admin config never borrows a student/provider-alias credential and status 
 
 test("Cloudflare uses the fixed Workers AI REST endpoint and an admin Authorization header", async () => {
   const calls = [];
-  const result = await generateAdmin(request, { env, fetchImpl: async (url, init) => {
+  const result = await generateAdmin(request, { env, provider: "cloudflare", fetchImpl: async (url, init) => {
     calls.push({ url, init });
     assert.equal(init.headers.Authorization, `Bearer ${env.ADMIN_CLOUDFLARE_API_TOKEN}`);
     assert.equal(init.redirect, "error");
@@ -76,7 +76,7 @@ test("Auto and preferred-provider fallback use ONLY admin keys; diagnostic-only 
   };
   const result = await generateAdmin(request, { env, fetchImpl });
   assert.deepEqual(keys, [env.ADMIN_GEMINI_API_KEY]);
-  assert.equal(result.fallback, true); assert.equal(result.warnings.length, 1);
+  assert.equal(result.fallback, false); assert.equal(result.warnings.length, 0, "Auto now prefers healthy configured Gemini models");
   const preferred = await generateAdmin(request, { env, fetchImpl, provider: "cloudflare" });
   assert.equal(preferred.provider, "gemini"); assert.equal(preferred.fallback, true);
   assert.equal(keys.length, 2);
@@ -155,7 +155,7 @@ test("scan OCR falls back to configured OCR.space before Cloudflare processes th
     assert.doesNotMatch(JSON.stringify(body), /inline_data|base64|private-STUDENT/);
     return response(200, { success: true, result: { response: "Reviewed scan text." } });
   } });
-  const job = station.start("admin-a", { attachment: { name: "small.jpg", mimeType: "image/jpeg", data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64") } });
+  const job = station.start("admin-a", { provider: "cloudflare", attachment: { name: "small.jpg", mimeType: "image/jpeg", data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64") } });
   await station.idle();
   const done = station.get(job.id, "admin-a");
   assert.equal(done.status, "ready", done.error?.message); assert.equal(done.result.method, "ocr_space");
@@ -231,7 +231,7 @@ test("the retained admin extraction helper cannot consume the student Gemini cre
 test("the retained admin extraction API passes its OCR.space transport through the same protected fallback path", async t => {
   const calls = [];
   const app = express(); app.use(express.json());
-  app.use(createAdminAiRouter({ env: { ...env, ADMIN_GEMINI_MODEL: "api-ocr-model", OCR_SPACE_API_KEY: "private-ocr-only" },
+  app.use(createAdminAiRouter({ env: { ...env, ADMIN_GEMINI_MODELS: "api-ocr-model", OCR_SPACE_API_KEY: "private-ocr-only" },
     verifyToken: (req, _res, next) => { req.user = actor; next(); }, fetchImpl: async (url, init) => {
       calls.push(url);
       if (url.includes("generativelanguage")) { assert.equal(init.headers["x-goog-api-key"], env.ADMIN_GEMINI_API_KEY); return response(503, {}); }
@@ -395,4 +395,31 @@ test("provider tests use the real revoked-token/Google verifier before accepting
   assert.equal((await call("/providers/test", { provider: "cloudflare" }, "Bearer google-session")).status, 200);
   assert.equal(providerCalls, 1);
   assert.deepEqual(checked, [{ token: "password-session", revoked: true }, { token: "google-session", revoked: true }]);
+});
+
+test("the protected model-test route forwards the exact allowlisted model, includes optional Groq, and never accepts client keys/URLs", async t => {
+  const calls = [], models = { ...env, ADMIN_GEMINI_MODELS: "route-primary,route-backup", ADMIN_GROQ_API_KEY: "route-admin-groq" };
+  const call = await serve(t, ({ verifyToken }) => createAdminWorkstationRouter({ verifyToken, env: models, configured: () => false,
+    poolProvider: () => assert.fail("model probes must not touch Neon"), fetchImpl: async (url, init) => {
+      calls.push(url); assert.equal(init.redirect, "error");
+      if (url.includes("route-backup")) return response(404, { error: { message: models.ADMIN_GEMINI_API_KEY } });
+      if (url.includes("groq")) {
+        assert.equal(init.headers.Authorization, "Bearer route-admin-groq");
+        return response(200, { choices: [{ finish_reason: "stop", message: { content: "READY" } }] });
+      }
+      assert.equal(init.headers["x-goog-api-key"], env.ADMIN_GEMINI_API_KEY);
+      return response(200, { modelVersion: "do-not-trust-upstream-model-metadata", candidates: [{ content: { parts: [{ text: "READY" }] } }] });
+    } }));
+  const status = await (await call("/status")).json();
+  assert.deepEqual(status.data.providers.gemini.models, ["route-primary", "route-backup"]); assert.equal(calls.length, 0);
+  const failed = await call("/providers/test", { provider: "gemini", model: "route-backup" });
+  assert.equal(failed.status, 503); assert.equal((await failed.json()).code, "ADMIN_MODEL_UNAVAILABLE");
+  assert.equal(calls.length, 1); assert.match(calls[0], /route-backup/);
+  const primary = await call("/providers/test", { provider: "gemini", model: "route-primary" });
+  assert.equal(primary.status, 200); assert.equal((await primary.json()).data.model, "route-primary");
+  assert.equal((await call("/providers/test", { provider: "groq", model: "openai/gpt-oss-20b" })).status, 200);
+  for (const body of [{ provider: "gemini", model: "https://bad.example/?key=private" }, { provider: "gemini", model: {} }, { provider: "groq", key: "not-accepted" }]) {
+    const denied = await call("/providers/test", body); assert.equal(denied.status, 400); assert.equal((await denied.json()).code, "VALIDATION_ERROR");
+  }
+  assert.equal(calls.length, 3, "no arbitrary model, key, URL or hidden sibling inference request");
 });

@@ -59,7 +59,10 @@ function findKey(env, names, { pattern, prefix } = {}) {
     const value = cleanValue(env[name]);
     if (value) return { name, value };
   }
-  const entries = Object.entries(env || {});
+  // Broad legacy alias/prefix discovery must never spend a separate admin
+  // document credential (in particular ADMIN_GROQ_API_KEY when student Groq
+  // is absent). Canonical student names above remain unchanged.
+  const entries = Object.entries(env || {}).filter(([name]) => !/^ADMIN_/i.test(name));
   if (pattern) {
     for (const [name, raw] of entries) {
       const value = cleanValue(raw);

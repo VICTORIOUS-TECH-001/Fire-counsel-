@@ -64,8 +64,8 @@ export function createAdminWorkstationRouter({ env = process.env, poolProvider =
   });
   router.post("/providers/test", createAdminProviderTestGate(), async (req, res) => {
     try {
-      if (!req.body || Array.isArray(req.body) || Object.keys(req.body).some(key => key !== "provider")) throw new AiError(400, "Send only the admin provider to test. Do not send keys or documents.", "VALIDATION_ERROR");
-      res.json({ data: await testAdminProvider(req.body.provider, { env, fetchImpl }) });
+      if (!req.body || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).some(key => !["provider", "model"].includes(key))) throw new AiError(400, "Send only the admin provider and an optional configured model. Do not send keys or documents.", "VALIDATION_ERROR");
+      res.json({ data: await testAdminProvider(req.body.provider, { env, fetchImpl, model: req.body.model }) });
     } catch (error) { handle(res, error); }
   });
   router.post("/jobs", (req, res) => {
