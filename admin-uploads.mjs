@@ -100,7 +100,7 @@ async function loadUsage(mySession = session) {
     const { data } = await api("/api/v1/admin/documents/usage");
     if (mySession !== session) return;
     usage = data;
-    const ocr = data.ocr.ai ? "Scans and photos use your separate admin Gemini key." : data.ocr.ocr_space ? "Scans are read by OCR.space (small files only)." : "Scans and photos cannot be read until ADMIN_GEMINI_API_KEY is set in Render; digital PDFs and Word files work.";
+    const ocr = data.ocr.ai ? `Scans and photos use your separate admin Gemini key.${data.ocr.ocr_space ? " If it fails, eligible small scans automatically use OCR.space." : " Configure OCR_SPACE_API_KEY for an additional small-scan fallback."}` : data.ocr.ocr_space ? "Scans are read by OCR.space (small files only)." : "Scans and photos cannot be read until ADMIN_GEMINI_API_KEY or OCR_SPACE_API_KEY is set in Render; digital PDFs and Word files work.";
     setText("#upload-usage", `File storage: ${size(data.used_bytes)} of ${size(data.budget_bytes)} used (${data.files} file${data.files === 1 ? "" : "s"}). Up to ${size(data.max_file_bytes)} per file. ${ocr}`, data.used_bytes > data.budget_bytes * 0.9 ? "error" : "");
   } catch (error) {
     if (mySession === session) setText("#upload-usage", error.message, "error");

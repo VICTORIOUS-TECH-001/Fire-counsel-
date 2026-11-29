@@ -67,7 +67,11 @@ export function createDocumentImporter({
   let running = false;
   let current = null;
   let idleWaiters = [];
-  const gen = (request) => generate(request, { env, fetchImpl });
+  const gen = async (request, { warnings, validateReply } = {}) => {
+    const reply = await generate(request, { env, fetchImpl, validateReply });
+    warnings?.push(...(reply.warnings || []));
+    return reply;
+  };
 
   async function setProgress(db, id, progress) {
     try { await db.query("UPDATE uploaded_files SET progress = $2, updated_at = NOW() WHERE id = $1", [id, String(progress).slice(0, 200)]); } catch { /* progress is cosmetic */ }
@@ -141,7 +145,11 @@ export function createDocumentImporter({
     if (purpose === "case") {
       aiInfo.progress("Filling in the case details with AI…");
       try {
-        const reply = await gen({ json: true, system: CASE_READER, messages: [{ role: "user", text: `JUDGMENT TEXT:\n${fullText.slice(0, 120_000)}` }], maxTokens: 8192, temperature: 0 });
+        const reply = await gen({ json: true, system: CASE_READER, messages: [{ role: "user", text: `JUDGMENT TEXT:\n${fullText.slice(0, 120_000)}` }], maxTokens: 8192, temperature: 0 },
+          { warnings: aiInfo.warnings, validateReply: result => {
+            const parsed = parseJsonReply(result.text);
+            return parsed && typeof parsed === "object" && !Array.isArray(parsed) && CASE_FIELDS.some(key => Object.hasOwn(parsed, key));
+          } });
         caseFields = cleanCase(parseJsonReply(reply.text) || {});
       } catch (error) {
         aiInfo.warnings.push(`The AI could not fill the case details (${error.code || "error"}); the judgment text was still saved. Fill the case fields by hand.`);
@@ -151,7 +159,11 @@ export function createDocumentImporter({
     }
     if (purpose === "past_questions") {
       aiInfo.progress("Splitting the paper into questions with AI…");
-      const reply = await gen({ json: true, system: PAPER_READER, messages: [{ role: "user", text: `EXAMINATION PAPER:\n${fullText.slice(0, 120_000)}` }], maxTokens: 16384, temperature: 0 });
+      const reply = await gen({ json: true, system: PAPER_READER, messages: [{ role: "user", text: `EXAMINATION PAPER:\n${fullText.slice(0, 120_000)}` }], maxTokens: 16384, temperature: 0 },
+        { warnings: aiInfo.warnings, validateReply: result => {
+          const parsed = parseJsonReply(result.text);
+          return Array.isArray(parsed?.questions) && parsed.questions.some(question => typeof question?.question_text === "string" && question.question_text.trim().length >= 5);
+        } });
       paper = parseJsonReply(reply.text) || {};
       const questions = (Array.isArray(paper.questions) ? paper.questions : []).filter((q) => textValue(q?.question_text).length >= 5);
       if (!questions.length) throw new ImportError("The AI could not find any questions in this paper. Check that it is the right file, then retry.", "NO_QUESTIONS");
