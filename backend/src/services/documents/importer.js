@@ -341,6 +341,29 @@ export function createDocumentImporter({
         return { upload_id: id, ...result };
       });
     },
+    /**
+     * If structured past-paper extraction fails after the source has been read,
+     * let an administrator explicitly keep the complete source as a searchable
+     * material instead. This does not create question rows or rerun an AI call.
+     */
+    async saveSourceMaterial(row, reviewedText = row.extracted_text) {
+      const priorAiFailure = row.status === "failed" && String(row.error_code || "").startsWith("ADMIN_");
+      if (row.purpose !== "past_questions" || !(row.status === "ready" || priorAiFailure)) {
+        throw new ImportError("Only a ready or AI-failed past paper can use source-text recovery.", "SOURCE_SAVE_NOT_AVAILABLE", 409);
+      }
+      if (typeof reviewedText !== "string" || !reviewedText.trim() || reviewedText.length > MAX_TEXT) {
+        throw new ImportError("Review a nonempty source text within the 2,000,000-character library limit.", "SOURCE_TEXT_NOT_READY", 400);
+      }
+      const sourceRow = { ...row, purpose: "material", options: { ...(row.options || {}), material_type: "past_question" } };
+      const result = await saveToLibrary(sourceRow, reviewedText, { warnings: [], progress: () => {} }, null, {
+        expectedStatus: row.status,
+        finalize: (client, saved) => client.query(
+          `UPDATE uploaded_files SET status = 'saved', progress = 'Source text saved as a material; no question rows were created', extracted_text = $2,
+             result = $3::jsonb, finished_at = NOW(), updated_at = NOW() WHERE id = $1`,
+          [row.id, reviewedText, JSON.stringify({ ...saved, source_only: true, source_purpose: "past_questions" })])
+      });
+      return { ...result, source_only: true, source_purpose: "past_questions" };
+    },
     /** Saves (possibly edited) text of a "ready" upload into the library. */
     async saveReady(row, text) {
       const warnings = [];

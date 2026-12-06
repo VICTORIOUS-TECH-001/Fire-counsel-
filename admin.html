@@ -212,7 +212,7 @@
           <div class="fc-row"><h2 id="upload-viewer-title" style="margin:0;flex:1">Text</h2><button class="button button-light" id="upload-copy-text" type="button">Copy</button><button class="button button-light" id="upload-viewer-close" type="button">Close</button></div>
           <label class="sr-only" for="upload-text">Text read from the file</label>
           <textarea id="upload-text" class="json-editor" spellcheck="false" readonly></textarea>
-          <div class="fc-row"><button class="button button-primary" id="upload-save-text" type="button" hidden>Save to library</button><span class="fc-status" id="upload-viewer-status" role="status" aria-live="polite"></span></div>
+          <div class="fc-row"><button class="button button-primary" id="upload-save-text" type="button" hidden>Save to library</button><button class="button button-light" id="upload-save-source" type="button" hidden>Save source as material (no question rows)</button><span class="fc-status" id="upload-viewer-status" role="status" aria-live="polite"></span></div>
         </section>
         <div class="info-card"><span class="info-mark">i</span><p><strong>Classic upload:</strong> digital PDFs and Word files are read directly without AI. Case and past-question text processing automatically tries the next configured admin AI if one fails. Scanned pages and photos use the separate <code>ADMIN_GEMINI_API_KEY</code>, falling back to configured OCR.space for eligible small scans—never the student Gemini key. Long scans run in the background. Cases remain “unverified” and past questions “pending” until you check them in Database data. This uploader keeps original files in Neon; Working Station saves only the reviewed TXT.</p></div>
         </section>

@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { chunkPages, extractDocument, needsOcr, ocrSpace, pagesToText, readPdfText, sniffType, splitMarkedPages, textToPages } from "../src/services/documents/extract.js";
 import { createDocumentImporter } from "../src/services/documents/importer.js";
 import { createAdminGenerator } from "../src/services/documents/adminProviders.js";
+import { AiError } from "../src/services/ai/providers.js";
 import { planPaperBatches } from "../src/services/documents/paperBatches.js";
 import { createAdminDocumentsRouter } from "../src/routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "../src/routes/adminWorkstation.js";
@@ -679,6 +680,63 @@ test("a late-batch missing subpart leaves zero library rows and the original rea
   assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM past_questions")).rows[0].n, 6);
   assert.equal((await pool.query("SELECT extracted_text FROM material_versions")).rows[0].extracted_text, edited);
   assert.equal((await upload.save(edited)).status, 409);
+});
+
+test("failed past-paper AI import can be explicitly saved as a source material without creating questions", async t => {
+  const { courseId } = await seedCourse();
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: {}, generate: async () => {
+    throw new AiError(503, "All configured admin providers failed.", "ADMIN_PROVIDERS_EXHAUSTED", { retryable: true });
+  } });
+  const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
+  const source = "LAW 341 Past Examination\n1. Discuss the neighbour principle and its application to negligence.";
+  const created = await fetch(`${base}?purpose=past_questions&name=unprocessed-paper.txt&course_id=${courseId}`, {
+    method: "POST", headers: { "Content-Type": "text/plain" }, body: source
+  });
+  const upload = (await created.json()).data;
+  const failed = await waitFor(base, upload.id);
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.error_code, "ADMIN_PROVIDERS_EXHAUSTED");
+  assert.equal(failed.text, source, "the extracted source stays in Neon for recovery");
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM materials")).rows[0].n, 0);
+
+  const denied = await fetch(`${base}/${upload.id}/save-source`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+  assert.equal(denied.status, 400, "source material save requires explicit approval");
+  const saved = await fetch(`${base}/${upload.id}/save-source`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: true }) });
+  assert.equal(saved.status, 200, JSON.stringify(await saved.clone().json()));
+  const result = (await saved.json()).data.result;
+  assert.equal(result.source_only, true);
+  assert.equal(result.source_purpose, "past_questions");
+  assert.equal(result.questions, undefined);
+  const { rows: [material] } = await pool.query("SELECT id, course_id, material_type, publication_status FROM materials");
+  assert.equal(material.course_id, courseId);
+  assert.equal(material.material_type, "past_question");
+  assert.equal(material.publication_status, "published");
+  assert.equal((await pool.query("SELECT extracted_text FROM material_versions WHERE material_id = $1", [material.id])).rows[0].extracted_text, source);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM past_questions")).rows[0].n, 0, "no unverified question rows are fabricated");
+  assert.equal((await pool.query("SELECT status FROM uploaded_files WHERE id = $1", [upload.id])).rows[0].status, "saved");
+  assert.equal((await fetch(`${base}/${upload.id}/save-source`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: true }) })).status, 409, "double approval cannot create a duplicate material");
+});
+
+test("reviewed past-paper text can be saved as a material after an explicit save attempt fails", async t => {
+  const { courseId } = await seedCourse();
+  const importer = createDocumentImporter({ poolProvider: () => pool, env: {}, generate: async () => assert.fail("review-first upload must not call AI before the explicit action") });
+  const base = await serve(t, documentsRouter(importer), "/api/v1/admin/documents");
+  const source = "LAW 341 Past Examination\n1. Discuss the neighbour principle.";
+  const created = await fetch(`${base}?purpose=past_questions&name=review-first.txt&course_id=${courseId}&auto_save=0`, {
+    method: "POST", headers: { "Content-Type": "text/plain" }, body: source
+  });
+  const upload = (await created.json()).data;
+  const ready = await waitFor(base, upload.id);
+  assert.equal(ready.status, "ready");
+  const reviewed = "LAW 341 Past Examination\n1. Reviewed: discuss the neighbour principle and negligence.";
+  const saved = await fetch(`${base}/${upload.id}/save-source`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: true, text: reviewed })
+  });
+  assert.equal(saved.status, 200, JSON.stringify(await saved.clone().json()));
+  assert.equal((await saved.json()).data.result.source_only, true);
+  assert.equal((await pool.query("SELECT extracted_text FROM uploaded_files WHERE id = $1", [upload.id])).rows[0].extracted_text, reviewed);
+  assert.equal((await pool.query("SELECT extracted_text FROM material_versions")).rows[0].extracted_text, reviewed);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM past_questions")).rows[0].n, 0);
 });
 
 test("source-incomplete JSON falls back inside a later batch with the exact same facts before any transaction", async t => {

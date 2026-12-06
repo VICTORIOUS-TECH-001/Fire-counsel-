@@ -165,6 +165,7 @@ $("#upload-form")?.addEventListener("submit", async (event) => {
 function resultSummary(row) {
   const r = row.result || {};
   if (row.status === "saved") {
+    if (r.source_only) return `Source text saved as a searchable material · no past-question entries were created. Review Connections & setup, then retry the paper import when an admin model is healthy.`;
     if (row.purpose === "case") return `Case: <b>${escapeHTML(r.case_name || "")}</b>${r.filled ? ` (filled ${r.filled.length} empty field${r.filled.length === 1 ? "" : "s"})` : ""}`;
     if (row.purpose === "past_questions") return `${r.questions || 0} question${r.questions === 1 ? "" : "s"} added (marked “pending” — check them in Database data → Past questions)`;
     return `Material: <b>${escapeHTML(r.title || "")}</b> · version ${escapeHTML(r.version_number)} · ${escapeHTML(r.chunks)} searchable part${r.chunks === 1 ? "" : "s"}`;
@@ -184,6 +185,7 @@ function renderRows() {
     const actions = [
       row.status === "ready" || row.status === "saved" ? `<button class="button button-light" type="button" data-upload-view="${escapeHTML(row.id)}">${row.status === "ready" ? "Check text" : "View text"}</button>` : "",
       row.status === "failed" ? `<button class="button button-primary" type="button" data-upload-retry="${escapeHTML(row.id)}">Retry</button>` : "",
+      row.status === "failed" && row.purpose === "past_questions" && row.characters > 0 && /^ADMIN_/.test(row.error_code || "") ? `<button class="button button-light" type="button" data-upload-save-source="${escapeHTML(row.id)}">Save source as material</button>` : "",
       row.has_file ? `<button class="button button-light" type="button" data-upload-download="${escapeHTML(row.id)}">Download</button>` : "",
       !busy && row.has_file ? `<button class="button button-light" type="button" data-upload-delete="${escapeHTML(row.id)}" title="Frees storage; the saved library text stays">Delete file</button>` : "",
       !busy && !row.has_file ? `<button class="button button-light" type="button" data-upload-remove="${escapeHTML(row.id)}">Remove from list</button>` : ""
@@ -260,11 +262,16 @@ async function download(id) {
 $("#upload-rows")?.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
   if (!button) return;
-  const { uploadView, uploadRetry, uploadDownload, uploadDelete, uploadRemove } = button.dataset;
+  const { uploadView, uploadRetry, uploadDownload, uploadDelete, uploadRemove, uploadSaveSource } = button.dataset;
   button.disabled = true;
   try {
     if (uploadView) await openViewer(uploadView);
     if (uploadRetry) { await api(`/api/v1/admin/documents/${encodeURIComponent(uploadRetry)}/retry`, { method: "POST" }); await refresh(); }
+    if (uploadSaveSource && window.confirm("Save the extracted past-paper source as a searchable course material? This does not create past-question entries. You can retry the structured import later when an admin model is healthy.")) {
+      await api(`/api/v1/admin/documents/${encodeURIComponent(uploadSaveSource)}/save-source`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: true }) });
+      setText("#upload-status", "Source text saved to the library as a material. No question entries were created.", "ok");
+      await refresh();
+    }
     if (uploadDownload) await download(uploadDownload);
     if (uploadDelete && window.confirm("Delete the original file to free space? The text already saved in the library stays, but the file cannot be read again.")) {
       await api(`/api/v1/admin/documents/${encodeURIComponent(uploadDelete)}`, { method: "DELETE" });
@@ -295,6 +302,7 @@ async function openViewer(id) {
   text.value = data.text || "";
   text.readOnly = data.status !== "ready";
   $("#upload-save-text").hidden = data.status !== "ready";
+  $("#upload-save-source").hidden = true;
   setText("#upload-viewer-status", data.status === "ready"
     ? "Correct any reading mistakes. Keep the [Page N] lines so answers can cite page numbers. Then press Save to library."
     : `${(data.characters || data.text?.length || 0).toLocaleString()} characters · ${method(data.method)}. This text is what the AI reads.`);
@@ -314,6 +322,29 @@ $("#upload-save-text")?.addEventListener("click", async () => {
     setText("#upload-viewer-status", "Saving to the library…");
     await api(`/api/v1/admin/documents/${encodeURIComponent(viewing.id)}/save`, { method: "POST", body: JSON.stringify({ text: $("#upload-text").value }) });
     setText("#upload-viewer-status", "Saved to the library.", "ok");
+    closeViewer();
+    await refresh();
+  } catch (error) {
+    if (viewing?.purpose === "past_questions" && error.code?.startsWith("ADMIN_")) {
+      $("#upload-save-source").hidden = false;
+      setText("#upload-viewer-status", `${error.message} Your reviewed text is still here. You can retry later or save it now as a material; this will not create question entries.`, "error");
+    } else setText("#upload-viewer-status", error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#upload-save-source")?.addEventListener("click", async () => {
+  if (!viewing || viewing.purpose !== "past_questions") return;
+  if (!window.confirm("Save this reviewed source text as a searchable course material? This will not create past-question entries. You can retry structured question import later.")) return;
+  const button = $("#upload-save-source");
+  button.disabled = true;
+  try {
+    setText("#upload-viewer-status", "Saving the reviewed source text as a material…");
+    await api(`/api/v1/admin/documents/${encodeURIComponent(viewing.id)}/save-source`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: true, text: $("#upload-text").value })
+    });
+    setText("#upload-viewer-status", "Source text saved as a material. No question entries were created.", "ok");
     closeViewer();
     await refresh();
   } catch (error) {
