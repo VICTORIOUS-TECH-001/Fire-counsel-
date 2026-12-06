@@ -189,6 +189,22 @@ export function createAdminDocumentsRouter({
     } catch (error) { handle(res, error); }
   });
 
+  // Explicit recovery: after structured AI import fails, keep the extracted
+  // past-paper source as a searchable material. This never creates question rows.
+  router.post("/:id/save-source", async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return fail(res, 404, "Upload not found.", "NOT_FOUND");
+    if (req.body?.approved !== true) return fail(res, 400, "Confirm that you want to save the source text as a material, without creating question rows.", "APPROVAL_REQUIRED");
+    try {
+      const { rows } = await poolProvider().query("SELECT * FROM uploaded_files WHERE id = $1", [req.params.id]);
+      const row = rows[0];
+      if (!row) return fail(res, 404, "Upload not found.", "NOT_FOUND");
+      if (row.status !== "ready" && row.status !== "failed") return fail(res, 409, "Only a ready or AI-failed past-paper import can use source-text recovery.", "NOT_READY");
+      const text = typeof req.body?.text === "string" ? req.body.text : row.extracted_text;
+      const result = await jobs.saveSourceMaterial(row, text);
+      res.json({ data: { id: row.id, status: "saved", result } });
+    } catch (error) { handle(res, error); }
+  });
+
   // Save the (optionally corrected) text of an upload made with auto_save=0.
   router.post("/:id/save", async (req, res) => {
     if (!UUID_RE.test(req.params.id)) return fail(res, 404, "Upload not found.", "NOT_FOUND");
