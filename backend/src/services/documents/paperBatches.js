@@ -18,7 +18,7 @@ const boundaries = () => /^[ \t]*(?:(?:question|q)\s*(\d{1,3})(?:[.):])?[ \t]+|(
 // An unknown narrative lead-in must stay in the question, not disappear into
 // metadata. Conservative rejection is preferable to losing problem facts.
 const isRubric = text => text.replace(/\[Page\s+\d+\]/gi, "").split(/\n/).map(line => line.trim()).filter(Boolean).every(line =>
-  /^(?:university|faculty|department|college|school|course|law\s*\d|examination|exam\b|academic\s+(?:year|session)|semester|first\s+semester|second\s+semester|time\b|duration\b|instructions?\b|answer\b|attempt\b|all questions\b|section\s+[a-z]\b|past[ -]questions?\b|(?:19|20)\d{2}(?:\s*\/\s*\d{2,4})?\s+(?:academic|session|examination))/i.test(line));
+  /^(?:nigerian\s+law\s+school\b|council\s+of\s+legal\s+education\b|bar\s+part\b|campus\b|university|faculty|department|college|school|course|subject\b|level\b|\d{3}\s*level\b|law\s*\d|cil\s*\d|pil\s*\d|jpl\s*\d|ppl\s*\d|pul\s*\d|bus\s*\d|ll\.?b\b|examination|exam\b|resit\b|supplementary\b|academic\s+(?:year|session)|session\b|semester|first\s+semester|second\s+semester|rain\s+semester|harmattan\s+semester|date\b|day\b|time\b|duration\b|total\s+marks\b|maximum\s+marks\b|credit\s+units?\b|instructions?\b|rubric\b|general\s+instructions?\b|note\s*:|nb\s*:|answer\b|attempt\b|candidates?\s+(?:are|must|should)\b|all\s+questions\b|credit\s+will\s+be\s+given\b|clarity\s+of\s+expression\b|section\s+[a-z0-9]\b|part\s+[a-z0-9]\b|past[ -]questions?\b|(?:19|20)\d{2}(?:\s*\/\s*\d{2,4})?\s+(?:academic|session|examination|bar\b)|[-–—=*_]{3,}$)/i.test(line));
 function indexedCopy(text) {
   const offsets = [];
   for (const match of text.matchAll(/\[Page\s+\d+\]|[^\s]/giu)) {

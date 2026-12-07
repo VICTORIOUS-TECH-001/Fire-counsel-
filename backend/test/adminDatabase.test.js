@@ -255,12 +255,16 @@ test("pasted text versions and ordered chunks commit in one locked transaction",
   assert.equal(response.status, 201);
   assert.equal(body.data.version_number, 8);
   const chunks = pool.queries.filter(query => query.text.startsWith("INSERT INTO material_chunks"));
-  assert.equal(chunks.length, body.data.chunk_count);
-  assert.ok(chunks.length > 1);
-  assert.equal(chunks.map(query => query.values[3]).join(" "), content);
-  chunks.forEach((query, index) => {
-    assert.deepEqual(query.values.slice(0, 3), [ROW_ID, versionId, index]);
-    assert.ok(query.values[3].length <= 4000);
+  assert.equal(chunks.length, 1, "chunks are batch-inserted with UNNEST");
+  const [matId, verId, numbers, contents, pageNumbers] = chunks[0].values;
+  assert.deepEqual([matId, verId], [ROW_ID, versionId]);
+  assert.equal(contents.length, body.data.chunk_count);
+  assert.ok(contents.length > 1);
+  assert.equal(contents.join(" "), content);
+  numbers.forEach((number, index) => {
+    assert.equal(number, index);
+    assert.ok(contents[index].length <= 4000);
+    assert.equal(pageNumbers[index], null);
   });
   const insert = pool.queries.find(query => query.text.startsWith("INSERT INTO material_versions"));
   assert.deepEqual(insert.values, [ROW_ID, 8, content, USER_ID]);

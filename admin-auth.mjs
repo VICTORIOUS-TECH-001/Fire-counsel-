@@ -49,7 +49,7 @@ async function verifyAdmin(user) {
       return;
     }
     if (body.code === "FIREBASE_ADMIN_NOT_READY") {
-      setStatus("offline", "Firebase Admin key not usable", `FIREBASE_SERVICE_ACCOUNT_JSON on Render needs fixing${body.reason ? ` (reason: ${body.reason})` : ""}. Open /api/health for details.`);
+      setStatus("offline", "Firebase Admin key not usable", `FIREBASE_SERVICE_ACCOUNT_JSON on Render needs fixing${body.reason ? ` (reason: ${body.reason})` : ""}. Check server logs or /api/v1/admin/health once configured.`);
       return;
     }
     setStatus("offline", "Admin API is not ready", `Firebase sign-in succeeded, but the same-origin API did not verify admin access (server reply ${response.status}). No live admin action is enabled.`);

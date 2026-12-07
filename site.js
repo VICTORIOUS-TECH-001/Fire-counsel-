@@ -9,9 +9,9 @@
     // Older published JSON may still name the retired logo. Migrate only that
     // bundled path while preserving administrator-selected photos/custom logos.
     if (/^(?:\.\/|\/)?assets\/images\/fire-counsel-brand\.jpg(?:[?#].*)?$/i.test(path)) return "./assets/images/fire-counsel-flame.png";
-    if (/^(\.\/)?assets\/[a-zA-Z0-9_./-]+\.(?:png|jpe?g|webp)$/i.test(path)) return path.startsWith("./") ? path : `./${path}`;
+    if (/^(\.\/)?assets\/[a-zA-Z0-9_./-]+\.(?:png|jpe?g|webp)$/i.test(path) && !/(?:^|\/)\.\.(?:\/|$)/.test(path)) return path.startsWith("./") ? path : `./${path}`;
     // Photos uploaded in the admin studio (stored in Neon, served by this site).
-    if (/^\/media\/[0-9a-f-]{36}\.(?:png|jpg|webp)$/i.test(path)) return path;
+    if (/^\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:png|jpg|webp)$/i.test(path)) return path;
     try {
       const url = new URL(path, location.href);
       const decodedPath = decodeURIComponent(url.pathname);
@@ -21,9 +21,10 @@
   };
   const href = value => {
     const link = String(value || "#").trim();
-    if (/^#[\w-]*$/.test(link) || /^(\.\/|\.\.\/|\/)[^\s"<>]*$/.test(link)) return esc(link);
+    if (/^#[\w-]*$/.test(link) || /^(?:\.\/|\/(?!\/))[^\s"<>]*$/.test(link)) return esc(link);
+    if (link.startsWith("//")) return "#";
     try {
-      const url = new URL(link, location.href);
+      const url = new URL(link);
       return ["https:", "http:"].includes(url.protocol) ? esc(url.href) : "#";
     } catch { return "#"; }
   };
@@ -102,7 +103,7 @@
     const nav = $("#main-nav-links");
     nav.innerHTML = homepageLinks(data.navigation).map((item, index) => `<a class="${index === 0 ? "active" : ""}" href="${href(item.href)}">${esc(item.label)}</a>`).join("");
     const logo = $("#brand-image");
-    if (logo) { logo.src = photo(data.brand?.markImage); logo.alt = esc(data.brand?.markAlt || ""); }
+    if (logo) { logo.src = photo(data.brand?.markImage); logo.alt = String(data.brand?.markAlt || ""); }
     $("#brand-name").textContent = data.brand?.name || "FIRE COUNSEL";
     $("#brand-tagline").textContent = data.brand?.tagline || "Ignite your legal intelligence";
   }
@@ -235,7 +236,7 @@
   function renderCaseMedia(data) {
     const item = data.caseNotes || {};
     $("#case-status").textContent = item.status || "CURATION PENDING";
-    const image = $("#case-image"); image.src = photo(item.image); image.alt = esc(item.imageAlt || "Legal study");
+    const image = $("#case-image"); image.src = photo(item.image); image.alt = String(item.imageAlt || "Legal study");
     // Open case desk is a fixed application link, not the retired editable
     // exam-practice CTA. Legacy copy remains in JSON for compatible publishing.
     // Optional enhancement only: failed scripts/media leave the original photo.

@@ -12,7 +12,7 @@ import { createStudentMaterialsRouter } from "./routes/studentMaterials.js";
 import { createResearchSearchRouter } from "./routes/researchSearch.js";
 import { createStudentProfileRouter } from "./routes/studentProfile.js";
 import { trustedProxyNetworks } from "./config/trustedProxy.js";
-import { createWebsiteHandler } from "./website.js";
+import { createWebsiteHandler, websiteHeaders } from "./website.js";
 import { createAiRouter } from "./routes/ai.js";
 import { createAdminAiRouter } from "./routes/adminAi.js";
 import { describeProviders } from "./services/ai/providers.js";
@@ -40,7 +40,7 @@ export function proxyTrust(env = process.env) {
   return false;
 }
 
-export function createApp({ env = process.env, databaseCheck = checkDatabase } = {}) {
+export function createApp({ env = process.env, databaseCheck = checkDatabase, verifyToken = verifyFirebaseToken } = {}) {
   const app = express();
   const allowedOrigins = (env.CORS_ORIGINS || "http://localhost:8080")
     .split(",")
@@ -61,12 +61,21 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
 
   app.disable("x-powered-by");
   app.set("trust proxy", proxyTrust(env));
-  const databaseConfigured = () => Boolean(env.DATABASE_URL);
-  // Published homepage content and slideshow photos live in Neon. When nothing
-  // is published (or Neon is asleep/unset) the bundled data file is served.
+  const databaseConfigured = () => Boolean(String(env.DATABASE_URL || "").trim());
+  const publicMediaLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 600,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
+    handler: rateLimitReply("MEDIA_RATE_LIMIT", "Too many media requests. Wait briefly and try again.")
+  });
+  // Published homepage content and slideshow photos live in Neon. Both run
+  // behind Helmet security headers and a rate limit. When nothing is published
+  // (or Neon is asleep/unset) the bundled data file is served.
   const site = createPublicSiteHandlers({ configured: databaseConfigured });
-  app.get("/media/:file", site.media);
-  if (serveWebsite) app.get("/data/site-content.json", site.content);
+  app.get("/media/:file", websiteHeaders, publicMediaLimiter, site.media);
+  if (serveWebsite) app.get("/data/site-content.json", websiteHeaders, publicMediaLimiter, site.content);
   // Optional: serve the allowlisted public website from the same origin so its
   // same-origin /api/ calls reach this server (e.g. one Render web service).
   if (serveWebsite) app.use(createWebsiteHandler({ root: env.WEBSITE_ROOT || undefined }));
@@ -95,9 +104,12 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
   });
 
   // AI uploads (photos/PDFs as base64) need a larger body than other routes.
+  // Skip express.json on raw binary upload endpoints so express.raw owns them.
+  const rawUploadPaths = (req) => req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images");
   app.use(["/api/v1/ai/messages", "/api/v1/admin/ai/extract", "/api/v1/admin/workstation/jobs"], express.json({ limit: "26mb" }));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
-  app.use(express.json({ limit: "2mb" }));
+  const defaultJson = express.json({ limit: "2mb" });
+  app.use((req, res, next) => (rawUploadPaths(req) ? next() : defaultJson(req, res, next)));
   // Admin polling has a shared verified-UID allowance across routers, separate
   // from admin writes and the existing student AI/presence IP allowance. Keep a
   // pre-auth IP guard for denied/unknown requests; no caller-supplied UID counts.
@@ -125,13 +137,10 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
     handler: rateLimitReply("API_RATE_LIMIT", "API requests are temporarily limited. Wait for Retry-After; this is not a provider quota test.")
   }));
 
-  // Human-facing database readiness/setup diagnostics, NOT the Render restart
-  // probe. This performs a Neon query and retains the normal API protections.
-  app.get("/api/health", async (_req, res) => {
+  async function runDatabaseProbe() {
     let database = "not_configured";
     let databaseError;
-
-    if (env.DATABASE_URL) {
+    if (databaseConfigured()) {
       try {
         database = await databaseCheck() ? "connected" : "unavailable";
       } catch (error) {
@@ -140,8 +149,23 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
         console.error(`Database health check failed (${databaseError}):`, error.message);
       }
     }
+    return { database, databaseError, healthy: database === "connected" };
+  }
 
-    const healthy = database === "connected";
+  // Minimal public readiness check — leaks no keys, setup notes, provider order
+  // or commit SHA to unauthenticated callers. Full diagnostics live behind
+  // administrator authentication at GET /api/v1/admin/health.
+  app.get("/api/health", async (_req, res) => {
+    const { healthy } = await runDatabaseProbe();
+    return res.status(healthy ? 200 : 503).json({
+      ok: healthy,
+      status: healthy ? "ok" : "degraded"
+    });
+  });
+
+  // Administrator-only readiness & secret-free runtime diagnostics.
+  app.get("/api/v1/admin/health", verifyToken, requireAdmin, adminRequestGate, async (_req, res) => {
+    const { database, databaseError, healthy } = await runDatabaseProbe();
     const firebaseAdmin = firebaseAdminStatus(env);
     const firebaseKeyPasted = Boolean(String(env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim());
     const aiKeys = describeProviders(env);
@@ -150,17 +174,14 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
       .map(([provider, info]) => ({ provider, setting_name: info.key_name, ...(info.warning ? { problem: info.warning } : {}) }));
     return res.status(healthy ? 200 : 503).json({
       service: "FIRE COUNSEL API",
+      ok: healthy,
       status: healthy ? "ok" : "degraded",
       database,
       ...(databaseError ? { database_error: databaseError } : {}),
-      // Secret-free reason the Firebase Admin key cannot be used (sign-in checks fail).
       ...(firebaseKeyPasted && !firebaseAdmin.ok ? {
         firebase_admin_error: firebaseAdmin.code,
-        // Counts and yes/no only: shows whether the paste is cut off or the wrong file.
         firebase_admin_check: describePastedKey(env.FIREBASE_SERVICE_ACCOUNT_JSON)
       } : {}),
-      // Setup checklist (yes/no only, never values) so the dashboard
-      // settings can be checked from a phone browser.
       setup: {
         website: serveWebsite,
         firebase_admin_key: firebaseAdmin.ok,
@@ -175,9 +196,6 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
         web_search_key: aiKeys.search.configured,
         admin_emails: Boolean(String(env.ADMIN_EMAILS || "").trim())
       },
-      // This is a runtime-presence check, NOT a call to any AI/search provider. missing =
-      // no such variable in this process; empty = saved but blank after cleanup.
-      // Aliases may still configure a provider; setup above reflects that.
       config_diagnostics_version: 2,
       web_search: { check: "presence_only", configured: aiKeys.search.configured, provider_order: aiKeys.search.order },
       ai_key_check: {
@@ -188,13 +206,8 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
         deepseek: aiKeys.deepseek.runtime_setting,
         serpapi: aiKeys.serpapi.runtime_setting
       },
-      // Which Render setting name was found and, if the key looks wrong, why
-      // (names and hints only — never the key itself).
       ...(aiKeyNotes.length ? { ai_key_notes: aiKeyNotes } : {}),
-      // Compare with Render's latest successful LIVE deploy, not just a build.
       ...(/^[a-f0-9]{40}$/i.test(String(env.RENDER_GIT_COMMIT || "")) ? { render_commit: env.RENDER_GIT_COMMIT } : {}),
-      // Render sets this automatically: shows WHICH service's Environment
-      // page the keys must be added to.
       ...(env.RENDER_SERVICE_NAME ? { render_service: String(env.RENDER_SERVICE_NAME).slice(0, 100) } : {}),
       timestamp: new Date().toISOString()
     });
@@ -202,7 +215,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
 
   // Student and administrator sign-in use Firebase Auth on the client. Every API
   // request must present its Firebase ID token; role data is derived server-side.
-  app.get("/api/v1/me", verifyFirebaseToken, (req, res) => {
+  app.get("/api/v1/me", verifyToken, (req, res) => {
     res.json({
       user: {
         uid: req.user.uid,
@@ -217,7 +230,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
   // Firebase Admin-verified custom claim can pass requireAdmin.
   const bootstrap = adminBootstrapEmails(env);
   const claimable = (user) => Boolean(user && !user.admin && user.emailVerified && user.email && bootstrap.has(user.email.toLowerCase()));
-  app.get("/api/v1/admin/me", verifyFirebaseToken, (req, res, next) => {
+  app.get("/api/v1/admin/me", verifyToken, (req, res, next) => {
     if (claimable(req.user)) return res.status(403).json({ error: "Administrator permission required.", code: "ADMIN_CLAIM_AVAILABLE" });
     return next();
   }, requireAdmin, adminRequestGate, (req, res) => {
@@ -227,7 +240,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
   // Bootstrap is the deliberate exception to requireAdmin: eligibility is
   // derived from the verified Google email plus this service's allowlist, before
   // granting this UID any request allowance. No role/email in the body is used.
-  app.post("/api/v1/admin/claim", verifyFirebaseToken, (req, res, next) => {
+  app.post("/api/v1/admin/claim", verifyToken, (req, res, next) => {
     if (req.user.admin || claimable(req.user)) return next();
     return res.status(403).json({ error: "This account is not on the server's ADMIN_EMAILS list, or its email is not verified.", code: "ADMIN_CLAIM_DENIED" });
   }, adminRequestGate, async (req, res) => {
@@ -244,20 +257,26 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase } =
     }
   });
 
+  const adminDocumentsRouter = createAdminDocumentsRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured });
   app.use("/api/v1/courses", createCoursesRouter({ configured: databaseConfigured }));
-  app.use("/api/v1/presence", createPresenceRouter({ configured: () => Boolean(env.DATABASE_URL) }));
-  app.use("/api/v1/ai", createAiRouter({ env, configured: () => Boolean(env.DATABASE_URL) }));
-  app.use("/api/v1/admin/ai", createAdminAiRouter({ env, requestGate: adminRequestGate, configured: () => Boolean(env.DATABASE_URL) }));
-  app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, requestGate: adminRequestGate, configured: databaseConfigured }));
-  app.use("/api/v1/admin/documents", createAdminDocumentsRouter({ env, requestGate: adminRequestGate, configured: databaseConfigured }));
-  app.use("/api/v1/admin/site", createAdminSiteRouter({ requestGate: adminRequestGate, configured: databaseConfigured, onPublish: site.invalidate }));
+  app.use("/api/v1/presence", createPresenceRouter({ verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/ai", createAiRouter({ env, verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
+  app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
+  app.use("/api/v1/admin/documents", adminDocumentsRouter);
+  app.use("/api/v1/admin/site", createAdminSiteRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, onPublish: site.invalidate, env }));
+
+  app.locals.onServerReady = () => {
+    if (databaseConfigured()) adminDocumentsRouter.requeuePending?.();
+  };
 
   const studentSetup = {
-    configured: () => Boolean(env.DATABASE_URL),
+    verifyToken,
+    configured: databaseConfigured,
     enabled: () => env.STUDENT_PROFILES_ENABLED === "true"
   };
   // Strictly allowlisted CRUD for administrator-managed Neon content.
-  app.use("/api/v1/admin/database", createAdminDatabaseRouter({ requestGate: adminRequestGate, configured: studentSetup.configured }));
+  app.use("/api/v1/admin/database", createAdminDatabaseRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/profile", createStudentProfileRouter(studentSetup));
   app.use("/api/v1/materials", createStudentMaterialsRouter(studentSetup));
   app.use("/api/v1/research", createResearchSearchRouter(studentSetup));

@@ -5,11 +5,13 @@
 export const AUTH_GATE_SESSION_KEY = "fire-counsel-auth-gate-v2";
 
 /** A known non-Google session never unlocks, even with a past offline marker. */
-export function resolveGateAccess({ user, googleSession = false, authReady, hadSession }) {
+export function resolveGateAccess({ user, googleSession = false, authReady, hadSession, allowOffline = true }) {
   if (user) return googleSession ? "unlocked" : "locked";
   if (authReady) return "locked";
-  return hadSession ? "offline-unlocked" : "locked";
+  return allowOffline && hadSession ? "offline-unlocked" : "locked";
 }
+
+const AUTH_IMPORT_TIMEOUT_MS = 8_000;
 
 const MESSAGES = {
   locked: "This page is private. Sign in with your FIRE COUNSEL Google account to open it — there is no preview without an account.",
@@ -59,8 +61,15 @@ function boot() {
   }
 
   (async () => {
+    let timer;
     try {
-      const authClient = await import("./firebase/auth-client.mjs");
+      const authClient = await Promise.race([
+        import("./firebase/auth-client.mjs"),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("Sign-in module timed out")), AUTH_IMPORT_TIMEOUT_MS);
+        })
+      ]);
+      clearTimeout(timer);
       authClient.onIdTokenChanged(authClient.firebaseAuth, async user => {
         const current = ++revision;
         if (!user) { forget(); apply("locked"); return; }
@@ -74,7 +83,10 @@ function boot() {
           if (current === revision) unavailable(user);
         }
       }, () => { revision++; unavailable(); });
-    } catch { unavailable(); }
+    } catch {
+      clearTimeout(timer);
+      unavailable();
+    }
   })();
 }
 

@@ -88,6 +88,8 @@ export function createWorkstation({ env = process.env, generate = generateAdmin,
       const source = pagesToText(extraction.pages);
       // Release the binary before correction; follow-up turns send only text.
       delete request.attachment;
+      // Release the attachment's memory reservation immediately once extracted.
+      job.reservation = Math.max(source.length * 4, STATION_LIMITS.text_characters * 2);
       if (source.length > STATION_LIMITS.text_characters) problem("The extracted text is too long for one working session. Split the PDF; nothing was saved.", "DOCUMENT_TOO_LONG", 413);
       const warnings = [...(extraction.warnings || []), ...(request.context?.warnings || [])];
       let output = source;
@@ -97,12 +99,16 @@ export function createWorkstation({ env = process.env, generate = generateAdmin,
       if (request.operation !== "extract" || request.instructions) {
         const chunks = chunkPages(textToPages(source), 10_000);
         const outputs = [];
+        const totalBudgetMs = Math.min(Math.max(Number(env.WORKSTATION_JOB_DEADLINE_MS) || 15 * 60_000, 30_000), 30 * 60_000);
+        const jobDeadline = now() + totalBudgetMs;
         for (const [index, chunk] of chunks.entries()) {
           if (job.status === "cancelled") return;
+          const remainingMs = jobDeadline - now();
+          if (remainingMs <= 0) problem("The working station job reached its total time limit. Split the document into smaller sections and try again.", "ADMIN_PROVIDER_TIMEOUT", 504);
           job.progress = `Processing section ${index + 1} of ${chunks.length} with admin AI…`;
           const reply = await generate({ system: SYSTEM, temperature: 0, maxTokens: 8192,
             messages: [{ role: "user", text: `ADMINISTRATOR TASK:\n${RULES[request.operation]}\n${request.instructions}\n\nSOURCE DOCUMENT: ${request.name}\nSection ${index + 1} of ${chunks.length}. Process this section only.\n<document>\n${pagesToText([{ page: chunk.page, text: chunk.content }])}\n</document>` }] },
-          { env, fetchImpl, provider: request.provider });
+          { env, fetchImpl, provider: request.provider, timeoutMs: remainingMs });
           if (!reply?.text?.trim()) problem("The admin AI returned no text. Your previous draft has not been changed.", "ADMIN_PROVIDER_EMPTY", 502);
           outputs.push(reply.text.trim());
           truncated ||= reply.truncated === true;
@@ -129,6 +135,8 @@ export function createWorkstation({ env = process.env, generate = generateAdmin,
       }
     } finally {
       delete job.request;
+      // Reflect actual retained memory once the source request is freed.
+      job.reservation = job.result ? (job.result.source_text.length + job.result.text.length) * 2 : 0;
       job.expiresAt = now() + ttl;
     }
   }
@@ -174,11 +182,32 @@ export function createWorkstation({ env = process.env, generate = generateAdmin,
     async save(id, uid, body, writer) {
       const job = owned(id, uid);
       if (body?.approved !== true) problem("Review the text and explicitly approve it before saving.", "APPROVAL_REQUIRED");
-      if (job.status === "saved") return job.saved;
-      if (job.status === "saving") return job.savePromise;
+      const fingerprint = JSON.stringify({
+        purpose: body?.purpose ?? null,
+        title: body?.title ?? null,
+        course_id: body?.course_id ?? null,
+        topic_id: body?.topic_id ?? null,
+        material_id: body?.material_id ?? null,
+        material_type: body?.material_type ?? null,
+        publish: body?.publish ?? null,
+        text: typeof body?.text === "string" ? body.text : null
+      });
+      if (job.status === "saved") {
+        if (job.saveFingerprint && job.saveFingerprint !== fingerprint) {
+          problem("This draft was already saved with different details or text. Start a refined draft to save a new version.", "APPROVAL_CONFLICT", 409);
+        }
+        return job.saved;
+      }
+      if (job.status === "saving") {
+        if (job.saveFingerprint && job.saveFingerprint !== fingerprint) {
+          problem("A save with different details or text is already in progress. Wait for it to finish.", "SAVE_IN_PROGRESS", 409);
+        }
+        return job.savePromise;
+      }
       if (job.status !== "ready") problem("Wait for a complete working draft before saving.", "DRAFT_NOT_READY", 409);
       if (job.result.truncated && body.acknowledge_incomplete !== true) problem("This result may be incomplete. Reprocess the missing pages or explicitly acknowledge that warning.", "INCOMPLETE_REVIEW_REQUIRED");
       job.status = "saving";
+      job.saveFingerprint = fingerprint;
       job.savePromise = Promise.resolve().then(() => writer(job));
       try {
         job.saved = await job.savePromise;
@@ -187,6 +216,7 @@ export function createWorkstation({ env = process.env, generate = generateAdmin,
         return job.saved;
       } catch (error) {
         job.status = "ready";
+        delete job.saveFingerprint;
         throw error;
       } finally { delete job.savePromise; }
     },

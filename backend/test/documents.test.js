@@ -304,9 +304,15 @@ test("a judgment PDF creates a case record linked to its full text; a past paper
   assert.equal(fillDone.status, "saved", fillDone.error_message);
   assert.equal((await pool.query("SELECT court FROM legal_cases WHERE id = $1", [legalCase.id])).rows[0].court, "HL (typed by admin)");
 
-  // Case analysis now quotes the stored judgment text.
+  // Unverified judgments stay excluded from AI case analysis until an admin verifies them.
   let brief = "";
   const studio = createStudio({ db: pool, env: { GEMINI_API_KEY: "k" }, generate: async (request) => { if (request.search) return { text: "notes from the supplied synthetic source", provider: "gemini", model: "m", sources: [{ url: "https://example.org/synthetic-judgment", title: "Synthetic search fixture" }] }; brief = request.messages.at(-1).text; return { text: "analysis", provider: "gemini", model: "m" }; }, verify: async () => [] });
+  await studio.run("case", { text: "Donoghue v Stevenson", options: {} });
+  assert.doesNotMatch(brief, /JUDGMENT TEXT FROM THE FIRE COUNSEL LIBRARY/);
+
+  // Once verified by an admin, case analysis quotes the stored judgment text.
+  await pool.query("UPDATE legal_cases SET verification_status = 'verified' WHERE id = $1", [legalCase.id]);
+  brief = "";
   await studio.run("case", { text: "Donoghue v Stevenson", options: {} });
   assert.match(brief, /JUDGMENT TEXT FROM THE FIRE COUNSEL LIBRARY/);
 

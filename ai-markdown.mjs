@@ -2,6 +2,8 @@
 // All text is HTML-escaped first; only http(s)/mailto links are kept and they
 // open in a new tab without referrer. No raw HTML from the AI is ever inserted.
 
+const MAX_BLOCKQUOTE_DEPTH = 12;
+
 export function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch]);
 }
@@ -15,20 +17,8 @@ export function safeHref(raw) {
   }
 }
 
-function inline(text) {
-  const codes = [];
-  let out = escapeHTML(text).replace(/`([^`]+)`/g, (_, code) => `\u0000${codes.push(code) - 1}\u0000`);
-  // [label](url)
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all, label, href) => {
-    const safe = safeHref(href);
-    return safe ? `<a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
-  });
-  // bare URLs not already inside a link
-  out = out.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]])/g, (all, lead, url) => {
-    const safe = safeHref(url);
-    return safe ? `${lead}<a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">${url}</a>` : all;
-  });
-  out = out
+function formatTextStyles(value) {
+  return value
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/__([^_]+)__/g, "<strong>$1</strong>")
     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>")
@@ -36,13 +26,103 @@ function inline(text) {
     .replace(/~~([^~]+)~~/g, "<del>$1</del>")
     .replace(/\[\^([^\]\s]{1,24})\]/g, "<sup>[$1]</sup>")
     .replace(/\bTESTED\b:?[^<.;\n)]*/g, (match) => `<span class="ai-tested">${match}</span>`);
-  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${escapeHTML(codes[Number(i)]).replace(/&amp;(?=[a-z#0-9]+;)/g, "&")}</code>`);
+}
+
+/** Matches [label](url) while permitting balanced parentheses inside url. */
+function replaceMarkdownLinks(input, onLink) {
+  let result = "";
+  let i = 0;
+  while (i < input.length) {
+    if (input[i] !== "[") {
+      result += input[i++];
+      continue;
+    }
+    const closeBracket = input.indexOf("]", i + 1);
+    if (closeBracket === -1 || input[closeBracket + 1] !== "(") {
+      result += input[i++];
+      continue;
+    }
+    const label = input.slice(i + 1, closeBracket);
+    if (!label || label.includes("[")) {
+      result += input[i++];
+      continue;
+    }
+    let j = closeBracket + 2;
+    let depth = 0;
+    let valid = false;
+    while (j < input.length) {
+      const ch = input[j];
+      if (/\s/.test(ch)) break;
+      if (ch === "(") depth += 1;
+      else if (ch === ")") {
+        if (depth === 0) { valid = true; break; }
+        depth -= 1;
+      }
+      j += 1;
+    }
+    if (!valid || j === closeBracket + 2) {
+      result += input[i++];
+      continue;
+    }
+    const href = input.slice(closeBracket + 2, j);
+    result += onLink(label, href);
+    i = j + 1;
+  }
+  return result;
+}
+
+/** Strips trailing punctuation from a bare URL while keeping balanced parens. */
+function trimBareUrl(raw) {
+  let url = raw;
+  let trail = "";
+  while (url.length) {
+    const last = url.at(-1);
+    if (/[.,;:!?\]]/.test(last)) {
+      trail = last + trail;
+      url = url.slice(0, -1);
+    } else if (last === ")") {
+      const opens = (url.match(/\(/g) || []).length;
+      const closes = (url.match(/\)/g) || []).length;
+      if (closes > opens) {
+        trail = last + trail;
+        url = url.slice(0, -1);
+      } else {
+        break;
+      }
+    } else {
+      break;
+    }
+  }
+  return [url, trail];
+}
+
+function inline(text) {
+  const placeholders = [];
+  const stash = (html) => `\u0000${placeholders.push(html) - 1}\u0000`;
+  // Remove any literal NUL bytes first so user input can never forge a placeholder token.
+  let out = escapeHTML(String(text ?? "").replace(/\u0000/g, ""));
+  // Inline code spans are already HTML-escaped above; stash them before link/style passes.
+  out = out.replace(/`([^`]+)`/g, (_, code) => stash(`<code>${code}</code>`));
+  // Protect [label](url) links as placeholders before bare URLs, emphasis, or TESTED badges.
+  out = replaceMarkdownLinks(out, (label, href) => {
+    const safe = safeHref(href);
+    const styledLabel = formatTextStyles(label);
+    return safe ? stash(`<a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">${styledLabel}</a>`) : styledLabel;
+  });
+  // Protect bare URLs as placeholders so underscores/TESTED in URLs are never rewritten.
+  out = out.replace(/(^|[\s(])(https?:\/\/[^\s<\u0000]+)/g, (all, lead, rawUrl) => {
+    const [url, trail] = trimBareUrl(rawUrl);
+    const safe = safeHref(url);
+    return safe ? `${lead}${stash(`<a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">${url}</a>`)}${trail}` : all;
+  });
+  out = formatTextStyles(out);
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => placeholders[Number(i)] ?? "");
 }
 
 const isTableDivider = (line) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
 const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 
-export function renderMarkdown(markdown) {
+export function renderMarkdown(markdown, blockquoteDepth = 0) {
   const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
   const html = [];
   let i = 0;
@@ -85,7 +165,11 @@ export function renderMarkdown(markdown) {
       closeLists();
       const body = [];
       while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ""));
-      html.push(`<blockquote>${renderMarkdown(body.join("\n"))}</blockquote>`);
+      if (blockquoteDepth < MAX_BLOCKQUOTE_DEPTH) {
+        html.push(`<blockquote>${renderMarkdown(body.join("\n"), blockquoteDepth + 1)}</blockquote>`);
+      } else {
+        html.push(`<p>${body.map(inline).join("<br>")}</p>`);
+      }
       continue;
     }
     const footnote = line.match(/^\[\^([^\]\s]{1,24})\]:\s*(.*)$/);

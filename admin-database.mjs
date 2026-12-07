@@ -45,9 +45,21 @@ function apiPath(suffix = "") {
   return `/api/v1/admin/database${suffix}`;
 }
 
-async function getDatabaseHealth(isCurrent) {
+async function getDatabaseHealth(isCurrent, { authenticated = false } = {}) {
   try {
-    const response = await fetch("/api/health", { cache: "no-store" });
+    if (!authenticated || !authClient?.firebaseAuth.currentUser) {
+      const response = await fetch("/api/health", { cache: "no-store" });
+      const data = await safeJson(response);
+      if (!isCurrent()) return;
+      databaseReady = false;
+      if (response.ok && data.ok) {
+        setSystemState("#database-neon-state", "pending", "API online · sign in as admin to view Neon status");
+      } else {
+        setSystemState("#database-neon-state", "offline", "API unavailable · check backend health");
+      }
+      return;
+    }
+    const response = await authClient.apiRequest("/api/v1/admin/health", { cache: "no-store" });
     const data = await safeJson(response);
     if (!isCurrent()) return;
     databaseReady = response.ok && data.database === "connected";
@@ -56,7 +68,7 @@ async function getDatabaseHealth(isCurrent) {
     } else if (data.database === "not_configured") {
       setSystemState("#database-neon-state", "offline", "Neon not configured · backend/.env needed");
     } else {
-      setSystemState("#database-neon-state", "offline", "Neon unavailable · check backend health");
+      setSystemState("#database-neon-state", "offline", "Neon unavailable · check admin health diagnostics");
     }
   } catch {
     if (!isCurrent()) return;
@@ -538,6 +550,8 @@ async function loadAdminData() {
     }
     serverAdmin = true;
     setSystemState("#database-firebase-state", "ready", "Firebase Auth active · server verified admin claim");
+    await getDatabaseHealth(valid, { authenticated: true });
+    if (!valid()) return;
     if (!databaseReady) {
       setStatus("Admin verified. Neon is not connected yet; set DATABASE_URL in the ignored backend/.env. No DB write has occurred.");
     }

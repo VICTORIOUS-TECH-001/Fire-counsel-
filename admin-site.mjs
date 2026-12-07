@@ -255,8 +255,12 @@ async function shrinkPhoto(file) {
   canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close?.();
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  canvas.width = 0;
+  canvas.height = 0;
   return blob || file;
 }
+
+const MAX_LEGACY_SLIDES = 12;
 
 $("#add-slide-files")?.addEventListener("click", async () => {
   const picker = $("#slide-files");
@@ -264,27 +268,38 @@ $("#add-slide-files")?.addEventListener("click", async () => {
   if (!files.length) { setText("#slide-status", "Choose one or more JPG, PNG or WEBP photos first.", "error"); return; }
   let data;
   try { data = readEditor(); } catch (error) { setText("#slide-status", error.message, "error"); return; }
+  const currentSlides = Array.isArray(data?.hero?.slides) ? data.hero.slides : [];
+  if (currentSlides.length + files.length > MAX_LEGACY_SLIDES) {
+    const remaining = Math.max(0, MAX_LEGACY_SLIDES - currentSlides.length);
+    setText("#slide-status", `Maximum ${MAX_LEGACY_SLIDES} homepage slides allowed (${currentSlides.length} present; you can add ${remaining} more). Remove old slides first.`, "error");
+    return;
+  }
+  const mySession = session;
   const button = $("#add-slide-files");
   button.disabled = true;
   let added = 0;
   try {
     for (const [index, file] of files.entries()) {
+      if (!verified || mySession !== session) throw new Error("Your admin session changed. Sign in again before uploading.");
       setText("#slide-status", `Uploading photo ${index + 1} of ${files.length}…`);
       const body = await shrinkPhoto(file);
       if (body.size > 8 * 1024 * 1024) throw new Error(`${file.name} is still larger than 8 MB.`);
       const { data: image } = await api(`/api/v1/admin/site/images?name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { "Content-Type": body.type || file.type }, body });
+      if (!verified || mySession !== session) return;
       const template = data.hero.slides.at(-1) || {};
       data.hero.slides.push({ ...template, title: "New slide", accent: "Edit this text", image: image.url, imageAlt: file.name.replace(/\.[a-z0-9]+$/i, ""), imageCredit: "" });
       added++;
     }
   } catch (error) {
-    setText("#slide-status", error.message, "error");
+    if (mySession === session) setText("#slide-status", error.message, "error");
   } finally {
-    button.disabled = !verified;
-    picker.value = "";
-    setText("#slide-selection-count", "No photos selected");
+    if (mySession === session) {
+      button.disabled = !verified;
+      picker.value = "";
+      setText("#slide-selection-count", "No photos selected");
+    }
   }
-  if (added) {
+  if (added && mySession === session) {
     writeEditor(data);
     setText("#slide-status", `${added} photo${added === 1 ? "" : "s"} uploaded and added as new slide${added === 1 ? "" : "s"}. Edit the slide text in Pages & JSON, then Preview and Publish.`, "ok");
   }

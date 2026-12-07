@@ -49,7 +49,7 @@ test("website mode keeps API routes, strict API headers and CORS for the service
   const base = await serve(t, { SERVE_WEBSITE: "true", RENDER_EXTERNAL_URL: `${origin}/` });
   const health = await fetch(`${base}/api/health`, { headers: { Origin: origin } });
   assert.equal(health.status, 503);
-  assert.equal((await health.json()).database, "not_configured");
+  assert.deepEqual(await health.json(), { ok: false, status: "degraded" });
   assert.equal(health.headers.get("access-control-allow-origin"), origin);
   assert.equal(health.headers.get("cache-control"), "no-store");
   assert.equal(health.headers.get("cross-origin-opener-policy"), "same-origin");

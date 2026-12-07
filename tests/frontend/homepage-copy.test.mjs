@@ -86,8 +86,9 @@ test("the shared protected-publish validator strictly validates optional hero co
 
 test("copy modules are explicitly served, while the admin controller stays out of offline caches and data APIs", () => {
   for (const path of ["homepage-copy.mjs", "admin-homepage.mjs"]) {
-    for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes(path));
+    assert.ok(read("public-files.json").includes(path), `public-files.json: ${path}`);
   }
+  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes("public-files.json"), server);
   assert.match(read("sw.js"), /\.\/homepage-copy\.mjs/);
   assert.doesNotMatch(read("sw.js"), /admin-homepage\.mjs/);
   assert.match(read("admin.html"), /type="module" src="\.\/admin-homepage\.mjs"/);

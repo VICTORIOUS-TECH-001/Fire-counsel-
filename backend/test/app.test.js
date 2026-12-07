@@ -18,30 +18,50 @@ test("liveness is independent of Firebase and Neon configuration", async t => {
   assert.equal(response.headers.get("x-powered-by"), null);
 });
 
-test("readiness accurately reports unconfigured Neon and is never cacheable", async t => {
-  const base = await serve(t);
-  const response = await fetch(`${base}/api/health`);
-  assert.equal(response.status, 503);
-  assert.equal((await response.json()).database, "not_configured");
-  assert.equal(response.headers.get("cache-control"), "no-store");
+const ADMIN_VERIFY = (req, res, next) => {
+  const token = (req.headers.authorization || "").replace(/^Bearer /, "");
+  if (token === "admin") { req.user = { uid: "admin-1", email: "admin@example.invalid", admin: true, provider: "google.com" }; return next(); }
+  if (token === "student") { req.user = { uid: "student-1", email: "student@example.invalid", admin: false, provider: "google.com" }; return next(); }
+  return res.status(401).json({ error: "Authentication required." });
+};
+const ADMIN_HEADERS = { Authorization: "Bearer admin" };
+
+test("readiness accurately reports minimal public status and full admin diagnostics for unconfigured Neon", async t => {
+  const base = await serve(t, { verifyToken: ADMIN_VERIFY });
+  const pub = await fetch(`${base}/api/health`);
+  assert.equal(pub.status, 503);
+  assert.deepEqual(await pub.json(), { ok: false, status: "degraded" });
+  assert.equal(pub.headers.get("cache-control"), "no-store");
+  assert.equal((await fetch(`${base}/api/v1/admin/health`)).status, 401);
+  assert.equal((await fetch(`${base}/api/v1/admin/health`, { headers: { Authorization: "Bearer student" } })).status, 403);
+  const adm = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
+  assert.equal(adm.status, 503);
+  assert.equal((await adm.json()).database, "not_configured");
+  assert.equal(adm.headers.get("cache-control"), "no-store");
 });
 
 test("readiness reports success only when a configured database check succeeds", async t => {
-  const base = await serve(t, { env: { DATABASE_URL: "synthetic-not-used" }, databaseCheck: async () => true });
-  const response = await fetch(`${base}/api/health`);
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).database, "connected");
+  const base = await serve(t, { env: { DATABASE_URL: "synthetic-not-used" }, databaseCheck: async () => true, verifyToken: ADMIN_VERIFY });
+  const pub = await fetch(`${base}/api/health`);
+  assert.equal(pub.status, 200);
+  assert.deepEqual(await pub.json(), { ok: true, status: "ok" });
+  const adm = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
+  assert.equal(adm.status, 200);
+  assert.equal((await adm.json()).database, "connected");
 });
 
 for (const outcome of [false, new Error("synthetic database outage")]) {
   test(`readiness reports unavailable for ${outcome === false ? "a failed query" : "a connection error"}`, async t => {
-    const base = await serve(t, { env: { DATABASE_URL: "synthetic-not-used" }, databaseCheck: async () => {
+    const base = await serve(t, { env: { DATABASE_URL: "synthetic-not-used" }, verifyToken: ADMIN_VERIFY, databaseCheck: async () => {
       if (outcome instanceof Error) throw outcome;
       return outcome;
     } });
-    const response = await fetch(`${base}/api/health`);
-    assert.equal(response.status, 503);
-    assert.equal((await response.json()).database, "unavailable");
+    const pub = await fetch(`${base}/api/health`);
+    assert.equal(pub.status, 503);
+    assert.deepEqual(await pub.json(), { ok: false, status: "degraded" });
+    const adm = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
+    assert.equal(adm.status, 503);
+    assert.equal((await adm.json()).database, "unavailable");
   });
 }
 
@@ -139,10 +159,12 @@ test("pasted database URLs are cleaned and failures get a secret-free reason", a
     if (saved === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = saved;
   }
 
-  const base = await serve(t, { env: { DATABASE_URL: "x", SERVE_WEBSITE: "\"true\"", GEMINI_API_KEY: "k", FIREBASE_SERVICE_ACCOUNT_JSON: "{\"apiKey\":\"AIza-hidden\",\"authDomain\":\"x\"}" }, databaseCheck: async () => {
+  const base = await serve(t, { verifyToken: ADMIN_VERIFY, env: { DATABASE_URL: "x", SERVE_WEBSITE: "\"true\"", GEMINI_API_KEY: "k", FIREBASE_SERVICE_ACCOUNT_JSON: "{\"apiKey\":\"AIza-hidden\",\"authDomain\":\"x\"}" }, databaseCheck: async () => {
     throw Object.assign(new Error("password authentication failed for user \"neondb_owner\" secret-detail"), { code: "28P01" });
   } });
-  const response = await fetch(`${base}/api/health`);
+  const pub = await (await fetch(`${base}/api/health`)).json();
+  assert.deepEqual(pub, { ok: false, status: "degraded" });
+  const response = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
   const body = await response.json();
   assert.equal(response.status, 503);
   assert.equal(body.database, "unavailable");
@@ -163,8 +185,8 @@ test("SERVE_WEBSITE accepts true however it was typed, and nothing else", async 
 test("health diagnostics distinguish absent/blank runtime settings from credentials rejected by a provider", async t => {
   const commit = "0123456789abcdef0123456789abcdef01234567";
   const env = { DATABASE_URL: "synthetic-db", RENDER_GIT_COMMIT: commit };
-  const base = await serve(t, { env, databaseCheck: async () => true });
-  let body = await (await fetch(`${base}/api/health`)).json();
+  const base = await serve(t, { env, verifyToken: ADMIN_VERIFY, databaseCheck: async () => true });
+  let body = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(body.config_diagnostics_version, 2);
   assert.equal(body.render_commit, commit);
   assert.deepEqual(body.ai_key_check, {
@@ -177,7 +199,7 @@ test("health diagnostics distinguish absent/blank runtime settings from credenti
   });
   env.GROQ_API_KEY = " \"\" ";
   env.TAVILY_API_KEY = "\u200B  ";
-  body = await (await fetch(`${base}/api/health`)).json();
+  body = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(body.ai_key_check.groq.state, "empty");
   assert.equal(body.ai_key_check.tavily.state, "empty");
   assert.equal(body.setup.groq_key, false);
@@ -185,40 +207,40 @@ test("health diagnostics distinguish absent/blank runtime settings from credenti
   // A bare Tavily key is detected: a prefix warning must not mark it absent.
   env.GROQ_API_KEY = "gsk_synthetic-private-groq";
   env.TAVILY_API_KEY = "synthetic-private-tavily-without-prefix";
-  body = await (await fetch(`${base}/api/health`)).json();
+  body = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(body.ai_key_check.groq.state, "present");
   assert.equal(body.ai_key_check.tavily.state, "present");
   assert.equal(body.setup.groq_key, true);
   assert.equal(body.setup.tavily_key, true);
   assert.doesNotMatch(JSON.stringify(body), /synthetic-private|synthetic-db/);
   env.RENDER_GIT_COMMIT = "not-a-commit-possibly-private";
-  body = await (await fetch(`${base}/api/health`)).json();
+  body = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(body.render_commit, undefined);
   assert.doesNotMatch(JSON.stringify(body), /possibly-private/);
 });
 
 test("health page shows whether the Groq and Tavily keys are set, under any common name, without showing them", async t => {
-  const base = await serve(t, { env: { DATABASE_URL: "x", GROK_API_KEY: "gsk_secret-groq", TRIVILY_API_KEY: "secret-tavily", RENDER_SERVICE_NAME: "fire-counsel-2" }, databaseCheck: async () => true });
-  const body = await (await fetch(`${base}/api/health`)).json();
+  const base = await serve(t, { verifyToken: ADMIN_VERIFY, env: { DATABASE_URL: "x", GROK_API_KEY: "gsk_secret-groq", TRIVILY_API_KEY: "secret-tavily", RENDER_SERVICE_NAME: "fire-counsel-2" }, databaseCheck: async () => true });
+  const body = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(body.render_service, "fire-counsel-2");
   assert.equal(body.setup.groq_key, true);
   assert.equal(body.setup.tavily_key, true);
   assert.deepEqual(body.ai_key_notes.map((n) => [n.provider, n.setting_name, Boolean(n.problem)]), [["groq", "GROK_API_KEY", false], ["tavily", "TRIVILY_API_KEY", true]]);
   assert.match(body.ai_key_notes[1].problem, /tvly-/);
   assert.doesNotMatch(JSON.stringify(body), /secret-groq|secret-tavily/);
-  const clean = await serve(t, { env: { DATABASE_URL: "x", GROQ_API_KEY: "gsk_a", TAVILY_API_KEY: "tvly-a" }, databaseCheck: async () => true });
-  const ok = await (await fetch(`${clean}/api/health`)).json();
+  const clean = await serve(t, { verifyToken: ADMIN_VERIFY, env: { DATABASE_URL: "x", GROQ_API_KEY: "gsk_a", TAVILY_API_KEY: "tvly-a" }, databaseCheck: async () => true });
+  const ok = await (await fetch(`${clean}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.deepEqual([ok.setup.groq_key, ok.setup.tavily_key, ok.ai_key_notes], [true, true, undefined]);
-  const xai = await serve(t, { env: { DATABASE_URL: "x", GROK_API_KEY: "xai-abc" }, databaseCheck: async () => true });
-  const wrong = await (await fetch(`${xai}/api/health`)).json();
+  const xai = await serve(t, { verifyToken: ADMIN_VERIFY, env: { DATABASE_URL: "x", GROK_API_KEY: "xai-abc" }, databaseCheck: async () => true });
+  const wrong = await (await fetch(`${xai}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(wrong.setup.groq_key, false);
   assert.match(wrong.ai_key_notes[0].problem, /xAI Grok key/);
 });
 
 test("health separates Brave/search presence from writer presence without probing providers", async t => {
   const env = { BRAVE_API_KEY: "synthetic-private-brave", DATABASE_URL: "synthetic-db" };
-  const base = await serve(t, { env, databaseCheck: async () => true });
-  const response = await (await fetch(`${base}/api/health`)).json();
+  const base = await serve(t, { env, verifyToken: ADMIN_VERIFY, databaseCheck: async () => true });
+  const response = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(response.config_diagnostics_version, 2);
   assert.equal(response.setup.brave_search_key, true);
   assert.equal(response.setup.web_search_key, true);
@@ -230,8 +252,8 @@ test("health separates Brave/search presence from writer presence without probin
 
 test("DeepSeek/SerpAPI health is presence-only, alias-aware and never includes credentials", async t => {
   const env = { DATABASE_URL: "synthetic-db", DEEPSEEK_KEY: "sk-synthetic-private-deepseek", SERPAPI_KEY: "synthetic-private-serpapi" };
-  const base = await serve(t, { env, databaseCheck: async () => true });
-  const body = await (await fetch(`${base}/api/health`)).json();
+  const base = await serve(t, { env, verifyToken: ADMIN_VERIFY, databaseCheck: async () => true });
+  const body = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(body.setup.deepseek_key, true);
   assert.equal(body.setup.serpapi_key, true);
   assert.equal(body.setup.ai_writer_key, true);

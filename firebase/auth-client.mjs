@@ -178,7 +178,13 @@ export async function apiRequest(path, options = {}) {
     if (needsStudentInstallation(url.pathname)) headers.set(INSTALLATION_HEADER, await browserInstallation());
     assertSameAccount(user);
   }
-  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+  const isBinaryBody = (typeof FormData !== "undefined" && options.body instanceof FormData)
+    || (typeof Blob !== "undefined" && options.body instanceof Blob)
+    || options.body instanceof ArrayBuffer
+    || ArrayBuffer.isView(options.body)
+    || (typeof URLSearchParams !== "undefined" && options.body instanceof URLSearchParams)
+    || (typeof ReadableStream !== "undefined" && options.body instanceof ReadableStream);
+  if (options.body && !isBinaryBody && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   const { auth: _auth, ...fetchOptions } = options;

@@ -1,6 +1,7 @@
 // FIRE COUNSEL AI studio pipelines. Online retrieval and answer generation
 // are independent; requested web research must return real source URLs.
 // Source/link checks are not proof of a legal holding or citation's accuracy.
+import { createHash } from "node:crypto";
 import { AiError, generate as defaultGenerate, parseJsonReply } from "./providers.js";
 import { extractUrls, termsFrom, verifySources as defaultVerify } from "./linkCheck.js";
 import { composeSystem, loadPrompt } from "./prompts.js";
@@ -44,7 +45,29 @@ const MOCK_SETTER = `You set timed mock examinations for Nigerian law students. 
 ]}
 Rules: "answer" is the 0-based index of the single correct option; give exactly 4 options for MCQs, with plausible distractors; do not repeat questions; never invent case names or citations — use only well-known authorities you are sure of.`;
 
-const clampInt = (value, min, max, fallback) => (Number.isFinite(Number(value)) ? Math.min(Math.max(Math.round(Number(value)), min), max) : fallback);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const escapeLike = (value) => String(value || "").replace(/[\\%_]/g, "\\$&");
+
+function parseStrictNumber(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed || !/^-?\d+(?:\.\d+)?$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function parseStrictInt(value) {
+  const num = parseStrictNumber(value);
+  return num != null && Number.isInteger(num) ? num : null;
+}
+
+const clampInt = (value, min, max, fallback) => {
+  const num = parseStrictNumber(value);
+  return num != null ? Math.min(Math.max(Math.round(num), min), max) : fallback;
+};
 
 /** Validates an AI-made mock exam so the page can always render it safely. */
 export function normalizeQuiz(raw, { type = "mcq", minutes = null, count = 10 } = {}) {
@@ -55,7 +78,8 @@ export function normalizeQuiz(raw, { type = "mcq", minutes = null, count = 10 } 
     const question = text(item?.question, 3000);
     if (!question) continue;
     const options = Array.isArray(item?.options) ? item.options.map((o) => text(o, 500)).filter(Boolean).slice(0, 6) : [];
-    const answer = Number.isInteger(item?.answer) ? item.answer : Number.isInteger(Number(item?.answer)) ? Number(item.answer) : -1;
+    const parsedAnswer = parseStrictInt(item?.answer);
+    const answer = parsedAnswer != null ? parsedAnswer : -1;
     if (item?.type !== "essay" && options.length >= 2 && answer >= 0 && answer < options.length) {
       questions.push({ type: "mcq", question, options, answer, explanation: text(item.explanation, 1500), marks: clampInt(item.marks, 1, 10, 1) });
     } else if (item?.type === "essay" || type !== "mcq") {
@@ -157,7 +181,7 @@ async function mapLimit(items, limit, fn) {
 const RESEARCH_CACHE = new Map();
 export function clearResearchCache() { RESEARCH_CACHE.clear(); }
 
-export function createStudio({ db, env = process.env, generate = defaultGenerate, verify = defaultVerify, fetchImpl, researchCache = generate === defaultGenerate, researchCacheScope = null, loadInstructions = defaultLoadInstructions } = {}) {
+export function createStudio({ db, env = process.env, generate = defaultGenerate, verify = defaultVerify, fetchImpl, signal = undefined, researchCache = generate === defaultGenerate, researchCacheScope = null, loadInstructions = defaultLoadInstructions } = {}) {
   // The owner's background instructions (Admin Studio → AI instructions).
   // A database problem must never stop an answer: fall back to built-in rules.
   async function instructions() {
@@ -166,17 +190,17 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   function background(saved, text, routing) {
     return backgroundInstructions(saved, { intents: routing.intents, text });
   }
-  const gen = (request) => generate(request, { env, fetchImpl });
+  const gen = (request) => generate(request, { env, fetchImpl, ...(signal ? { signal } : {}) });
   const cacheMs = clampInt(env.AI_RESEARCH_CACHE_MINUTES, 0, 24 * 60, 0) * 60_000;
   const researchParallel = clampInt(env.AI_RESEARCH_PARALLEL, 1, 6, 3);
 
   async function research(query, attachments = [], { timeoutMs, searchQuery } = {}) {
     try {
       const guidance = researchGuidance(await instructions());
-      // Cache only explicitly opted-in, account-scoped requests. A different
-      // account or changed instructions cannot reuse another account's notes.
+      // Cache only explicitly opted-in, account-scoped requests. Hash the key
+      // so large prompts/guidance strings are not retained in memory as Map keys.
       const key = researchCache && cacheMs && researchCacheScope && !attachments.length
-        ? JSON.stringify([researchCacheScope, query, searchQuery, guidance, env.WEB_SEARCH_PROVIDER_ORDER || ""]) : null;
+        ? createHash("sha256").update(JSON.stringify([researchCacheScope, query, searchQuery, guidance, env.WEB_SEARCH_PROVIDER_ORDER || ""])).digest("hex") : null;
       const hit = key ? RESEARCH_CACHE.get(key) : null;
       if (hit && hit.until > Date.now()) return { ...hit.value, cached: true };
       const result = await gen({ search: true, searchQuery, system: guidance ? `${RESEARCHER}\n\n${guidance}` : RESEARCHER, messages: [{ role: "user", text: query, attachments }], maxTokens: 6000, temperature: 0.2, timeoutMs });
@@ -222,8 +246,11 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     if (!term) return [];
     try {
       const result = await db.query(
-        "SELECT * FROM legal_cases WHERE case_name ILIKE $1 OR citation ILIKE $1 ORDER BY (case_name ILIKE $2) DESC, case_name LIMIT 3",
-        [`%${term}%`, `%${query.slice(0, 200)}%`]);
+        `SELECT * FROM legal_cases
+          WHERE verification_status = 'verified'
+            AND (case_name ILIKE $1 ESCAPE '\\' OR citation ILIKE $1 ESCAPE '\\')
+          ORDER BY (case_name ILIKE $2 ESCAPE '\\') DESC, case_name LIMIT 3`,
+        [`%${escapeLike(term)}%`, `%${escapeLike(String(query || "").slice(0, 200))}%`]);
       return result.rows;
     } catch {
       return [];
@@ -231,17 +258,29 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   }
 
   function caseRecordText(row) {
-    const skip = new Set(["id", "created_at", "updated_at", "created_by", "source_material_id"]);
+    const skip = new Set(["id", "created_at", "updated_at", "created_by", "updated_by", "verified_by", "verified_at", "uploaded_by", "reviewed_by", "source_material_id", "internal_notes"]);
     return Object.entries(row).filter(([key, value]) => !skip.has(key) && value != null && value !== "")
       .map(([key, value]) => `- ${key}: ${truncate(value, 4000)}`).join("\n");
   }
 
   async function listCourses() {
     try {
-      const [courses, topics] = await Promise.all([
-        db.query(`SELECT c.id, c.course_code, c.title, c.academic_level, c.semester, u.short_name, u.name AS university
+      const loadCourses = async () => {
+        try {
+          return await db.query(`SELECT c.id, c.course_code, c.title, c.academic_level, c.semester, u.short_name, u.name AS university
                     FROM courses c LEFT JOIN universities u ON u.id = c.university_id
-                   WHERE c.is_published = true ORDER BY c.title LIMIT 300`),
+                   WHERE c.is_published = true AND (u.id IS NULL OR COALESCE(u.is_active, TRUE))
+                   ORDER BY c.title LIMIT 300`);
+        } catch (err) {
+          if (err?.code !== "42703") throw err;
+          return db.query(`SELECT c.id, c.course_code, c.title, c.academic_level, c.semester, u.short_name, u.name AS university
+                    FROM courses c LEFT JOIN universities u ON u.id = c.university_id
+                   WHERE c.is_published = true
+                   ORDER BY c.title LIMIT 300`);
+        }
+      };
+      const [courses, topics] = await Promise.all([
+        loadCourses(),
         db.query("SELECT course_id, string_agg(title, '; ' ORDER BY topic_order) AS topics FROM course_topics WHERE COALESCE(is_published, false) = true GROUP BY course_id")
       ]);
       const topicMap = new Map(topics.rows.map((row) => [row.course_id, row.topics]));
@@ -255,7 +294,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const result = await db.query(
       `SELECT examination_year, semester, question_number, question_text, marks, examination_duration_minutes
          FROM past_questions
-        WHERE course_id = $1 AND COALESCE(verification_status, 'pending') <> 'rejected'
+        WHERE course_id = $1 AND verification_status = 'verified'
           AND COALESCE(provenance, 'verified_past_question') IN ('verified_past_question', 'lecturer_created')
         ORDER BY examination_year DESC NULLS LAST, semester, question_number LIMIT $2`, [courseId, limit]);
     return result.rows;
@@ -285,6 +324,8 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   const TYPE_LABEL = { lecture_note: "lecture note", textbook: "textbook", handout: "handout", case_material: "judgment / case material", statute: "statute", past_question: "past paper", marking_scheme: "marking scheme", course_outline: "course outline", model_answer: "model answer", other: "material" };
 
   async function librarySearch(fn, value, courseId, limit, boost) {
+    // Normalize non-UUID selectors such as "auto" to null so Postgres $2::uuid never fails with 22P02.
+    const safeCourseId = typeof courseId === "string" && UUID_RE.test(courseId) ? courseId : null;
     try {
       const result = await db.query(
         `SELECT m.id AS material_id, m.title, m.material_type, chunk.page_number, chunk.content,
@@ -292,11 +333,14 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
            FROM material_chunks chunk
            JOIN materials m ON m.id = chunk.material_id
            CROSS JOIN (SELECT ${fn === "plainto_tsquery" ? "plainto_tsquery" : "to_tsquery"}('english', $1) AS query) q
-          WHERE m.approval_status = 'approved' AND m.publication_status = 'published' AND m.access_scope IN ('platform', 'institution')
+          WHERE m.approval_status = 'approved'
+            AND m.publication_status = 'published'
+            AND m.access_scope IN ('platform', 'institution')
+            AND COALESCE(m.source_category, '') <> 'student_upload'
             AND to_tsvector('english', chunk.content) @@ q.query
             AND chunk.version_id = (SELECT v.id FROM material_versions v WHERE v.material_id = m.id ORDER BY v.version_number DESC LIMIT 1)
           ORDER BY score DESC LIMIT $3`,
-        [value, courseId, limit, boost]);
+        [value, safeCourseId, limit, boost]);
       return result.rows;
     } catch {
       return [];
@@ -330,11 +374,17 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   }
 
   async function materialText(materialId, maxChars = 12_000) {
-    if (!materialId) return "";
+    if (!materialId || !UUID_RE.test(String(materialId))) return "";
     try {
       const result = await db.query(
-        `SELECT chunk.page_number, chunk.content FROM material_chunks chunk
+        `SELECT chunk.page_number, chunk.content
+           FROM material_chunks chunk
+           JOIN materials m ON m.id = chunk.material_id
           WHERE chunk.material_id = $1
+            AND m.approval_status = 'approved'
+            AND m.publication_status = 'published'
+            AND m.access_scope IN ('platform', 'institution')
+            AND COALESCE(m.source_category, '') <> 'student_upload'
             AND chunk.version_id = (SELECT v.id FROM material_versions v WHERE v.material_id = $1 ORDER BY v.version_number DESC LIMIT 1)
           ORDER BY chunk.chunk_number LIMIT 8`, [materialId]);
       return truncate(result.rows.map((row) => `${row.page_number ? `[p. ${row.page_number}] ` : ""}${row.content}`).join("\n\n"), maxChars);

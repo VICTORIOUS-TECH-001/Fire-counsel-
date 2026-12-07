@@ -39,28 +39,45 @@ function imageType(buffer) {
   return null;
 }
 
-/** Checks the homepage content has the parts site.js needs. Returns the content. */
+const STORAGE_LOCK_KEY = "fire-counsel:file-storage";
+const WORKSPACE_SAFE_LINK_RE = /^(?:\.\/|\/(?!\/)|#)[^\s"<>]*$|^https:\/\/[^\s"<>/@]+(?::\d+)?(?:[/?#][^\s"<>]*)?$/;
+
+function validateWorkspaceLinks(node, fail, path = "workspace") {
+  if (Array.isArray(node)) {
+    node.forEach((item, index) => validateWorkspaceLinks(item, fail, `${path}[${index}]`));
+    return;
+  }
+  if (!node || typeof node !== "object") return;
+  for (const [key, value] of Object.entries(node)) {
+    if ((key === "link" || key === "href") && typeof value === "string" && value.trim()) {
+      const trimmed = value.trim();
+      if (/^javascript:/i.test(trimmed)) fail(`A workspace link uses javascript:, which is not allowed (${path}.${key}).`);
+      if (!WORKSPACE_SAFE_LINK_RE.test(trimmed)) fail(`${path}.${key} must be a site-relative or https link.`);
+    } else if (value && typeof value === "object") {
+      validateWorkspaceLinks(value, fail, `${path}.${key}`);
+    }
+  }
+}
+
+/** Checks the homepage content against the single shared content schema. */
 export function validateSiteContent(content) {
   const fail = (message) => { throw new SiteError(400, message, "VALIDATION_ERROR"); };
   if (!content || typeof content !== "object" || Array.isArray(content)) fail("Website content must be a JSON object.");
   if (typeof content.brand?.name !== "string" || !content.brand.name.trim()) fail("brand.name (the site name) is required.");
-  if (!Array.isArray(content.navigation)) fail("navigation must be a list of links.");
-  if (!Array.isArray(content.hero?.slides) || !content.hero.slides.length) fail("hero.slides needs at least one slide.");
-  if (!Array.isArray(content.learning?.cards)) fail("learning.cards must be a list.");
-  // Student workspace (Admin → Student workspace). Optional; the student page
-  // ignores anything it does not understand, but the shape must be sane.
   if (content.workspace != null) {
     const ws = content.workspace;
     if (typeof ws !== "object" || Array.isArray(ws)) fail("workspace must be an object.");
     for (const list of ["menu", "tiles", "notices"]) {
       if (ws[list] != null && (!Array.isArray(ws[list]) || ws[list].length > 40)) fail(`workspace.${list} must be a list of at most 40 items.`);
     }
-    if (ws.deadlines?.items != null && (!Array.isArray(ws.deadlines.items) || ws.deadlines.items.length > 60)) fail("workspace.deadlines.items must be a list of at most 60 items.");
-    if (/javascript:/i.test(JSON.stringify(ws))) fail("A workspace link uses javascript:, which is not allowed.");
+    if (ws.deadlines?.items != null && (!Array.isArray(ws.deadlines.items) || ws.deadlines.items.length > 40)) fail("workspace.deadlines.items must be a list of at most 40 items.");
+    validateWorkspaceLinks(ws, fail);
   }
   const json = JSON.stringify(content);
-  if (Buffer.byteLength(json) > MAX_CONTENT_BYTES) fail("Website content is larger than 512 KB. Upload photos with the photo button instead of pasting them.");
   if (/"data:[^"]{0,40};base64,/i.test(json)) fail("A photo is pasted into the content as text (data:…base64). Re-upload it with the slide photo button so it is stored properly.");
+  const check = validatePublicSiteContent(content);
+  if (!check.ok) fail(check.errors[0]);
+  if (Buffer.byteLength(json) > MAX_CONTENT_BYTES) fail("Website content is larger than 512 KB. Upload photos with the photo button instead of pasting them.");
   return content;
 }
 
@@ -99,7 +116,7 @@ export function createPublicSiteHandlers({ poolProvider = getPool, configured = 
       if (!match || !configured()) return next();
       try {
         const { rows } = await poolProvider().query("SELECT mime_type, data FROM site_images WHERE id = $1", [match[1]]);
-        if (!rows.length) return res.status(404).type("text/plain").send("Not found");
+        if (!rows.length || EXT[rows[0].mime_type] !== match[2].toLowerCase()) return res.status(404).type("text/plain").send("Not found");
         res.set("Cache-Control", "public, max-age=31536000, immutable");
         res.set("X-Content-Type-Options", "nosniff");
         res.set("Cross-Origin-Resource-Policy", "same-site");
@@ -117,12 +134,14 @@ export function createAdminSiteRouter({
   verifyToken = verifyFirebaseToken,
   adminGate = requireAdmin,
   requestGate = createAdminRequestGate(),
-  configured = () => Boolean(process.env.DATABASE_URL),
+  configured = () => Boolean(String(process.env.DATABASE_URL || "").trim()),
   onPublish = () => {},
   firestoreProvider = getFirebaseFirestore,
-  firestoreTimestamp = () => FieldValue.serverTimestamp()
+  firestoreTimestamp = () => FieldValue.serverTimestamp(),
+  env = process.env
 } = {}) {
   const router = express.Router();
+  const budgetBytes = Math.max(Number(env.FILE_STORAGE_LIMIT_MB) || 350, 1) * 1024 * 1024;
   router.use(verifyToken, adminGate, requestGate);
 
   // Full 12-slide/8-link validation exceeds Firestore's 1000-expression rule
@@ -158,7 +177,7 @@ export function createAdminSiteRouter({
         return res.status(503).json({ error: "The server could not write Firestore. Check service-account IAM access, the Firestore API and the (default) database in the matching Firebase project. Browser rules do not grant the Admin SDK access.", code: "FIRESTORE_ACCESS_DENIED" });
       }
       if (code.startsWith("firebase-admin/") || code.startsWith("app/") || ["16", "unauthenticated"].includes(code)) {
-        return res.status(503).json({ error: "The server's Firebase Admin credentials are not usable. Check FIREBASE_SERVICE_ACCOUNT_JSON and FIREBASE_PROJECT_ID privately in Render; /api/health shows local setup diagnostics.", code: "FIREBASE_ADMIN_NOT_READY" });
+        return res.status(503).json({ error: "The server's Firebase Admin credentials are not usable. Check FIREBASE_SERVICE_ACCOUNT_JSON and FIREBASE_PROJECT_ID privately in Render; see /api/v1/admin/health for diagnostics.", code: "FIREBASE_ADMIN_NOT_READY" });
       }
       // Never reflect SDK messages/details: they can contain private request or
       // credential data. An unavailable/ambiguous response is not a rollback.
@@ -253,22 +272,64 @@ export function createAdminSiteRouter({
     try {
       const { rows } = await poolProvider().query("SELECT content, created_at FROM site_content_versions WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Version not found.", code: "NOT_FOUND" });
+      validateSiteContent(rows[0].content);
       const when = new Date(rows[0].created_at).toISOString().slice(0, 16).replace("T", " ");
       res.json({ data: await publish(rows[0].content, `Restored the version from ${when} UTC`, req) });
     } catch (error) { failResponse(res, error); }
   });
 
   router.post("/images", express.raw({ type: () => true, limit: MAX_IMAGE_BYTES }), async (req, res) => {
+    const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const type = imageType(buffer);
+    if (!type) return res.status(415).json({ error: "Upload a JPG, PNG or WEBP photo.", code: "UNSUPPORTED_FILE" });
+    const name = String(req.query.name || "").replace(/[^\w .-]/g, "_").slice(0, 120) || null;
+    const client = await poolProvider().connect();
     try {
-      const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      const type = imageType(buffer);
-      if (!type) return res.status(415).json({ error: "Upload a JPG, PNG or WEBP photo.", code: "UNSUPPORTED_FILE" });
-      const name = String(req.query.name || "").replace(/[^\w .-]/g, "_").slice(0, 120) || null;
-      const { rows } = await poolProvider().query(
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [STORAGE_LOCK_KEY]);
+      let used = 0;
+      await client.query("SAVEPOINT fc_storage_sum");
+      try {
+        const sum = await client.query(
+          `SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM uploaded_files WHERE data IS NOT NULL)::bigint
+                + (SELECT COALESCE(SUM(size_bytes), 0) FROM site_images)::bigint AS used`
+        );
+        used = Number(sum.rows[0]?.used || 0);
+        await client.query("RELEASE SAVEPOINT fc_storage_sum");
+      } catch (sumError) {
+        if (sumError?.code !== "42P01") throw sumError;
+        await client.query("ROLLBACK TO SAVEPOINT fc_storage_sum");
+        const sum = await client.query("SELECT COALESCE(SUM(size_bytes), 0)::bigint AS used FROM site_images");
+        used = Number(sum.rows[0]?.used || 0);
+      }
+      if (used + buffer.length > budgetBytes) {
+        await client.query("ROLLBACK");
+        return res.status(507).json({
+          error: `File storage is full (${Math.round(used / 1048576)} of ${Math.round(budgetBytes / 1048576)} MB used). Delete unused images or original files, or raise FILE_STORAGE_LIMIT_MB in Render.`,
+          code: "STORAGE_FULL"
+        });
+      }
+      const { rows } = await client.query(
         "INSERT INTO site_images (file_name, mime_type, size_bytes, data, uploaded_by) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-        [name, type, buffer.length, buffer, who(req)]);
-      res.status(201).json({ data: { id: rows[0].id, url: `/media/${rows[0].id}.${EXT[type]}`, size: buffer.length } });
-    } catch (error) { failResponse(res, error); }
+        [name, type, buffer.length, buffer, who(req)]
+      );
+      await client.query("COMMIT");
+      return res.status(201).json({ data: { id: rows[0].id, url: `/media/${rows[0].id}.${EXT[type]}`, size: buffer.length } });
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* keep original error */ }
+      return failResponse(res, error);
+    } finally {
+      client.release();
+    }
+  });
+
+  router.delete("/images/:id", async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: "Image not found.", code: "NOT_FOUND" });
+    try {
+      const { rows } = await poolProvider().query("DELETE FROM site_images WHERE id = $1 RETURNING id", [req.params.id]);
+      if (!rows.length) return res.status(404).json({ error: "Image not found.", code: "NOT_FOUND" });
+      return res.status(204).end();
+    } catch (error) { return failResponse(res, error); }
   });
 
   router.use((error, _req, res, next) => {

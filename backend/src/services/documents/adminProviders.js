@@ -131,7 +131,10 @@ export function createAdminGenerator({ now = () => Date.now() } = {}) {
     }
     const preferred = vision ? "gemini" : provider === "auto" ? ORDER[0] : provider;
     const order = vision ? ["gemini"] : [preferred, ...ORDER.filter(name => name !== preferred)];
-    let candidates = order.filter(name => config[name].configured).flatMap(name => config[name].models.map(model => ({ provider: name, model })));
+    let candidates = order.filter(name => config[name].configured).flatMap(name => config[name].models.map(itemModel => ({ provider: name, model: itemModel })));
+    if (allowFallback && model !== undefined && config[preferred].configured) {
+      candidates = [{ provider: preferred, model }, ...candidates.filter(item => !(item.provider === preferred && item.model === model))];
+    }
     if (!allowFallback) candidates = config[preferred].configured ? [{ provider: preferred, model: model || config[preferred].model }] : [];
     if (!candidates.length) throw new AiError(503, "Admin AI is not configured. Set a distinct ADMIN_GEMINI_API_KEY, ADMIN_GROQ_API_KEY or the admin Cloudflare account/token, and valid admin models. Student credentials are never a fallback.", "ADMIN_AI_NOT_CONFIGURED");
     for (const [id, info] of cooling) if (info.until <= now()) cooling.delete(id);

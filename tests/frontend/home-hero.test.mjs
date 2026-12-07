@@ -156,10 +156,11 @@ test("canvas caps device pixels, resizes without duplicate loops and degrades sa
 test("hero files are served and cached explicitly without changing private data stores or other page styles", () => {
   const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
   for (const path of ["home-hero.css", "home-hero.mjs", "home-learning.css"]) {
-    for (const file of ["index.html", "sw.js", "backend/src/website.js", "tools/dev_server.py"]) {
+    for (const file of ["index.html", "sw.js", "public-files.json"]) {
       assert.ok(read(file).includes(path), `${file} explicitly includes ${path}`);
     }
   }
+  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes("public-files.json"), server);
   assert.match(read("index.html"), /<body class="home-streams">/);
   for (const path of ["home-hero.css", "home-hero.mjs", "home-learning.css"]) {
     assert.doesNotMatch(read(path), /fetch\(|localStorage|sessionStorage|indexedDB|firebase|api\/v1|Projexion|construction data|\.ws-|\.admin-/i);

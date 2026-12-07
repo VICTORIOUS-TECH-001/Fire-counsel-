@@ -272,11 +272,12 @@ function scriptedGenerate(script) {
   return fn;
 }
 
-test("question setter detects the course, uses only that course's past questions, and asks when unsure", async () => {
+test("question setter detects the course, uses only verified past questions for that course, and asks when unsure", async () => {
   await seedCourses();
-  await pool.query(`INSERT INTO past_questions (course_id, examination_year, semester, question_number, question_text, marks, examination_duration_minutes) VALUES
-    ($1, 2023, 'First', '1', 'CONTRACT PAST QUESTION: Ade offered to sell his car...', 20, 180),
-    ($2, 2023, 'First', '1', 'TORT PAST QUESTION: Bola slipped in a shop...', 25, 120)`, [COURSE_A, COURSE_B]);
+  await pool.query(`INSERT INTO past_questions (course_id, examination_year, semester, question_number, question_text, marks, examination_duration_minutes, verification_status) VALUES
+    ($1, 2023, 'First', '1', 'CONTRACT PAST QUESTION: Ade offered to sell his car...', 20, 180, 'verified'),
+    ($1, 2023, 'First', '2', 'UNVERIFIED PENDING CONTRACT QUESTION: Must stay hidden...', 15, 180, 'pending'),
+    ($2, 2023, 'First', '1', 'TORT PAST QUESTION: Bola slipped in a shop...', 25, 120, 'verified')`, [COURSE_A, COURSE_B]);
   const generateOk = scriptedGenerate([
     (request) => {
       assert.ok(request.json);
@@ -291,6 +292,7 @@ test("question setter detects the course, uses only that course's past questions
   assert.equal(result.meta.past_questions, 1);
   const brief = generateOk.requests[1].messages.at(-1).text;
   assert.match(brief, /CONTRACT PAST QUESTION/);
+  assert.equal(brief.includes("UNVERIFIED PENDING CONTRACT QUESTION"), false);
   assert.equal(brief.includes("TORT PAST QUESTION"), false);
   assert.match(brief, /marks used: 20/);
 

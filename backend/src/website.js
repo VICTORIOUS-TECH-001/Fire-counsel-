@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import helmet from "helmet";
@@ -5,38 +6,20 @@ import helmet from "helmet";
 // Repository root (backend/src -> backend -> repo). The website files live there.
 export const DEFAULT_WEBSITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-// Same explicit allowlist as tools/dev_server.py. Backend code, .env files, Git
-// metadata, package files, tests and rules are never served.
-export const PUBLIC_FILES = new Set([
-  "index.html", "study.html", "admin.html", "auth.html", "ai.html", "student.html",
-  "site.css", "home-hero.css", "home-learning.css", "home-ai.css", "home-case-video.css", "home-ending.css", "home-ending.mjs", "styles.css", "admin.css", "auth.css", "integrations.css", "branding.css",
-  "site.js", "home-hero.mjs", "home-learning-video.mjs", "home-ai.mjs", "home-ai-access.mjs", "homepage-copy.mjs", "homepage-media.mjs", "home-case-video.mjs", "admin-homepage.mjs", "app.js", "admin.js", "sw.js", "manifest.webmanifest",
-  "auth-page.mjs", "admin-auth.mjs", "admin-database.mjs",
-  "study-materials.mjs", "research-search.mjs", "request-scope.mjs",
-  "student-profile.mjs", "student-page.mjs", "student-page-view.mjs", "installation.mjs",
-  "auth-gate.mjs",
-  "ai-studio.css", "ai-page.css", "ai-studio.mjs", "ai-markdown.mjs", "admin-ai.mjs", "admin-courses.mjs", "presence.mjs",
-  "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-workstation.css", "admin-network.mjs", "pdf-reader.mjs",
-  "preloader.css", "preloader.js", "workspace.css", "workspace.mjs", "workspace-config.mjs", "admin-workspace.mjs",
-  "data/site-content.json",
-  "firebase/client.mjs", "firebase/auth-client.mjs", "firebase/auth-errors.mjs",
-  "firebase/firestore-client.mjs", "firebase/content-schema.mjs",
-  "firebase/firebase-config.mjs", "firebase/firebase-config.example.mjs"
-]);
+// Single shared allowlist loaded from public-files.json (also used by
+// tools/dev_server.py and .github/workflows/pages.yml). Backend code, .env
+// files, Git metadata, package files, tests, rules and public-files.json itself
+// are never served.
+const MANIFEST = JSON.parse(readFileSync(path.join(DEFAULT_WEBSITE_ROOT, "public-files.json"), "utf8"));
+export const PUBLIC_FILES = new Set(MANIFEST.files);
 // Friendly sign-in addresses (mirrors the Netlify _redirects file).
-export const REDIRECTS = new Map(["/login", "/login/", "/signin", "/sign-in", "/sign-in/"].map((from) => [from, "/auth.html"]));
-const ASSET_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"]);
+export const REDIRECTS = new Map(Object.entries(MANIFEST.redirects));
+const ASSET_EXTENSIONS = new Set(MANIFEST.assetExtensions);
 
 // pdf.js (the PDF reader) is served from the backend's own pdfjs-dist package
 // at /vendor/pdfjs/… — only these folders and file types.
 const PDFJS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "pdfjs-dist");
-const PDFJS_FILES = new Map([
-  ["build", /^pdf(?:\.worker)?\.min\.mjs$/],
-  ["standard_fonts", /^[A-Za-z0-9_-]+\.(?:pfb|ttf)$/],
-  ["cmaps", /^[A-Za-z0-9_-]+\.bcmap$/],
-  ["iccs", /^[A-Za-z0-9_-]+\.icc$/],
-  ["wasm", /^[A-Za-z0-9_-]+\.(?:wasm|js)$/]
-]);
+const PDFJS_FILES = new Map(Object.entries(MANIFEST.pdfjsFiles).map(([dir, pattern]) => [dir, new RegExp(pattern)]));
 
 /** Returns the path inside pdfjs-dist for /vendor/pdfjs/<folder>/<file>, or null. */
 export function resolvePdfjsFile(urlPath) {
@@ -64,10 +47,41 @@ export function resolvePublicFile(urlPath) {
   return null;
 }
 
-// Website pages need Firebase sign-in popups (Google) and the gstatic SDK, so
-// they use relaxed opener/CSP headers. API routes keep the strict defaults.
-const websiteHeaders = helmet({
-  contentSecurityPolicy: false,
+const R2_MEDIA_ORIGIN = "https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev";
+
+// Strict CSP tailored to the six HTML pages (zero inline scripts or event
+// handlers). Allows the pinned Firebase gstatic SDK, Google Sign-In popup,
+// Firebase Storage images, pdf.js WASM/worker and the homepage R2 video host.
+export const websiteHeaders = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'wasm-unsafe-eval'", "https://www.gstatic.com", "https://apis.google.com"],
+      scriptSrcAttr: ["'none'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com"],
+      mediaSrc: ["'self'", "blob:", R2_MEDIA_ORIGIN],
+      connectSrc: [
+        "'self'",
+        "https://www.gstatic.com",
+        "https://*.googleapis.com",
+        "https://*.firebaseio.com",
+        "https://*.firebaseapp.com",
+        "https://securetoken.googleapis.com",
+        "https://identitytoolkit.googleapis.com",
+        "https://firestore.googleapis.com",
+        R2_MEDIA_ORIGIN
+      ],
+      frameSrc: ["'self'", "https://*.firebaseapp.com", "https://accounts.google.com"],
+      workerSrc: ["'self'", "blob:"],
+      fontSrc: ["'self'", "data:"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'self'"],
+      upgradeInsecureRequests: null
+    }
+  },
   crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
   crossOriginResourcePolicy: { policy: "same-origin" },
   referrerPolicy: { policy: "same-origin" }

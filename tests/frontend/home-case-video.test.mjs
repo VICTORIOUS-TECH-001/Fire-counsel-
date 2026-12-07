@@ -165,8 +165,9 @@ test("the static navigation/footer have no links to retired sections and legacy 
 
 test("case video assets are explicitly served and cached as code, never as a downloaded R2 media file", () => {
   for (const asset of ["home-case-video.css", "home-case-video.mjs", "homepage-media.mjs"]) {
-    for (const server of ["backend/src/website.js", "tools/dev_server.py", "sw.js"]) assert.ok(read(server).includes(asset), `${server}: ${asset}`);
+    for (const server of ["public-files.json", "sw.js"]) assert.ok(read(server).includes(asset), `${server}: ${asset}`);
   }
+  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes("public-files.json"), server);
   assert.match(read("index.html"), /<video[^>]+id="case-video"[^>]+autoplay[^>]+muted[^>]+loop[^>]+playsinline/);
   assert.doesNotMatch(read("index.html").match(/<video[^>]*>/)?.[0] || "", /\ssrc=/);
   assert.doesNotMatch(read("sw.js"), /r2\.dev|\.(?:mp4|webm)["']/);
