@@ -136,7 +136,8 @@ test("the layer is scoped to learning, safe without scripts, and only its code i
   assert.ok(tag); assert.match(tag, /autoplay[^>]+muted[^>]+loop[^>]+playsinline/);
   assert.doesNotMatch(tag, /\s(?:controls|src|poster)=|\scontrols(?:\s|>)/);
   assert.match(tag, /\sinert(?:\s|>)/); assert.match(tag, /aria-hidden="true"/);
-  for (const path of ["index.html", "sw.js", "backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(path).includes("home-learning-video.mjs"), path);
+  for (const path of ["index.html", "sw.js", "public-files.json"]) assert.ok(read(path).includes("home-learning-video.mjs"), path);
+  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes("public-files.json"), server);
   assert.doesNotMatch(read("sw.js"), /r2\.dev|\.(?:mp4|webm)["']/);
   const css = read("home-learning.css");
   assert.match(css, /mix-blend-mode:\s*screen/); assert.match(css, /::-webkit-media-controls/);

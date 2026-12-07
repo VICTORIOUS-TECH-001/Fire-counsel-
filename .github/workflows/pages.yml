@@ -23,22 +23,36 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Collect the public site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect the allowlisted public site
         run: |
-          mkdir -p _site
-          rsync -a \
-            --exclude '.git/' \
-            --exclude '.github/' \
-            --exclude 'backend/' \
-            --exclude 'node_modules/' \
-            --exclude 'firebase/node_modules/' \
-            --exclude 'firebase/tests/' \
-            --exclude 'tests/' \
-            --exclude 'tools/' \
-            --exclude 'playwright-report/' \
-            --exclude 'test-results/' \
-            ./ _site/
-          touch _site/.nojekyll
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const manifest = JSON.parse(fs.readFileSync("public-files.json", "utf8"));
+            const out = "_site";
+            fs.rmSync(out, { recursive: true, force: true });
+            fs.mkdirSync(out, { recursive: true });
+            const copy = (rel) => {
+              const dest = path.join(out, rel);
+              fs.mkdirSync(path.dirname(dest), { recursive: true });
+              fs.copyFileSync(rel, dest);
+            };
+            for (const rel of manifest.files) copy(rel);
+            const exts = new Set(manifest.assetExtensions);
+            const walk = (dir) => {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (entry.name.startsWith(".")) continue;
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.isFile() && exts.has(path.extname(entry.name).toLowerCase())) copy(full);
+              }
+            };
+            if (fs.existsSync("assets")) walk("assets");
+            fs.writeFileSync(path.join(out, ".nojekyll"), "");
+          '
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

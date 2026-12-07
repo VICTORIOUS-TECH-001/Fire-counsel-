@@ -47,7 +47,7 @@ export function sniffType(buffer, name = "", declared = "") {
   const head = buffer.subarray(0, 16);
   const ascii = head.toString("latin1");
   const lower = String(name).toLowerCase();
-  if (ascii.startsWith("%PDF-")) return "application/pdf";
+  if (buffer.subarray(0, 1024).includes(Buffer.from("%PDF-"))) return "application/pdf";
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
   if (head[0] === 0x89 && ascii.slice(1, 4) === "PNG") return "image/png";
   if (ascii.startsWith("RIFF") && ascii.slice(8, 12) === "WEBP") return "image/webp";
@@ -206,13 +206,14 @@ export async function ocrSpace({ data, mimeType, name = "file" }, { key, fetchIm
   if (mimeType === "application/pdf") form.append("filetype", "PDF");
   let response;
   try {
-    response = await fetchImpl(OCR_SPACE_URL, { method: "POST", headers: { apikey: key }, body: form, signal: AbortSignal.timeout(120_000) });
+    response = await fetchImpl(OCR_SPACE_URL, { method: "POST", redirect: "error", headers: { apikey: key }, body: form, signal: AbortSignal.timeout(120_000) });
   } catch {
     throw new DocumentError(502, "OCR.space could not be reached.", "OCR_FAILED");
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.IsErroredOnProcessing) {
-    const detail = [].concat(body.ErrorMessage || []).join(" ").slice(0, 200);
+    const rawDetail = [].concat(body.ErrorMessage || []).join(" ");
+    const detail = (key.length >= 6 ? rawDetail.split(key).join("[redacted]") : rawDetail).slice(0, 200);
     throw new DocumentError(502, `OCR.space could not read the file${detail ? `: ${detail}` : "."}`, "OCR_FAILED");
   }
   return (body.ParsedResults || []).map((result, index) => ({ page: firstPage + index, text: clean(result.ParsedText) }));

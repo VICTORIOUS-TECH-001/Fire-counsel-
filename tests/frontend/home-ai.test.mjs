@@ -179,6 +179,7 @@ test("orb is scoped to the homepage, preserves the reference timings and ships i
   assert.match(html, /id="home-ai-title"/);
   assert.doesNotMatch(read("home-ai.mjs"), /fetch\(|localStorage|sessionStorage|indexedDB|firebase|api\/v1/);
   for (const asset of ["home-ai.css", "home-ai.mjs", "home-ai-access.mjs"]) {
-    for (const file of ["backend/src/website.js", "tools/dev_server.py", "sw.js"]) assert.ok(read(file).includes(asset), `${file}: ${asset}`);
+    for (const file of ["public-files.json", "sw.js"]) assert.ok(read(file).includes(asset), `${file}: ${asset}`);
   }
+  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes("public-files.json"), server);
 });

@@ -73,7 +73,7 @@ function handleAuthError(error) {
 // Plain-language reason when the server cannot check sign-ins (text only, never keys).
 function adminSetupProblem(status, body) {
   if (body?.code === "FIREBASE_ADMIN_KEY_REJECTED") return "Signed in, but Google rejected the server's Firebase Admin key. Create a new key in Firebase → Service accounts and paste it into FIREBASE_SERVICE_ACCOUNT_JSON on Render.";
-  if (body?.code === "FIREBASE_ADMIN_NOT_READY") return `Signed in, but the server's Firebase Admin key (FIREBASE_SERVICE_ACCOUNT_JSON on Render) is not usable${body.reason ? ` (reason: ${body.reason})` : ""}. Open /api/health for details.`;
+  if (body?.code === "FIREBASE_ADMIN_NOT_READY") return `Signed in, but the server's Firebase Admin key (FIREBASE_SERVICE_ACCOUNT_JSON on Render) is not usable${body.reason ? ` (reason: ${body.reason})` : ""}. Check server logs or /api/v1/admin/health once configured.`;
   return `Signed in, but the admin API could not verify permission (server reply ${status}). Live admin actions remain disabled.`;
 }
 

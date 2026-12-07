@@ -27,7 +27,9 @@
   let currentCardIndex = 0;
   let showingAnswer = false;
   let deferredInstallPrompt = null;
+  const THEME_KEY = "fire-counsel-theme-v1";
   let timerInterval = null;
+  let timerEndsAt = 0;
   let timerRemaining = 25 * 60;
   let timerRunning = false;
   let toastTimer = null;
@@ -190,22 +192,25 @@
   function formatTime(seconds) { return `${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`; }
   function updateTimer() { $("#timer-display").textContent = formatTime(timerRemaining); }
   function stopTimer() {
-    clearInterval(timerInterval); timerInterval = null; timerRunning = false;
+    clearInterval(timerInterval); timerInterval = null; timerRunning = false; timerEndsAt = 0;
     $("#timer-pause").disabled = true; $("#timer-pause").textContent = "Pause";
   }
   function startTimer() {
     if (timerRunning) return;
-    timerRunning = true; $("#timer-pause").disabled = false; $("#timer-pause").textContent = "Pause";
+    timerRunning = true;
+    timerEndsAt = Date.now() + Math.max(0, timerRemaining) * 1000;
+    $("#timer-pause").disabled = false; $("#timer-pause").textContent = "Pause";
     $("#timer-status").textContent = "Focus on one task. You can do this.";
     timerInterval = setInterval(() => {
-      timerRemaining--; updateTimer();
+      timerRemaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
+      updateTimer();
       if (timerRemaining <= 0) {
         stopTimer(); $("#timer-status").textContent = "Session complete. Take a short break.";
         try { localStorage.setItem(SESSION_KEY, String(Number(localStorage.getItem(SESSION_KEY) || 0) + 1)); }
         catch (error) { console.warn("Could not update local session count", error); }
         updateStats(); toast("Focus session complete!");
       }
-    }, 1000);
+    }, 500);
   }
   function resetTimer() {
     stopTimer(); timerRemaining = Number($("#timer-duration").value) * 60; updateTimer();
@@ -233,19 +238,35 @@
     });
   }
   async function handleFiles(fileList) {
+    const input = $("#file-input");
+    if (!db) {
+      if (input) input.value = "";
+      toast("Local study database is unavailable in this browser.");
+      return;
+    }
     const allowed = [".pdf", ".txt", ".md"];
+    const maxFileBytes = 50 * 1024 * 1024;
+    let saved = 0;
+    let rejected = 0;
     for (const file of [...fileList]) {
       const dot = file.name.lastIndexOf(".");
       const extension = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
-      if (!allowed.includes(extension)) { toast(`Unsupported file: ${file.name}`); continue; }
+      if (!allowed.includes(extension)) { rejected += 1; toast(`Unsupported file: ${file.name}`); continue; }
+      if (file.size > maxFileBytes) { rejected += 1; toast(`${file.name} is larger than 50 MB.`); continue; }
       try {
         await put("documents", {id:uid(), name:file.name, type:file.type || extension, size:file.size, addedAt:Date.now(), blob:file});
+        saved += 1;
       } catch (error) {
+        rejected += 1;
         console.error(error); toast("Could not save this file. Check available device storage.");
       }
     }
-    documents = await getAll("documents"); renderDocuments(); $("#file-input").value = "";
-    toast("Library updated on this device. Nothing was uploaded.");
+    if (saved > 0) {
+      documents = await getAll("documents");
+      renderDocuments();
+      toast(rejected ? `Saved ${saved} file${saved === 1 ? "" : "s"} locally (${rejected} skipped). Nothing was uploaded.` : "Library updated on this device. Nothing was uploaded.");
+    }
+    if (input) input.value = "";
   }
   function showSlide(index) {
     const slides = $$(".hero-slide");
@@ -334,13 +355,23 @@
     }
     const deleteButton = event.target.closest("[data-delete-doc]");
     if (deleteButton && db) {
-      await remove("documents", deleteButton.dataset.deleteDoc);
-      documents = await getAll("documents"); renderDocuments(); toast("Document removed from this device.");
+      try {
+        await remove("documents", deleteButton.dataset.deleteDoc);
+        documents = await getAll("documents"); renderDocuments(); toast("Document removed from this device.");
+      } catch (error) {
+        console.error(error); toast("Could not remove that document from this device.");
+      }
     }
   });
+  try {
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === "dark" || savedTheme === "light") document.body.dataset.theme = savedTheme;
+  } catch { /* ignore private-mode storage errors */ }
   $("#theme-toggle").addEventListener("click", () => {
     const dark = document.body.dataset.theme !== "dark";
-    document.body.dataset.theme = dark ? "dark" : "light";
+    const next = dark ? "dark" : "light";
+    document.body.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
     toast(dark ? "Dark theme preview enabled." : "Light purple theme restored.");
   });
   $("#menu-toggle").addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#scrim").classList.add("show"); });
@@ -374,7 +405,7 @@
     else startTimer();
   });
   $("#timer-reset").addEventListener("click", resetTimer);
-  $("#help-button").addEventListener("click", () => openModal("FIRE COUNSEL · Privacy & setup", `<p><strong>Student data:</strong> personal documents, recall cards, subjects, course choice and focus-session count are stored in this browser only.</p><p><strong>AI:</strong> the Fire Counsel AI studio sends only the messages and files you choose to Google Gemini (with free backup models). On the free service Google may use them to improve its products, so do not upload personal details. Daily limits apply to each account. Payments are not connected.</p><p><strong>Website administration:</strong> administrators use <code>admin.html</code> after signing in.</p>`, async () => {}, "Got it"));
+  $("#help-button").addEventListener("click", () => openModal("FIRE COUNSEL · Privacy & setup", `<p><strong>Student data:</strong> personal documents, recall cards, subjects, course choice and focus-session count are stored in this browser only.</p><p><strong>AI &amp; web search:</strong> the Fire Counsel AI studio sends only the messages and files you choose to the server-configured AI writers (Google Gemini, Groq, Cerebras, DeepSeek, or OpenRouter). Web-search queries go to configured search providers (Tavily, Brave Search, SerpAPI, or Gemini grounding). AI conversations are saved in Neon so you can reopen them. Provider privacy policies and free-tier terms vary, so do not upload confidential or personal details. Daily limits apply to each account. Payments are not connected.</p><p><strong>Website administration:</strong> administrators use <code>admin.html</code> after signing in.</p>`, async () => {}, "Got it"));
   $("#global-search").addEventListener("input", event => {
     const query = event.target.value.toLowerCase().trim();
     const page = $(".page.active-page");

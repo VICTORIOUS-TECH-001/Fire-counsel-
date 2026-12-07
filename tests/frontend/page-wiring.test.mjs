@@ -49,7 +49,10 @@ test("all six pages load shared side-aligned branding after their page styles, i
   }
   assert.match(read("site.js"), /footer-mark fc-brand-lockup/, "published JSON/footer rendering keeps the shared lockup");
   assert.match(read("workspace.mjs"), /setImage\("ws-top-logo", cfg\.brand\.logo\)/, "mobile and sidebar logos use the same published setting");
-  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.match(read(server), /"branding\.css"/, `${server} serves the shared stylesheet`);
+  assert.match(read("public-files.json"), /"branding\.css"/, "public-files.json serves the shared stylesheet");
+  for (const server of ["backend/src/website.js", "tools/dev_server.py", ".github/workflows/pages.yml"]) {
+    assert.ok(read(server).includes("public-files.json"), `${server} loads the shared public-files.json manifest`);
+  }
 });
 
 test("all page logos and PWA icons use the supplied flame instead of the retired gavel", () => {
@@ -172,10 +175,12 @@ test("every page shows the FIRE COUNSEL fire preloader first, and the student wo
   for (const id of ["ws-tiles", "ws-ai-form", "ws-deadline-list", "ws-progress-body", "planner-page", "student-nav", "course-nav-count", "today-label", "active-course-select", "dashboard-subjects"]) {
     assert.match(study, new RegExp(`id="${id}"`), `${id} exists`);
   }
+  const manifest = JSON.parse(read("public-files.json"));
   for (const file of ["preloader.css", "preloader.js", "workspace.css", "workspace.mjs", "workspace-config.mjs", "admin-workspace.mjs"]) {
-    assert.match(read("backend/src/website.js"), new RegExp(`"${file.replace(".", "\\.")}"`), `${file} is served by the API server`);
-    assert.match(read("tools/dev_server.py"), new RegExp(`"${file.replace(".", "\\.")}"`), `${file} is served by the dev server`);
+    assert.ok(manifest.files.includes(file), `${file} is listed in public-files.json`);
   }
+  assert.equal(manifest.files.includes("firebase/firebase-config.example.mjs"), false, "example Firebase config stays excluded");
+  assert.equal(manifest.files.includes("public-files.json"), false, "manifest file itself stays private");
 });
 
 test("workspace settings keep only safe links and fall back to the built-in design", async () => {
@@ -203,12 +208,13 @@ test("workspace settings keep only safe links and fall back to the built-in desi
 
 test("Counsel Working Station is mounted next to the preserved uploader, uses same-origin APIs and never caches admin documents", () => {
   const html = read("admin.html"), source = read("admin-workstation.mjs");
+  const manifest = JSON.parse(read("public-files.json"));
   for (const file of ["admin-workstation.mjs", "admin-workstation.css"]) {
     assert.ok(html.includes(`./${file}`));
-    for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes(`"${file}"`));
+    assert.ok(manifest.files.includes(file), `${file} is in public-files.json`);
   }
   for (const id of ["station-form", "station-output", "station-save-form", "station-approval", "station-incomplete", "classic-upload-panel", "upload-form", "upload-rows", "upload-viewer"]) assert.ok(html.includes(`id="${id}"`));
-  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes('"admin-network.mjs"'));
+  assert.ok(manifest.files.includes("admin-network.mjs"), "admin-network.mjs is in public-files.json");
   assert.ok(source.includes('"./admin-network.mjs"'));
   assert.ok(read("admin-uploads.mjs").includes('"./admin-network.mjs"'));
   assert.match(source, /\/api\/v1\/admin\/workstation/);

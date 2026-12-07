@@ -10,7 +10,8 @@ async function adminApi(page, { published = bundled, draft = null, archiveStatus
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/admin/site/firebase") return route.fallback();
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path.endsWith("/database/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/admin/site" && request.method() === "GET") return archiveReadStatus !== 200
       ? json(route, { error: "Synthetic Neon archive-read outage", code: "SITE_SCHEMA_NOT_READY" }, archiveReadStatus)

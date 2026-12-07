@@ -52,13 +52,14 @@ function secureConnectionString(raw) {
 }
 
 export function getPool() {
-  if (!process.env.DATABASE_URL) {
+  const raw = String(process.env.DATABASE_URL || "").trim();
+  if (!raw) {
     throw new Error("DATABASE_URL is not configured.");
   }
 
   if (!pool) {
     pool = new Pool({
-      connectionString: secureConnectionString(process.env.DATABASE_URL),
+      connectionString: secureConnectionString(raw),
       ssl: { rejectUnauthorized: true },
       max: 5,
       idleTimeoutMillis: 30_000,
@@ -72,6 +73,12 @@ export function getPool() {
   }
 
   return pool;
+}
+
+export async function closePool() {
+  const active = pool;
+  pool = undefined;
+  if (active) await active.end();
 }
 
 export async function checkDatabase() {

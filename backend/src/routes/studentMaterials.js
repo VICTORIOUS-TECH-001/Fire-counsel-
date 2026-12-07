@@ -14,7 +14,7 @@ const SAFE_COLUMNS = `
   latest.version_number, latest.extraction_status, m.file_mime_type, m.original_file_name,
   (COALESCE(latest.file_storage_path, m.file_storage_path) LIKE 'neon:uploaded_files/%') AS has_original
 `;
-const FILE_REF_RE = /^neon:uploaded_files\/([0-9a-f-]{36})$/i;
+const FILE_REF_RE = /^neon:uploaded_files\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const INLINE_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"]);
 
 function publicDatabaseError(error) {
@@ -123,6 +123,7 @@ export function createStudentMaterialsRouter({
         "Content-Type": type,
         "Content-Length": String(data.length),
         "Content-Disposition": `inline; filename="${name}"`,
+        "Content-Security-Policy": "sandbox",
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff"
       });

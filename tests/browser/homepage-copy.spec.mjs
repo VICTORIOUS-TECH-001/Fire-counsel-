@@ -15,7 +15,8 @@ async function studio(page, { live = bundled, draft = null, version = null } = {
   await page.route("**/api/**", async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === "/api/v1/admin/site/firebase") return route.fallback();
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path.endsWith("/database/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/admin/site" && request.method() === "GET") return json(route, { data: {
       published: { content: live, updated_at: "2026-11-01T10:00:00Z" },

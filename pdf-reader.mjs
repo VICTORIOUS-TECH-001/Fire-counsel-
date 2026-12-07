@@ -153,26 +153,36 @@ async function renderPdf(shell, blob, name) {
   async function draw(holder) {
     const number = Number(holder.dataset.page);
     if (holder.dataset.drawn === String(zoom) || rendering.has(number)) return;
-    const page = await pdf.getPage(number);
-    const viewport = page.getViewport({ scale: sizeOf(page.getViewport({ scale: 1 })) });
-    holder.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
-    // Keep each canvas under ~12 megapixels so phones do not run out of memory.
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(12e6 / (viewport.width * viewport.height)));
-    const canvas = el("canvas");
-    canvas.width = Math.floor(viewport.width * ratio);
-    canvas.height = Math.floor(viewport.height * ratio);
-    canvas.setAttribute("aria-label", `Page ${number}`);
-    const job = page.render({ canvas, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null });
-    rendering.set(number, job);
+    const drawZoom = zoom;
+    const entry = { cancelled: false, job: null, cancel() { this.cancelled = true; this.job?.cancel(); } };
+    rendering.set(number, entry);
     try {
-      await job.promise;
+      const page = await pdf.getPage(number);
+      if (entry.cancelled || active?.shell !== shell || zoom !== drawZoom) return;
+      const viewport = page.getViewport({ scale: sizeOf(page.getViewport({ scale: 1 })) });
+      holder.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
+      // Keep each canvas under ~12 megapixels so phones do not run out of memory.
+      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(12e6 / (viewport.width * viewport.height)));
+      const canvas = el("canvas");
+      canvas.width = Math.floor(viewport.width * ratio);
+      canvas.height = Math.floor(viewport.height * ratio);
+      canvas.setAttribute("aria-label", `Page ${number}`);
+      entry.job = page.render({ canvas, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null });
+      await entry.job.promise;
+      if (entry.cancelled || active?.shell !== shell || zoom !== drawZoom) {
+        canvas.width = 0; canvas.height = 0;
+        return;
+      }
       holder.querySelector("canvas")?.remove();
       holder.append(canvas);
-      holder.dataset.drawn = String(zoom);
+      holder.dataset.drawn = String(drawZoom);
     } catch (error) {
-      if (error?.name !== "RenderingCancelledException") holder.querySelector(".reader-page-label").textContent = `Page ${number} could not be drawn`;
+      if (error?.name !== "RenderingCancelledException" && !entry.cancelled) {
+        const label = holder.querySelector(".reader-page-label");
+        if (label) label.textContent = `Page ${number} could not be drawn`;
+      }
     } finally {
-      rendering.delete(number);
+      if (rendering.get(number) === entry) rendering.delete(number);
     }
   }
   function release(holder) {
@@ -245,9 +255,11 @@ async function renderPdf(shell, blob, name) {
   shell.onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => setZoom(zoom), 250); };
   window.addEventListener("resize", shell.onResize);
   shell.cleanup = () => {
+    clearTimeout(resizeTimer);
     near.disconnect();
     visible.disconnect();
     rendering.forEach((job) => job.cancel());
+    rendering.clear();
     pages.forEach(release);
     window.removeEventListener("resize", shell.onResize);
   };
@@ -283,7 +295,13 @@ export async function openReader(file) {
   if (!blob || active?.shell !== shell) return;
   const kind = kindOf(name, file.type || blob.type);
   if (kind === "pdf") {
-    active.task = await renderPdf(shell, blob, name);
+    const task = await renderPdf(shell, blob, name);
+    if (active?.shell !== shell) {
+      shell.cleanup?.();
+      try { task?.destroy(); } catch { /* already closed */ }
+      return;
+    }
+    active.task = task;
   } else if (kind === "image") {
     const url = URL.createObjectURL(blob);
     active.urls.push(url);
@@ -293,7 +311,9 @@ export async function openReader(file) {
     shell.status.replaceWith(image);
     shell.tools.append(button("⇩", "Download", () => download(blob, name)));
   } else if (kind === "text") {
-    const pre = el("pre", "reader-plain", await blob.text());
+    const content = await blob.text();
+    if (active?.shell !== shell) return;
+    const pre = el("pre", "reader-plain", content);
     shell.status.replaceWith(pre);
     shell.tools.append(button("⇩", "Download", () => download(blob, name)));
   } else {

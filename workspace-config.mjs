@@ -104,7 +104,7 @@ export const DEFAULT_WORKSPACE = Object.freeze({
     subtitle: "Your Intelligent Law Tutor",
     intro: "Ask me any legal question… I'll help you with accurate and reliable legal insights.",
     placeholder: "Type your question…",
-    footer: "Powered by Gemini"
+    footer: "Fire Counsel AI · Multi-provider"
   },
   quote: {
     show: true,
@@ -150,13 +150,15 @@ export function safeLink(value, fallback = "#dashboard") {
   return fallback;
 }
 
-/** Same rules for pictures, plus uploaded admin photos (/media/...). */
+/** Only bundled assets, Neon /media uploads and fire-counsel Firebase Storage slide images are allowed. */
 export function safeImage(value, fallback = "") {
   const link = String(value ?? "").trim();
+  if (!link || /(?:^|\/)\.\.(?:\/|$)/.test(link)) return fallback;
   // Translate the retired bundled mark in live/cached workspace settings.
   if (/^(?:\.\/|\/)?assets\/images\/fire-counsel-brand\.jpg(?:[?#].*)?$/i.test(link)) return DEFAULT_WORKSPACE.brand.logo;
-  if (/^\.?\/(?!\/)[^\s"'<>\\()]*\.(?:jpe?g|png|webp|svg)$/i.test(link)) return link;
-  if (/^https:\/\/[^\s"'<>\\()]+$/i.test(link)) return link;
+  if (/^(?:\.?\/)?assets\/[\w./-]+\.(?:jpe?g|png|webp)$/i.test(link)) return link;
+  if (/^\/media\/[\w-]+\.(?:jpe?g|png|webp)$/i.test(link)) return link;
+  if (/^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/fire-counsel\.firebasestorage\.app\/o\/site%2Fslides%2F[\w.%-]+\.(?:jpe?g|png|webp)(?:\?alt=media(?:&token=[\w-]+)?)?$/i.test(link)) return link;
   return fallback;
 }
 

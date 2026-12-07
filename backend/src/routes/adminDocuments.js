@@ -142,26 +142,42 @@ export function createAdminDocumentsRouter({
         if (!found.rows.length) return fail(res, 404, message, code);
       }
 
-      const { used } = await usedBytes(db);
-      if (used + buffer.length > budgetBytes) {
-        return fail(res, 507, `File storage is full (${Math.round(used / 1048576)} of ${Math.round(budgetBytes / 1048576)} MB used). Delete original files you no longer need (the library text stays), or raise FILE_STORAGE_LIMIT_MB in Render.`, "STORAGE_FULL");
-      }
       const sha256 = createHash("sha256").update(buffer).digest("hex");
-      if (q.allow_duplicate !== "1") {
-        const dup = await db.query(
-          `SELECT ${LIST_COLUMNS} FROM uploaded_files WHERE sha256 = $1 AND purpose = $2 AND status <> 'failed'
-             AND COALESCE(options->>'material_id', '') = COALESCE($3, '') ORDER BY created_at DESC LIMIT 1`,
-          [sha256, purpose, options.material_id || null]);
-        if (dup.rows.length) return fail(res, 409, "This exact file was already uploaded for this purpose.", "DUPLICATE_FILE", { data: publicRow(dup.rows[0]) });
-      }
-
       options._actor = { uid: req.user.uid, email: req.user.email, name: req.user.name || null, emailVerified: req.user.emailVerified === true };
-      const { rows } = await db.query(
-        `INSERT INTO uploaded_files (purpose, file_name, mime_type, size_bytes, sha256, data, options, uploaded_by, uploaded_by_email, progress)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, 'Waiting to be read…') RETURNING ${LIST_COLUMNS}`,
-        [purpose, name, mimeType, buffer.length, sha256, buffer, JSON.stringify(options), req.user.uid, req.user.email || null]);
-      jobs.enqueue(rows[0].id);
-      res.status(202).json({ data: publicRow(rows[0]) });
+      const client = await db.connect();
+      let insertedRow;
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fire-counsel:file-storage"]);
+        const { used } = await usedBytes(client);
+        if (used + buffer.length > budgetBytes) {
+          await client.query("ROLLBACK");
+          return fail(res, 507, `File storage is full (${Math.round(used / 1048576)} of ${Math.round(budgetBytes / 1048576)} MB used). Delete original files you no longer need (the library text stays), or raise FILE_STORAGE_LIMIT_MB in Render.`, "STORAGE_FULL");
+        }
+        if (q.allow_duplicate !== "1") {
+          const dup = await client.query(
+            `SELECT ${LIST_COLUMNS} FROM uploaded_files WHERE sha256 = $1 AND purpose = $2 AND status <> 'failed'
+               AND COALESCE(options->>'material_id', '') = COALESCE($3, '') ORDER BY created_at DESC LIMIT 1`,
+            [sha256, purpose, options.material_id || null]);
+          if (dup.rows.length) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "This exact file was already uploaded for this purpose.", "DUPLICATE_FILE", { data: publicRow(dup.rows[0]) });
+          }
+        }
+        const { rows } = await client.query(
+          `INSERT INTO uploaded_files (purpose, file_name, mime_type, size_bytes, sha256, data, options, uploaded_by, uploaded_by_email, progress)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, 'Waiting to be read…') RETURNING ${LIST_COLUMNS}`,
+          [purpose, name, mimeType, buffer.length, sha256, buffer, JSON.stringify(options), req.user.uid, req.user.email || null]);
+        await client.query("COMMIT");
+        insertedRow = rows[0];
+      } catch (txError) {
+        try { await client.query("ROLLBACK"); } catch { /* keep original error */ }
+        throw txError;
+      } finally {
+        client.release();
+      }
+      jobs.enqueue(insertedRow.id);
+      res.status(202).json({ data: publicRow(insertedRow) });
     } catch (error) { handle(res, error); }
   });
 
@@ -256,5 +272,6 @@ export function createAdminDocumentsRouter({
     return next(error);
   });
 
+  router.requeuePending = () => jobs.requeuePending?.();
   return router;
 }

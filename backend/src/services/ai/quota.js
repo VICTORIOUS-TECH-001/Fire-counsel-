@@ -10,7 +10,29 @@ export const FEATURES = Object.freeze({
   questions: { column: "questions_daily", default: 5, label: "Question sets" }
 });
 
-export const timezone = (env = process.env) => (/^[A-Za-z_]+\/[A-Za-z_]+$/.test(env.AI_TIMEZONE || "") ? env.AI_TIMEZONE : "Africa/Lagos");
+// Unified stale-job threshold (35 min) stays comfortably above the 30 min max
+// per-request deadline so a healthy long job is never marked abandoned early.
+export const MAX_JOB_DEADLINE_MS = 30 * 60_000;
+export const STALE_JOB_MINUTES = 35;
+
+const DEFAULT_TIMEZONE = "Africa/Lagos";
+const TIMEZONE_CACHE = new Map();
+
+export function timezone(env = process.env) {
+  const candidate = typeof env?.AI_TIMEZONE === "string" ? env.AI_TIMEZONE.trim() : "";
+  if (!candidate || candidate.length > 64 || !/^[A-Za-z0-9_/+:-]+$/.test(candidate)) return DEFAULT_TIMEZONE;
+  if (TIMEZONE_CACHE.has(candidate)) return TIMEZONE_CACHE.get(candidate) ? candidate : DEFAULT_TIMEZONE;
+  let valid = false;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: candidate });
+    valid = true;
+  } catch {
+    valid = false;
+  }
+  if (TIMEZONE_CACHE.size < 200) TIMEZONE_CACHE.set(candidate, valid);
+  return valid ? candidate : DEFAULT_TIMEZONE;
+}
+
 const dayStart = "(date_trunc('day', NOW() AT TIME ZONE $2) AT TIME ZONE $2)";
 
 export async function getDefaultLimits(db) {
@@ -29,8 +51,10 @@ export async function getAllowance(db, uid, { env = process.env, isAdmin = false
     db.query("SELECT * FROM ai_user_limits WHERE firebase_uid = $1", [uid]),
     db.query(
       `SELECT feature, count(*)::int AS used FROM ai_usage
-        WHERE firebase_uid = $1 AND status IN ('started', 'completed') AND created_at >= ${dayStart}
-        GROUP BY feature`, [uid, timezone(env)])
+        WHERE firebase_uid = $1
+          AND (status = 'completed' OR (status = 'started' AND created_at >= NOW() - ($3 * interval '1 minute')))
+          AND created_at >= ${dayStart}
+        GROUP BY feature`, [uid, timezone(env), STALE_JOB_MINUTES])
   ]);
   const override = overrides.rows[0] || {};
   const used = Object.fromEntries(usage.rows.map((row) => [row.feature, row.used]));
@@ -52,7 +76,10 @@ export async function reserveUsage(pool, uid, feature, { env = process.env, isAd
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`ai:${uid}`]);
     // A crashed/restarted server can leave a request "started"; release it.
-    await client.query("UPDATE ai_usage SET status = 'failed', finished_at = NOW() WHERE firebase_uid = $1 AND status = 'started' AND created_at < NOW() - interval '20 minutes'", [uid]);
+    await client.query(
+      "UPDATE ai_usage SET status = 'failed', finished_at = NOW() WHERE firebase_uid = $1 AND status = 'started' AND created_at < NOW() - ($2 * interval '1 minute')",
+      [uid, STALE_JOB_MINUTES]
+    );
     if (!isAdmin && feature !== "extract") {
       const allowance = await getAllowance(client, uid, { env });
       // The paywall: AI features need an admin-granted premium plan. The flag
@@ -81,10 +108,21 @@ export async function finishUsage(db, id, status, { provider = null, model = nul
 }
 
 export function validateLimit(value, label) {
-  if (value === null || value === "" || value === undefined) return null;
-  const number = Number(value);
-  if (!Number.isInteger(number) || number < 0 || number > 100_000) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (!/^\d+$/.test(trimmed)) {
+      throw new AiError(400, `${label} must be a whole number from 0 to 100000, or empty to use the default.`, "VALIDATION_ERROR");
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 100_000) {
+      throw new AiError(400, `${label} must be a whole number from 0 to 100000, or empty to use the default.`, "VALIDATION_ERROR");
+    }
+    return parsed;
+  }
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 100_000) {
     throw new AiError(400, `${label} must be a whole number from 0 to 100000, or empty to use the default.`, "VALIDATION_ERROR");
   }
-  return number;
+  return value;
 }

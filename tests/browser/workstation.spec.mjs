@@ -14,7 +14,8 @@ async function fixture(page, { user = admin, result = {}, onPoll, onSave, onDocu
   await page.route("**/api/**", async route => {
     const request = route.request(), path = new URL(request.url()).pathname, method = request.method();
     if (!["GET", "HEAD"].includes(method) && path !== "/api/v1/presence") mutations.push({ path, method });
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path === "/api/v1/presence") return route.fulfill({ status: 204 });
     if (path === "/api/v1/admin/me") {
       const current = await page.evaluate(() => window.__firebaseAuth.currentUser);

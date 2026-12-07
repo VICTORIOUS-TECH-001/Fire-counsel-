@@ -3,12 +3,11 @@ import { getPool } from "../config/database.js";
 import { getFirebaseAuth } from "../config/firebaseAdmin.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
-import { createAdminRequestGate } from "../middleware/adminRateLimit.js";
-import { AiError, aiConfig, describeProviders, generate as defaultGenerate, providerHealth, testModels } from "../services/ai/providers.js";
-import { createStudio } from "../services/ai/studio.js";
+import { createAdminProviderTestGate, createAdminRequestGate } from "../middleware/adminRateLimit.js";
+import { AiError, aiConfig, describeProviders, providerHealth, testModels } from "../services/ai/providers.js";
 import { BUILT_IN_PROMPTS, PROMPT_KINDS, clearPromptCache } from "../services/ai/prompts.js";
 import { INSTRUCTION_KEYS, clearInstructionCache, ensureInstructionsTable, parseInstructionFile, validInstruction } from "../services/ai/instructions.js";
-import { FEATURES, getDefaultLimits, timezone, validateLimit } from "../services/ai/quota.js";
+import { FEATURES, STALE_JOB_MINUTES, getDefaultLimits, timezone, validateLimit } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
 import { publicAiError } from "./ai.js";
 import { adminExtractionEnv, generateAdmin } from "../services/documents/adminProviders.js";
@@ -21,12 +20,11 @@ export function createAdminAiRouter({
   poolProvider = getPool,
   verifyToken = verifyFirebaseToken,
   requestGate = createAdminRequestGate(),
+  providerTestGate = createAdminProviderTestGate(),
   authProvider = getFirebaseAuth,
   env = process.env,
-  generate = defaultGenerate,
   fetchImpl = fetch,
-  studioFactory = createStudio,
-  configured = () => Boolean(env.DATABASE_URL)
+  configured = () => Boolean(String(env.DATABASE_URL || "").trim())
 } = {}) {
   const router = express.Router();
   router.use(verifyToken, requireAdmin, requestGate);
@@ -41,8 +39,10 @@ export function createAdminAiRouter({
       const [prompts, limits, today] = await Promise.all([
         db.query("SELECT kind, char_length(content) AS length, updated_at, updated_by FROM ai_prompts"),
         getDefaultLimits(db),
-        db.query(`SELECT feature, count(*) FILTER (WHERE status <> 'failed')::int AS used, count(*) FILTER (WHERE status = 'failed')::int AS failed
-                    FROM ai_usage WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1) GROUP BY feature`, [timezone(env)])
+        db.query(`SELECT feature,
+                         count(*) FILTER (WHERE status = 'completed' OR (status = 'started' AND created_at >= NOW() - ($2 * interval '1 minute')))::int AS used,
+                         count(*) FILTER (WHERE status = 'failed' OR (status = 'started' AND created_at < NOW() - ($2 * interval '1 minute')))::int AS failed
+                    FROM ai_usage WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1) GROUP BY feature`, [timezone(env), STALE_JOB_MINUTES])
       ]);
       const saved = new Map(prompts.rows.map((row) => [row.kind, row]));
       data.schema_ready = true;
@@ -57,7 +57,7 @@ export function createAdminAiRouter({
   });
 
   // Bounded parallel diagnostics. Search probes run only when explicitly selected.
-  router.post("/test", async (req, res) => {
+  router.post("/test", providerTestGate, async (req, res) => {
     try {
       const config = aiConfig(env);
       if (!config.configured && !(req.body?.search === true && config.search.configured)) throw new AiError(503, "No requested AI/search provider is configured. Add a writer key (GROQ_API_KEY, DEEPSEEK_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY) and a search key (TAVILY_API_KEY, BRAVE_SEARCH_API_KEY or SERPAPI_API_KEY) on this API service, then redeploy.", "AI_NOT_CONFIGURED");
@@ -151,8 +151,13 @@ export function createAdminAiRouter({
     if (!configured()) return noDatabase(res);
     try {
       const db = poolProvider();
-      await ensureInstructionsTable(db);
-      await saveInstruction(db, req.params.key, content, actor(req));
+      try {
+        await saveInstruction(db, req.params.key, content, actor(req));
+      } catch (saveError) {
+        if (saveError?.code !== "42P01") throw saveError;
+        await ensureInstructionsTable(db);
+        await saveInstruction(db, req.params.key, content, actor(req));
+      }
       clearInstructionCache();
       res.json({ data: { key: req.params.key, saved: true, length: content.length } });
     } catch (error) { publicAiError(res, error); }
@@ -169,7 +174,7 @@ export function createAdminAiRouter({
   });
 
   // Reads every instruction out of the owner's "Master Prompts and Guides"
-  // .txt file and saves them all at once.
+  // .txt file and saves them all at once inside a single transaction.
   router.post("/instructions/import", async (req, res) => {
     const text = typeof req.body?.text === "string" ? req.body.text : "";
     if (!text.trim() || text.length > 600_000) return res.status(400).json({ error: "Choose the .txt file with your instructions (up to 600 KB).", code: "VALIDATION_ERROR" });
@@ -177,10 +182,33 @@ export function createAdminAiRouter({
     const keys = Object.keys(found);
     if (!keys.length) return res.status(400).json({ error: "No instructions were found in that file. Use the Fire Counsel Master Prompts .txt file (it contains blocks such as SYSTEM_INSTRUCTIONS = r''' ... ''').", code: "NOTHING_FOUND" });
     if (!configured()) return noDatabase(res);
+    const pool = poolProvider();
+    const who = actor(req);
+    const runImport = async () => {
+      if (typeof pool.connect !== "function") {
+        for (const key of keys) await saveInstruction(pool, key, found[key], who);
+        return;
+      }
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        for (const key of keys) await saveInstruction(client, key, found[key], who);
+        await client.query("COMMIT");
+      } catch (txError) {
+        try { await client.query("ROLLBACK"); } catch { /* keep original error */ }
+        throw txError;
+      } finally {
+        client.release();
+      }
+    };
     try {
-      const db = poolProvider();
-      await ensureInstructionsTable(db);
-      for (const key of keys) await saveInstruction(db, key, found[key], actor(req));
+      try {
+        await runImport();
+      } catch (importError) {
+        if (importError?.code !== "42P01") throw importError;
+        await ensureInstructionsTable(pool);
+        await runImport();
+      }
       clearInstructionCache();
       res.json({ data: {
         saved: keys.map((key) => ({ key, label: INSTRUCTION_KEYS[key].label, length: found[key].length })),
@@ -218,10 +246,17 @@ export function createAdminAiRouter({
       }
       const db = poolProvider();
       const tz = timezone(env);
+      const toEpoch = (value) => {
+        if (!value) return 0;
+        const ms = value instanceof Date ? value.getTime() : Date.parse(String(value));
+        return Number.isFinite(ms) ? ms : 0;
+      };
       const [presence, usage, limits, defaults] = await Promise.all([
         db.query("SELECT firebase_uid, last_seen_at, last_page, EXTRACT(EPOCH FROM (NOW() - last_seen_at))::int AS seconds_ago FROM user_presence"),
         db.query(`SELECT firebase_uid, feature, count(*)::int AS used FROM ai_usage
-                   WHERE status <> 'failed' AND created_at >= (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1) GROUP BY firebase_uid, feature`, [tz]),
+                   WHERE (status = 'completed' OR (status = 'started' AND created_at >= NOW() - ($2 * interval '1 minute')))
+                     AND created_at >= (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1)
+                   GROUP BY firebase_uid, feature`, [tz, STALE_JOB_MINUTES]),
         db.query("SELECT * FROM ai_user_limits"),
         getDefaultLimits(db)
       ]);
@@ -233,7 +268,7 @@ export function createAdminAiRouter({
         usageMap.get(row.firebase_uid)[row.feature] = row.used;
       }
       const query = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase().slice(0, 100) : "";
-      const users = firebaseUsers.map((user) => {
+      const allUsers = firebaseUsers.map((user) => {
         const seen = presenceMap.get(user.uid);
         const override = limitMap.get(user.uid) || {};
         return {
@@ -256,8 +291,14 @@ export function createAdminAiRouter({
           note: override.note || null
         };
       }).filter((user) => !query || [user.email, user.name, user.uid].some((value) => value && value.toLowerCase().includes(query)))
-        .sort((a, b) => (b.online - a.online) || String(b.last_seen_at || b.last_sign_in || "").localeCompare(String(a.last_seen_at || a.last_sign_in || "")) || String(a.email).localeCompare(String(b.email)));
-      res.json({ data: { users, total: users.length, online: users.filter((u) => u.online).length, defaults, online_window_seconds: onlineSeconds, truncated: Boolean(pageToken) } });
+        .sort((a, b) => (Number(b.online) - Number(a.online))
+          || (toEpoch(b.last_seen_at || b.last_sign_in) - toEpoch(a.last_seen_at || a.last_sign_in))
+          || String(a.email || "").localeCompare(String(b.email || "")));
+      const hasLimit = req.query.limit !== undefined && req.query.limit !== "";
+      const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
+      const limit = hasLimit ? Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 100, 1), 1000) : allUsers.length;
+      const users = hasLimit || offset > 0 ? allUsers.slice(offset, offset + limit) : allUsers;
+      res.json({ data: { users, total: allUsers.length, online: allUsers.filter((u) => u.online).length, defaults, online_window_seconds: onlineSeconds, truncated: Boolean(pageToken) || (offset + users.length < allUsers.length), ...(hasLimit || offset > 0 ? { offset, limit } : {}) } });
     } catch (error) { publicAiError(res, error); }
   });
 

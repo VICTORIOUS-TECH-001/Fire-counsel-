@@ -118,7 +118,7 @@ test("missing Firebase config degrades safely while the real proxy and authoriza
     return { healthStatus: health.status, health: await health.json(), gateStatus: gate.status, privateStatus: privateFile.status };
   });
   expect(state.healthStatus).toBe(503);
-  expect(state.health.database).toBe("not_configured");
+  expect(state.health).toEqual({ ok: false, status: "degraded" });
   expect(state.gateStatus).toBe(401);
   expect(state.privateStatus).toBe(404);
 });
@@ -429,7 +429,7 @@ test("sign-out clears source results and ignores a pending previous-session sear
 test("admin sections navigate correctly and a student cannot unlock database controls", async ({ page }) => {
   await stubAuth(page, { user: student });
   await page.route("**/api/**", route => new URL(route.request().url()).pathname === "/api/health"
-    ? json(route, { database: "connected" }) : json(route, { error: "Administrator permission required." }, 403));
+    ? json(route, { ok: true, status: "ok" }) : json(route, { error: "Administrator permission required." }, 403));
   await page.goto("/admin.html");
   await expect(page.locator("#admin-auth-status")).toHaveAttribute("data-state", "denied");
   // The website-content editor and slideshow load the live public JSON.
@@ -481,7 +481,8 @@ test("admin AI panel distinguishes key presence from health for all writer/searc
   ];
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path === "/api/v1/admin/me") return json(route, { user: { ...admin, role: "admin" } });
     if (path.endsWith("/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/presence") return route.fulfill({ status: 204 });
@@ -554,7 +555,8 @@ test("verified administrator still cannot edit when Neon is unconfigured", async
   await stubAuth(page, { user: admin });
   await page.route("**/api/**", route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/health") return json(route, { database: "not_configured" }, 503);
+    if (path === "/api/health") return json(route, { ok: false, status: "degraded" }, 503);
+    if (path === "/api/v1/admin/health") return json(route, { ok: false, status: "degraded", database: "not_configured" }, 503);
     if (path.endsWith("/catalog")) return json(route, { data: catalog });
     return json(route, { user: { ...admin, role: "admin" } });
   });
@@ -573,7 +575,8 @@ test("verified admin CRUD uses the API and clears records on sign-out (all repli
   await page.route("**/api/**", route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path === "/api/v1/admin/me") return json(route, { user: { ...admin, role: "admin" } });
     if (path.endsWith("/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/presence") return route.fulfill({ status: 204 });
@@ -705,7 +708,8 @@ test("a pending database list cannot restore records after administrator sign-ou
   const requestStarted = new Promise(resolve => { started = resolve; });
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path.endsWith("/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/admin/me") return json(route, { user: { ...admin, role: "admin" } });
     started(); await blocked;
@@ -731,7 +735,8 @@ test("administrator pasted-text version UI posts text, never a file (stubbed API
   await page.route("**/api/**", route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path === "/api/v1/admin/me") return json(route, { user: { ...admin, role: "admin" } });
     if (path.endsWith("/catalog")) return json(route, { data: materialCatalog });
     if (path.endsWith("/versions")) {
@@ -809,7 +814,8 @@ test("admin previews a website draft, publishes to Firebase before Neon and rest
   await page.route("**/api/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path.endsWith("/database/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/admin/site" && request.method() === "GET") {
       return json(route, { data: { draft: { content: draft, updated_at: "2026-11-02T10:00:00Z" }, published: { content: base, updated_at: "2026-11-01T10:00:00Z" }, versions: [{ id: rowId, note: "First", published_by: "admin@example.invalid", created_at: "2026-11-01T10:00:00Z" }, { id: "323e4567-e89b-42d3-a456-426614174000", note: "Older", published_by: "admin@example.invalid", created_at: "2026-10-01T10:00:00Z" }] } });
@@ -928,7 +934,8 @@ test("admin adds and edits a course, and imports and edits the AI background ins
     const path = new URL(request.url()).pathname;
     const method = request.method();
     if (method !== "GET") writes.push({ method, path, body: request.postDataJSON() });
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path === "/api/v1/admin/me") return json(route, { user: { ...admin, role: "admin" } });
     if (path.endsWith("/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/presence") return route.fulfill({ status: 204 });
@@ -1026,7 +1033,8 @@ test("admin sees Google accounts, today's AI use and presence, and sign-out clea
   const requestStarted = new Promise(resolve => { started = resolve; });
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/health") return json(route, { database: "connected" });
+    if (path === "/api/health") return json(route, { ok: true, status: "ok" });
+    if (path === "/api/v1/admin/health") return json(route, { ok: true, status: "ok", database: "connected" });
     if (path === "/api/v1/admin/me") return json(route, { user: { ...admin, role: "admin" } });
     if (path.endsWith("/catalog")) return json(route, { data: catalog });
     if (path === "/api/v1/presence") return route.fulfill({ status: 204 });

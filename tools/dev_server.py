@@ -4,43 +4,32 @@ Run `npm --prefix backend start` separately, then `python3 tools/dev_server.py`.
 Never use Python's unrestricted directory server for this credential-bearing repo.
 """
 import argparse
-import json
-import re
 from http.client import HTTPConnection, HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+import json
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-# AI uploads (photos/PDFs as base64) can be up to about 26 MB.
-MAX_PROXY_BODY = 26 * 1024 * 1024
-PUBLIC_FILES = {
-    "index.html", "study.html", "admin.html", "auth.html", "ai.html", "student.html",
-    "site.css", "home-hero.css", "home-learning.css", "home-ai.css", "home-case-video.css", "home-ending.css", "home-ending.mjs", "styles.css", "admin.css", "auth.css", "integrations.css", "branding.css",
-    "site.js", "home-hero.mjs", "home-learning-video.mjs", "home-ai.mjs", "home-ai-access.mjs", "homepage-copy.mjs", "homepage-media.mjs", "home-case-video.mjs", "admin-homepage.mjs", "app.js", "admin.js", "sw.js", "manifest.webmanifest",
-    "auth-page.mjs", "admin-auth.mjs", "admin-database.mjs",
-    "study-materials.mjs", "research-search.mjs", "request-scope.mjs",
-    "student-profile.mjs", "student-page.mjs", "student-page-view.mjs", "installation.mjs",
-    "auth-gate.mjs",
-    "ai-studio.css", "ai-page.css", "ai-studio.mjs", "ai-markdown.mjs", "admin-ai.mjs", "admin-courses.mjs", "presence.mjs",
-    "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-workstation.css", "admin-network.mjs", "pdf-reader.mjs",
-    "preloader.css", "preloader.js", "workspace.css", "workspace.mjs", "workspace-config.mjs", "admin-workspace.mjs",
-    "data/site-content.json",
-    "firebase/client.mjs", "firebase/auth-client.mjs", "firebase/auth-errors.mjs",
-    "firebase/firestore-client.mjs", "firebase/content-schema.mjs",
-    "firebase/firebase-config.mjs", "firebase/firebase-config.example.mjs",
-}
+# Matches the maximum backend raw document upload ceiling (DOCUMENT_MAX_FILE_MB <= 60).
+MAX_PROXY_BODY = 62 * 1024 * 1024
+PROXY_TIMEOUT_SECONDS = 150
 
+_MANIFEST = json.loads((ROOT / "public-files.json").read_text(encoding="utf-8"))
+PUBLIC_FILES = set(_MANIFEST["files"])
+ASSET_EXTENSIONS = set(_MANIFEST["assetExtensions"])
+REDIRECTS = dict(_MANIFEST["redirects"])
 
 PDFJS_ROOT = ROOT / "backend" / "node_modules" / "pdfjs-dist"
-PDFJS_FILES = {
-    "build": re.compile(r"^pdf(?:\.worker)?\.min\.mjs$"),
-    "standard_fonts": re.compile(r"^[A-Za-z0-9_-]+\.(?:pfb|ttf)$"),
-    "cmaps": re.compile(r"^[A-Za-z0-9_-]+\.bcmap$"),
-    "iccs": re.compile(r"^[A-Za-z0-9_-]+\.icc$"),
-    "wasm": re.compile(r"^[A-Za-z0-9_-]+\.(?:wasm|js)$"),
-}
+PDFJS_FILES = {folder: re.compile(pattern) for folder, pattern in _MANIFEST["pdfjsFiles"].items()}
 PDFJS_TYPES = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm"}
+PROXIED_HEADERS = ("Content-Type", "Content-Disposition", "Retry-After")
+
+
+def _is_proxied_read(url_path):
+    return url_path.startswith("/api/") or url_path.startswith("/media/") or url_path == "/healthz"
 
 
 def pdfjs_file(url_path):
@@ -68,14 +57,21 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def send_head(self):
-        vendor = pdfjs_file(urlsplit(self.path).path)
+        url_path = urlsplit(self.path).path
+        redirect = REDIRECTS.get(url_path)
+        if redirect:
+            self.send_response(301)
+            self.send_header("Location", redirect)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return BytesIO(b"")
+        vendor = pdfjs_file(url_path)
         if vendor is not None:
             data = vendor.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", PDFJS_TYPES.get(vendor.suffix, "application/octet-stream"))
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            from io import BytesIO
             return BytesIO(data)
         target = Path(self.translate_path(self.path)).resolve()
         try:
@@ -87,7 +83,7 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
         path = relative.as_posix()
         is_asset = (
             len(parts) > 1 and parts[0] == "assets"
-            and target.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"}
+            and target.suffix.lower() in ASSET_EXTENSIONS
         )
         if any(part.startswith(".") for part in parts) or not (
             relative == Path(".") or path in PUBLIC_FILES or is_asset
@@ -106,7 +102,9 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             self.wfile.write(payload)
 
     def _proxy_api(self):
-        if not urlsplit(self.path).path.startswith("/api/"):
+        url_path = urlsplit(self.path).path
+        allowed = _is_proxied_read(url_path) if self.command in ("GET", "HEAD") else url_path.startswith("/api/")
+        if not allowed:
             self.send_error(404)
             return
         # HTTPConnection does not decode chunked input for this handler. Reject
@@ -134,7 +132,7 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
         # Replace, never forward, a browser-supplied X-Forwarded-For value. This
         # address may still be the Arena gateway, not the browser's public IP.
         headers["X-Forwarded-For"] = self.client_address[0]
-        connection = HTTPConnection("127.0.0.1", self.server.api_port, timeout=35)
+        connection = HTTPConnection("127.0.0.1", self.server.api_port, timeout=PROXY_TIMEOUT_SECONDS)
         try:
             # Origin/Host/cookies are not forwarded. Firebase token verification
             # and administrator authorization still happen on the backend.
@@ -142,7 +140,7 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             upstream = connection.getresponse()
             payload = upstream.read()
             self.send_response(upstream.status)
-            for name in ("Content-Type", "Retry-After"):
+            for name in PROXIED_HEADERS:
                 value = upstream.getheader(name)
                 if value:
                     self.send_header(name, value)
@@ -156,12 +154,12 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             connection.close()
 
     def do_GET(self):
-        if urlsplit(self.path).path.startswith("/api/"):
+        if _is_proxied_read(urlsplit(self.path).path):
             return self._proxy_api()
         return super().do_GET()
 
     def do_HEAD(self):
-        if urlsplit(self.path).path.startswith("/api/"):
+        if _is_proxied_read(urlsplit(self.path).path):
             return self._proxy_api()
         return super().do_HEAD()
 
@@ -184,7 +182,7 @@ def run(handler=FireCounselDevHandler, default_port=8080):
     parser.add_argument("--api-port", type=int, default=4000)
     args = parser.parse_args()
     with create_server(args.port, args.api_port, handler) as server:
-        print(f"FIRE COUNSEL preview on port {server.server_port}; /api/* proxies to loopback:{args.api_port}", flush=True)
+        print(f"FIRE COUNSEL preview on port {server.server_port}; /api/*, /media/*, /healthz proxy to loopback:{args.api_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -97,11 +97,22 @@ export function createDocumentImporter({
        VALUES ($1, $2, $3, $4, 'completed', $5) RETURNING id`,
       [materialId, versionNumber, fileId ? `neon:uploaded_files/${fileId}` : null, fullText.slice(0, MAX_TEXT), actorId]);
     const chunks = chunkPages(pages);
-    for (let index = 0; index < chunks.length; index++) {
+    if (chunks.length) {
+      const metadata = JSON.stringify({ source: "upload", file_id: fileId || null });
       await client.query(
         `INSERT INTO material_chunks (material_id, version_id, chunk_number, content, page_number, token_count, metadata)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-        [materialId, version.rows[0].id, index, chunks[index].content, chunks[index].page, Math.ceil(chunks[index].content.length / 4), JSON.stringify({ source: "upload", file_id: fileId || null })]);
+         SELECT $1::uuid, $2::uuid, n, c, p, t, $7::jsonb
+           FROM unnest($3::int[], $4::text[], $5::int[], $6::int[]) AS u(n, c, p, t)`,
+        [
+          materialId,
+          version.rows[0].id,
+          chunks.map((_, index) => index),
+          chunks.map((chunk) => chunk.content),
+          chunks.map((chunk) => chunk.page ?? null),
+          chunks.map((chunk) => Math.ceil(chunk.content.length / 4)),
+          metadata
+        ]
+      );
     }
     return { version_id: version.rows[0].id, version_number: versionNumber, chunks: chunks.length };
   }
@@ -142,6 +153,9 @@ export function createDocumentImporter({
     let paper = null;
     if (purpose === "case") {
       aiInfo.progress("Filling in the case details with AI…");
+      if (fullText.length > 120_000) {
+        aiInfo.warnings.push(`This judgment is ${fullText.length.toLocaleString("en-US")} characters long. The full text was saved to the library, while AI case-field extraction read the first 120,000 characters; review decision/ratio fields against the full judgment.`);
+      }
       try {
         const reply = await gen({ json: true, system: CASE_READER, messages: [{ role: "user", text: `JUDGMENT TEXT:\n${fullText.slice(0, 120_000)}` }], maxTokens: 8192, temperature: 0 },
           { warnings: aiInfo.warnings, validateReply: result => {
@@ -205,21 +219,38 @@ export function createDocumentImporter({
         const year = Number.parseInt(options.examination_year || paper.examination_year, 10);
         const semester = textValue(options.semester, 50) || textValue(paper.semester, 50) || null;
         const duration = Number.parseInt(paper.duration_minutes, 10);
-        let count = 0;
-        for (const [index, question] of paper.questions.entries()) {
-          const marks = question.marks == null ? NaN : Number(question.marks);
-          const text = question.question_text; // already source-checked; never silently truncate
+        const parseMarks = (raw) => {
+          if (typeof raw === "number") return Number.isFinite(raw) && raw >= 0 ? raw : null;
+          if (typeof raw === "string" && /^\d+(?:\.\d+)?$/.test(raw.trim())) {
+            const parsed = Number(raw.trim());
+            return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+          }
+          return null;
+        };
+        const safeYear = year >= 1000 && year <= 3000 ? year : null;
+        const safeDuration = duration > 0 && duration <= 2000 ? duration : null;
+        const universityId = course.rows[0]?.university_id || null;
+        if (paper.questions.length) {
           await client.query(
             `INSERT INTO past_questions (university_id, course_id, uploaded_by, examination_year, semester, question_number, question_text, marks,
                                          examination_duration_minutes, source_material_id, provenance, verification_status)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'verified_past_question', 'pending')`,
-            [course.rows[0]?.university_id || null, options.course_id, actorId, year >= 1000 && year <= 3000 ? year : null, semester,
-              textValue(question.question_number, 50) || String(index + 1),
-              text,
-              Number.isFinite(marks) && marks >= 0 ? marks : null, duration > 0 && duration <= 2000 ? duration : null, material.id]);
-          count++;
+             SELECT $1::uuid, $2::uuid, $3::uuid, $4::int, $5::text, qn, qt, m, $6::int, $7::uuid, 'verified_past_question', 'pending'
+               FROM unnest($8::text[], $9::text[], $10::numeric[]) AS u(qn, qt, m)`,
+            [
+              universityId,
+              options.course_id,
+              actorId,
+              safeYear,
+              semester,
+              safeDuration,
+              material.id,
+              paper.questions.map((q, index) => textValue(q.question_number, 50) || String(index + 1)),
+              paper.questions.map((q) => q.question_text), // already source-checked; never silently truncate
+              paper.questions.map((q) => parseMarks(q.marks))
+            ]
+          );
         }
-        result.questions = count;
+        result.questions = paper.questions.length;
         if (paper.instructions) result.instructions = paper.instructions;
       }
       return result;
@@ -316,9 +347,9 @@ export function createDocumentImporter({
       if (!text?.trim() || text.length > MAX_TEXT) throw new ImportError("Review a nonempty document within the text limit.", "VALIDATION_ERROR", 400);
       const buffer = Buffer.from(text, "utf8");
       return runTransaction(async (client) => {
-        // Serializes budget checks and double approvals, including across API
-        // processes. No model/network request runs while this lock is held.
-        await client.query("LOCK TABLE uploaded_files IN SHARE ROW EXCLUSIVE MODE");
+        // Serializes budget checks and double approvals across processes without
+        // blocking concurrent readers or unrelated table operations.
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fire-counsel:file-storage"]);
         const previous = await client.query("SELECT uploaded_by, status, result FROM uploaded_files WHERE id = $1", [id]);
         if (previous.rows.length) {
           const row = previous.rows[0];
@@ -380,6 +411,21 @@ export function createDocumentImporter({
                 error_message = 'The server restarted while reading this file. Tap Retry.', finished_at = NOW(), updated_at = NOW()
           WHERE status IN ('uploaded', 'processing') AND updated_at < NOW() - make_interval(mins => $1)
             AND NOT (id = ANY($2::uuid[]))`, [STALE_MINUTES, [...queue, current].filter(Boolean)]);
+    },
+    /** Re-enqueues queued 'uploaded' rows left behind by a server restart. */
+    async requeuePending(db = poolProvider()) {
+      try {
+        const { rows } = await db.query(
+          "SELECT id FROM uploaded_files WHERE status = 'uploaded' ORDER BY created_at ASC LIMIT 50"
+        );
+        for (const row of rows) {
+          if (!queue.includes(row.id) && current !== row.id) queue.push(row.id);
+        }
+        if (rows.length) setImmediate(drain);
+        return rows.length;
+      } catch {
+        return 0;
+      }
     },
     idle() { return running || queue.length ? new Promise((resolve) => idleWaiters.push(resolve)) : Promise.resolve(); },
     queued: () => queue.length + (running ? 1 : 0)

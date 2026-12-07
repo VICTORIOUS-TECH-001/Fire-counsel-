@@ -162,7 +162,8 @@ test("missing observers or a missing canvas context still leave the closing word
 
 test("only public ending assets are served/cached and Fire Counsel copy/destinations remain, without template branding or invented socials", () => {
   const html = read("index.html");
-  for (const asset of ["home-ending.css", "home-ending.mjs"]) for (const file of ["index.html", "sw.js", "backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(file).includes(asset), `${file}: ${asset}`);
+  for (const asset of ["home-ending.css", "home-ending.mjs"]) for (const file of ["index.html", "sw.js", "public-files.json"]) assert.ok(read(file).includes(asset), `${file}: ${asset}`);
+  for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes("public-files.json"), server);
   const closing = html.match(/<section[^>]+id="exam-ready"[\s\S]*?<\/section>/)[0];
   assert.match(closing.replace(/<[^>]*>/g, " ").replace(/\s+/g, " "), /Make You Exam Ready Note/);
   assert.match(closing, /href="\.\/study\.html#dashboard"/);

@@ -25,7 +25,7 @@ export function createFirebaseTokenVerifier(authProvider = getFirebaseAuth) {
     } catch (error) {
       console.error("Firebase authentication is not configured:", error.reason || error.message);
       return res.status(503).json({
-        error: "Authentication service is unavailable. The server's Firebase Admin key (FIREBASE_SERVICE_ACCOUNT_JSON) is not usable; /api/health shows why.",
+        error: "Authentication service is unavailable. The server's Firebase Admin key (FIREBASE_SERVICE_ACCOUNT_JSON) is not usable; check the server logs for the setup error code.",
         code: "FIREBASE_ADMIN_NOT_READY",
         ...(error.reason ? { reason: error.reason } : {})
       });

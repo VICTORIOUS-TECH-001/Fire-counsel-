@@ -3,7 +3,7 @@
 -- Requires the existing app_users table with its UUID id / unique firebase_uid.
 BEGIN;
 
-CREATE TABLE student_account_installations (
+CREATE TABLE IF NOT EXISTS student_account_installations (
   user_id uuid PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE,
   installation_hash text NOT NULL CHECK (installation_hash ~ '^[0-9a-f]{64}$'),
   policy_version text NOT NULL DEFAULT 'browser-installation-v1'

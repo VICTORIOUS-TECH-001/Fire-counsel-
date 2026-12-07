@@ -342,17 +342,22 @@ function initStudio() {
   async function shrinkImage(file) {
     // Phone photos are often 4–10 MB; 2200px JPEG keeps text readable.
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.2 * 1024 * 1024 || typeof createImageBitmap !== "function") return file;
+    let bitmap = null;
     try {
-      const bitmap = await createImageBitmap(file);
+      bitmap = await createImageBitmap(file);
       const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(bitmap.width * scale);
       canvas.height = Math.round(bitmap.height * scale);
       canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      canvas.width = 0;
+      canvas.height = 0;
       return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
     } catch {
       return file;
+    } finally {
+      bitmap?.close?.();
     }
   }
 
@@ -512,8 +517,8 @@ function initStudio() {
         // A request still marked "pending" blocks its conversation, so a stuck one is resent in a new conversation.
         send({ ...lastRequest, conversationId: fresh ? null : conversationId });
       } else {
-        const index = messages.findIndex((m) => m.id === retry.dataset.retry);
-        const question = [...messages.slice(0, index)].reverse().find((m) => m.role === "user");
+        const index = messages.findIndex((m) => String(m.id) === String(retry.dataset.retry));
+        const question = [...messages.slice(0, index >= 0 ? index : messages.length)].reverse().find((m) => m.role === "user");
         input.value = question?.content || "";
         autosize();
         if (fresh) { conversationId = null; messages = []; renderThread(); }
@@ -524,7 +529,7 @@ function initStudio() {
     }
     const copy = event.target.closest("[data-copy]");
     if (copy) {
-      const message = messages.find((m) => m.id === copy.dataset.copy);
+      const message = messages.find((m) => String(m.id) === String(copy.dataset.copy));
       try { await navigator.clipboard.writeText(message?.content || ""); setStatus("Answer copied.", "ok"); } catch { setStatus("Copy is not available in this browser.", "error"); }
       return;
     }
@@ -535,7 +540,10 @@ function initStudio() {
     download.textContent = "Preparing…";
     try {
       const response = await authClient.apiRequest(`/api/v1/ai/messages/${encodeURIComponent(download.dataset.download)}/export?format=${encodeURIComponent(download.dataset.format)}`);
-      if (!response.ok) throw new Error(`Download failed (${response.status}).`);
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => null);
+        throw new Error(errBody?.message || `Download failed (${response.status}).`);
+      }
       const blob = await response.blob();
       const name = (response.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || `fire-counsel.${download.dataset.format}`;
       const url = URL.createObjectURL(blob);
@@ -592,8 +600,20 @@ function initStudio() {
   $("#ai-new-conversation").addEventListener("click", () => { historySelect.value = ""; resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
   $("#ai-delete-conversation").addEventListener("click", async () => {
     if (!conversationId || !window.confirm("Delete this conversation and its answers? This cannot be undone.")) return;
-    const { response } = await api(`/api/v1/ai/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" });
-    if (response.ok || response.status === 404) { await openConversation(null); loadHistory().catch(() => {}); setStatus("Conversation deleted.", "ok"); }
+    try {
+      const { response, data } = await api(`/api/v1/ai/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" });
+      if (response.ok || response.status === 404) {
+        resetWaiting();
+        setBusy(false);
+        await openConversation(null);
+        loadHistory().catch(() => {});
+        setStatus("Conversation deleted.", "ok");
+      } else {
+        setStatus(data?.message || `Could not delete conversation (${response.status}).`, "error");
+      }
+    } catch (error) {
+      setStatus(error?.message || "Could not delete conversation.", "error");
+    }
   });
 
   // ------------------------------------------------------------ page controls
@@ -760,7 +780,7 @@ function initStudio() {
     if (!synth || typeof SpeechSynthesisUtterance !== "function") { setStatus("Read-aloud is not supported in this browser. Try Google Chrome.", "error"); return; }
     if (speakingId === id) { stopSpeaking(); return; }
     stopSpeaking();
-    const message = messages.find((m) => m.id === id);
+    const message = messages.find((m) => String(m.id) === String(id));
     const text = plainText(message?.content);
     if (!text) return;
     // Chrome on Android stops long utterances, so read in sentence-sized chunks.
@@ -829,7 +849,7 @@ function initStudio() {
     if (left <= 0) submitExam(true);
   }
   function startExam(id) {
-    const message = messages.find((m) => m.id === id);
+    const message = messages.find((m) => String(m.id) === String(id));
     const quiz = message?.meta?.quiz;
     if (!quiz?.questions?.length) return;
     stopSpeaking();

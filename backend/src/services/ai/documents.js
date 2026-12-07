@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import PDFDocument from "pdfkit";
 import { lexer } from "marked";
+import { timezone } from "./quota.js";
 import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, Footer, FootnoteReferenceRun, HeadingLevel,
   LevelFormat, Packer, PageNumber, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType
@@ -108,19 +109,20 @@ function appendix({ footnotes, order, labels }, sources, accessDate) {
   const usable = (sources || []).filter((source) => source?.url && safeLink(source.url));
   if (usable.length) {
     const cell = (value) => String(value || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
+    const mdHref = (url) => String(url || "").replace(/\(/g, "%28").replace(/\)/g, "%29");
     parts.push(
       `## Verification links checked by FIRE COUNSEL (${accessDate})`,
       "Every link below was opened automatically by the FIRE COUNSEL server on the date shown. Links marked as blocked or not opened must be checked by hand before you rely on them.",
       ["| # | Source | Link check | Link |", "|---|---|---|---|",
-        ...usable.map((source, index) => `| ${index + 1} | ${cell(source.title) || cell(new URL(source.url).hostname)} | ${STATUS_TEXT[source.status] || cell(source.status)} | [${cell(source.url)}](${source.url}) |`)].join("\n")
+        ...usable.map((source, index) => `| ${index + 1} | ${cell(source.title) || cell(new URL(source.url).hostname)} | ${STATUS_TEXT[source.status] || cell(source.status)} | [${cell(source.url)}](${mdHref(source.url)}) |`)].join("\n")
     );
   }
   return parts.join("\n\n");
 }
 
-function accessDateText(date) {
+function accessDateText(date, env = process.env) {
   try {
-    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" }).format(date);
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: timezone(env) }).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
   }

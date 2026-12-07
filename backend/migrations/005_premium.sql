@@ -7,4 +7,10 @@ BEGIN;
 
 ALTER TABLE ai_user_limits ADD COLUMN IF NOT EXISTS premium boolean NOT NULL DEFAULT false;
 
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  name text PRIMARY KEY,
+  applied_at timestamptz NOT NULL DEFAULT NOW()
+);
+INSERT INTO schema_migrations (name) VALUES ('005_premium') ON CONFLICT (name) DO NOTHING;
+
 COMMIT;

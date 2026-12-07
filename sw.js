@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v45";
+const CACHE_NAME = "fire-counsel-shell-v46";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 const APP_SHELL = [
   "./", "./index.html", "./study.html", "./ai.html",
@@ -14,7 +14,10 @@ const APP_SHELL = [
 const SHELL_PATHS = new Set(APP_SHELL.map(path => new URL(path, self.location.href).pathname));
 // The PDF engine is cached the first time a student opens a PDF (not at
 // install: static copies of the site do not have it), so saved PDFs open offline.
-const RUNTIME_PATHS = new Set(["/vendor/pdfjs/build/pdf.min.mjs", "/vendor/pdfjs/build/pdf.worker.min.mjs"]);
+const RUNTIME_PATHS = new Set(
+  ["./vendor/pdfjs/build/pdf.min.mjs", "./vendor/pdfjs/build/pdf.worker.min.mjs"]
+    .map(path => new URL(path, self.location.href).pathname)
+);
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));

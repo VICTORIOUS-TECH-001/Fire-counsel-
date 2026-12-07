@@ -34,10 +34,19 @@ function getDatasetOrThrow(key) {
   return dataset;
 }
 
+function isValidIsoDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 function validateField(field, value) {
   if (value === null || value === "") {
-    if (field.required && value !== "") throw new HttpError(400, `${field.label} is required.`, "VALIDATION_ERROR");
-    if (field.required && value === "") throw new HttpError(400, `${field.label} is required.`, "VALIDATION_ERROR");
+    if (field.required) throw new HttpError(400, `${field.label} is required.`, "VALIDATION_ERROR");
     if (field.nullable === false) throw new HttpError(400, `${field.label} cannot be blank.`, "VALIDATION_ERROR");
     return null;
   }
@@ -66,7 +75,9 @@ function validateField(field, value) {
   }
 
   if (field.type === "number") {
-    const result = typeof value === "number" ? value : Number(value);
+    let result = NaN;
+    if (typeof value === "number") result = value;
+    else if (typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value.trim())) result = Number(value.trim());
     if (!Number.isFinite(result) || (field.integer && !Number.isInteger(result))) throw new HttpError(400, `${field.label} must be a valid ${field.integer ? "whole number" : "number"}.`, "VALIDATION_ERROR");
     if (field.min != null && result < field.min) throw new HttpError(400, `${field.label} is below the allowed minimum.`, "VALIDATION_ERROR");
     if (field.max != null && result > field.max) throw new HttpError(400, `${field.label} is above the allowed maximum.`, "VALIDATION_ERROR");
@@ -79,7 +90,7 @@ function validateField(field, value) {
   }
 
   if (field.type === "date") {
-    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00.000Z`))) {
+    if (typeof value !== "string" || !isValidIsoDate(value)) {
       throw new HttpError(400, `${field.label} must be a valid date.`, "VALIDATION_ERROR");
     }
     return value;
@@ -113,7 +124,7 @@ function validatePayload(dataset, body, { partial = false } = {}) {
       throw new HttpError(400, "Choose exactly one case or statute section for this authority link.", "VALIDATION_ERROR");
     }
   }
-  if (dataset.table === "materials") {
+  if (dataset.table === "materials" && !partial) {
     if (result.publication_status === "published" && result.approval_status !== "approved") {
       throw new HttpError(400, "Approve a material before publishing it.", "VALIDATION_ERROR");
     }
@@ -286,12 +297,17 @@ function splitMaterialText(text, maxChars = 4_000) {
   while (position < source.length) {
     let end = Math.min(position + maxChars, source.length);
     if (end < source.length) {
-      const boundary = source.lastIndexOf(" ", end);
-      if (boundary > position + Math.floor(maxChars * 0.65)) end = boundary;
+      const minBoundary = position + Math.floor(maxChars * 0.65);
+      const boundary = Math.max(
+        source.lastIndexOf("\n\n", end),
+        source.lastIndexOf("\n", end),
+        source.lastIndexOf(" ", end)
+      );
+      if (boundary > minBoundary) end = boundary;
     }
     chunks.push(source.slice(position, end).trim());
     position = end;
-    while (source[position] === " ") position++;
+    while (position < source.length && /\s/.test(source[position])) position++;
   }
   return chunks.filter(Boolean);
 }
@@ -315,11 +331,15 @@ async function addMaterialVersion(client, { materialId, contentText, actorId }) 
   const chunks = pages.some((page) => page.page != null)
     ? chunkPages(pages)
     : splitMaterialText(contentText).map((content) => ({ page: null, content }));
-  for (let index = 0; index < chunks.length; index++) {
+  if (chunks.length) {
+    const numbers = chunks.map((_, index) => index);
+    const contents = chunks.map((chunk) => chunk.content);
+    const pageNumbers = chunks.map((chunk) => chunk.page ?? null);
     await client.query(
       `INSERT INTO material_chunks (material_id, version_id, chunk_number, content, page_number)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [materialId, version.rows[0].id, index, chunks[index].content, chunks[index].page]
+       SELECT $1::uuid, $2::uuid, n, c, p
+         FROM unnest($3::int[], $4::text[], $5::int[]) AS t(n, c, p)`,
+      [materialId, version.rows[0].id, numbers, contents, pageNumbers]
     );
   }
   return { ...version.rows[0], chunk_count: chunks.length };
@@ -345,7 +365,7 @@ function normalizeDbError(error) {
   if (error instanceof HttpError) return error;
   if (error?.code === "23505") return new HttpError(409, "A record with that unique value already exists.", "CONFLICT");
   if (error?.code === "23503") return new HttpError(409, "A linked record is missing or still has dependent records.", "RELATION_CONFLICT");
-  if (error?.code === "23514" || error?.code === "22P02" || error?.code === "22007" || error?.code === "22003") return new HttpError(400, "The data does not match the Neon schema constraints.", "SCHEMA_VALIDATION_ERROR");
+  if (error?.code === "23514" || error?.code === "22P02" || error?.code === "22007" || error?.code === "22008" || error?.code === "22003") return new HttpError(400, "The data does not match the Neon schema constraints.", "SCHEMA_VALIDATION_ERROR");
   if (error?.message === "DATABASE_URL is not configured.") return new HttpError(503, "Neon is not configured on this server.", "DATABASE_NOT_CONFIGURED");
   console.error("Admin database request failed:", error?.code || error?.name || "unknown");
   return new HttpError(500, "The database operation could not be completed.", "DATABASE_ERROR");

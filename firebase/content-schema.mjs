@@ -43,8 +43,9 @@ export const STUDENT_PAGE_LIMITS = Object.freeze({
 // appears as site%2Fslides%2Fx.jpg. The filename itself must not carry %2F, but
 // Google Cloud Storage object names are literal (never path-traversed), so the
 // prefix match above is what confines images to the reviewed slides folder.
-const IMAGE_PATTERN = /^(?:\.?\/)?assets\/[\w./-]+\.(?:png|jpe?g|webp)$|^\/media\/[0-9a-f-]{36}\.(?:png|jpg|webp)$|^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/fire-counsel\.firebasestorage\.app\/o\/site%2Fslides%2F[\w.%-]+\.(?:png|jpe?g|webp)(?:\?alt=media(?:&token=[\w-]+)?)?$/i;
-const LINK_PATTERN = /^(?:\.\/|\/|#)[^\s"<>]*$|^https:\/\/[^\s"<>]+$/;
+const IMAGE_PATTERN = /^(?:\.?\/)?assets\/[\w./-]+\.(?:png|jpe?g|webp)$|^\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:png|jpg|webp)$|^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/fire-counsel\.firebasestorage\.app\/o\/site%2Fslides%2F[\w.%-]+\.(?:png|jpe?g|webp)(?:\?alt=media(?:&token=[\w-]+)?)?$/i;
+const LINK_PATTERN = /^(?:\.\/|\/(?!\/)|#)[^\s"<>]*$|^https:\/\/[^\s"<>/@]+(?::\d+)?(?:[/?#][^\s"<>]*)?$/;
+const PATH_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 // Multi-line fields (the bio textarea) keep tab, \n and \r.
 const CONTROL_CHARS_MULTILINE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
@@ -56,8 +57,17 @@ export const STUDENT_PAGE_KEYS = Object.freeze(["displayName", "headline", "bio"
 
 const isPlainObject = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const isText = (value, max) => typeof value === "string" && value.length <= max && !CONTROL_CHARS.test(value);
-const isSafeLink = value => isText(value, SITE_CONTENT_LIMITS.LINK) && LINK_PATTERN.test(value);
-const isSafeImage = value => isText(value, SITE_CONTENT_LIMITS.IMAGE) && IMAGE_PATTERN.test(value);
+const isSafeLink = value => {
+  if (!isText(value, SITE_CONTENT_LIMITS.LINK) || !LINK_PATTERN.test(value)) return false;
+  if (value.startsWith("https://")) {
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+    } catch { return false; }
+  }
+  return true;
+};
+const isSafeImage = value => isText(value, SITE_CONTENT_LIMITS.IMAGE) && IMAGE_PATTERN.test(value) && !PATH_TRAVERSAL.test(value);
 
 function checkDeep(value, errors, path, depth) {
   if (depth > SITE_CONTENT_LIMITS.DEEP_DEPTH) { errors.push(`${path} is nested too deeply (max ${SITE_CONTENT_LIMITS.DEEP_DEPTH} levels).`); return; }
@@ -266,7 +276,10 @@ export function validateStudentPage(page) {
   if (!Array.isArray(page.links) || page.links.length > STUDENT_PAGE_LIMITS.MAX_LINKS) errors.push(`links must be a list of at most ${STUDENT_PAGE_LIMITS.MAX_LINKS}.`);
   else page.links.forEach((value, index) => {
     let https = false;
-    try { https = typeof value === "string" && new URL(value).protocol === "https:"; } catch { /* invalid URL */ }
+    try {
+      const parsed = typeof value === "string" ? new URL(value) : null;
+      https = Boolean(parsed && parsed.protocol === "https:" && !parsed.username && !parsed.password);
+    } catch { /* invalid URL */ }
     if (!https || value.length > STUDENT_PAGE_LIMITS.LINK_URL || CONTROL_CHARS.test(value)) errors.push(`links[${index}] must be an https URL up to ${STUDENT_PAGE_LIMITS.LINK_URL} characters.`);
   });
   if (!Array.isArray(page.focusAreas) || page.focusAreas.length > STUDENT_PAGE_LIMITS.MAX_FOCUS_AREAS) errors.push(`focusAreas must be a list of at most ${STUDENT_PAGE_LIMITS.MAX_FOCUS_AREAS}.`);
