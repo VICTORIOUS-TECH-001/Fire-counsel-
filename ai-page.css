@@ -261,6 +261,7 @@ body[data-theme="light"] .fc-drawer-card{background:#f3f3f8}
 .fc-switch[data-on="true"]{background:#d7f5e6;color:#11694e}
 .fc-ai .button[data-speaking="true"]{background:rgba(255,122,26,.22);color:#ffb366}
 .fc-mock-card{display:grid;gap:10px}
+.fc-mock-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fc-mock-card h3{margin:0;font-size:19px}
 .fc-mock-facts{display:flex;flex-wrap:wrap;gap:8px}
 .fc-mock-facts span{padding:5px 10px;border-radius:999px;background:var(--soft2);font-size:12.5px;font-weight:650}

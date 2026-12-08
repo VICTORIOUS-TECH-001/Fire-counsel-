@@ -29,7 +29,11 @@ function boot() {
 
   // Static hosts may canonicalize /ai.html to /ai (and /study.html to /study).
   const file = location.pathname.split("/").filter(Boolean).at(-1);
-  const page = file === "ai" || file === "ai.html" ? "ai.html" : "study.html";
+  const page = file === "ai" || file === "ai.html"
+    ? "ai.html"
+    : file === "examiner" || file === "examiner.html"
+      ? "examiner.html"
+      : "study.html";
   signin.href = `./auth.html?next=${encodeURIComponent(page)}`;
   let revision = 0;
 
