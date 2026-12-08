@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 import test from "node:test";
 import {
   EXAMINER_PACKET_KEY, EXAMINER_URL,
-  clearExaminerPacket, normalizeExaminerPacket, readExaminerPacket, saveExaminerPacket
+  clearExaminerPacket, looksLikeExamPaper, normalizeExaminerPacket,
+  parseExamMarkdown, readExaminerPacket, saveExaminerPacket
 } from "../../examiner-packet.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -109,4 +110,82 @@ test("Fire Counsel AI hands the paper to the Examiner", () => {
 test("auth routes accept the Examiner as a sign-in destination", () => {
   assert.match(read("auth-gate.mjs"), /examiner\.html/);
   assert.match(read("auth-page.mjs"), /"examiner\.html"/);
+});
+
+// -----------------------------------------------------------------------
+// Free-chat papers: the AI writes the paper straight into the reply, but
+// the chat must show only an exam-ready card — so the markdown is parsed
+// back into a paper for the Examiner.
+
+const chatPaper = `# FIRE COUNSEL EXAM MOCK
+
+UNIVERSITY OF NIGERIA (UNN)
+
+FACULTY OF LAW
+
+**LAW 271 – CONSTITUTIONAL LAW**
+
+First Semester, 2025/2026 Session
+
+**TIME ALLOWED:** TWO HOURS (120 MINUTES)
+
+**TOTAL MARKS:** 70
+
+**INSTRUCTION:** ANSWER THREE QUESTIONS IN ALL, CHOOSING ONE QUESTION FROM EACH SECTION.
+
+* You must answer **one question from Section A**.
+
+## SECTION A
+
+1. Discuss the doctrine of supremacy of the constitution in Nigeria. (20 marks)
+
+2. Examine the fundamental rights provisions under the 1999 Constitution. (20 marks)
+
+## SECTION B
+
+1. Explain the amendment procedure of the 1999 Constitution. (15 marks)
+
+2. Critically analyse the doctrine of separation of powers. (15 marks)
+
+## SECTION C
+
+1. Discuss the role of the judiciary in constitutional interpretation. (15 marks)
+
+---
+
+### Answer key
+
+1. A`;
+
+test("free-chat papers parse into a full Examiner packet", () => {
+  const quiz = parseExamMarkdown(chatPaper);
+  assert.ok(quiz, "the paper is recognised");
+  assert.equal(quiz.course, "LAW 271");
+  assert.equal(quiz.title, "CONSTITUTIONAL LAW");
+  assert.equal(quiz.minutes, 120, "TWO HOURS (120 MINUTES) reads as 120 minutes");
+  assert.equal(quiz.total_marks, 70);
+  assert.match(quiz.instructions, /ANSWER THREE QUESTIONS/);
+  assert.equal(quiz.questions.length, 5, "all five questions across the three sections");
+  assert.deepEqual(quiz.questions.map(q => q.marks), [20, 20, 15, 15, 15]);
+  assert.ok(quiz.questions.every(q => q.type === "essay"), "section questions are essays");
+  assert.ok(!/\(20 marks\)/.test(quiz.questions[0].question), "trailing marks stripped from the question");
+});
+
+test("structured mock replies and MCQ options parse too", () => {
+  const backend = "## Torts mock\n\n> ⏱ Time allowed: **7 minutes** · Total: **12 marks**. Answer all questions.\n\nOpen the **Exam Hall** to sit it with a countdown.\n\n1. Which case set out the neighbour principle? (1 mark)\n\n**A.** Donoghue v Stevenson\n**B.** Salomon\n**C.** Carlill\n**D.** Hadley\n\n---\n\n### Answer key\n\n1. A";
+  const quiz = parseExamMarkdown(backend);
+  assert.ok(quiz);
+  assert.equal(quiz.title, "Torts mock");
+  assert.equal(quiz.minutes, 7);
+  assert.equal(quiz.total_marks, 12);
+  assert.equal(quiz.questions[0].type, "mcq");
+  assert.equal(quiz.questions[0].answer, 0, "the answer key letter becomes the correct option");
+});
+
+test("ordinary answers never become an exam", () => {
+  assert.equal(parseExamMarkdown("**Score: 7 / 10**. Good use of Donoghue v Stevenson."), null);
+  assert.equal(parseExamMarkdown("Explain negligence.\n\nNegligence is a failure to take care…"), null);
+  assert.equal(parseExamMarkdown("1. First point (10 marks)\n2. Second point (10 marks)"), null, "numbered points without a paper header are not a paper");
+  assert.equal(looksLikeExamPaper("Score: 7 / 10"), false);
+  assert.ok(looksLikeExamPaper("TIME ALLOWED: 2 hours"));
 });
