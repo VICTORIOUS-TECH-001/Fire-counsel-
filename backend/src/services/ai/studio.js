@@ -646,7 +646,9 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       library.length ? `${libraryBlock(library)}\n(Use these course passages only to keep the questions within this course's syllabus.)` : ""
     ].filter(Boolean).join("\n\n");
     onProgress("writing");
-    const answer = await gen({ system: composeSystem("question_setter", custom, "", background(saved, text, routing)), messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 24576, temperature: 0.5, onText: onPartial });
+    const system = composeSystem("question_setter", custom, "", background(saved, text, routing));
+    const examHallFormat = "For the Exam Hall, make the question set a complete paper with a clear title, an explicit 'Time allowed: ...' line, an explicit 'Total marks: ...' line, numbered questions with marks, and any answer guides under a separate heading after the paper. Preserve course-specific timing and marking conventions when known; otherwise choose sensible values.";
+    const answer = await gen({ system: `${system}\n\n${examHallFormat}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 24576, temperature: 0.5, onText: onPartial });
     return {
       content: answer.text + lengthNote(answer),
       sources: [],

@@ -239,6 +239,11 @@ export function parseExamMarkdown(rawText) {
       inKey = true;
       continue;
     }
+    if (/^(?:answer\s*guides?|suggested\s+answers?|model\s+answers?|marking\s+(?:schemes?|guides?))/i.test(line)) {
+      flush();
+      inKey = true;
+      continue;
+    }
     if (inKey) {
       const key = line.match(/^(\d{1,2})\s*[.)]\s*([A-F])\b/);
       if (key) keyByNumber.set(Number(key[1]), key[2]);

@@ -107,6 +107,15 @@ test("Fire Counsel AI hands the paper to the Examiner", () => {
   assert.equal(EXAMINER_URL, "./examiner.html");
 });
 
+test("Question Setter auto-opens a valid newly generated paper, but not a saved conversation", () => {
+  const studio = read("ai-studio.mjs");
+  assert.match(studio, /autoLaunchExamId = request\.mode === "questions" \? pendingAssistant\?\.id/);
+  assert.match(studio, /latest\.status === "done" && latest\.role === "assistant" && !latest\.meta\?\.needs_course/);
+  assert.match(studio, /if \(resolveQuiz\(latest\)\?\.questions\?\.length\) openExaminer\(examId\)/);
+  assert.match(studio, /autoLaunchExamId = null;/, "the one-shot handoff is cleared before navigation");
+  assert.match(studio, /function openExaminer\(id\)[\s\S]*?saveExaminerPacket\([\s\S]*?location\.href = EXAMINER_URL/);
+});
+
 test("auth routes accept the Examiner as a sign-in destination", () => {
   assert.match(read("auth-gate.mjs"), /examiner\.html/);
   assert.match(read("auth-page.mjs"), /"examiner\.html"/);
@@ -180,6 +189,18 @@ test("structured mock replies and MCQ options parse too", () => {
   assert.equal(quiz.total_marks, 12);
   assert.equal(quiz.questions[0].type, "mcq");
   assert.equal(quiz.questions[0].answer, 0, "the answer key letter becomes the correct option");
+});
+
+test("course-style Question Setter papers can be parsed for automatic Exam Hall handoff", () => {
+  const paper = `# LAW 271 — CONSTITUTIONAL LAW\n\nTime allowed: 2 hours\nTotal marks: 60\n\nInstructions: Answer any three questions.\n\n1. Discuss the separation of powers. (20 marks)\n\n2. Explain the amendment procedure under the Constitution. (20 marks)\n\n### Suggested answer guides\n\n1. Cover the constitutional framework and leading cases.`;
+  const quiz = parseExamMarkdown(paper);
+  assert.ok(quiz, "the question setter's exam format is recognised");
+  assert.equal(quiz.course, "LAW 271");
+  assert.equal(quiz.title, "CONSTITUTIONAL LAW");
+  assert.equal(quiz.minutes, 120);
+  assert.equal(quiz.total_marks, 60);
+  assert.equal(quiz.questions.length, 2);
+  assert.deepEqual(quiz.questions.map(question => question.marks), [20, 20]);
 });
 
 test("ordinary answers never become an exam", () => {

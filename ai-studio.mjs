@@ -28,7 +28,7 @@ function initStudio() {
     chat: { eyebrow: "FIRE COUNSEL AI · CHAT", title: "Ask Fire Counsel AI", help: "Ask a legal question or upload notes, textbook photos or a PDF. Answers include checked links when web search is on.", placeholder: "Ask a question, or paste your notes…", feature: "chat" },
     case: { eyebrow: "CASE ANALYSIS · MASTER CASE RESEARCH FORMAT", title: "Case analysis", help: "Type a case name or citation, or upload the textbook pages; every case they cite is researched. Each source is opened and checked, and you can download the result as a PDF. This can take 1–4 minutes.", placeholder: "Optional: what your lecturer or textbook says about the case, or the subject (e.g. Law of Contract)…", feature: "case" },
     notes: { eyebrow: "EXAM-READY NOTES", title: "Exam-ready notes", help: "Upload or paste your lecture notes or textbook pages. The notes use only your material unless you allow outside research. Download as Word or PDF.", placeholder: "Paste your notes here, or upload them below…", feature: "notes" },
-    questions: { eyebrow: "QUESTION SETTER · YOUR COURSE'S STYLE", title: "Set exam questions", help: "Give the notes or topic to set questions on. FIRE COUNSEL finds your course and copies its past-question format: number of questions, marks, time and style.", placeholder: "Paste the notes or topics to be examined…", feature: "questions" }
+    questions: { eyebrow: "QUESTION SETTER · YOUR COURSE'S STYLE", title: "Set exam questions", help: "Give the notes or topic to set questions on. FIRE COUNSEL finds your course, copies its past-question format, then opens a valid paper in the Exam Hall.", placeholder: "Paste the notes or topics to be examined…", feature: "questions" }
   };
   const WRITER_NAMES = { gemini: "Gemini", groq: "Groq", deepseek: "DeepSeek", openrouter: "OpenRouter" };
   const SEARCH_NAMES = { tavily: "Tavily", brave: "Brave Search", serpapi: "SerpAPI", gemini: "Google Search (Gemini)" };
@@ -70,6 +70,9 @@ function initStudio() {
   let files = [];
   let pollTimer = null;
   let lastRequest = null;
+  // Set only for a newly submitted Question Setter request, so reopening a
+  // saved conversation never unexpectedly launches an old paper.
+  let autoLaunchExamId = null;
   let config = { configured: false, web_search: false };
   let task = null;
   let speakingId = null;
@@ -342,6 +345,14 @@ function initStudio() {
           setBusy(false);
           const latest = messages.at(-1);
           setStatus(latest?.status === "failed" ? latest.content || "The request failed. Please try again." : "Answer ready.", latest?.status === "failed" ? "error" : "ok");
+          if (autoLaunchExamId && String(latest?.id) === String(autoLaunchExamId)) {
+            const examId = autoLaunchExamId;
+            autoLaunchExamId = null;
+            if (latest.status === "done" && latest.role === "assistant" && !latest.meta?.needs_course) {
+              if (resolveQuiz(latest)?.questions?.length) openExaminer(examId);
+              else setStatus("The questions were generated, but Fire Counsel could not read them as a timed paper. Please try again or use Timed Mock Exam.", "error");
+            }
+          }
           if (autoRead() && latest?.role === "assistant" && latest.status === "done" && !resolveQuiz(latest)) speak(latest.id);
           loadMe(mySession).catch(() => {});
           return;
@@ -470,6 +481,8 @@ function initStudio() {
       const newConversation = conversationId !== body.data.conversation.id;
       conversationId = body.data.conversation.id;
       messages = newConversation ? body.data.messages : [...messages, ...body.data.messages];
+      const pendingAssistant = body.data.messages.find(message => message.role === "assistant" && message.status === "pending");
+      autoLaunchExamId = request.mode === "questions" ? pendingAssistant?.id ?? null : null;
       input.value = "";
       autosize();
       files = [];
@@ -592,6 +605,7 @@ function initStudio() {
     nextTask = next === "chat" && TASKS[nextTask] ? nextTask : null;
     if (next !== mode || fresh) {
       resetWaiting();
+      autoLaunchExamId = null;
       conversationId = null;
       messages = [];
       setBusy(false);
@@ -620,8 +634,8 @@ function initStudio() {
     }
   }
 
-  historySelect.addEventListener("change", () => { resetWaiting(); setBusy(false); openConversation(historySelect.value).catch(() => {}); closeDrawer(); });
-  $("#ai-new-conversation").addEventListener("click", () => { historySelect.value = ""; resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
+  historySelect.addEventListener("change", () => { autoLaunchExamId = null; resetWaiting(); setBusy(false); openConversation(historySelect.value).catch(() => {}); closeDrawer(); });
+  $("#ai-new-conversation").addEventListener("click", () => { autoLaunchExamId = null; historySelect.value = ""; resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
   $("#ai-delete-conversation").addEventListener("click", async () => {
     if (!conversationId || !window.confirm("Delete this conversation and its answers? This cannot be undone.")) return;
     try {
@@ -1014,6 +1028,7 @@ function initStudio() {
     authClient.onAuthStateChanged(authClient.firebaseAuth, (nextUser) => {
       session += 1;
       resetWaiting();
+      autoLaunchExamId = null;
       user = nextUser;
       premiumBlocked = false;
       config = { configured: false, web_search: false };
