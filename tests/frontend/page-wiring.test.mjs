@@ -5,10 +5,11 @@ import test from "node:test";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
-const pages = ["index.html", "study.html", "admin.html", "auth.html", "ai.html", "student.html"];
+const pages = ["index.html", "study.html", "admin.html", "auth.html", "ai.html", "student.html", "examiner.html"];
 const integrations = [
   ["study.html", ["study-materials.mjs", "research-search.mjs", "student-profile.mjs", "student-page.mjs", "presence.mjs", "workspace.mjs", "auth-gate.mjs"]],
   ["ai.html", ["ai-studio.mjs", "research-search.mjs", "presence.mjs", "auth-gate.mjs"]],
+  ["examiner.html", ["examiner.mjs", "auth-gate.mjs"]],
   ["admin.html", ["admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "presence.mjs"]],
   ["auth.html", ["auth-page.mjs"]],
   ["student.html", ["student-page-view.mjs"]]
@@ -40,7 +41,7 @@ for (const page of pages) {
   });
 }
 
-test("all six pages load shared side-aligned branding after their page styles, including static and dynamic footers", () => {
+test("all pages load shared side-aligned branding after their page styles, including static and dynamic footers", () => {
   for (const page of pages) {
     const head = read(page).split("</head>")[0];
     const styles = [...head.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)].map(match => match[0]);

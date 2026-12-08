@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="FIRE COUNSEL Examiner — voice-guided timed theory exams set by Fire Counsel AI, with script photo marking.">
+<title>FIRE COUNSEL — Examiner</title>
+<link rel="stylesheet" href="./preloader.css">
+<link href="./manifest.webmanifest" rel="manifest">
+<link href="./assets/fire-counsel-192.png" rel="icon" type="image/png">
+<link href="./integrations.css" rel="stylesheet">
+<link href="./examiner.css" rel="stylesheet">
+<link rel="stylesheet" href="./branding.css">
+</head>
+<body class="fc-examiner" data-theme="dark" data-auth-gate="pending">
+<div class="fc-preloader" id="fc-preloader" role="status" aria-label="FIRE COUNSEL is loading">
+<div class="fc-pre-core" aria-hidden="true"><div class="fc-pre-ring"></div><div class="fc-pre-hex"><div class="fc-pre-fire"><i class="fl fl1"></i><i class="fl fl2"></i><i class="fl fl3"></i><i class="fl fl4"></i><i class="em em1"></i><i class="em em2"></i><i class="em em3"></i><i class="em em4"></i><i class="em em5"></i></div></div></div>
+<div class="fc-pre-name">FIRE <span>COUNSEL</span></div>
+<div class="fc-pre-tag">Ignite your legal intelligence</div>
+<div class="fc-pre-bar" aria-hidden="true"><i></i></div>
+<div class="fc-pre-status">Opening the Examiner…</div>
+</div>
+<script src="./preloader.js"></script>
+<script type="module" src="./auth-gate.mjs"></script>
+<div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
+  <div class="auth-gate-card">
+    <img class="auth-gate-brand fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72">
+    <span class="auth-gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+    <h1 id="auth-gate-title">Examiner locked</h1>
+    <p id="auth-gate-message">The Examiner is private. Sign in to open your examination.</p>
+    <a class="auth-gate-signin" id="auth-gate-signin" href="./auth.html?next=examiner.html">Sign in with Google</a>
+    <a class="auth-gate-home" href="./index.html">&larr; Back to the homepage</a>
+    <p class="auth-gate-status" id="auth-gate-status" role="status" aria-live="polite">Checking your sign-in&hellip;</p>
+  </div>
+</div>
+
+<header class="ex-top">
+  <a class="ex-round" id="ex-back" href="./ai.html" aria-label="Back to Fire Counsel AI">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+  </a>
+  <span class="fc-brand-lockup ex-brand">
+    <span class="fc-brand-emblem ex-brand-emblem"><img src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+    <span class="fc-brand-copy ex-brand-copy"><strong>FIRE COUNSEL</strong><small>Examiner</small></span>
+  </span>
+  <span class="ex-top-title" id="ex-top-title">Voice-guided examination hall</span>
+  <div class="ex-voice-controls">
+    <button class="ex-round ex-voice-btn" id="ex-voice-toggle" type="button" aria-label="Mute voice prompts" title="Mute voice prompts">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <button class="ex-chip" id="ex-voice-open" type="button" aria-haspopup="dialog" aria-controls="ex-voice-sheet" aria-label="Voice settings and engine"><span id="ex-voice-engine-label">Device voice</span></button>
+  </div>
+</header>
+
+<main class="ex-main" id="ex-main">
+
+  <!-- waiting: Fire Counsel AI has not set an exam yet -->
+  <section class="ex-view" id="ex-waiting" hidden>
+    <div class="ex-wait-card">
+      <img class="ex-wait-logo" src="./assets/images/fire-counsel-flame.png" alt="" width="84" height="100">
+      <h1>No examination is set yet</h1>
+      <p id="ex-waiting-note">Open <b>Fire Counsel AI</b> and ask it to set your timed theory exam. When the paper is ready, the AI offers <b>Open Examiner</b> — tap it and this hall loads your questions, course, marks and time, then reads the instructions aloud.</p>
+      <a class="ex-btn ex-btn-go" href="./ai.html">Open Fire Counsel AI</a>
+    </div>
+  </section>
+
+  <!-- briefing: exam details + voice reads the instructions -->
+  <section class="ex-view" id="ex-briefing" hidden>
+    <div class="ex-brief">
+      <div class="ex-brief-head">
+        <span class="ex-eyebrow">Examination briefing</span>
+        <span class="ex-tag" id="ex-brief-course" hidden></span>
+      </div>
+      <h1 id="ex-brief-title">Examination</h1>
+      <div class="ex-facts" id="ex-brief-facts"></div>
+      <div class="ex-brief-grid">
+        <div class="ex-panel">
+          <header class="ex-panel-head"><span class="ex-panel-icon">ℹ️</span><h2>Instructions from your examiner</h2></header>
+          <div style="padding:16px 18px 18px">
+            <div class="ex-brief-text" id="ex-brief-instructions"></div>
+            <p class="ex-voice-note" id="ex-brief-voice" role="status" aria-live="polite" data-state="idle">🔊 Voice is ready.</p>
+          </div>
+        </div>
+        <div class="ex-panel">
+          <header class="ex-panel-head"><span class="ex-panel-icon">📝</span><h2>Questions in this paper</h2></header>
+          <div style="padding:8px 18px 16px">
+            <ol class="ex-brief-questions" id="ex-brief-questions"></ol>
+          </div>
+        </div>
+      </div>
+      <div class="ex-start-row">
+        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-start" type="button">▶ Start exam — I'm ready</button>
+        <p>The clock starts only when you press start. The Examiner reads the rules first — tap 🔊 in the header to replay them.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- exam hall: question paper + answer sheet + countdown -->
+  <section class="ex-view" id="ex-exam" hidden>
+    <div class="ex-status" role="status">
+      <div class="ex-stat"><span>Course</span><b id="ex-stat-course">—</b></div>
+      <i class="ex-sep" aria-hidden="true"></i>
+      <div class="ex-stat"><span>Total marks</span><b id="ex-stat-marks">—</b></div>
+      <i class="ex-sep" aria-hidden="true"></i>
+      <div class="ex-stat"><span>Time allowed</span><b id="ex-stat-time">—</b></div>
+      <div class="ex-clock" id="ex-clock" role="timer" aria-live="off"><div><span id="ex-clock-value">00:00</span><small>Time remaining</small></div></div>
+      <div class="ex-autosave" id="ex-autosave" data-state="idle"><i aria-hidden="true"></i><span id="ex-autosave-text">Auto save on</span></div>
+    </div>
+    <div class="ex-banner" id="ex-timeup-banner" hidden>⏰ Time is up — type your answers or snap your script, then press <b>Submit for marking</b>.</div>
+    <div class="ex-layout">
+      <section class="ex-panel">
+        <header class="ex-panel-head"><span class="ex-panel-icon">📖</span><h2>Question paper</h2><span class="ex-badge" id="ex-badge">Question 1 of 1</span></header>
+        <article class="ex-paper">
+          <p class="ex-paper-q"><b id="ex-paper-no">1.</b><span id="ex-paper-title"></span></p>
+          <p class="ex-paper-sub" id="ex-paper-sub">Answer this question in your answer sheet.</p>
+          <div class="ex-options" id="ex-paper-options"></div>
+          <p class="ex-marks" id="ex-paper-marks"></p>
+        </article>
+        <details class="ex-acc" open>
+          <summary>ℹ️ Instructions from Fire Counsel AI</summary>
+          <div class="ex-acc-body" id="ex-paper-instructions"></div>
+        </details>
+        <details class="ex-acc">
+          <summary>💡 Exam tips</summary>
+          <div class="ex-acc-body">Structure every answer: introduction, analysis, conclusion. Cite the relevant cases and statutes — authorities earn the marks. Budget roughly one mark per minute, and always attempt every question.</div>
+        </details>
+      </section>
+      <section class="ex-panel">
+        <header class="ex-panel-head"><span class="ex-panel-icon">✍️</span><h2>Your answer sheet</h2><span class="ex-badge ex-badge-plain" id="ex-word-count">0 words</span></header>
+        <div class="ex-editor-pane" id="ex-editor-pane">
+          <div class="ex-toolbar" role="toolbar" aria-label="Answer formatting">
+            <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
+            <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
+            <button type="button" data-cmd="underline" aria-label="Underline"><u>U</u></button>
+            <button type="button" data-cmd="insertUnorderedList" aria-label="Bullet list">• list</button>
+            <button type="button" data-cmd="insertOrderedList" aria-label="Numbered list">1. list</button>
+            <button type="button" data-cmd="justifyLeft" aria-label="Align left">left</button>
+            <button type="button" data-cmd="justifyCenter" aria-label="Align centre">centre</button>
+            <span class="ex-toolbar-gap" aria-hidden="true"></span>
+            <button type="button" data-cmd="undo" aria-label="Undo">↶</button>
+            <button type="button" data-cmd="redo" aria-label="Redo">↷</button>
+          </div>
+          <div class="ex-editor" id="ex-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your answer" data-placeholder="Type your answer here — or write on paper and snap it below…"></div>
+        </div>
+        <div class="ex-uploads" id="ex-uploads" aria-live="polite"></div>
+        <div class="ex-upload-bar">
+          <label class="ex-upload-opt"><span aria-hidden="true">📄</span><span><strong>Upload script</strong><small>JPG, PNG, PDF · max 10 MB</small></span><input id="ex-upload-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
+          <label class="ex-upload-opt"><span aria-hidden="true">📷</span><span><strong>Use camera</strong><small>Snap your handwritten page</small></span><input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden></label>
+        </div>
+        <p class="ex-upload-note" id="ex-upload-note">Photos stay on this device until you submit — up to 6 pages, read by Fire Counsel AI at marking.</p>
+      </section>
+    </div>
+    <div class="ex-bottom">
+      <button class="ex-btn" id="ex-prev" type="button">← Previous</button>
+      <button class="ex-btn" id="ex-save" type="button">Save answer</button>
+      <div class="ex-progress" aria-hidden="true"><i id="ex-progress"></i></div>
+      <button class="ex-btn" id="ex-next" type="button">Next →</button>
+      <button class="ex-btn ex-btn-danger" id="ex-submit" type="button">Submit for marking</button>
+    </div>
+  </section>
+
+  <!-- result: AI marking report + close section -->
+  <section class="ex-view" id="ex-result" hidden>
+    <div class="ex-result-card">
+      <div class="ex-result-hero">
+        <span class="ex-result-check" aria-hidden="true">✓</span>
+        <h1>Answers submitted</h1>
+        <p id="ex-grade-status" role="status" aria-live="polite">Reading your script…</p>
+      </div>
+      <div class="ex-progress ex-progress-lg" aria-hidden="true"><i id="ex-grade-progress"></i></div>
+      <div id="ex-grade-result" hidden>
+        <div class="ex-score-card">
+          <small>Examiner score</small>
+          <strong id="ex-score">— / —</strong>
+          <span id="ex-score-note"></span>
+        </div>
+        <h2>Examiner's report</h2>
+        <div class="ex-report" id="ex-feedback"></div>
+        <p class="ex-footnote" id="ex-remark"></p>
+        <div class="ex-result-actions">
+          <button class="ex-btn" id="ex-retry-mark" type="button" hidden>↻ Mark again with AI</button>
+        </div>
+      </div>
+      <div class="ex-result-actions">
+        <button class="ex-btn ex-btn-go" id="ex-close" type="button">Close section &amp; return to Fire Counsel AI</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- confirm submit -->
+<div class="ex-modal-bg" id="ex-confirm" hidden>
+  <div class="ex-modal" role="dialog" aria-modal="true" aria-labelledby="ex-confirm-title">
+    <h2 id="ex-confirm-title">Submit your examination?</h2>
+    <p id="ex-confirm-text"></p>
+    <div class="ex-modal-actions">
+      <button class="ex-btn ex-btn-quiet" id="ex-confirm-keep" type="button">Keep working</button>
+      <button class="ex-btn ex-btn-danger" id="ex-confirm-go" type="button">Submit for marking</button>
+    </div>
+  </div>
+</div>
+
+<!-- voice settings -->
+<div class="ex-modal-bg" id="ex-voice-sheet" hidden>
+  <div class="ex-modal" role="dialog" aria-modal="true" aria-labelledby="ex-voice-title">
+    <h2 id="ex-voice-title">Examiner voice</h2>
+    <p>The voice reads the exam instructions, asks you to start when ready, and announces when time is up.</p>
+    <label class="ex-engine">
+      <input type="radio" name="ex-engine" id="ex-engine-web" value="web" checked>
+      <span><strong>Device voice — Web Speech</strong><small>Free forever, no limits, no downloads. Uses your phone's built-in voice and works offline. Default.</small></span>
+    </label>
+    <label class="ex-engine">
+      <input type="radio" name="ex-engine" id="ex-engine-kokoro" value="kokoro">
+      <span><strong>Kokoro natural voice</strong><small>The open Kokoro-82M model runs 100% on your device — unlimited and offline after a one-time voice model download (about 100 MB).</small></span>
+    </label>
+    <label class="ex-toggle"><input type="checkbox" id="ex-voice-mute"> Mute all voice prompts</label>
+    <p class="ex-muted" id="ex-voice-status" role="status" aria-live="polite" style="font-size:13px;margin-top:12px"></p>
+    <div class="ex-modal-actions">
+      <button class="ex-btn" id="ex-voice-test" type="button">🔊 Test voice</button>
+      <button class="ex-btn ex-btn-go" id="ex-voice-close" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="ex-toast" id="ex-toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="./examiner.mjs"></script>
+</body>
+</html>

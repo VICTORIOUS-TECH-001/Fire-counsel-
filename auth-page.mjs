@@ -12,7 +12,7 @@ const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
 const requestedNext = new URLSearchParams(location.search).get("next") || "study.html#dashboard";
-const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html"]);
+const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html"]);
 let authClient;
 const sessionScope = createRequestScope();
 
@@ -28,11 +28,13 @@ function safeNextUrl(value) {
 const nextUrl = safeNextUrl(requestedNext);
 const wantsAdmin = nextUrl.pathname.endsWith("/admin.html");
 const wantsAI = nextUrl.pathname.endsWith("/ai.html");
+const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html");
 let continueUrl = nextUrl;
 $("#manage-profile-link").hidden = wantsAdmin;
 if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";
 
 if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel AI. Your existing account and student profile checks still apply.";
+if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Examiner and sit the theory examination set for you.";
 
 function setMessage(text, kind = "") {
   message.textContent = text;
@@ -112,7 +114,7 @@ async function verifyServerAccess(user) {
     if (!isCurrent()) return null;
     if (response.ok && body.data) {
       setMessage(`Signed in as ${userLabel}. Your student profile is ready.`, "ok");
-      return { label: wantsAI ? "Open Fire Counsel AI" : "Continue to study", url: nextUrl };
+          return { label: wantsAI ? "Open Fire Counsel AI" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl };
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
       setMessage(`Signed in as ${userLabel}. Confirm your prefilled student profile next. No course or payment is needed.`, "ok");
@@ -127,7 +129,7 @@ async function verifyServerAccess(user) {
     if (!isCurrent()) return null;
     setMessage(`Firebase sign-in succeeded for ${userLabel}, but its student profile could not be checked. ${error.message || "Local study remains available."}`, "error");
   }
-  return { label: wantsAI ? "Open Fire Counsel AI" : "Continue to local study", url: nextUrl };
+  return { label: wantsAI ? "Open Fire Counsel AI" : wantsExaminer ? "Open the Examiner" : "Continue to local study", url: nextUrl };
 }
 
 function showSignedIn(user) {

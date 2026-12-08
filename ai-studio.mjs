@@ -4,6 +4,7 @@
 // job runs the page shows "Fire is coming" with the live step from the server,
 // and it stops waiting (with a retry button) if a reply takes far too long.
 import { escapeHTML, renderMarkdown, safeHref } from "./ai-markdown.mjs";
+import { EXAMINER_URL, saveExaminerPacket } from "./examiner-packet.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const workspace = $("#ai-workspace");
@@ -224,7 +225,7 @@ function initStudio() {
       const result = examResult(message.id);
       const left = saved ? Math.max(0, saved.endsAt - Date.now()) : 0;
       const startLabel = saved && left > 0 ? `▶ Resume exam (${clock(left)} left)` : result ? "↻ Retake timed exam" : "▶ Start timed exam";
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-mock-card"><span class="fc-eyebrow">MOCK EXAM</span><h3>${escapeHTML(quiz.title)}</h3><div class="fc-mock-facts"><span>⏱ ${escapeHTML(String(quiz.minutes))} min</span><span>${quiz.questions.length} question${quiz.questions.length === 1 ? "" : "s"}</span><span>${escapeHTML(String(quiz.total_marks))} marks</span></div>${result ? `<p class="fc-mock-score">Last attempt: ${escapeHTML(result)}</p>` : ""}<div><button class="button primary" type="button" data-start-exam="${escapeHTML(message.id)}">${escapeHTML(startLabel)}</button></div><details><summary>See all questions and the answer key (spoilers)</summary><div class="ai-markdown">${renderMarkdown(message.content)}</div></details>${downloads}</div></div>`;
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-mock-card"><span class="fc-eyebrow">MOCK EXAM</span><h3>${escapeHTML(quiz.title)}</h3><div class="fc-mock-facts"><span>⏱ ${escapeHTML(String(quiz.minutes))} min</span><span>${quiz.questions.length} question${quiz.questions.length === 1 ? "" : "s"}</span><span>${escapeHTML(String(quiz.total_marks))} marks</span></div>${result ? `<p class="fc-mock-score">Last attempt: ${escapeHTML(result)}</p>` : ""}<div class="fc-mock-actions"><button class="button primary" type="button" data-start-exam="${escapeHTML(message.id)}">${escapeHTML(startLabel)}</button><button class="button soft" type="button" data-open-examiner="${escapeHTML(message.id)}">🎙 Open Examiner</button></div><details><summary>See all questions and the answer key (spoilers)</summary><div class="ai-markdown">${renderMarkdown(message.content)}</div></details>${downloads}</div></div>`;
     }
     return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates ? `<div class="ai-candidates">${candidates}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;
   }
@@ -504,6 +505,8 @@ function initStudio() {
     if (speakButton) { speak(speakButton.dataset.speak); return; }
     const start = event.target.closest("[data-start-exam]");
     if (start) { startExam(start.dataset.startExam); return; }
+    const openExaminerButton = event.target.closest("[data-open-examiner]");
+    if (openExaminerButton) { openExaminer(openExaminerButton.dataset.openExaminer); return; }
     if (event.target.closest("[data-check]")) {
       stalled.clear();
       setStatus("Checking again…");
@@ -813,6 +816,37 @@ function initStudio() {
     if (next === "off") stopSpeaking();
   });
   window.addEventListener("pagehide", stopSpeaking);
+
+  // ------------------------------------------------------------ Examiner handoff
+  // The Examiner portal (examiner.html) is the voice-guided exam hall: it
+  // receives the full paper set by this AI (course, questions, marks, time,
+  // instructions) through the shared packet, reads the rules aloud, runs the
+  // countdown and sends the snapped script back for AI marking.
+  function openExaminer(id) {
+    const message = messages.find(item => String(item.id) === String(id));
+    const quiz = message?.meta?.quiz;
+    if (!quiz?.questions?.length) {
+      setStatus("This paper is no longer available. Ask Fire Counsel AI to set the exam again.", "error");
+      return;
+    }
+    const selected = courseSelect?.selectedOptions?.[0];
+    const course = message.meta.course?.label || (selected && courseSelect.value !== "auto" ? selected.textContent.trim() : "") || "";
+    const packet = saveExaminerPacket({
+      id: String(message.id),
+      createdAt: Date.now(),
+      course,
+      title: quiz.title || "Timed examination",
+      minutes: quiz.minutes ?? 60,
+      totalMarks: quiz.total_marks,
+      instructions: quiz.instructions,
+      questions: quiz.questions
+    });
+    if (!packet) {
+      setStatus("This paper could not be opened in the Examiner. Ask Fire Counsel AI to set it again.", "error");
+      return;
+    }
+    location.href = EXAMINER_URL;
+  }
 
   // ------------------------------------------------------------ timed mock exam
   const examSheet = $("#fc-exam");
