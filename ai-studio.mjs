@@ -4,7 +4,7 @@
 // job runs the page shows "Fire is coming" with the live step from the server,
 // and it stops waiting (with a retry button) if a reply takes far too long.
 import { escapeHTML, renderMarkdown, safeHref } from "./ai-markdown.mjs";
-import { EXAMINER_URL, saveExaminerPacket } from "./examiner-packet.mjs";
+import { EXAMINER_URL, saveExaminerPacket, parseExamMarkdown, looksLikeExamPaper } from "./examiner-packet.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const workspace = $("#ai-workspace");
@@ -43,7 +43,7 @@ function initStudio() {
     library: { label: "📚 Course library", title: "Ask my course library", help: "Answers come mainly from the books and notes your administrator uploaded, cited as [Library: title, p. N].", placeholder: "Ask about something in your course materials…" },
     compare: { label: "⚔️ Compare cases", title: "Compare & distinguish cases", help: "Name two or more cases or doctrines. You get a comparison table and how they are reconciled or distinguished.", placeholder: "e.g. Compare Carlill v Carbolic with Partridge v Crittenden…" },
     statute: { label: "📜 Explain a section", title: "Explain a section or statute", help: "Name the section and the law (e.g. Section 36 of the 1999 Constitution).", placeholder: "e.g. Section 36 of the 1999 Constitution…" },
-    mock: { label: "⏱️ Mock exam", title: "Timed mock exam", help: "Type a topic or paste/upload your notes, choose the number and type of questions, then send. You sit the exam against a countdown and get your score at the end.", placeholder: "e.g. Law of Torts — negligence, or paste your notes…" },
+    mock: { label: "⏱️ Mock exam", title: "Timed mock exam", help: "Type a topic or paste/upload your notes, choose the number and type of questions, then send. The paper opens in the Examiner exam hall: voice rules, countdown, then AI marking of your script.", placeholder: "e.g. Law of Torts — negligence, or paste your notes…" },
     marker: { label: "✅ Mark my answer", title: "Mark my answer", help: "Paste the exam question and your answer (or upload a photo of your handwritten script). You get a score, what was missing, and a model answer outline.", placeholder: "Paste the question, then your answer…" },
     essay: { label: "✍️ Essay plan", title: "Plan an essay answer", help: "Paste the essay question. You get a thesis, headed sections with authorities, counter-arguments and a conclusion.", placeholder: "Paste the essay question…" }
   };
@@ -176,6 +176,21 @@ function initStudio() {
     }).join("")}</ol></details>`;
   }
 
+  // Resolves the paper behind a message: a structured mock quiz from the
+  // backend, or a paper the AI wrote free-hand into chat (parsed back from
+  // its markdown). Cached per message because renderThread re-renders often.
+  const quizCache = new WeakMap();
+  function resolveQuiz(message) {
+    if (!message || message.status !== "done") return null;
+    if (quizCache.has(message)) return quizCache.get(message);
+    let quiz = null;
+    const meta = message.meta || {};
+    if (meta.quiz?.questions?.length) quiz = meta.quiz;
+    else quiz = parseExamMarkdown(message.content);
+    quizCache.set(message, quiz);
+    return quiz;
+  }
+
   function messageHtml(message) {
     if (message.role === "user") {
       const attachments = (message.attachments || []).map((a) => `<span class="ai-chip">📎 ${escapeHTML(a.name)}</span>`).join("");
@@ -188,6 +203,11 @@ function initStudio() {
       }
       const meta = message.meta || {};
       if (String(message.content || "").trim()) {
+        // A paper must never stream itself into the chat — hold a compact
+        // placeholder until the finished message becomes an exam-ready card.
+        if (looksLikeExamPaper(message.content)) {
+          return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing your exam…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><p class="fc-exam-card-note">Fire Counsel AI is setting the paper — it will arrive as an exam-ready card.</p><span class="fc-caret" aria-hidden="true"></span></div></div>`;
+        }
         // Word-by-word: show the answer as it is being written.
         return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><div class="ai-markdown">${renderMarkdown(message.content)}</div><span class="fc-caret" aria-hidden="true"></span></div></div>`;
       }
@@ -219,13 +239,14 @@ function initStudio() {
     const candidates = (meta.candidates || []).map((c) => `<button class="button soft" type="button" data-pick-course="${escapeHTML(c.id)}">Use ${escapeHTML(c.label)}</button>`).join("");
     const speakButton = `<button class="button soft" type="button" data-speak="${escapeHTML(message.id)}"${speakingId === message.id ? ' data-speaking="true"' : ""}>${speakingId === message.id ? "⏹ Stop" : "🔊 Listen"}</button>`;
     const downloads = meta.needs_course ? "" : `<div class="ai-downloads">${meta.quiz ? "" : speakButton}<button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="pdf">⬇ PDF</button><button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="docx">⬇ Word</button><button class="button soft" type="button" data-copy="${escapeHTML(message.id)}">Copy</button></div>`;
-    if (meta.quiz?.questions?.length) {
-      const quiz = meta.quiz;
-      const saved = examState(message.id);
-      const result = examResult(message.id);
-      const left = saved ? Math.max(0, saved.endsAt - Date.now()) : 0;
-      const startLabel = saved && left > 0 ? `▶ Resume exam (${clock(left)} left)` : result ? "↻ Retake timed exam" : "▶ Start timed exam";
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-mock-card"><span class="fc-eyebrow">MOCK EXAM</span><h3>${escapeHTML(quiz.title)}</h3><div class="fc-mock-facts"><span>⏱ ${escapeHTML(String(quiz.minutes))} min</span><span>${quiz.questions.length} question${quiz.questions.length === 1 ? "" : "s"}</span><span>${escapeHTML(String(quiz.total_marks))} marks</span></div>${result ? `<p class="fc-mock-score">Last attempt: ${escapeHTML(result)}</p>` : ""}<div class="fc-mock-actions"><button class="button primary" type="button" data-start-exam="${escapeHTML(message.id)}">${escapeHTML(startLabel)}</button><button class="button soft" type="button" data-open-examiner="${escapeHTML(message.id)}">🎙 Open Examiner</button></div><details><summary>See all questions and the answer key (spoilers)</summary><div class="ai-markdown">${renderMarkdown(message.content)}</div></details>${downloads}</div></div>`;
+    const quiz = resolveQuiz(message);
+    if (quiz?.questions?.length) {
+      // The chat only announces the paper — every exam feature and detail
+      // (questions, marks, instructions, timer, marking) lives in the hall.
+      const heading = quiz.course && quiz.title && quiz.course !== quiz.title
+        ? `${quiz.course} — ${quiz.title}`
+        : quiz.title || "Timed examination";
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3><p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p><div class="fc-exam-bar"><button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Open Exam Hall</button></div></div></div>`;
     }
     return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates ? `<div class="ai-candidates">${candidates}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;
   }
@@ -321,7 +342,7 @@ function initStudio() {
           setBusy(false);
           const latest = messages.at(-1);
           setStatus(latest?.status === "failed" ? latest.content || "The request failed. Please try again." : "Answer ready.", latest?.status === "failed" ? "error" : "ok");
-          if (autoRead() && latest?.role === "assistant" && latest.status === "done" && !latest.meta?.quiz) speak(latest.id);
+          if (autoRead() && latest?.role === "assistant" && latest.status === "done" && !resolveQuiz(latest)) speak(latest.id);
           loadMe(mySession).catch(() => {});
           return;
         }
@@ -824,20 +845,20 @@ function initStudio() {
   // countdown and sends the snapped script back for AI marking.
   function openExaminer(id) {
     const message = messages.find(item => String(item.id) === String(id));
-    const quiz = message?.meta?.quiz;
+    const quiz = resolveQuiz(message);
     if (!quiz?.questions?.length) {
       setStatus("This paper is no longer available. Ask Fire Counsel AI to set the exam again.", "error");
       return;
     }
     const selected = courseSelect?.selectedOptions?.[0];
-    const course = message.meta.course?.label || (selected && courseSelect.value !== "auto" ? selected.textContent.trim() : "") || "";
+    const course = message.meta?.course?.label || quiz.course || (selected && courseSelect.value !== "auto" ? selected.textContent.trim() : "") || "";
     const packet = saveExaminerPacket({
       id: String(message.id),
       createdAt: Date.now(),
       course,
       title: quiz.title || "Timed examination",
       minutes: quiz.minutes ?? 60,
-      totalMarks: quiz.total_marks,
+      totalMarks: quiz.total_marks ?? quiz.totalMarks,
       instructions: quiz.instructions,
       questions: quiz.questions
     });

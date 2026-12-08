@@ -107,7 +107,7 @@ function quizMarkdown(quiz) {
   const key = quiz.questions.map((q, i) => q.type === "mcq"
     ? `${i + 1}. **${letters[q.answer]}** — ${q.explanation || ""}`
     : `${i + 1}. Marking points: ${q.guide || "—"}`).join("\n");
-  return `## ${quiz.title}\n\n> ⏱ Time allowed: **${quiz.minutes} minutes** · Total: **${quiz.total_marks} marks**. ${quiz.instructions}\n\nTap **Start timed exam** to sit it with a countdown.\n\n${body}\n\n---\n\n### Answer key\n\n${key}`;
+  return `## ${quiz.title}\n\n> ⏱ Time allowed: **${quiz.minutes} minutes** · Total: **${quiz.total_marks} marks**. ${quiz.instructions}\n\nOpen the **Exam Hall** to sit it with a countdown.\n\n${body}\n\n---\n\n### Answer key\n\n${key}`;
 }
 
 const MAX_CASES = (env) => Math.min(Math.max(Number(env.AI_MAX_CASES_PER_RUN) || 5, 1), 12);
