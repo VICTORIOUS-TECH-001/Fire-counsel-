@@ -10,8 +10,57 @@ const page = { link: "https://example.org/report", title: "Supplied report", sni
 const deepseek = { DEEPSEEK_API_KEY: "sk-synthetic-private-deepseek" };
 const serpapi = { SERPAPI_API_KEY: "synthetic-private-serpapi" };
 const db = { query: async () => ({ rows: [] }) };
+const victoriousEnv = {
+  AI_API_KEY: "synthetic-victorious-secret",
+  AI_BASE_URL: "https://new-engine.victorioustechaistudio.workers.dev/v1",
+  AI_DEFAULT_MODEL: "auto"
+};
 beforeEach(() => { ai.resetProviderHealth(); clearResearchCache(); });
 afterEach(() => { ai.resetProviderHealth(); clearResearchCache(); });
+
+test("Victorious OpenAI-compatible engine uses the existing writer pipeline and becomes primary", async () => {
+  const calls = [];
+  const legacyOrder = { ...victoriousEnv, AI_WRITER_PROVIDER_ORDER: "groq,deepseek,gemini,openrouter" };
+  const config = ai.aiConfig(legacyOrder);
+  assert.equal(config.victorious.configured, true);
+  assert.deepEqual(config.victorious.models, ["auto"]);
+  assert.equal(config.writerOrder[0], "victorious", "legacy provider order should not hide the newly configured engine");
+  const result = await ai.generate(request, {
+    env: legacyOrder,
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return reply("Answer grounded in the supplied Fire Counsel evidence.");
+    }
+  });
+  assert.equal(result.provider, "victorious");
+  assert.equal(result.model, "auto");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${victoriousEnv.AI_BASE_URL}/chat/completions`);
+  assert.equal(calls[0].init.headers.Authorization, `Bearer ${victoriousEnv.AI_API_KEY}`);
+  const body = JSON.parse(calls[0].init.body);
+  assert.equal(body.model, "auto");
+  assert.deepEqual(body.messages, [
+    { role: "system", content: request.system },
+    { role: "user", content: "Supplied question and evidence." }
+  ]);
+  assert.equal(JSON.stringify(ai.describeProviders(victoriousEnv)).includes(victoriousEnv.AI_API_KEY), false);
+});
+
+test("Victorious engine supports the Render key alias, fallback, and safe base URL validation", async () => {
+  const env = { VICTORIOUS_API_KEY: "synthetic-victorious-alias", AI_DEFAULT_MODEL: "auto", GROQ_API_KEY: "gsk_synthetic", AI_WRITER_PROVIDER_ORDER: "victorious,groq" };
+  assert.equal(ai.aiConfig(env).victorious.configured, true);
+  assert.equal(ai.aiConfig({ ...env, AI_BASE_URL: "http://localhost:3000/v1" }).victorious.configured, false);
+  const calls = [];
+  const result = await ai.generate(request, {
+    env,
+    fetchImpl: async url => {
+      calls.push(new URL(url).hostname);
+      return String(url).includes("workers.dev") ? json(503, { error: { message: "synthetic outage" } }) : reply("Fallback answer.");
+    }
+  });
+  assert.equal(result.provider, "groq");
+  assert.deepEqual(calls, ["new-engine.victorioustechaistudio.workers.dev", "api.groq.com"]);
+});
 
 test("DeepSeek is an independent writer; SerpAPI is retrieval, not a writer", () => {
   assert.equal(ai.aiConfig(deepseek).configured, true);

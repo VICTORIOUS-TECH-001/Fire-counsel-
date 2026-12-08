@@ -1,6 +1,6 @@
 // RAG retrieval and writing use separate connector registries. Retrieval:
-// Tavily -> Brave -> SerpAPI -> Gemini. Writers: Gemini -> Groq -> DeepSeek ->
-// OpenRouter. No writer switch repeats retrieval or discards supplied evidence.
+// Tavily -> Brave -> SerpAPI -> Gemini. Writers: Victorious AI -> Gemini ->
+// Groq -> DeepSeek -> OpenRouter. No writer switch repeats retrieval or discards supplied evidence.
 // The two orders can be changed independently with server-owned settings.
 // Credentials stay on the server; presence does not prove provider acceptance.
 import { createHash } from "node:crypto";
@@ -11,6 +11,7 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
+const DEFAULT_AI_BASE_URL = "https://new-engine.victorioustechaistudio.workers.dev/v1";
 const SERPAPI_URL = "https://serpapi.com/search.json";
 const TAVILY_URL = "https://api.tavily.com/search";
 const BRAVE_URL = "https://api.search.brave.com/res/v1/web/search";
@@ -113,6 +114,18 @@ const orderedProviders = (value, defaults) => [...new Set([
 ])];
 const intSetting = (value, fallback, min, max) => Math.min(Math.max(Math.floor(Number(value)) || fallback, min), max);
 
+function compatibleApiBase(value) {
+  try {
+    const url = new URL(cleanValue(value || DEFAULT_AI_BASE_URL));
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash
+      || (url.port && url.port !== "443") || !host || isIP(host) || /^(localhost|.*\.(local|internal))$/i.test(host)) return null;
+    url.pathname = url.pathname.replace(/\/+$/, "");
+    if (!url.pathname || url.pathname === "/") url.pathname = "/v1";
+    return url.toString().replace(/\/$/, "");
+  } catch { return null; }
+}
+
 export function aiConfig(env = process.env) {
   const gemini = extractKey("gemini", env.GEMINI_API_KEY);
   const openrouter = extractKey("openrouter", env.OPENROUTER_API_KEY);
@@ -129,17 +142,34 @@ export function aiConfig(env = process.env) {
   // Explicit aliases only: DeepSeek's sk- shape is shared by other services.
   const deepseekFound = findKey(env, DEEPSEEK_KEY_NAMES);
   const deepseekKey = extractKey("deepseek", deepseekFound.value);
+  // This OpenAI-compatible FIRE COUNSEL engine is a distinct writer. Never
+  // discover/reuse unrelated credentials by prefix or scan browser settings.
+  const directAiKey = cleanValue(env.AI_API_KEY);
+  const victoriousKey = /^\$\{?VICTORIOUS_API_KEY\}?$/i.test(directAiKey)
+    ? cleanValue(env.VICTORIOUS_API_KEY) : directAiKey || cleanValue(env.VICTORIOUS_API_KEY);
+  const victoriousBaseUrl = compatibleApiBase(env.AI_BASE_URL);
+  const victoriousModel = list(env.AI_DEFAULT_MODEL || env.AI_MODELS, ["auto"]);
   const serpapiFound = findKey(env, SERPAPI_KEY_NAMES);
   const serpapiKey = extractKey("serpapi", serpapiFound.value);
   const braveFound = findKey(env, BRAVE_KEY_NAMES);
   const braveKey = extractKey("brave", braveFound.value);
   const note = (found, kind, key) => (found.extracted ? EXTRACTED_NOTE : keyWarning(kind, key));
+  const writerOrder = orderedProviders(env.AI_WRITER_PROVIDER_ORDER, ["victorious", "gemini", "groq", "deepseek", "openrouter"]);
+  // If the service still has a legacy writer-order value that predates this
+  // connector, the newly configured engine becomes primary. Owners can place
+  // it elsewhere explicitly by including `victorious` in that setting.
+  const requestedWriterOrder = String(env.AI_WRITER_PROVIDER_ORDER || "").toLowerCase().split(",").map(value => value.trim());
+  if (victoriousKey && victoriousBaseUrl && !requestedWriterOrder.includes("victorious")) {
+    writerOrder.splice(writerOrder.indexOf("victorious"), 1);
+    writerOrder.unshift("victorious");
+  }
   return {
     gemini: { configured: Boolean(geminiKey), key: geminiKey, warning: note(gemini, "gemini", geminiKey), models: list(env.GEMINI_MODELS, DEFAULT_GEMINI_MODELS), searchModels: list(env.GEMINI_SEARCH_MODELS, DEFAULT_GEMINI_SEARCH_MODELS) },
     openrouter: { configured: Boolean(openrouterKey), key: openrouterKey, warning: note(openrouter, "openrouter", openrouterKey), models: list(env.OPENROUTER_MODELS, DEFAULT_OPENROUTER_MODELS), referer: env.RENDER_EXTERNAL_URL || (env.PUBLIC_HOST ? `https://${env.PUBLIC_HOST}` : "https://fire-counsel.onrender.com") },
     groq: { configured: groqUsable, key: groqUsable ? groq.value : "", keyName: groq.name, warning: note(groqKey, "groq", groq.value), models: list(env.GROQ_MODELS, DEFAULT_GROQ_MODELS),
       tokensPerMinute: Math.min(Math.max(Number(env.GROQ_TOKENS_PER_MINUTE) || 8_000, 2_000), 1_000_000) },
     deepseek: { configured: Boolean(deepseekKey.value), key: deepseekKey.value, keyName: deepseekFound.name, warning: null, models: list(env.DEEPSEEK_MODELS, DEFAULT_DEEPSEEK_MODELS) },
+    victorious: { configured: Boolean(victoriousKey && victoriousBaseUrl), key: victoriousKey, baseUrl: victoriousBaseUrl, warning: victoriousKey && !victoriousBaseUrl ? "AI_BASE_URL must be a valid public HTTPS OpenAI-compatible API base URL." : null, models: victoriousModel },
     serpapi: { configured: Boolean(serpapiKey.value), key: serpapiKey.value, keyName: serpapiFound.name, warning: null, maxResults: intSetting(env.SERPAPI_MAX_RESULTS, 8, 1, 10) },
     tavily: { configured: Boolean(tavily.value), key: tavily.value, keyName: tavily.name, warning: note(tavilyKey, "tavily", tavily.value),
       depth: env.TAVILY_SEARCH_DEPTH === "advanced" ? "advanced" : "basic", maxResults: Math.min(Math.max(Number(env.TAVILY_MAX_RESULTS) || 8, 3), 20) },
@@ -149,7 +179,7 @@ export function aiConfig(env = process.env) {
       order: orderedProviders(env.WEB_SEARCH_PROVIDER_ORDER, ["tavily", "brave", "serpapi", "gemini"]),
       timeoutMs: intSetting(env.WEB_SEARCH_TIMEOUT_MS, 45_000, 1_000, 120_000),
       providerTimeoutMs: intSetting(env.WEB_SEARCH_PROVIDER_TIMEOUT_MS, 12_000, 1_000, 60_000) },
-    writerOrder: orderedProviders(env.AI_WRITER_PROVIDER_ORDER, ["gemini", "groq", "deepseek", "openrouter"]),
+    writerOrder,
     // One total writer deadline, not a fresh timeout for every model. Each
     // provider gets at most this budget and a fair share of remaining time.
     writerProviderTimeoutMs: intSetting(env.AI_WRITER_PROVIDER_TIMEOUT_MS, 60_000, 1_000, 600_000),
@@ -158,7 +188,7 @@ export function aiConfig(env = process.env) {
     // A busy model that has not started answering within this time is left
     // for the next one, still within the total/per-provider deadline.
     firstTokenMs: Math.min(Math.max(Number(env.AI_FIRST_TOKEN_MS) || 45_000, 1_000), 600_000),
-    configured: Boolean(geminiKey || openrouterKey || groqUsable || deepseekKey.value)
+    configured: Boolean(geminiKey || openrouterKey || groqUsable || deepseekKey.value || (victoriousKey && victoriousBaseUrl))
   };
 }
 
@@ -178,6 +208,7 @@ export function describeProviders(env = process.env) {
     writer_order: config.writerOrder.filter((name) => config[name].configured),
     search: { configured: config.search.configured, order: config.search.order.filter((name) => config[name].configured), timeout_ms: config.search.timeoutMs },
     deepseek: { configured: config.deepseek.configured, key_name: config.deepseek.keyName, runtime_setting: runtimeSetting(env, "DEEPSEEK_API_KEY"), warning: config.deepseek.warning, models: config.deepseek.models },
+    victorious: { configured: config.victorious.configured, runtime_setting: runtimeSetting(env, env.AI_API_KEY !== undefined ? "AI_API_KEY" : "VICTORIOUS_API_KEY"), base_url: config.victorious.baseUrl, warning: config.victorious.warning, models: config.victorious.models },
     serpapi: { configured: config.serpapi.configured, key_name: config.serpapi.keyName, runtime_setting: runtimeSetting(env, "SERPAPI_API_KEY"), warning: config.serpapi.warning },
     brave: { configured: config.brave.configured, key_name: config.brave.keyName, runtime_setting: runtimeSetting(env, "BRAVE_SEARCH_API_KEY"), warning: config.brave.warning },
     gemini: { configured: config.gemini.configured, warning: config.gemini.warning, models: config.gemini.models, search_models: config.gemini.searchModels },
@@ -499,6 +530,19 @@ export async function callDeepSeek(model, request, { key, fetchImpl = fetch, tim
   return completionResult(data, { provider: "deepseek", label: "DeepSeek", model, key });
 }
 
+/** Victorious AI engine: OpenAI-compatible chat completions, with existing
+ * FIRE COUNSEL prompts, Neon-retrieved evidence, deadlines and failover. */
+export async function callVictorious(model, request, { key, baseUrl, fetchImpl = fetch, timeoutMs = 60_000, signal }) {
+  if (!baseUrl) throw new AiError(503, "The FIRE COUNSEL AI engine URL is not configured correctly.", "AI_NOT_CONFIGURED");
+  const body = { model, messages: textMessages(request, "FIRE COUNSEL AI"), max_tokens: request.maxTokens || 8192,
+    temperature: request.temperature ?? 0.3 };
+  if (request.json) body.response_format = { type: "json_object" };
+  const data = await fetchProviderJson(`${baseUrl}/chat/completions`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify(body)
+  }, { provider: "FIRE COUNSEL AI", key, fetchImpl, timeoutMs, signal });
+  return completionResult(data, { provider: "victorious", label: "FIRE COUNSEL AI", model, key });
+}
+
 // ------------------------------------------------------------ online search
 const searchQuery = (value) => String(value || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 50).join(" ").slice(0, 380);
 const searchText = (value, max) => String(value || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
@@ -570,7 +614,7 @@ export async function searchSerpApi(query, { key, fetchImpl = fetch, maxResults 
 }
 
 const SEARCH_CONNECTORS = { tavily: searchTavily, brave: searchBrave, serpapi: searchSerpApi };
-const PROVIDER_LABELS = { gemini: "Gemini", groq: "Groq", deepseek: "DeepSeek", openrouter: "OpenRouter", tavily: "Tavily", brave: "Brave", serpapi: "SerpAPI" };
+const PROVIDER_LABELS = { victorious: "FIRE COUNSEL AI", gemini: "Gemini", groq: "Groq", deepseek: "DeepSeek", openrouter: "OpenRouter", tavily: "Tavily", brave: "Brave", serpapi: "SerpAPI" };
 
 function searchPhrase(request) {
   return request.searchQuery || String(request.messages?.at(-1)?.text || "").replace(/^(?:Student question(?: \([^)]*\))?|Research(?: this case(?:\/authority)?)?):\s*/i, "").split(/\n/)[0];
@@ -716,6 +760,7 @@ async function generateSearch(request, config, { fetchImpl, signal: parentSignal
 // Adding a writer means registering an adapter here, not modifying the RAG
 // pipelines. All adapters receive the same request, evidence, deadline and signal.
 const WRITER_CONNECTORS = {
+  victorious: callVictorious,
   gemini: callGemini,
   groq: callGroq,
   deepseek: callDeepSeek,
@@ -815,6 +860,7 @@ export async function testModels({ env = process.env, fetchImpl = fetch, search 
       markAs: writerHealthKey(provider, model, settings.key), label: { provider, model },
       call: signal => WRITER_CONNECTORS[provider](model, ask, { ...settings, fetchImpl, timeoutMs, signal }) });
   };
+  writerJobs("victorious");
   writerJobs("gemini");
   if (search && config.gemini.configured) for (const model of config.gemini.searchModels) {
     jobs.push({ provider: "gemini", model, role: "web search", markAs: searchHealthKey("gemini", model, config.gemini.key), label: { provider: "gemini", model: `search:${model}` }, call: async signal => {
