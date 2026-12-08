@@ -48,6 +48,7 @@ function renderStatus(data) {
   const p = data.providers;
   const state = (ok, yes, no) => `<span class="fc-state" data-ok="${ok}">${ok ? yes : no}</span>`;
   $("#ai-provider-status").innerHTML = `<dl class="fc-kv">
+    <dt>Victorious AI (primary writer)</dt><dd>${state(Boolean(p.victorious?.configured), "KEY ADDED", "NO KEY")} ${escapeHTML((p.victorious?.models || []).join(", "))}${p.victorious?.base_url ? ` <small>(${escapeHTML(p.victorious.base_url)})</small>` : ""}${p.victorious?.warning ? `<br><small class="fc-warn">⚠ ${escapeHTML(p.victorious.warning)}</small>` : ""}</dd>
     <dt>Google Gemini (writer)</dt><dd>${state(p.gemini.configured, "KEY ADDED", "NO KEY")}${p.gemini.warning ? `<br><small class="fc-warn">⚠ ${escapeHTML(p.gemini.warning)}</small>` : ""}</dd>
     <dt>Writing models</dt><dd>${escapeHTML(p.gemini.models.join(", "))}</dd>
     <dt>Web-search model</dt><dd>${escapeHTML(p.gemini.search_models.join(", "))}</dd>
@@ -152,7 +153,7 @@ function testErrorText(error) {
   return error.message;
 }
 
-const PROVIDER_NAMES = { gemini: "Google Gemini", groq: "Groq", deepseek: "DeepSeek", serpapi: "SerpAPI", openrouter: "OpenRouter", tavily: "Tavily", brave: "Brave Search" };
+const PROVIDER_NAMES = { victorious: "Victorious AI", gemini: "Google Gemini", groq: "Groq", deepseek: "DeepSeek", serpapi: "SerpAPI", openrouter: "OpenRouter", tavily: "Tavily", brave: "Brave Search" };
 
 // One row per model/service: healthy or not, how fast, and why it failed.
 function renderHealth(models) {

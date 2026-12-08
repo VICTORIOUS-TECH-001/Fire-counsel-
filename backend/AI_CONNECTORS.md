@@ -11,7 +11,7 @@ Google-authenticated request → existing Premium/admin/quota checks → queued 
                            ↓
           One evidence bundle: instructions + history + passages + source excerpts
                            ↓
-        Writer connector: Gemini → Groq → DeepSeek → OpenRouter
+        Writer connector: Victorious AI → Gemini → Groq → DeepSeek → OpenRouter
                            ↓
        Existing source/link checks + answer/provenance → Neon → browser/export
 ```
@@ -26,6 +26,7 @@ The approved-library `/api/v1/research/search` endpoint remains a separate, inst
 
 | Purpose | Canonical secret | Models / options |
 | --- | --- | --- |
+| Victorious AI OpenAI-compatible text writer | `AI_API_KEY` (or `VICTORIOUS_API_KEY`) | `AI_BASE_URL=https://new-engine.victorioustechaistudio.workers.dev/v1`, `AI_DEFAULT_MODEL=auto` |
 | Groq text writer | `GROQ_API_KEY` | `GROQ_MODELS`, `GROQ_TOKENS_PER_MINUTE` |
 | DeepSeek text writer | `DEEPSEEK_API_KEY` | `DEEPSEEK_MODELS=deepseek-flash` |
 | Gemini writer / grounded retrieval | `GEMINI_API_KEY` | `GEMINI_MODELS`, `GEMINI_SEARCH_MODELS` |
@@ -34,12 +35,12 @@ The approved-library `/api/v1/research/search` endpoint remains a separate, inst
 | Brave Web Search retrieval | `BRAVE_SEARCH_API_KEY` | `BRAVE_MAX_RESULTS=8` |
 | SerpAPI Google organic retrieval | `SERPAPI_API_KEY` | `SERPAPI_MAX_RESULTS=8` (1–10) |
 
-`DEEPSEEK_KEY` and `SERPAPI_KEY` are explicit compatibility aliases; canonical names are preferred. No guessed `sk-` credential from another environment setting is reused for DeepSeek. Secret files/custom base URLs are not loaded by this layer. Existing Groq/Tavily/Brave aliases remain supported. Model lists deduplicate and cap at eight entries per provider to bound attempts; choose IDs actually available to your account. Only `deepseek-flash` is selected by default; the code does not automatically upgrade DeepSeek to a more expensive model.
+`DEEPSEEK_KEY` and `SERPAPI_KEY` are explicit compatibility aliases; canonical names are preferred. No guessed `sk-` credential from another environment setting is reused for DeepSeek. The Victorious engine reads only `AI_API_KEY` (or the explicit `VICTORIOUS_API_KEY` alias), sends the selected model (`auto` by default) to the configured HTTPS OpenAI-compatible `/chat/completions` endpoint, and is prioritized automatically when its key and URL are present. An explicit `AI_WRITER_PROVIDER_ORDER` containing `victorious` controls its position. Its API key remains server-side; only a non-secret base URL and model name are visible in admin diagnostics. Existing Groq/Tavily/Brave aliases remain supported. Model lists deduplicate and cap at eight entries per provider to bound attempts; choose IDs actually available to your account. Only `deepseek-flash` is selected by default; the code does not automatically upgrade DeepSeek to a more expensive model.
 
 Recommended non-secret settings:
 
 ```dotenv
-AI_WRITER_PROVIDER_ORDER=groq,deepseek,gemini,openrouter
+AI_WRITER_PROVIDER_ORDER=victorious,groq,deepseek,gemini,openrouter
 WEB_SEARCH_PROVIDER_ORDER=tavily,brave,serpapi,gemini
 DEEPSEEK_MODELS=deepseek-flash
 AI_TIMEOUT_MS=240000

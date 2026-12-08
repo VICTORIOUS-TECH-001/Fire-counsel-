@@ -37,8 +37,15 @@ services:
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
       # --- Fire Counsel AI (keys never go in Git) ---
+      # OpenAI-compatible Victorious AI engine; key is supplied privately in Render.
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://new-engine.victorioustechaistudio.workers.dev/v1
+      - key: AI_DEFAULT_MODEL
+        value: auto
       # Optional Gemini writer/grounding key: https://aistudio.google.com/apikey.
-      # At least one writer (Groq/DeepSeek/Gemini/OpenRouter) is needed for answers.
+      # At least one writer (Victorious/Groq/DeepSeek/Gemini/OpenRouter) is needed for answers.
       - key: GEMINI_API_KEY
         sync: false
       # Separate ADMIN document resources (no fallback to the student key).
@@ -95,7 +102,7 @@ services:
       - key: AI_WRITER_PROVIDER_TIMEOUT_MS
         value: "60000"
       - key: AI_WRITER_PROVIDER_ORDER
-        value: groq,deepseek,gemini,openrouter
+        value: victorious,groq,deepseek,gemini,openrouter
       - key: WEB_SEARCH_PROVIDER_ORDER
         value: tavily,brave,serpapi,gemini
       - key: WEB_SEARCH_TIMEOUT_MS
