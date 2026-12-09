@@ -233,8 +233,11 @@ function initStudio() {
       if (meta.search_partial) notes.push("Some case searches failed; see the per-case warnings");
     }
     if (meta.web_search === false && mode === "chat") notes.push("Not web-verified");
+    if (meta.library_search === "unavailable") notes.push(meta.library_passages ? `Fire Counsel library lookup incomplete; ${meta.library_passages} excerpt${meta.library_passages === 1 ? "" : "s"} retrieved` : "Fire Counsel library lookup unavailable");
+    else if (meta.library_search === "not_searched") notes.push("Fire Counsel library not searched for this request");
+    else if (typeof meta.library_passages === "number") notes.push(meta.library_passages ? `Fire Counsel library: ${meta.library_passages} excerpt${meta.library_passages === 1 ? "" : "s"} retrieved` : "No matching Fire Counsel library excerpts retrieved");
     if (meta.course?.label) notes.push(`Course: ${meta.course.label}${meta.detection ? " (detected)" : ""}`);
-    if (typeof meta.past_questions === "number" && mode === "questions") notes.push(meta.past_questions ? `${meta.past_questions} past questions used as the format` : "No past questions stored yet for this course");
+    if (typeof meta.past_questions === "number" && (mode === "questions" || meta.exam_hall === true)) notes.push(meta.past_questions ? `${meta.past_questions} past questions used as the format` : "No past questions stored yet for this course");
     const APPROACH = { concept_explanation: "concept explanation", case_analysis: "case analysis", legal_research: "legal research", statutory_interpretation: "statutory interpretation", case_comparison: "case comparison", exam_generation: "exam questions", answer_marking: "answer marking", law_coach: "exam coaching", legal_writing: "legal writing", socratic_tutoring: "guided tutoring" };
     const approach = (Array.isArray(meta.instructions) ? meta.instructions : []).map((key) => APPROACH[key]).filter(Boolean);
     if (approach.length) notes.push(`Approach: ${approach.join(" + ")}`);

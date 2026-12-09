@@ -142,7 +142,9 @@ test("background block: master rules + document rules + formatting + chosen task
   assert.match(withBackground, /CITATION LINKS: cite sources inline/);
   assert.match(withBackground, /OUTPUT FORMAT FOR THIS FEATURE[\s\S]*OWNER MASTER CASE FORMAT/);
   assert.ok(withBackground.indexOf("SAMPLE MASTER") < withBackground.indexOf("OWNER MASTER CASE FORMAT"));
+  assert.match(withBackground, /FIRE COUNSEL DATABASE ACCESS[\s\S]*backend may retrieve approved course\/library passages/);
   assert.match(composeSystem("chat", null), /^You are FIRE COUNSEL AI/, "built-in rules until instructions are saved");
+  assert.match(composeSystem("chat", null), /You do not query the database directly/);
 });
 
 test("chat answers follow the saved background instructions, and the researcher gets the query-planning rules", async () => {
