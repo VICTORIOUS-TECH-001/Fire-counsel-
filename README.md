@@ -38,7 +38,7 @@ The website listens on `0.0.0.0:8080`; the API listens on `0.0.0.0:4000`. On you
 | Account access | `/auth.html` | Google-only sign-in; no email/password form or unsigned continuation |
 | My profile | `/study.html#profile` | Self-service name edits, Firebase email/password security and installation status; no courses/payments required |
 | Admin studio | `/admin.html` | Website draft → preview → publish, document uploads (PDF/Word/photos), Database data, AI settings — all server-protected |
-| Database readiness | `/api/health` | `503 / not_configured` is expected without Neon |
+| API and environment health | `/api/health` | Secret-free allowlisted setting checks plus actual Neon connection status; admin-only deeper diagnostics at `/api/v1/admin/health` |
 
 An admin-first preview is available with `npm run dev:admin` on port 8093. Both preview servers use the same restricted file server and loopback-only API proxy. Optional port overrides:
 
@@ -50,12 +50,12 @@ python3 tools/dev_server.py --port 8082 --api-port 4002
 
 ## AI answers and online search
 
-- **Writer:** Groq, DeepSeek, Gemini or OpenRouter. **Retrieval:** Tavily → Brave Search → SerpAPI → Gemini grounding by default. Groq/DeepSeek + Tavily/Brave/SerpAPI can answer text questions without Gemini; a text writer alone does not enable online search in this app. Each service needs its own server-side API credential and usable quota.
-- Copy `backend/.env.example` to the ignored `backend/.env` for local setup, or configure the actual deployed API service. The examples prefer Groq via `AI_WRITER_PROVIDER_ORDER=groq,deepseek,gemini,openrouter`; priorities for retrieval are independently configurable. Never put these keys in a frontend file, localStorage, Git or chat.
-- Selected online search must produce source URLs; if all retrieval fails, the request fails clearly instead of silently writing from memory. Failed jobs do not count against the student's daily allowance. Students can explicitly turn off Web search for a non-web answer. Answers show the retrieval provider/time and label optional reuse (off by default).
-- `/api/health` and KEY ADDED mean **presence**, not working authentication. The Google/admin-protected connection test reports actual provider/model/search failures and spends provider quota when selected. Source excerpts/link badges do not establish that a legal holding or quotation is correct.
-- Writer failover preserves the same library/source evidence, has total/per-provider deadlines and circuit cooldowns, and rejects unsupported files instead of dropping them. DeepSeek is usage-billed; free tiers are limited. See [the connector architecture, key list and current free-access notes](backend/AI_CONNECTORS.md).
-- See [the exact deployment checklist](DEPLOYMENT.md#5-groqtavily-still-show-false-after-saving-keys). No new AI schema migration is needed for this repair, but existing Firebase/Neon/AI tables and Premium/admin controls still apply. Automated tests use fixtures, not live provider keys or fetched legal materials.
+- **Student writer:** Victorious Tech AI only, shared by chat and Examiner. Configure `AI_API_KEY` (or `VICTORIOUS_API_KEY`), `AI_BASE_URL=https://new-engine.victorioustechaistudio.workers.dev/v1`, and `AI_DEFAULT_MODEL=auto` privately on the API service. Legacy Gemini/Groq/DeepSeek/OpenRouter writer settings cannot enable student fallbacks.
+- **Optional student retrieval:** Tavily → Brave Search → SerpAPI. Gemini grounding is not used by student requests. Retrieval credentials are separate from the Victorious writer key.
+- **Admin Studio:** separate admin Gemini, Cloudflare, optional admin Groq and OCR.space credentials. Student and admin keys are not reused; Admin Gemini remains available for document/OCR workflows.
+- `/api/health` reports an allowlisted set of environment-setting states and the actual database connection status. It never returns secret values or arbitrary environment names and does not make AI-provider calls. `/api/v1/admin/health` remains administrator-protected for detailed diagnostics.
+- Selected online search must produce source URLs; if all retrieval fails, the request fails clearly instead of silently writing from memory. Failed jobs do not count against the student's daily allowance. Students can explicitly turn off Web search for a non-web answer. Answers show retrieval provider/time and label optional reuse (off by default).
+- Automated tests use fixtures, not live provider keys or fetched legal materials. See [the connector and provider-separation notes](backend/AI_CONNECTORS.md) and [deployment guidance](backend/WORKSTATION.md).
 
 ## Repeatable checks
 
