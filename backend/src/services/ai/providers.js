@@ -536,7 +536,10 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
   if (!baseUrl) throw new AiError(503, "The FIRE COUNSEL AI engine URL is not configured correctly.", "AI_NOT_CONFIGURED");
   const body = { model, messages: textMessages(request, "FIRE COUNSEL AI"), max_tokens: request.maxTokens || 8192,
     temperature: request.temperature ?? 0.3 };
-  if (request.json) body.response_format = { type: "json_object" };
+  // Victorious' `auto` gateway accepts standard chat-completion fields but its
+  // request validator may reject the OpenAI `response_format` extension. JSON
+  // callers already specify their output contract in the system prompt and
+  // validate/parse the returned object before using it.
   const data = await fetchProviderJson(`${baseUrl}/chat/completions`, {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify(body)
   }, { provider: "FIRE COUNSEL AI", key, fetchImpl, timeoutMs, signal });

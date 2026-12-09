@@ -323,8 +323,12 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   // ---------------- uploaded library (Neon material_chunks) ----------------
 
   const TYPE_LABEL = { lecture_note: "lecture note", textbook: "textbook", handout: "handout", case_material: "judgment / case material", statute: "statute", past_question: "past paper", marking_scheme: "marking scheme", course_outline: "course outline", model_answer: "model answer", other: "material" };
+  let librarySearchAttempted = false;
+  let librarySearchUnavailable = false;
+  const librarySearchStatus = () => !librarySearchAttempted ? "not_searched" : librarySearchUnavailable ? "unavailable" : "searched";
 
   async function librarySearch(fn, value, courseId, limit, boost) {
+    librarySearchAttempted = true;
     // Normalize non-UUID selectors such as "auto" to null so Postgres $2::uuid never fails with 22P02.
     const safeCourseId = typeof courseId === "string" && UUID_RE.test(courseId) ? courseId : null;
     try {
@@ -344,6 +348,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
         [value, safeCourseId, limit, boost]);
       return result.rows;
     } catch {
+      librarySearchUnavailable = true;
       return [];
     }
   }
@@ -449,7 +454,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       content: quizMarkdown(parsed),
       sources: [],
       provider: answer.provider, model: answer.model,
-      meta: { task: "mock", quiz: parsed, library_passages: library.length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { task: "mock", quiz: parsed, library_passages: library.length, library_search: librarySearchStatus(), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 
@@ -488,7 +493,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       content: answer.text + lengthNote(answer),
       sources: await finalSources(answer.text, checked, terms),
       provider: answer.provider, model: answer.model,
-      meta: { task: task ? options.task : null, instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { task: task ? options.task : null, instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, library_search: librarySearchStatus(), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 
@@ -559,7 +564,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       content: answer.text + lengthNote(answer),
       sources: await finalSources(answer.text, checked, terms),
       provider: answer.provider, model: answer.model,
-      meta: { instructions: Object.keys(saved).length ? routing.intents : [], cases: selected.map((item) => item.name), pending_cases: remaining.map((item) => item.name), database_matches: records.length, library_passages: library.length + judgments.length, ...searchMeta(researched.map(({ research: r }) => r)), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { instructions: Object.keys(saved).length ? routing.intents : [], cases: selected.map((item) => item.name), pending_cases: remaining.map((item) => item.name), database_matches: records.length, library_passages: library.length + judgments.length, library_search: librarySearchStatus(), ...searchMeta(researched.map(({ research: r }) => r)), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 
@@ -601,7 +606,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       content: answer.text + lengthNote(answer),
       sources: checked.length || extractUrls(answer.text).length ? await finalSources(answer.text, checked, terms) : [],
       provider: answer.provider, model: answer.model,
-      meta: { instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : null, past_questions: questions.length, research: Boolean(researchResult?.ok), ...searchMeta([researchResult]), library_passages: library.length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : null, past_questions: questions.length, research: Boolean(researchResult?.ok), ...searchMeta([researchResult]), library_passages: library.length, library_search: librarySearchStatus(), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 
@@ -653,7 +658,10 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const examHallFormat = `EXAM HALL OUTPUT CONTRACT — return valid JSON only, with this exact shape and no markdown fences or prose outside it:
 {"title":"short paper title","instructions":"candidate instructions","questions":[{"type":"essay","question":"complete question wording","marks":${format.required_question_marks},"guide":"marking points and authorities"}]}
 Create exactly ${format.question_count} complete questions. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Candidates answer exactly ${format.answer_count} questions. Do not add/remove/subdivide numbered questions. Use essay/problem questions unless the course format clearly calls for MCQs; for each MCQ provide exactly four options, a zero-based answer index, and a brief explanation. Include a useful marking guide for essay questions. Never invent a past-question source or case citation. The application enforces the marks, duration, institution and instructions; do not improvise these values.`;
-    const answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 24576, temperature: 0.3 });
+    // Keep the Exam Hall output request within a conservative `auto` engine
+    // budget. Larger output limits can be rejected by the provider gateway
+    // before generation starts; truncated/nonconforming JSON is rejected below.
+    const answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 8192, temperature: 0.3 });
     const generated = parseJsonReply(answer.text);
     const questionShapeValid = Array.isArray(generated?.questions)
       && generated.questions.length === format.question_count
@@ -702,7 +710,7 @@ Create exactly ${format.question_count} complete questions. Question ${format.re
       content: "Your examination is ready. Open Examiner Hall to review the paper and instructions.",
       sources: [],
       provider: answer.provider, model: answer.model,
-      meta: { exam_hall: true, exam_card: examCard, quiz, instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : null, detection, past_questions: questions.length, library_passages: library.length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { exam_hall: true, exam_card: examCard, quiz, instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : null, detection, past_questions: questions.length, library_passages: library.length, library_search: librarySearchStatus(), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 

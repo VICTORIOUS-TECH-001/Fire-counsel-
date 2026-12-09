@@ -127,6 +127,8 @@ test("student AI studio talks only to the same-origin AI API and renders answers
   const source = read("ai-studio.mjs");
   assert.doesNotMatch(source, /generativelanguage|openrouter\.ai\/api|localhost|AIza[0-9A-Za-z_-]{20}|sk-or-/i);
   assert.match(source, /\/api\/v1\/ai\/messages/);
+  assert.match(source, /Fire Counsel library:.*excerpt/);
+  assert.match(source, /Fire Counsel library lookup unavailable/);
   const { renderMarkdown, safeHref } = await import(resolve(root, "ai-markdown.mjs"));
   const html = renderMarkdown("**b** <script>alert(1)</script> [x](javascript:alert(1)) [ok](https://example.org/a)\n\n| a |\n|---|\n| <img src=x onerror=alert(1)> |");
   assert.doesNotMatch(html, /<script|<img|javascript:/i);

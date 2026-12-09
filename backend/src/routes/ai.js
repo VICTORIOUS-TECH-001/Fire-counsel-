@@ -29,7 +29,7 @@ const MAX_QUEUED_JOBS = 40;
 const messageRow = (row) => {
   const meta = row.meta || {};
   if (meta.exam_hall === true) {
-    const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "needs_course", "candidates", "detection", "stage", "stage_detail", "queued" ]
+    const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "needs_course", "candidates", "detection", "course", "past_questions", "library_passages", "library_search", "stage", "stage_detail", "queued" ]
       .filter(key => meta[key] !== undefined)
       .map(key => [key, meta[key]]));
     return {

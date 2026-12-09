@@ -288,6 +288,7 @@ test("question setter detects the course, uses only verified past questions for 
     },
     (request) => {
       assert.equal(request.json, true, "Question Setter returns structured data, not markdown to stream into chat");
+      assert.equal(request.maxTokens, 8192, "Exam Hall stays within the Victorious auto-engine output budget");
       assert.match(request.system, /EXAM HALL OUTPUT CONTRACT/);
       return validExamHallReply();
     }
@@ -418,7 +419,7 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
       return {
         content: "SECRET GENERATED PAPER BODY",
         sources: [], provider: "gemini", model: "m",
-        meta: { exam_hall: true, exam_card: { title: "Constitutional Law", question_count: 5, answer_count: 3, duration_minutes: 120, total_marks: 70 }, quiz: privateQuiz }
+        meta: { exam_hall: true, exam_card: { title: "Constitutional Law", question_count: 5, answer_count: 3, duration_minutes: 120, total_marks: 70 }, course: { label: "LAW 201 Constitutional Law" }, past_questions: 2, library_passages: 3, library_search: "searched", quiz: privateQuiz }
       };
     },
     listCourses: async () => []
@@ -434,6 +435,10 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
   assert.equal(done.content, "", "completed exam content is not returned as ordinary chat prose");
   assert.equal(done.meta.exam_hall, true);
   assert.equal(done.meta.exam_card.total_marks, 70);
+  assert.equal(done.meta.course.label, "LAW 201 Constitutional Law");
+  assert.equal(done.meta.past_questions, 2);
+  assert.equal(done.meta.library_passages, 3);
+  assert.equal(done.meta.library_search, "searched");
   assert.equal(done.meta.quiz, undefined, "answer keys and marking guides stay private");
   assert.deepEqual(runs.map(run => run.mode), ["questions"]);
   assert.match(runs[0].input.text, /Set exam for me/);
@@ -715,19 +720,20 @@ function sseResponse(events, { hangAfter = false, signal } = {}) {
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 }
 
-test("Victorious handles student text and JSON replies without Gemini fallback", async () => {
+test("Victorious handles student text and JSON replies without unsupported response_format extensions", async () => {
   const bodies = [];
   const fetchImpl = async (_url, init) => {
     const body = JSON.parse(init.body);
     bodies.push(body);
-    const content = body.response_format ? "{}" : "Estoppel stops a party going back on its word.";
+    const content = bodies.length === 1 ? "Estoppel stops a party going back on its word." : JSON.stringify({ ok: true });
     return jsonResponse(200, { choices: [{ message: { content, reasoning_content: "private reasoning must not be exposed" }, finish_reason: "stop" }] });
   };
   const result = await generate({ messages: [{ role: "user", text: "Q" }] }, { env: { AI_API_KEY: "synthetic-victorious" }, fetchImpl });
   assert.equal(result.text, "Estoppel stops a party going back on its word.");
   assert.equal(result.provider, "victorious");
-  await generate({ json: true, messages: [{ role: "user", text: "Q" }] }, { env: { AI_API_KEY: "synthetic-victorious" }, fetchImpl });
-  assert.deepEqual(bodies.map(body => Boolean(body.response_format)), [false, true]);
+  const jsonResult = await generate({ json: true, messages: [{ role: "user", text: "Q" }] }, { env: { AI_API_KEY: "synthetic-victorious" }, fetchImpl });
+  assert.equal(jsonResult.text, JSON.stringify({ ok: true }));
+  assert.deepEqual(bodies.map(body => Boolean(body.response_format)), [false, false]);
   assert.doesNotMatch(JSON.stringify(result), /private reasoning/);
 });
 
@@ -799,6 +805,19 @@ test("chat searches the library and the web at the same time and streams the ans
   assert.ok(log.indexOf("web start") < log.indexOf("library end"), `library and web overlap: ${log.join(", ")}`);
   assert.deepEqual(partial, ["Partial answer"]);
   assert.match(result.content, /Full answer/);
+});
+
+test("chat reports when Fire Counsel library retrieval failed instead of implying no matching material", async () => {
+  const studio = createStudio({
+    db: { query: async (sql) => {
+      if (/material_chunks/.test(sql)) throw new Error("library query unavailable");
+      return { rows: [] };
+    } },
+    generate: async () => ({ text: "Answer", sources: [], provider: "victorious", model: "auto" })
+  });
+  const result = await studio.run("chat", { text: "Explain constitutional supremacy", options: { webSearch: false } });
+  assert.equal(result.meta.library_search, "unavailable");
+  assert.equal(result.meta.library_passages, 0);
 });
 
 test("library search also looks for the exact case names, sections and quotes in the question", () => {
