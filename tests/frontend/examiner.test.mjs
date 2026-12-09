@@ -117,13 +117,19 @@ test("Fire Counsel AI hands the paper to the Examiner", () => {
   assert.equal(EXAMINER_URL, "./examiner.html");
 });
 
-test("Question Setter auto-opens a valid newly generated paper, but not a saved conversation", () => {
+test("explicit exam requests render a private launch card in chat and wait for the candidate's click", () => {
   const studio = read("ai-studio.mjs");
-  assert.match(studio, /autoLaunchExamId = request\.mode === "questions" \? pendingAssistant\?\.id/);
-  assert.match(studio, /latest\.status === "done" && latest\.role === "assistant" && !latest\.meta\?\.needs_course/);
-  assert.match(studio, /if \(resolveQuiz\(latest\)\?\.questions\?\.length\) openExaminer\(examId\)/);
-  assert.match(studio, /autoLaunchExamId = null;/, "the one-shot handoff is cleared before navigation");
-  assert.match(studio, /function openExaminer\(id\)[\s\S]*?location\.href = `\$\{EXAMINER_URL\}\?message_id=\$\{encodeURIComponent\(String\(message\.id\)\)\}`/);
+  const route = read("backend/src/routes/ai.js");
+  assert.match(route, /isExplicitExamHallRequest\(text\)/);
+  assert.match(route, /examHallRequest \? "questions"/);
+  assert.match(studio, /meta\.exam_hall === true/);
+  assert.match(studio, /meta\.exam_card/);
+  assert.match(studio, /Enter Examiner Hall/);
+  assert.match(studio, /meta\.task !== "mock" \? null : resolveQuiz\(message\)/, "ordinary practice questions stay rendered as chat answers");
+  assert.doesNotMatch(studio, /autoLaunchExamId/);
+  assert.match(studio, /function openExaminer\(id\)[\s\S]*?message_id=\$\{encodeURIComponent\(String\(message\.id\)\)\}/);
+  assert.match(read("examiner.mjs"), /escapeHTML\(question\.question\)/, "full question wording is shown before question selection");
+  assert.doesNotMatch(read("examiner.mjs"), /truncate\(question\.question, 320\)/);
 });
 
 test("auth routes accept the Examiner as a sign-in destination and preserve secure invitation links", () => {

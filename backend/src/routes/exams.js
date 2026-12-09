@@ -9,6 +9,7 @@ import { reserveUsage, finishUsage } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
 import { resolveExamFormat, examFormatView, listExamFormats, validateExamFormat } from "../services/examFormat.js";
 import { parseExamMarkdown } from "../../../examiner-packet.mjs";
+import { ocrSpace } from "../services/documents/extract.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ID_RE = /^\d{1,18}$/;
@@ -16,6 +17,24 @@ const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "applicatio
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
 const MARKING_TIMEOUT_MS = 240_000;
+const OCR_REVIEW_THRESHOLD = 80;
+const OCR_SPACE_MAX_BYTES = 1024 * 1024;
+const UNCERTAIN_SCAN_TEXT = /\[\s*(?:unclear|illegible)\s*\]|(?:unclear|illegible)\s+(?:handwriting|text|word|writing)|(?:could not|cannot|can't)\s+(?:read|decipher)\s+(?:the\s+)?(?:handwriting|text|word|answer)/i;
+
+export function adjudicateExamMark(content, totalMarks, hasUploads = false, forcedReviewReason = null) {
+  const text = String(content || "");
+  const total = Number.isFinite(Number(totalMarks)) && Number(totalMarks) > 0 ? Number(totalMarks) : 70;
+  const match = text.match(/\bScore\s*:\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/i);
+  const uncertainScan = Boolean(hasUploads && UNCERTAIN_SCAN_TEXT.test(text));
+  const reviewReason = uncertainScan ? "uncertain_scan_text" : forcedReviewReason;
+  const needsReview = Boolean(reviewReason);
+  const score = needsReview ? null : match ? Math.min(total, Math.max(0, Number(match[1]))) : null;
+  const status = needsReview || !match || Number(match[2]) !== total ? "needs_review" : "marked";
+  const report = needsReview
+    ? text.replace(/\bScore\s*:\s*\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?/ig, "Score withheld pending human review.")
+    : text;
+  return { score, status, total, report, reviewReason: needsReview ? (reviewReason || "marking_incomplete") : null };
+}
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
 function sendError(res, error) {
@@ -41,7 +60,7 @@ export function validateQuestionSelection(format, ids, questionRows) {
   return { ok: true, ids: unique };
 }
 
-export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, clock = () => new Date(), scheduleMarking = null } = {}) {
+export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, clock = () => new Date(), scheduleMarking = null } = {}) {
   const router = express.Router();
   const markingJobs = new Set();
   let lastExpirySweep = 0;
@@ -122,7 +141,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
                   FROM exam_questions WHERE exam_id = $1 ORDER BY question_number`, [exam.id]),
       db.query(`SELECT question_id FROM exam_selections WHERE session_id = $1 ORDER BY question_id`, [exam.session_id]),
       db.query(`SELECT question_id, answer_text, selected_option, last_saved_at FROM exam_answers WHERE session_id = $1`, [exam.session_id]),
-      db.query(`SELECT id, question_id, file_name, mime_type, size_bytes, created_at FROM exam_uploads WHERE session_id = $1 AND expires_at > NOW() ORDER BY created_at`, [exam.session_id]),
+      db.query(`SELECT id, question_id, page_number, file_name, mime_type, size_bytes, ocr_text, ocr_confidence, ocr_status, ocr_provider, created_at FROM exam_uploads WHERE session_id = $1 AND expires_at > NOW() ORDER BY question_id, page_number, created_at`, [exam.session_id]),
       db.query(`SELECT score, total_marks, report, result_data, status, marked_at FROM exam_results WHERE session_id = $1`, [exam.session_id]),
       db.query(`SELECT receipt_code, submitted_at FROM exam_submissions WHERE session_id = $1`, [exam.session_id])
     ]);
@@ -277,7 +296,8 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
                                       FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
                                      WHERE m.id = $1 AND c.firebase_uid = $2 LIMIT 1`, [String(req.body.message_id), req.user.uid]);
       const row = source.rows[0];
-      if (!row || row.role !== "assistant" || row.status !== "done" || !(row.mode === "questions" || (row.mode === "chat" && safeMeta(row.meta).task === "mock"))) {
+      const messageMeta = safeMeta(row?.meta);
+      if (!row || row.role !== "assistant" || row.status !== "done" || !(row.mode === "questions" || (row.mode === "chat" && (messageMeta.task === "mock" || messageMeta.exam_hall === true)))) {
         return res.status(404).json({ error: "A completed exam paper from your account was not found.", code: "AI_PAPER_NOT_FOUND" });
       }
       const existing = await db.query("SELECT id FROM exams WHERE source_ai_message_id = $1 AND owner_uid = $2", [String(row.id), req.user.uid]);
@@ -450,17 +470,65 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       if (!bytes.length || bytes.length > MAX_FILE_BYTES) throw httpError(413, "UPLOAD_TOO_LARGE", "Each uploaded script file must be valid and no larger than 10 MB.");
       const total = await db.query("SELECT COALESCE(sum(size_bytes),0)::int AS used, count(*)::int AS count FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW()", [exam.session_id]);
       if (total.rows[0].count >= 6 || total.rows[0].used + bytes.length > MAX_TOTAL_BYTES) throw httpError(413, "UPLOAD_LIMIT", "A submission can include at most six files and 18 MB total.");
-      const questionId = req.body?.question_id == null ? null : String(req.body.question_id);
-      if (questionId && !UUID_RE.test(questionId)) throw httpError(400, "UPLOAD_QUESTION_INVALID", "Choose a question from this examination.");
-      if (questionId) {
-        const owned = await db.query("SELECT 1 FROM exam_selections WHERE session_id=$1 AND question_id=$2", [exam.session_id, questionId]);
-        if (!owned.rowCount) throw httpError(403, "QUESTION_NOT_SELECTED", "Attach this scan to one of your selected questions.");
-      }
+      const questionId = String(req.body?.question_id || "");
+      if (!UUID_RE.test(questionId)) throw httpError(400, "UPLOAD_QUESTION_INVALID", "Choose a question from this examination.");
+      const owned = await db.query("SELECT 1 FROM exam_selections WHERE session_id=$1 AND question_id=$2", [exam.session_id, questionId]);
+      if (!owned.rowCount) throw httpError(403, "QUESTION_NOT_SELECTED", "Attach this scan to one of your selected questions.");
+      const pageResult = await db.query("SELECT COALESCE(MAX(page_number),0)::int AS last_page FROM exam_uploads WHERE session_id=$1 AND question_id=$2 AND expires_at>NOW()", [exam.session_id, questionId]);
+      const pageNumber = Number(pageResult.rows[0]?.last_page || 0) + 1;
+      if (pageNumber > 6) throw httpError(413, "QUESTION_PAGE_LIMIT", "A question can have at most six uploaded pages.");
       const hash = createHash("sha256").update(bytes).digest("hex");
-      const stored = await db.query(`INSERT INTO exam_uploads (exam_id, session_id, question_id, file_name, mime_type, size_bytes, sha256, data)
-                                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, question_id, file_name, mime_type, size_bytes, created_at`, [exam.id, exam.session_id, questionId, name, mimeType, bytes.length, hash, bytes]);
+      const stored = await db.query(`INSERT INTO exam_uploads (exam_id, session_id, question_id, page_number, file_name, mime_type, size_bytes, sha256, data)
+                                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, question_id, page_number, file_name, mime_type, size_bytes, created_at`, [exam.id, exam.session_id, questionId, pageNumber, name, mimeType, bytes.length, hash, bytes]);
       await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'upload_saved',jsonb_build_object('upload_id',$4::uuid))", [exam.id, exam.session_id, req.user.uid, stored.rows[0].id]);
       return res.status(201).json({ data: { upload: stored.rows[0] } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.put("/:examId/uploads/order", async (req, res) => {
+    const questionId = String(req.body?.question_id || "");
+    const requested = req.body?.upload_ids;
+    if (!UUID_RE.test(questionId) || !Array.isArray(requested) || requested.length > 6 || requested.some(id => !UUID_RE.test(String(id))) || new Set(requested.map(String)).size !== requested.length) {
+      return res.status(400).json({ error: "Provide the ordered page IDs for one selected question.", code: "UPLOAD_ORDER_INVALID" });
+    }
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (exam.session_status !== "in_progress" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Pages can only be reordered during the active examination.");
+      const result = await db.query("SELECT id FROM exam_uploads WHERE exam_id=$1 AND session_id=$2 AND question_id=$3 AND expires_at>NOW() ORDER BY page_number,created_at", [exam.id, exam.session_id, questionId]);
+      const actual = result.rows.map(row => String(row.id));
+      const ids = requested.map(String);
+      if (ids.length !== actual.length || actual.some(id => !ids.includes(id))) throw httpError(400, "UPLOAD_ORDER_INVALID", "The page order must include every saved page for this question.");
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM exam_sessions WHERE id=$1 AND student_uid=$2 FOR UPDATE", [exam.session_id, req.user.uid]);
+        for (const [index, id] of ids.entries()) {
+          await client.query("UPDATE exam_uploads SET page_number=$3 WHERE id=$1 AND exam_id=$2 AND session_id=$4 AND question_id=$5", [id, exam.id, index + 1, exam.session_id, questionId]);
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original */ }
+        throw error;
+      } finally { client.release(); }
+      return res.json({ data: { question_id: questionId, upload_ids: ids } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.get("/:examId/uploads/:uploadId/content", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (!UUID_RE.test(req.params.uploadId)) throw httpError(404, "UPLOAD_NOT_FOUND", "Upload not found.");
+      const upload = await db.query("SELECT file_name,mime_type,data FROM exam_uploads WHERE id=$1 AND exam_id=$2 AND session_id=$3 AND expires_at>NOW()", [req.params.uploadId, exam.id, exam.session_id]);
+      if (!upload.rows[0]) throw httpError(404, "UPLOAD_NOT_FOUND", "Upload not found.");
+      res.set({
+        "Content-Type": upload.rows[0].mime_type,
+        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(upload.rows[0].file_name)}`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff"
+      });
+      return res.send(upload.rows[0].data);
     } catch (error) { return sendError(res, error); }
   });
 
@@ -470,8 +538,14 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
       if (exam.session_status !== "in_progress" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Uploads can only be removed during the active examination.");
       if (!UUID_RE.test(req.params.uploadId)) throw httpError(404, "UPLOAD_NOT_FOUND", "Upload not found.");
-      const removed = await db.query("DELETE FROM exam_uploads WHERE id=$1 AND exam_id=$2 AND session_id=$3 RETURNING id", [req.params.uploadId, exam.id, exam.session_id]);
+      const removed = await db.query("DELETE FROM exam_uploads WHERE id=$1 AND exam_id=$2 AND session_id=$3 RETURNING question_id", [req.params.uploadId, exam.id, exam.session_id]);
       if (!removed.rowCount) throw httpError(404, "UPLOAD_NOT_FOUND", "Upload not found.");
+      if (removed.rows[0].question_id) {
+        const remaining = await db.query("SELECT id FROM exam_uploads WHERE session_id=$1 AND question_id=$2 ORDER BY page_number,created_at", [exam.session_id, removed.rows[0].question_id]);
+        for (const [index, row] of remaining.rows.entries()) {
+          await db.query("UPDATE exam_uploads SET page_number=$2 WHERE id=$1", [row.id, index + 1]);
+        }
+      }
       return res.json({ data: { removed: true } });
     } catch (error) { return sendError(res, error); }
   });
@@ -635,14 +709,15 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         const [submission, uploads] = await Promise.all([
           db.query(`SELECT e.title, e.course_id, e.course_name, e.institution, e.instructions, e.format_snapshot, s.answers_snapshot
                       FROM exams e JOIN exam_submissions s ON s.exam_id=e.id WHERE e.id=$1 AND s.session_id=$2 AND s.student_uid=$3`, [examId, sessionId, uid]),
-          db.query("SELECT file_name, mime_type, data FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW() ORDER BY created_at", [sessionId])
+          db.query("SELECT id,question_id,page_number,file_name,mime_type,data FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW() ORDER BY question_id,page_number,created_at", [sessionId])
         ]);
         const paper = submission.rows[0];
         if (!paper) throw httpError(404, "SUBMISSION_NOT_FOUND", "The submitted script is no longer available.");
         const answers = Array.isArray(paper.answers_snapshot) ? paper.answers_snapshot : [];
         const lines = ["Mark this submitted Fire Counsel theory examination. Mark selected questions only, using the stored question-specific guide and any relevant Fire Counsel course-library passages.",
           `EXAMINATION: ${paper.title}`, `COURSE: ${paper.course_name}`, `INSTITUTION: ${paper.institution || ""}`, `INSTRUCTIONS: ${paper.instructions}`,
-          "Each question has its stored mark allocation. Do not exceed it. Return a separate mark and explanation for every selected question, verify legal authorities against the course material where possible, and flag uncertain references."];
+          "Each question has its stored mark allocation. Do not exceed it. Return a separate mark and explanation for every selected question, verify legal authorities against the course material where possible, and flag uncertain references.",
+          "For uploaded scans, preserve the distinction between what is clearly legible and what is inferred: do not invent or silently complete unclear handwriting, transcribe uncertain spans as [unclear], and explicitly flag any answer text that cannot be read reliably. Never invent or alter an OCR confidence value; use only the recorded OCR.space word-average supplied below. Low or missing OCR confidence and uncertain text are not certain evidence when marking."];
         for (const item of answers) {
           lines.push(`\nQUESTION ${item.number} (${item.marks} marks): ${item.text}`);
           if (item.marking_guide) lines.push(`Marking guide: ${item.marking_guide}`);
@@ -653,18 +728,51 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
           } else lines.push(`STUDENT ANSWER:\n${String(item.answer_text || "").slice(0, 30_000) || "(blank)"}`);
         }
         const attachments = validateAttachments(uploads.rows.map(row => ({ name: row.file_name, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") })));
+        let ocrReviewReason = null;
+        const ocrKey = String(env.OCR_SPACE_API_KEY || "").trim();
+        for (const upload of uploads.rows) {
+          const bytes = Buffer.from(upload.data);
+          const questionNumber = answers.find(answer => answer.question_id === upload.question_id)?.number || "unknown";
+          if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
+            const reason = !ocrKey ? "ocr_unavailable" : "ocr_file_too_large";
+            ocrReviewReason ||= reason;
+            await db.query("UPDATE exam_uploads SET ocr_status='unavailable',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
+            lines.push(`\nSCAN QUESTION ${questionNumber} PAGE ${upload.page_number}: OCR.space unavailable${!ocrKey ? " (server OCR_SPACE_API_KEY is not configured)" : " (file exceeds OCR.space's 1 MB request limit)"}. The original upload is preserved; route this answer for human review.`);
+            continue;
+          }
+          try {
+            const pages = await ocrProvider({ data: bytes, mimeType: upload.mime_type, name: upload.file_name }, { key: ocrKey });
+            const text = (Array.isArray(pages) ? pages : []).map(page => `[PDF page ${page.page}]\n${String(page.text || "")}`).join("\n\n").trim();
+            const confidenceRows = (Array.isArray(pages) ? pages : []).map(page => ({ confidence: Number(page.confidence), words: Number(page.confidence_words) }))
+              .filter(row => Number.isFinite(row.confidence) && row.confidence >= 0 && row.confidence <= 100 && Number.isInteger(row.words) && row.words > 0);
+            const confidenceWordCount = confidenceRows.reduce((sum, row) => sum + row.words, 0);
+            const confidence = confidenceWordCount
+              ? Math.round(confidenceRows.reduce((sum, row) => sum + row.confidence * row.words, 0) / confidenceWordCount * 100) / 100
+              : null;
+            const truncated = text.length > 20_000;
+            const storedText = text.slice(0, 20_000);
+            const hasUnclear = /\[\s*(?:illegible|unclear)\s*\]/i.test(text);
+            const needsReview = !text || confidence == null || confidence < OCR_REVIEW_THRESHOLD || hasUnclear || truncated;
+            const ocrStatus = needsReview ? "needs_review" : "complete";
+            if (needsReview) ocrReviewReason ||= "ocr_low_confidence";
+            await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=$3,ocr_status=$4,ocr_provider='ocr_space' WHERE id=$1", [upload.id, storedText || null, confidence, ocrStatus]);
+            lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: OCR.space. Word-average confidence: ${confidence == null ? "not returned" : `${confidence}%`}${truncated ? ". Transcript truncated at 20,000 characters" : ""}. Status: ${ocrStatus}. Treat this as a separate transcription, not a replacement for the preserved original image.\n${storedText || "(No readable text returned.)"}`);
+          } catch {
+            ocrReviewReason ||= "ocr_failed";
+            await db.query("UPDATE exam_uploads SET ocr_status='failed',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
+            lines.push(`\nSCAN QUESTION ${questionNumber} PAGE ${upload.page_number}: OCR.space transcription failed. The original upload is preserved; route this answer for human review.`);
+          }
+        }
         const studio = studioFactory({ db, env });
         const maxMarks = Number(safeMeta(paper.format_snapshot).required_question_marks) + Number(safeMeta(paper.format_snapshot).other_question_marks) * (Number(safeMeta(paper.format_snapshot).answer_count) - 1);
         const marked = await studio.run("chat", { text: `${lines.join("\n\n")}\n\nReturn the total exactly as **Score: X / ${maxMarks || 70}**. Give mark breakdown by selected question, legal authorities, strengths, gaps, and improvement advice. Do not claim authoritative grading certainty.`, attachments,
           options: { task: "marker", webSearch: false, courseId: paper.course_id || undefined } });
-        const match = marked.content.match(/\bScore\s*:\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/i);
         const max = Number(safeMeta(paper.format_snapshot).required_question_marks) + Number(safeMeta(paper.format_snapshot).other_question_marks) * (Number(safeMeta(paper.format_snapshot).answer_count) - 1);
-        const total = Number.isFinite(max) && max > 0 ? max : 70;
-        const score = match ? Math.min(total, Math.max(0, Number(match[1]))) : null;
-        const status = match && Number(match[2]) === total ? "marked" : "needs_review";
+        const adjudicated = adjudicateExamMark(marked.content, max, attachments.length > 0, ocrReviewReason);
+        const resultData = { writer_attempts: marked.meta?.writer_attempts || [], needs_review: adjudicated.status !== "marked", ...(adjudicated.reviewReason ? { review_reason: adjudicated.reviewReason } : {}) };
         await db.query(`UPDATE exam_results SET score=$3, total_marks=$4, report=$5, result_data=$6::jsonb, status=$7, processing_started_at=NULL,
                                                 provider=$8, model=$9, marked_at=NOW(), expires_at=NOW()+interval '90 days'
-                         WHERE session_id=$1 AND student_uid=$2`, [sessionId, uid, score, total, marked.content.slice(0, 60_000), JSON.stringify({ writer_attempts: marked.meta?.writer_attempts || [], needs_review: status !== "marked" }), status, marked.provider || null, marked.model || null]);
+                         WHERE session_id=$1 AND student_uid=$2`, [sessionId, uid, adjudicated.score, adjudicated.total, adjudicated.report.slice(0, 60_000), JSON.stringify(resultData), adjudicated.status, marked.provider || null, marked.model || null]);
         await db.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]);
         await db.query("UPDATE exams SET expires_at=GREATEST(expires_at,NOW()+interval '90 days'), updated_at=NOW() WHERE id=$1", [examId]);
         await db.query("UPDATE exam_submissions SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);

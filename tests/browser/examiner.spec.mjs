@@ -3,20 +3,6 @@
 // AI marking of the script, and closing the section back to the AI.
 import { test, expect, expectNoHorizontalOverflow, stubAuth, student, json } from "./fixtures.mjs";
 
-const packet = {
-  id: "exam-browser-1",
-  createdAt: 1_700_000_000_000,
-  course: "Contract Law",
-  title: "Contract Law — Theory Examination",
-  minutes: 2,
-  totalMarks: 21,
-  instructions: "Answer all questions. Cite Nigerian authorities.",
-  questions: [
-    { type: "essay", question: "Discuss the doctrine of consideration.", marks: 20, guide: "definition, requirements, exceptions" },
-    { type: "mcq", question: "Privity of contract binds whom?", options: ["Only the parties", "Third parties", "Everyone", "Nobody"], answer: 0, explanation: "Only the parties to the contract.", marks: 1 }
-  ]
-};
-
 async function seedVoice(page) {
   // Headless Chromium has no speech voices; the Examiner must still run.
   await page.addInitScript(() => {
@@ -35,29 +21,6 @@ async function seedVoice(page) {
       }
     });
     window.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  });
-}
-
-async function seedPacket(page, value = packet) {
-  // Seed exactly once: after "Close section" the AI page must load without
-  // the packet being restored by this script.
-  await page.addInitScript(paper => {
-    if (sessionStorage.getItem("examiner-packet-seeded") === "1") return;
-    sessionStorage.setItem("examiner-packet-seeded", "1");
-    localStorage.setItem("fire-counsel-examiner-packet-v1", JSON.stringify(paper));
-  }, value);
-}
-
-async function armTimeJump(page) {
-  // The Examiner persists the run on unload (correct for real devices), so the
-  // test moves the clock instead of editing the saved end time: one reload
-  // sees Date.now past the AI-set deadline and enters the time-up state.
-  await page.addInitScript(() => {
-    if (localStorage.getItem("examiner-time-jump") === "1") {
-      localStorage.removeItem("examiner-time-jump");
-      const realNow = Date.now.bind(Date);
-      Date.now = () => realNow() + 3 * 60 * 1000;
-    }
   });
 }
 
@@ -95,85 +58,163 @@ test("voice settings offer the free device voice and on-device Kokoro with fallb
   await expect(page.locator("#ex-voice-engine-label")).toHaveText("Voice muted");
 });
 
-test("briefing voice, countdown, time-up, AI marking and closing the section", async ({ page }) => {
+test("server-owned Examiner lifecycle: invitation, instructions, full question selection, answer/upload saves, review, receipt and result", async ({ page }) => {
   await stubAuth(page, { user: student });
   await seedVoice(page);
-  await seedPacket(page);
-  await armTimeJump(page);
-  const posts = [];
-  const conversation = { id: "323e4567-e89b-42d3-a456-426614174000", mode: "chat", title: "Contract Law" };
-  const report = "**Score: 15 / 21** — B\n\n### What you did well\nStrong structure and accurate definition.\n\n### Three tips\n1. Cite Nigerian authorities earlier.\n2. Address exceptions.\n3. Conclude crisply.";
-  await page.route("**/api/v1/ai/**", async route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/v1/ai/messages" && route.request().method() === "POST") {
-      const body = route.request().postDataJSON();
-      posts.push(body);
-      return json(route, { data: { conversation, messages: [{ id: "u1", role: "user", status: "done", content: body.text, meta: {} }, { id: "p1", role: "assistant", status: "pending", content: "", meta: {} }] } }, 202);
+  const examId = "aa3e4567-e89b-42d3-a456-426614174000";
+  const sessionId = "cc3e4567-e89b-42d3-a456-426614174000";
+  const examQuestions = Array.from({ length: 5 }, (_, index) => ({
+    id: `bb3e4567-e89b-42d3-a456-42661417400${index + 1}`,
+    number: index + 1,
+    text: `Question ${index + 1}: Discuss the complete constitutional law principle, cite the governing Nigerian authorities and apply each rule to the facts in the problem scenario.`,
+    marks: index === 0 ? 24 : 23,
+    type: "essay", options: [], required: index === 0, selected: false
+  }));
+  const exam = {
+    id: examId, can_invite: false, course_id: null, course: "LAW 271 — Constitutional Law", institution: "University of Nigeria",
+    title: "Constitutional Law — Theory Examination", examination_type: "Theory",
+    instructions: "Answer Question 1 and any TWO other questions. Cite Nigerian authorities.", status: "instructions",
+    format: { format_key: "default", institution_name: "University of Nigeria", question_count: 5, answer_count: 3, duration_seconds: 3600,
+      required_question_number: 1, required_question_marks: 24, other_question_marks: 23, total_marks: 70,
+      instructions: "Answer Question 1 and any TWO other questions." },
+    session: { id: sessionId, status: "instructions", acknowledged: false, started_at: null, deadline_at: null,
+      selection_locked: false, submitted_at: null, receipt: null, selected_question_ids: [], answers: [], uploads: [], result: null },
+    questions: examQuestions
+  };
+  const answerSaves = [];
+  const uploadSaves = [];
+  const callLog = [];
+  let uploadNumber = 0;
+  const current = () => structuredClone(exam);
+  const examResponse = route => json(route, { data: { exam: current(), server_time: new Date().toISOString() } });
+  await page.route("**/api/v1/exams/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    const prefix = `/api/v1/exams/${examId}`;
+    callLog.push({ method, path, body: request.postDataJSON() });
+    if (path === prefix && method === "GET") return examResponse(route);
+    if (path === `${prefix}/acknowledge` && method === "POST") {
+      exam.session.acknowledged = true;
+      return examResponse(route);
     }
-    if (path === `/api/v1/ai/conversations/${conversation.id}`) {
-      return json(route, { data: { conversation, messages: [{ id: "u1", role: "user", status: "done", content: "exam", meta: {} }, { id: "a1", role: "assistant", status: "done", content: report, meta: {} }] } });
+    if (path === `${prefix}/launch` && method === "POST") {
+      exam.session.status = "selecting";
+      exam.session.started_at = new Date().toISOString();
+      exam.session.deadline_at = new Date(Date.now() + 60 * 60_000).toISOString();
+      exam.status = "selecting";
+      return examResponse(route);
     }
-    return json(route, { data: [] });
+    if (path === `${prefix}/selection` && method === "PUT") {
+      exam.session.status = "in_progress";
+      exam.session.selection_locked = true;
+      exam.session.selected_question_ids = request.postDataJSON().question_ids;
+      exam.status = "in_progress";
+      return examResponse(route);
+    }
+    const answerMatch = path.match(new RegExp(`^${prefix}/answers/([0-9a-f-]+)$`, "i"));
+    if (answerMatch && method === "PUT") {
+      answerSaves.push({ questionId: answerMatch[1], ...request.postDataJSON() });
+      return json(route, { data: { question_id: answerMatch[1], saved_at: new Date().toISOString() } });
+    }
+    if (path === `${prefix}/uploads` && method === "POST") {
+      const body = request.postDataJSON();
+      uploadNumber += 1;
+      const upload = { id: `dd3e4567-e89b-42d3-a456-42661417400${uploadNumber}`, file_name: body.file_name, mime_type: body.mime_type,
+        question_id: body.question_id, page_number: exam.session.uploads.filter(item => item.question_id === body.question_id).length + 1,
+        size_bytes: Math.floor((body.data || "").length * .75) };
+      uploadSaves.push(body);
+      exam.session.uploads.push(upload);
+      return json(route, { data: { upload } }, 201);
+    }
+    if (path === `${prefix}/uploads/order` && method === "PUT") {
+      const body = request.postDataJSON();
+      body.upload_ids.forEach((id, index) => {
+        const upload = exam.session.uploads.find(item => item.id === id);
+        if (upload) upload.page_number = index + 1;
+      });
+      return json(route, { data: { question_id: body.question_id, upload_ids: body.upload_ids } });
+    }
+    if (path.endsWith("/uploads/") || path.endsWith("/content")) {
+      return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=", "base64") });
+    }
+    if (path === `${prefix}/submit` && method === "POST") {
+      exam.session.status = "marking";
+      exam.session.submitted_at = new Date().toISOString();
+      exam.session.receipt = { receipt_code: "A1B2C3D4E5F60708", submitted_at: exam.session.submitted_at };
+      exam.session.uploads = exam.session.uploads.map(upload => ({ ...upload, ocr_text: "The Constitution is supreme and binds every authority.", ocr_confidence: 96.5, ocr_status: "complete", ocr_provider: "ocr_space" }));
+      exam.session.result = { score: 66, total_marks: 70, report: "**Score: 66 / 70**\n\n### What you did well\nClear legal analysis.", status: "marked", result_data: { needs_review: false } };
+      exam.status = "marking";
+      return json(route, { data: { submission: exam.session.receipt, exam_status: "marking", duplicate: false } }, 202);
+    }
+    return json(route, { error: `Unexpected Examiner request: ${method} ${path}` }, 404);
   });
 
-  await page.goto("/examiner.html");
-
-  // Briefing: details from the AI packet + the voice reads the instructions.
+  await page.goto(`/examiner.html?exam_id=${examId}`);
+  await expect(page.locator("#ex-invitation")).toBeVisible();
+  await expect(page.locator("#ex-invite-title")).toHaveText("Constitutional Law — Theory Examination");
+  await expect(page.locator("#ex-invite-facts")).toContainText("70");
+  await page.locator("#ex-review-instructions").click();
   await expect(page.locator("#ex-briefing")).toBeVisible();
-  await expect(page.locator("#ex-brief-title")).toHaveText("Contract Law — Theory Examination");
-  await expect(page.locator("#ex-brief-course")).toHaveText("Contract Law");
-  await expect(page.locator("#ex-brief-facts")).toContainText("2 minutes");
-  await expect(page.locator("#ex-brief-facts")).toContainText("21");
-  await expect.poll(() => spoken(page), { timeout: 7_000 }).toContain("press the start button");
-  await expect(page.locator("#ex-brief-voice")).toContainText(/read|start/i);
-
-  // Start begins the AI-set countdown.
   await page.locator("#ex-start").click();
+  await expect(page.locator("#ex-launch")).toBeVisible();
+  await page.locator("#ex-launch-confirm").click();
+  await expect(page.locator("#ex-selection")).toBeVisible();
+  await expect(page.locator("#ex-selection-list .ex-selection-card")).toHaveCount(5);
+  await expect(page.locator("#ex-selection-list")).toContainText("apply each rule to the facts in the problem scenario");
+  await expect(page.locator("#ex-selection-count")).toHaveText("1 of 3 questions selected");
+  await page.locator(`#ex-selection-list input[value='${examQuestions[1].id}']`).check();
+  await page.locator(`#ex-selection-list input[value='${examQuestions[2].id}']`).check();
+  await expect(page.locator("#ex-selection-count")).toHaveText("3 of 3 questions selected");
+  await page.locator("#ex-selection-confirm").click();
   await expect(page.locator("#ex-exam")).toBeVisible();
-  await expect(page.locator("#ex-clock-value")).toHaveText(/\d\d:\d\d/);
-  await expect(page.locator("#ex-stat-course")).toHaveText("Contract Law");
-  await expect(page.locator("#ex-badge")).toHaveText("Question 1 of 2");
-  await expect(page.locator("#ex-stat-time")).toHaveText("2 min");
+  await expect(page.locator("#ex-badge")).toHaveText("Question 1 of 3");
 
-  // Essay answer autosaves to this device.
-  await page.locator("#ex-editor").fill("Consideration is something of value moving from the promisee.");
-  await expect.poll(() => page.evaluate(() => {
-    const saved = JSON.parse(localStorage.getItem("fire-counsel-examiner-answers-exam-browser-1") || "null");
-    return saved && saved[0];
-  })).toContain("Consideration is something of value");
+  await page.locator("#ex-editor").fill("The Constitution is supreme and binds all authorities; relevant cases include A-G Federation v Abubakar.");
+  await expect.poll(() => answerSaves.length).toBeGreaterThan(0);
+  const originalScan = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=";
+  await page.locator("#ex-upload-input").setInputFiles({
+    name: "handwritten-script.png", mimeType: "image/png",
+    buffer: Buffer.from(originalScan, "base64")
+  });
+  await expect(page.locator("#ex-uploads")).toContainText("handwritten-script.png");
+  await page.locator("#ex-upload-input").setInputFiles({
+    name: "handwritten-script-page-2.png", mimeType: "image/png",
+    buffer: Buffer.from(originalScan, "base64")
+  });
+  await expect(page.locator("#ex-uploads .ex-upload-chip")).toHaveCount(2);
+  expect(uploadSaves).toHaveLength(2);
+  expect(uploadSaves.map(upload => upload.question_id)).toEqual([examQuestions[0].id, examQuestions[0].id]);
+  expect(uploadSaves.map(upload => upload.mime_type)).toEqual(["image/png", "image/png"]);
+  expect(uploadSaves.map(upload => upload.data)).toEqual([originalScan, originalScan], "original scan bytes reach the Examiner API without client-side recompression");
+  await expect(page.locator("#ex-uploads")).toContainText("Question 1 · Page 1");
+  await expect(page.locator("#ex-uploads")).toContainText("Question 1 · Page 2");
+  await page.locator("#ex-uploads [data-move-upload][data-direction='-1']").last().click();
+  await expect(page.locator("#ex-uploads .ex-upload-chip").first()).toContainText("handwritten-script-page-2.png");
+  expect(callLog.some(call => call.path.endsWith("/uploads/order"))).toBe(true);
 
-  // Next question is the objective one.
   await page.locator("#ex-next").click();
-  await expect(page.locator("#ex-paper-options .ex-option")).toHaveCount(4);
-  await page.locator("input[name=ex-mcq][value='0']").check();
-  await expect.poll(() => page.evaluate(() => document.querySelector("#ex-progress").style.width)).toBe("100%");
-
-  // Jump past the AI-set deadline, then reload: the hall announces time is up.
-  await page.evaluate(() => localStorage.setItem("examiner-time-jump", "1"));
-  await page.reload();
-  await expect(page.locator("#ex-timeup-banner")).toBeVisible();
-  await expect(page.locator("#ex-clock-value")).toHaveText("00:00");
-  await expect.poll(() => spoken(page), { timeout: 7_000 }).toContain("Time is up");
-
-  // Submit → confirm → the marker receives the paper and the answers.
+  await page.locator("#ex-editor").fill("The relevant amendment procedure is prescribed by section 9 of the 1999 Constitution.");
   await page.locator("#ex-submit").click();
+  await expect(page.locator("#ex-review")).toBeVisible();
+  await expect(page.locator("#ex-review-list .ex-selection-card")).toHaveCount(3);
+  await expect(page.locator("#ex-review-list")).toContainText("Saved to server");
+  await page.locator("#ex-review-submit").click();
   await expect(page.locator("#ex-confirm")).toBeVisible();
-  await expect(page.locator("#ex-confirm-text")).toContainText("Time is up");
   await page.locator("#ex-confirm-go").click();
   await expect(page.locator("#ex-result")).toBeVisible();
-  await expect(page.locator("#ex-score")).toHaveText("15 / 21", { timeout: 20_000 });
-  await expect(page.locator("#ex-feedback")).toContainText("What you did well");
-  await expect(page.locator("#ex-grade-status")).toHaveText("Examiner's report ready");
-  expect(posts).toHaveLength(1);
-  expect(posts[0].options).toEqual({ task: "marker", webSearch: false });
-  expect(posts[0].text).toContain("Discuss the doctrine of consideration.");
-  expect(posts[0].text).toContain("Student's answer: Consideration is something of value");
-  expect(posts[0].text).toContain("Official answer: A");
-  await expect.poll(() => spoken(page), { timeout: 7_000 }).toContain("Score 15 out of 21");
+  await expect(page.locator("#ex-score")).toHaveText("66 / 70");
+  await expect(page.locator("#ex-receipt")).toContainText("A1B2C3D4E5F60708");
+  await expect(page.locator("#ex-feedback")).toContainText("Clear legal analysis");
+  await expect(page.locator("#ex-scan-review")).toBeVisible();
+  await expect(page.locator("#ex-scan-review")).toContainText("96.50% word-average");
+  await expect(page.locator("#ex-scan-review")).toContainText("The Constitution is supreme");
+  expect(callLog.some(call => call.path.endsWith("/acknowledge"))).toBe(true);
+  expect(callLog.some(call => call.path.endsWith("/launch"))).toBe(true);
+  expect(callLog.some(call => call.path.endsWith("/selection"))).toBe(true);
+  expect(callLog.some(call => call.path.endsWith("/submit"))).toBe(true);
+  expect(callLog.every(call => !call.path.includes("/api/v1/ai/messages"))).toBe(true);
 
-  // Close the section: packet cleared, back to Fire Counsel AI.
   await page.locator("#ex-close").click();
   await expect(page).toHaveURL(/ai\.html$/);
-  expect(await page.evaluate(() => localStorage.getItem("fire-counsel-examiner-packet-v1"))).toBe(null);
-  expect(await page.evaluate(() => localStorage.getItem("fire-counsel-examiner-run-exam-browser-1"))).toBe(null);
 });

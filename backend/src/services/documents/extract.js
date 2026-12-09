@@ -216,7 +216,12 @@ export async function ocrSpace({ data, mimeType, name = "file" }, { key, fetchIm
     const detail = (key.length >= 6 ? rawDetail.split(key).join("[redacted]") : rawDetail).slice(0, 200);
     throw new DocumentError(502, `OCR.space could not read the file${detail ? `: ${detail}` : "."}`, "OCR_FAILED");
   }
-  return (body.ParsedResults || []).map((result, index) => ({ page: firstPage + index, text: clean(result.ParsedText) }));
+  return (body.ParsedResults || []).map((result, index) => {
+    const words = (result.TextOverlay?.Lines || []).flatMap(line => line.Words || [])
+      .map(word => Number(word.Confidence)).filter(value => Number.isFinite(value) && value >= 0 && value <= 100);
+    const confidence = words.length ? Math.round(words.reduce((sum, value) => sum + value, 0) / words.length * 100) / 100 : null;
+    return { page: firstPage + index, text: clean(result.ParsedText), confidence, confidence_words: words.length };
+  });
 }
 
 // ------------------------------------------------------------------ main entry

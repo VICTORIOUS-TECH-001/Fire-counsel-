@@ -70,9 +70,6 @@ function initStudio() {
   let files = [];
   let pollTimer = null;
   let lastRequest = null;
-  // Set only for a newly submitted Question Setter request, so reopening a
-  // saved conversation never unexpectedly launches an old paper.
-  let autoLaunchExamId = null;
   let config = { configured: false, web_search: false };
   let task = null;
   let speakingId = null;
@@ -205,6 +202,9 @@ function initStudio() {
         return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" data-stalled="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">The fire is taking too long…</strong><span class="fc-wait-stage">The AI service seems overloaded. Your request was not counted if it fails.</span><div class="fc-wait-actions"><button class="button soft" type="button" data-check="true">Check again</button><button class="button primary" type="button" data-retry="${escapeHTML(message.id)}" data-fresh="true">Send again</button></div></div></div></div>`;
       }
       const meta = message.meta || {};
+      if (meta.exam_hall === true) {
+        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending ai-exam-pending" role="status" aria-busy="true"><strong>Preparing your examination…</strong><p>Checking the course, approved Fire Counsel materials and question format.</p><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div></div>`;
+      }
       if (String(message.content || "").trim()) {
         // A paper must never stream itself into the chat — hold a compact
         // placeholder until the finished message becomes an exam-ready card.
@@ -242,14 +242,25 @@ function initStudio() {
     const candidates = (meta.candidates || []).map((c) => `<button class="button soft" type="button" data-pick-course="${escapeHTML(c.id)}">Use ${escapeHTML(c.label)}</button>`).join("");
     const speakButton = `<button class="button soft" type="button" data-speak="${escapeHTML(message.id)}"${speakingId === message.id ? ' data-speaking="true"' : ""}>${speakingId === message.id ? "⏹ Stop" : "🔊 Listen"}</button>`;
     const downloads = meta.needs_course ? "" : `<div class="ai-downloads">${meta.quiz ? "" : speakButton}<button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="pdf">⬇ PDF</button><button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="docx">⬇ Word</button><button class="button soft" type="button" data-copy="${escapeHTML(message.id)}">Copy</button></div>`;
-    const quiz = resolveQuiz(message);
-    if (quiz?.questions?.length) {
-      // The chat only announces the paper — every exam feature and detail
-      // (questions, marks, instructions, timer, marking) lives in the hall.
-      const heading = quiz.course && quiz.title && quiz.course !== quiz.title
-        ? `${quiz.course} — ${quiz.title}`
-        : quiz.title || "Timed examination";
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3><p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p><div class="fc-exam-bar"><button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Open Exam Hall</button></div></div></div>`;
+    const examCard = meta.exam_card;
+    // A plain request for practice questions remains a chat answer. Only the
+    // explicit server exam intent or the dedicated mock tool becomes a card.
+    const quiz = examCard || meta.exam_hall === true || meta.task !== "mock" ? null : resolveQuiz(message);
+    if (examCard || quiz?.questions?.length) {
+      // The AI conversation announces the paper without exposing its questions
+      // or marking guide. The server-owned Examiner Hall reveals the paper.
+      const heading = examCard
+        ? examCard.title || "Timed examination"
+        : quiz.course && quiz.title && quiz.course !== quiz.title ? `${quiz.course} — ${quiz.title}` : quiz.title || "Timed examination";
+      const details = examCard ? [
+        ["Institution", examCard.institution],
+        ["Course", examCard.course],
+        ["Questions", `${examCard.question_count} questions · answer ${examCard.answer_count}`],
+        ["Duration", `${examCard.duration_minutes} minutes`],
+        ["Total marks", String(examCard.total_marks)],
+        ["Mode", examCard.mode || "Theory"]
+      ].filter(([, value]) => value).map(([label, value]) => `<div class="fc-exam-detail"><small>${escapeHTML(label)}</small><strong>${escapeHTML(value)}</strong></div>`).join("") : "";
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3>${examCard ? `<div class="fc-exam-details">${details}</div><p class="fc-exam-card-note">${escapeHTML(examCard.instructions || "Review the full paper and instructions in Examiner Hall before you begin.")}</p>` : `<p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p>`}<div class="fc-exam-bar"><button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Enter Examiner Hall</button></div></div></div>`;
     }
     return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates ? `<div class="ai-candidates">${candidates}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;
   }
@@ -345,14 +356,6 @@ function initStudio() {
           setBusy(false);
           const latest = messages.at(-1);
           setStatus(latest?.status === "failed" ? latest.content || "The request failed. Please try again." : "Answer ready.", latest?.status === "failed" ? "error" : "ok");
-          if (autoLaunchExamId && String(latest?.id) === String(autoLaunchExamId)) {
-            const examId = autoLaunchExamId;
-            autoLaunchExamId = null;
-            if (latest.status === "done" && latest.role === "assistant" && !latest.meta?.needs_course) {
-              if (resolveQuiz(latest)?.questions?.length) openExaminer(examId);
-              else setStatus("The questions were generated, but Fire Counsel could not read them as a timed paper. Please try again or use Timed Mock Exam.", "error");
-            }
-          }
           if (autoRead() && latest?.role === "assistant" && latest.status === "done" && !resolveQuiz(latest)) speak(latest.id);
           loadMe(mySession).catch(() => {});
           return;
@@ -481,8 +484,6 @@ function initStudio() {
       const newConversation = conversationId !== body.data.conversation.id;
       conversationId = body.data.conversation.id;
       messages = newConversation ? body.data.messages : [...messages, ...body.data.messages];
-      const pendingAssistant = body.data.messages.find(message => message.role === "assistant" && message.status === "pending");
-      autoLaunchExamId = request.mode === "questions" ? pendingAssistant?.id ?? null : null;
       input.value = "";
       autosize();
       files = [];
@@ -605,7 +606,6 @@ function initStudio() {
     nextTask = next === "chat" && TASKS[nextTask] ? nextTask : null;
     if (next !== mode || fresh) {
       resetWaiting();
-      autoLaunchExamId = null;
       conversationId = null;
       messages = [];
       setBusy(false);
@@ -634,8 +634,8 @@ function initStudio() {
     }
   }
 
-  historySelect.addEventListener("change", () => { autoLaunchExamId = null; resetWaiting(); setBusy(false); openConversation(historySelect.value).catch(() => {}); closeDrawer(); });
-  $("#ai-new-conversation").addEventListener("click", () => { autoLaunchExamId = null; historySelect.value = ""; resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
+  historySelect.addEventListener("change", () => { resetWaiting(); setBusy(false); openConversation(historySelect.value).catch(() => {}); closeDrawer(); });
+  $("#ai-new-conversation").addEventListener("click", () => { historySelect.value = ""; resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
   $("#ai-delete-conversation").addEventListener("click", async () => {
     if (!conversationId || !window.confirm("Delete this conversation and its answers? This cannot be undone.")) return;
     try {
@@ -860,7 +860,7 @@ function initStudio() {
   function openExaminer(id) {
     const message = messages.find(item => String(item.id) === String(id));
     const quiz = resolveQuiz(message);
-    if (!quiz?.questions?.length) {
+    if (message?.meta?.exam_hall !== true && !quiz?.questions?.length) {
       setStatus("This paper is no longer available. Ask Fire Counsel AI to set the exam again.", "error");
       return;
     }
@@ -1015,7 +1015,6 @@ function initStudio() {
     authClient.onAuthStateChanged(authClient.firebaseAuth, (nextUser) => {
       session += 1;
       resetWaiting();
-      autoLaunchExamId = null;
       user = nextUser;
       premiumBlocked = false;
       config = { configured: false, web_search: false };

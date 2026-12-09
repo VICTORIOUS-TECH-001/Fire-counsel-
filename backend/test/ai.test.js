@@ -272,6 +272,22 @@ function scriptedGenerate(script) {
   return fn;
 }
 
+function validExamHallReply(title = "Contract Law Examination") {
+  return {
+    text: JSON.stringify({
+      title,
+      instructions: "Answer the required questions.",
+      questions: Array.from({ length: 5 }, (_, index) => ({
+        type: "essay",
+        question: `Discuss contract law principle ${index + 1} with relevant Nigerian authorities and application.`,
+        marks: index === 0 ? 24 : 23,
+        guide: `Key issues and verified authorities for question ${index + 1}.`
+      }))
+    }),
+    provider: "gemini", model: "test-model", truncated: false
+  };
+}
+
 test("question setter detects the course, uses only verified past questions for that course, and asks when unsure", async () => {
   await seedCourses();
   await pool.query(`INSERT INTO past_questions (course_id, examination_year, semester, question_number, question_text, marks, examination_duration_minutes, verification_status) VALUES
@@ -285,11 +301,22 @@ test("question setter detects the course, uses only verified past questions for 
       assert.equal(request.messages[0].text.includes("Hidden draft course"), false);
       return { text: JSON.stringify({ course_id: COURSE_A, confidence: 0.92, reason: "Offer and acceptance" }) };
     },
-    { text: "# Practice paper" }
+    (request) => {
+      assert.equal(request.json, true, "Question Setter returns structured data, not markdown to stream into chat");
+      assert.match(request.system, /EXAM HALL OUTPUT CONTRACT/);
+      return validExamHallReply();
+    }
   ]);
   const result = await createStudio({ db: pool, generate: generateOk, verify: async () => [] }).run("questions", { text: "Notes on offer, acceptance and consideration in contract law.", options: { courseId: "auto" } });
   assert.equal(result.meta.course.id, COURSE_A);
   assert.equal(result.meta.past_questions, 1);
+  assert.equal(result.meta.exam_hall, true);
+  assert.equal(result.meta.quiz.questions.length, 5);
+  assert.equal(result.meta.quiz.questions[0].marks, 24);
+  assert.equal(result.meta.quiz.questions[1].marks, 23);
+  assert.equal(result.meta.exam_card.total_marks, 70);
+  assert.match(result.content, /examination is ready/i);
+  assert.doesNotMatch(result.content, /Discuss contract law principle/);
   const brief = generateOk.requests[1].messages.at(-1).text;
   assert.match(brief, /CONTRACT PAST QUESTION/);
   assert.equal(brief.includes("UNVERIFIED PENDING CONTRACT QUESTION"), false);
@@ -304,9 +331,10 @@ test("question setter detects the course, uses only verified past questions for 
 
 test("question setter works before any past questions are stored", async () => {
   await seedCourses();
-  const gen = scriptedGenerate([{ text: "# Paper" }]);
+  const gen = scriptedGenerate([(request) => { assert.equal(request.json, true); return validExamHallReply("Torts Examination"); }]);
   const result = await createStudio({ db: pool, generate: gen }).run("questions", { text: "Some notes about negligence and duty of care.", options: { courseId: COURSE_B } });
   assert.equal(result.meta.past_questions, 0);
+  assert.equal(result.meta.quiz.questions.length, 5);
   assert.match(gen.requests[0].messages.at(-1).text, /none are stored for this course yet/);
 });
 
@@ -393,6 +421,48 @@ test("students send AI messages as background jobs, see results, and cannot read
   assert.equal(list.data.length, 1);
   assert.equal((await request(`/api/v1/ai/conversations/${data.conversation.id}`, { token: "user-b", method: "DELETE" })).status, 404);
   assert.equal((await request(`/api/v1/ai/conversations/${data.conversation.id}`, { method: "DELETE" })).status, 204);
+});
+
+test("explicit exam requests in chat use the Question Setter, charge the questions quota and expose only a launch card", async t => {
+  const runs = [];
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
+  const privateQuiz = { title: "Constitutional Law", questions: [{ type: "essay", question: "SECRET FULL QUESTION", marks: 24, guide: "SECRET MARKING GUIDE" }] };
+  const studioFactory = () => ({
+    run: async (mode, input) => {
+      runs.push({ mode, input });
+      return {
+        content: "SECRET GENERATED PAPER BODY",
+        sources: [], provider: "gemini", model: "m",
+        meta: { exam_hall: true, exam_card: { title: "Constitutional Law", question_count: 5, answer_count: 3, duration_minutes: 120, total_marks: 70 }, quiz: privateQuiz }
+      };
+    },
+    listCourses: async () => []
+  });
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { GEMINI_API_KEY: "k" }, studioFactory, configured: () => true })));
+  const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set exam for me in constitutional law", options: { webSearch: true } } });
+  assert.equal(sentResponse.status, 202);
+  const sent = (await sentResponse.json()).data;
+  assert.equal(sent.messages[1].meta.exam_hall, true);
+  assert.equal(sent.messages[1].content, "", "the live paper is never streamed into the chat");
+  const done = await waitForMessage(request, sent.conversation.id);
+  assert.equal(done.status, "done");
+  assert.equal(done.content, "", "completed exam content is not returned as ordinary chat prose");
+  assert.equal(done.meta.exam_hall, true);
+  assert.equal(done.meta.exam_card.total_marks, 70);
+  assert.equal(done.meta.quiz, undefined, "answer keys and marking guides stay private");
+  assert.deepEqual(runs.map(run => run.mode), ["questions"]);
+  assert.match(runs[0].input.text, /Set exam for me/);
+  const stored = await pool.query("SELECT content, meta FROM ai_messages WHERE role='assistant' AND status='done'");
+  assert.match(stored.rows[0].content, /SECRET GENERATED PAPER BODY/);
+  assert.match(JSON.stringify(stored.rows[0].meta), /SECRET MARKING GUIDE/);
+  assert.equal((await pool.query("SELECT feature FROM ai_usage")).rows[0].feature, "questions");
+  const exported = await request(`/api/v1/ai/messages/${done.id}/export`);
+  assert.equal(exported.status, 409, "exam paper exports are served only by the protected Examiner flow");
+
+  const ordinary = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Give me five questions on constitutional supremacy", options: { webSearch: false }, conversation_id: sent.conversation.id } });
+  assert.equal(ordinary.status, 202);
+  await waitForMessage(request, sent.conversation.id);
+  assert.deepEqual(runs.map(run => run.mode), ["questions", "chat"], "practice-question requests stay in ordinary chat");
 });
 
 test("AI routes enforce verified email, limits, and do not count failed jobs", async t => {

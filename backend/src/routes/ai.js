@@ -4,6 +4,7 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
+import { isExplicitExamHallRequest } from "../services/ai/instructions.js";
 import { FEATURES, MAX_JOB_DEADLINE_MS, STALE_JOB_MINUTES, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
 import { attachmentSummary, validateAttachments } from "../services/ai/attachments.js";
 import { buildDocx, buildPdf, documentFileName } from "../services/ai/documents.js";
@@ -25,11 +26,27 @@ export function publicAiError(res, error) {
 const PARTIAL_SAVE_MS = 3_500;
 const MAX_QUEUED_JOBS = 40;
 
-const messageRow = (row) => ({
-  id: String(row.id), role: row.role, status: row.status, content: row.content,
-  sources: row.sources || [], attachments: row.attachments || [], meta: row.meta || {},
-  provider: row.provider, model: row.model, created_at: row.created_at
-});
+const messageRow = (row) => {
+  const meta = row.meta || {};
+  if (meta.exam_hall === true) {
+    const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "needs_course", "candidates", "detection", "stage", "stage_detail", "queued" ]
+      .filter(key => meta[key] !== undefined)
+      .map(key => [key, meta[key]]));
+    return {
+      id: String(row.id), role: row.role, status: row.status,
+      // The authoritative paper/answer guide stays server-side; chat gets a
+      // compact launch card and opens the owned paper through the Exams API.
+      content: row.status === "failed" || meta.needs_course === true ? row.content : "",
+      sources: [], attachments: row.attachments || [], meta: publicMeta,
+      provider: row.provider, model: row.model, created_at: row.created_at
+    };
+  }
+  return {
+    id: String(row.id), role: row.role, status: row.status, content: row.content,
+    sources: row.sources || [], attachments: row.attachments || [], meta,
+    provider: row.provider, model: row.model, created_at: row.created_at
+  };
+};
 
 function cleanOptions(mode, raw = {}) {
   const options = {};
@@ -169,11 +186,12 @@ export function createAiRouter({
     if (!/^\d{1,18}$/.test(req.params.id)) return res.status(404).json({ error: "Answer not found.", code: "NOT_FOUND" });
     try {
       const result = await poolProvider().query(
-        `SELECT m.content, m.sources, m.status, m.role, m.model, m.created_at, c.mode, c.title
+        `SELECT m.content, m.sources, m.status, m.role, m.model, m.meta, m.created_at, c.mode, c.title
            FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
           WHERE m.id = $1 AND c.firebase_uid = $2`, [req.params.id, req.user.uid]);
       const row = result.rows[0];
       if (!row || row.role !== "assistant" || row.status !== "done") return res.status(404).json({ error: "Answer not found.", code: "NOT_FOUND" });
+      if (row.meta?.exam_hall === true) return res.status(409).json({ error: "Open the protected Examiner Hall card to review this paper.", code: "EXAM_PAPER_IN_EXAM_HALL" });
       const format = ["pdf", "docx"].includes(req.query.format) ? req.query.format : DEFAULT_FORMAT[row.mode] || "pdf";
       const title = `${MODE_TITLES[row.mode]}: ${row.title}`.slice(0, 160);
       const input = { title, markdown: row.content, sources: row.sources || [], generatedAt: new Date(row.created_at) };
@@ -203,6 +221,11 @@ export function createAiRouter({
       if (text.length > 60_000) throw new AiError(400, "Message is too long (maximum 60,000 characters).", "VALIDATION_ERROR");
       const attachments = validateAttachments(req.body?.attachments);
       const options = cleanOptions(mode, req.body?.options);
+      // Free-chat requests like "set an exam for me" use the same protected
+      // Question Setter + course RAG pipeline as the dedicated Questions tool.
+      // Asking for a few practice questions does not satisfy this explicit intent.
+      const examHallRequest = mode === "questions" || (mode === "chat" && isExplicitExamHallRequest(text));
+      const executionMode = examHallRequest ? "questions" : mode;
       if (!text && !attachments.length && !(mode === "case" && options.caseQuery)) throw new AiError(400, "Type a message or attach a file.", "VALIDATION_ERROR");
 
       let conversation;
@@ -227,7 +250,7 @@ export function createAiRouter({
         if (busy.rows.length) throw new AiError(409, "Fire Counsel AI is still working on your previous message in this conversation.", "BUSY");
       }
 
-      usageId = await reserveUsage(db, req.user.uid, mode, { env, isAdmin: req.user.admin });
+      usageId = await reserveUsage(db, req.user.uid, executionMode, { env, isAdmin: req.user.admin });
 
       if (!conversation) {
         const seed = (options.caseQuery || text || attachments[0]?.name || MODE_TITLES[mode]).replace(/\s+/g, " ").trim();
@@ -248,7 +271,7 @@ export function createAiRouter({
       try {
         pending = (await db.query(
           "INSERT INTO ai_messages (conversation_id, role, status, meta) VALUES ($1, 'assistant', 'pending', $2::jsonb) RETURNING *",
-          [conversation.id, JSON.stringify({ queued: queue.size > 0 })])).rows[0];
+          [conversation.id, JSON.stringify({ queued: queue.size > 0, ...(examHallRequest ? { exam_hall: true } : {}) })])).rows[0];
       } catch (insertError) {
         if (insertError?.code === "23505") {
           await db.query("DELETE FROM ai_messages WHERE id = $1", [userMessage.id]).catch(() => {});
@@ -306,12 +329,12 @@ export function createAiRouter({
           timer = setTimeout(() => {
             controller.abort();
             resolve();
-          }, jobDeadline(mode, env));
+          }, jobDeadline(executionMode, env));
         });
         try {
           onProgress(attachments.length ? "reading" : "library");
           const studio = studioFactory({ db, env, signal: controller.signal, researchCacheScope: req.user.uid });
-          const work = Promise.resolve().then(() => studio.run(mode, { history, text, attachments, options, isAdmin: req.user.admin, onProgress, onPartial, signal: controller.signal }));
+          const work = Promise.resolve().then(() => studio.run(executionMode, { history, text, attachments, options, isAdmin: req.user.admin, onProgress, onPartial, signal: controller.signal }));
           const result = await Promise.race([work, deadline.then(() => null)]);
           if (!result) {
             work.catch(() => {});
@@ -322,7 +345,7 @@ export function createAiRouter({
           settled = true;
           await db.query(
             "UPDATE ai_messages SET status = 'done', content = $2, sources = $3::jsonb, meta = $4::jsonb, provider = $5, model = $6, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, result.content, JSON.stringify(result.sources || []), JSON.stringify(result.meta || {}), result.provider, result.model]);
+            [pending.id, result.content, JSON.stringify(result.sources || []), JSON.stringify({ ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}) }), result.provider, result.model]);
           // Asking the student to choose a course is not counted as a use.
           await finishUsage(db, jobUsage, result.needsCourse ? "failed" : "completed", { provider: result.provider, model: result.model });
         } catch (error) {

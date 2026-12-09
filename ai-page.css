@@ -272,7 +272,14 @@ body[data-theme="light"] .fc-mock-score{color:#157459}
    instructions, timer and marking all live in the Examiner exam hall. */
 .fc-exam-card{display:grid;gap:10px;padding-bottom:0;overflow:hidden}
 .fc-exam-card h3{margin:0;font-size:19px}
+.fc-exam-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bubble)}
+.fc-exam-detail{display:grid;gap:3px;min-width:0}
+.fc-exam-detail small{color:var(--muted);font-size:12px}
+.fc-exam-detail strong{font-size:15px;overflow-wrap:anywhere}
 .fc-exam-card-note{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.ai-exam-pending{display:grid;gap:7px}
+.ai-exam-pending p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+.ai-exam-pending small{color:var(--muted)}
 .fc-exam-bar{display:flex;justify-content:center;margin:6px -16px -14px;padding:14px 16px;background:linear-gradient(135deg,#ff8a2b,#f0611a);border-top:1px solid rgba(255,255,255,.28);border-radius:0 0 19px 19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 .fc-exam-bar .button.primary{min-height:46px;padding:0 26px;background:#fff;border-color:#fff;color:#9a3412;font-weight:800;box-shadow:0 6px 16px rgba(80,30,0,.28)}
 .fc-exam-bar .button.primary:hover{background:#fff7ed;border-color:#fff7ed}

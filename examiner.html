@@ -194,7 +194,7 @@
           <label class="ex-upload-opt"><span aria-hidden="true">📄</span><span><strong>Upload script</strong><small>JPG, PNG, PDF · max 10 MB</small></span><input id="ex-upload-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
           <label class="ex-upload-opt"><span aria-hidden="true">📷</span><span><strong>Use camera</strong><small>Snap your handwritten page</small></span><input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden></label>
         </div>
-        <p class="ex-upload-note" id="ex-upload-note">Attach up to 6 script pages. They are saved to your exam session and read by Fire Counsel AI at marking.</p>
+        <p class="ex-upload-note" id="ex-upload-note">Attach up to 6 pages to this question. Original files are preserved. When OCR is configured, uploaded scans are sent to OCR.space for transcription; low-confidence or unreadable text is held for human review.</p>
       </section>
     </div>
     <div class="ex-bottom">
@@ -239,6 +239,11 @@
         </div>
         <h2>Examiner's report</h2>
         <div class="ex-report" id="ex-feedback"></div>
+        <section class="ex-scan-review" id="ex-scan-review" hidden aria-labelledby="ex-scan-review-title">
+          <h3 id="ex-scan-review-title">Original scans and OCR transcript</h3>
+          <p class="ex-footnote">OCR text is separate from your original upload. Confidence shown is OCR.space's word-average, not a guarantee that handwriting was read correctly. Pages below 80%, without a confidence value, or with illegible text are flagged for review; no numeric value is fabricated.</p>
+          <div id="ex-scan-review-list"></div>
+        </section>
         <p class="ex-footnote" id="ex-remark"></p>
         <div class="ex-result-actions">
           <button class="ex-btn" id="ex-retry-mark" type="button" hidden>↻ Mark again with AI</button>

@@ -219,6 +219,7 @@ function initExaminer() {
     }
     $("#ex-prev").disabled = qi === 0;
     $("#ex-next").textContent = qi === packet.questions.length - 1 ? "Finish & submit →" : "Next →";
+    renderUploads();
   }
 
   function updateWordCount() {
@@ -334,44 +335,28 @@ function initExaminer() {
     });
   }
 
-  async function shrinkImage(file) {
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.2 * 1024 * 1024 || typeof createImageBitmap !== "function") return file;
-    try {
-      const bitmap = await createImageBitmap(file);
-      const max = 2200;
-      const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-      if (scale === 1) { bitmap.close?.(); return file; }
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
-      const context = canvas.getContext("2d");
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close?.();
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
-      if (!blob) return file;
-      return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
-    } catch {
-      return file;
-    }
-  }
-
   async function addFiles(fileList) {
+    // Preserve the candidate's original scan/photo bytes and MIME type. Never
+    // recompress or rewrite handwriting before it reaches the examiner.
     const files = [...fileList];
     if (!files.length) return;
-    let total = uploads.reduce((sum, item) => sum + (item.size_bytes || item.data?.length || 0), 0);
-    for (const raw of files) {
+    let total = uploads.reduce((sum, item) => sum + Number(item.size_bytes || Math.ceil((item.data?.length || 0) * .75)), 0);
+    const question = packet.questions[qi];
+    const questionId = question?.id || String(qi);
+    for (const file of files) {
       if (uploads.length >= MAX_FILES) { toast(`Up to ${MAX_FILES} pages per submission.`); break; }
-      const file = await shrinkImage(raw).catch(() => raw);
       if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) { toast(`${file.name}: only JPG, PNG, WEBP photos or PDFs.`); continue; }
       if (file.size > MAX_FILE_BYTES) { toast(`${file.name} is larger than 10 MB.`); continue; }
       let data = "";
       try { data = await readAsBase64(file); } catch { toast(`${file.name} could not be read.`); continue; }
-      total += data.length;
+      total += file.size;
       if (total > MAX_TOTAL_BYTES) { toast("Photos are larger than 18 MB together — send fewer pages."); break; }
-      const item = { name: file.name.slice(0, 120), mimeType: file.type, data, preview: file.type === "application\/pdf" ? null : URL.createObjectURL(file) };
+      const pageNumber = Math.max(0, ...uploads.filter(item => item.question_id === questionId).map(item => Number(item.page_number) || 0)) + 1;
+      $("#ex-upload-note").textContent = `Uploading page ${pageNumber} for Question ${question.number || qi + 1}…`;
+      const item = { question_id: questionId, page_number: pageNumber, name: file.name.slice(0, 120), mimeType: file.type, size_bytes: file.size, data, preview: URL.createObjectURL(file) };
       if (serverMode) {
         try {
-          const result = await examApi(`/${serverExam.id}/uploads`, "POST", { file_name: item.name, mime_type: item.mimeType, question_id: packet.questions[qi]?.id || null, data: item.data });
+          const result = await examApi(`/${serverExam.id}/uploads`, "POST", { file_name: item.name, mime_type: item.mimeType, question_id: questionId, data: item.data });
           Object.assign(item, result.upload, { id: result.upload.id, data: "" });
         } catch (error) {
           if (item.preview) URL.revokeObjectURL(item.preview);
@@ -384,12 +369,67 @@ function initExaminer() {
     renderUploads();
   }
 
+  async function loadUploadPreview(item) {
+    if (!serverMode || !item?.id || item.preview || item.previewLoading || item.previewFailed) return false;
+    item.previewLoading = true;
+    let loaded = false;
+    try {
+      const response = await api(`/api/v1/exams/${encodeURIComponent(serverExam.id)}/uploads/${encodeURIComponent(item.id)}/content`);
+      if (!response.ok) throw new Error("Page preview unavailable.");
+      item.preview = URL.createObjectURL(await response.blob());
+      loaded = true;
+    } catch {
+      item.previewFailed = true;
+    } finally {
+      item.previewLoading = false;
+    }
+    return loaded;
+  }
+
   function renderUploads() {
-    uploadsHolder.innerHTML = uploads.map((item, index) => `
-      <span class="ex-upload-chip">${item.preview ? `<img src="${item.preview}" alt="">` : "<span aria-hidden=\"true\">📄</span>"}<span class="ex-upload-name">${escapeHTML(item.name)}</span><button type="button" data-remove-upload="${index}" aria-label="Remove ${escapeHTML(item.name)}">×</button></span>`).join("");
-    $("#ex-upload-note").textContent = uploads.length
-      ? `${uploads.length} page${uploads.length === 1 ? "" : "s"} attached to your exam session — read by Fire Counsel AI at marking.`
-      : "Attach up to 6 script pages. They are saved to your exam session and read by Fire Counsel AI at marking.";
+    const question = packet?.questions?.[qi];
+    if (!question) { uploadsHolder.innerHTML = ""; return; }
+    const currentId = question.id || String(qi);
+    const pages = uploads.map((item, index) => ({ item, index }))
+      .filter(({ item }) => item.question_id === currentId)
+      .sort((a, b) => Number(a.item.page_number || 0) - Number(b.item.page_number || 0));
+    for (const { item } of pages) void loadUploadPreview(item).then(loaded => {
+      if (loaded && packet?.questions?.[qi]?.id === currentId) renderUploads();
+    });
+    uploadsHolder.innerHTML = pages.map(({ item, index }, order) => {
+      const number = Number(item.page_number) || order + 1;
+      const questionNumber = question.number || qi + 1;
+      const preview = item.preview
+        ? item.mimeType === "application/pdf"
+          ? `<a class="ex-page-preview ex-page-pdf" href="${escapeHTML(item.preview)}" target="_blank" rel="noopener" aria-label="Preview Question ${questionNumber}, page ${number}">PDF</a>`
+          : `<a class="ex-page-preview" href="${escapeHTML(item.preview)}" target="_blank" rel="noopener" aria-label="Preview Question ${questionNumber}, page ${number}"><img src="${escapeHTML(item.preview)}" alt="Question ${questionNumber}, page ${number} preview"></a>`
+        : `<span class="ex-page-preview ex-page-pdf" aria-hidden="true">${item.previewFailed ? "!" : "…"}</span>`;
+      return `<article class="ex-upload-chip">${preview}<span class="ex-upload-name"><strong>Question ${questionNumber} · Page ${number}</strong><small>${escapeHTML(item.name)}</small></span><span class="ex-upload-actions"><button type="button" data-move-upload="${index}" data-direction="-1" aria-label="Move page ${number} earlier"${order === 0 ? " disabled" : ""}>↑</button><button type="button" data-move-upload="${index}" data-direction="1" aria-label="Move page ${number} later"${order === pages.length - 1 ? " disabled" : ""}>↓</button><button type="button" data-remove-upload="${index}" aria-label="Remove Question ${questionNumber}, page ${number}">×</button></span></article>`;
+    }).join("");
+    $("#ex-upload-note").textContent = pages.length
+      ? `${pages.length} page${pages.length === 1 ? "" : "s"} for Question ${question.number || qi + 1}. Original files are preserved; scans are sent to OCR.space when configured.`
+      : "Attach up to 6 pages to this question. Original JPG, PNG, WebP and PDF files are preserved. If OCR is configured, scans are sent to OCR.space; low-confidence text needs human review.";
+  }
+
+  async function moveUpload(index, direction) {
+    const item = uploads[index];
+    if (!item) return;
+    const questionId = item.question_id;
+    const group = uploads.map((upload, uploadIndex) => ({ upload, uploadIndex }))
+      .filter(({ upload }) => upload.question_id === questionId)
+      .sort((a, b) => Number(a.upload.page_number || 0) - Number(b.upload.page_number || 0));
+    const at = group.findIndex(entry => entry.uploadIndex === index);
+    const next = at + direction;
+    if (next < 0 || next >= group.length) return;
+    [group[at], group[next]] = [group[next], group[at]];
+    const orderedIds = group.map(entry => entry.upload.id).filter(Boolean);
+    if (serverMode) {
+      try {
+        await examApi(`/${serverExam.id}/uploads/order`, "PUT", { question_id: questionId, upload_ids: orderedIds });
+      } catch (error) { toast(`Could not reorder pages: ${error.message}`); return; }
+    }
+    group.forEach((entry, pageIndex) => { entry.upload.page_number = pageIndex + 1; });
+    renderUploads();
   }
 
   // --------------------------------------------------------- submitting
@@ -403,8 +443,18 @@ function initExaminer() {
       const preview = question.type === "mcq"
         ? (Number.isInteger(answer) ? `${LETTERS[answer]}. ${question.options[answer] || ""}` : "No option selected")
         : (String(answer || "").trim() || "No written answer yet");
+      const questionPages = uploads.filter(item => item.question_id === question.id)
+        .sort((a, b) => Number(a.page_number || 0) - Number(b.page_number || 0));
+      for (const item of questionPages) void loadUploadPreview(item).then(loaded => {
+        if (loaded && state === "review") renderReview();
+      });
+      const workType = hasAnswer && questionPages.length ? "Typed answer + scans"
+        : hasAnswer ? "Typed answer" : questionPages.length ? "Uploaded scans" : "Blank";
+      const pagePreview = questionPages.length ? `<div class="ex-review-pages"><strong>${questionPages.length} uploaded page${questionPages.length === 1 ? "" : "s"}</strong>${questionPages.map((item, pageIndex) => item.preview
+        ? `<a href="${escapeHTML(item.preview)}" target="_blank" rel="noopener" aria-label="Preview Question ${question.number || index + 1}, page ${pageIndex + 1}">${item.mimeType === "application/pdf" ? "📄" : `<img src="${escapeHTML(item.preview)}" alt="Question ${question.number || index + 1}, page ${pageIndex + 1}">`} Page ${pageIndex + 1}</a>`
+        : `<span>Page ${pageIndex + 1} · loading preview</span>`).join("")}</div>` : "";
       const saveState = savedQuestionIds.has(question.id) ? "Saved to server" : hasAnswer ? "Waiting for server save" : "Blank";
-      return `<article class="ex-selection-card"><span class="ex-qno">${question.number || index + 1}</span><span><strong>Question ${question.number || index + 1} · ${saveState}</strong><p class="ex-review-answer">${escapeHTML(truncate(preview, 450))}</p></span><span class="ex-review-actions"><button class="ex-btn" type="button" data-review-question="${index}">Edit</button></span></article>`;
+      return `<article class="ex-selection-card"><span class="ex-qno">${question.number || index + 1}</span><span><strong>Question ${question.number || index + 1} · ${saveState} · ${workType}</strong><p class="ex-review-answer">${escapeHTML(truncate(preview, 450))}</p>${pagePreview}</span><span class="ex-review-actions"><button class="ex-btn" type="button" data-review-question="${index}">Edit</button></span></article>`;
     }).join("");
     show("review");
   }
@@ -464,7 +514,7 @@ function initExaminer() {
       return question.type === "mcq" ? (saved?.selected_option ?? null) : (saved?.text || "");
     });
     const remoteUploads = exam.session?.uploads || [];
-    uploads = remoteUploads.map(file => ({ id: file.id, question_id: file.question_id, name: file.file_name, mimeType: file.mime_type, size_bytes: file.size_bytes, preview: null, data: "" }));
+    uploads = remoteUploads.map(file => ({ id: file.id, question_id: file.question_id, page_number: Number(file.page_number) || 1, name: file.file_name, mimeType: file.mime_type, size_bytes: file.size_bytes, ocr_text: file.ocr_text || "", ocr_confidence: file.ocr_confidence == null ? null : Number(file.ocr_confidence), ocr_status: file.ocr_status || "not_processed", ocr_provider: file.ocr_provider || null, preview: null, data: "" }));
     selectedQuestionIds = new Set(exam.session?.selected_question_ids || []);
     renderUploads();
   }
@@ -485,7 +535,7 @@ function initExaminer() {
     holder.innerHTML = packet.questions.map(question => `
       <label class="ex-selection-card">
         <input type="checkbox" value="${escapeHTML(question.id)}"${selectedQuestionIds.has(question.id) ? " checked" : ""}${question.number === required ? " checked disabled" : ""}>
-        <span><strong>Question ${question.number}${question.number === required ? " · Required" : ""}</strong><p>${escapeHTML(truncate(question.question, 320))}</p></span>
+        <span><strong>Question ${question.number}${question.number === required ? " · Required" : ""}</strong><p>${escapeHTML(question.question)}</p></span>
         <em>${question.marks} marks</em>
       </label>`).join("");
     updateSelectionCount();
@@ -515,8 +565,29 @@ function initExaminer() {
     packet.questions = allQuestions.filter(question => selectedQuestionIds.has(question.id));
     answers = packet.questions.map(question => allAnswers.get(question.id) ?? (question.type === "mcq" ? null : ""));
     qi = 0;
-    uploads = (serverExam.session?.uploads || []).map(file => ({ id: file.id, question_id: file.question_id, name: file.file_name, mimeType: file.mime_type, size_bytes: file.size_bytes, preview: null, data: "" }));
+    uploads = (serverExam.session?.uploads || []).map(file => ({ id: file.id, question_id: file.question_id, page_number: Number(file.page_number) || 1, name: file.file_name, mimeType: file.mime_type, size_bytes: file.size_bytes, ocr_text: file.ocr_text || "", ocr_confidence: file.ocr_confidence == null ? null : Number(file.ocr_confidence), ocr_status: file.ocr_status || "not_processed", ocr_provider: file.ocr_provider || null, preview: null, data: "" }));
     renderUploads();
+  }
+
+  function renderOcrReview() {
+    const holder = $("#ex-scan-review-list");
+    const container = $("#ex-scan-review");
+    const files = uploads;
+    container.hidden = files.length === 0;
+    if (!files.length) { holder.innerHTML = ""; return; }
+    for (const file of files) void loadUploadPreview(file).then(loaded => {
+      if (loaded && state === "result") renderOcrReview();
+    });
+    holder.innerHTML = files.map(file => {
+      const confidence = file.ocr_confidence == null ? "Not returned" : `${Number(file.ocr_confidence).toFixed(2)}% word-average`;
+      const page = Number(file.page_number) || 1;
+      const questionNumber = packet.questions.find(question => question.id === file.question_id)?.number || "—";
+      const original = file.preview
+        ? `<a href="${escapeHTML(file.preview)}" target="_blank" rel="noopener">Open original ${file.mimeType === "application/pdf" ? "PDF" : "scan"}</a>`
+        : "Original retained";
+      const status = String(file.ocr_status || "not_processed").replaceAll("_", " ");
+      return `<article class="ex-ocr-item"><header><strong>Question ${escapeHTML(String(questionNumber))} · Page ${page}</strong><span>OCR: ${escapeHTML(status)} · ${escapeHTML(confidence)}</span><span>${original}</span></header><pre>${escapeHTML(file.ocr_text || "No OCR text was saved for this page.")}</pre></article>`;
+    }).join("");
   }
 
   async function enterServerResult() {
@@ -527,8 +598,15 @@ function initExaminer() {
       $("#ex-receipt").textContent = `Receipt ${receipt.receipt_code} · submitted ${new Date(receipt.submitted_at).toLocaleString()}`;
     }
     const result = serverExam?.session?.result;
+    renderOcrReview();
     if (result && ["marked", "needs_review"].includes(result.status)) {
-      finishGrading({ content: result.report || "The examiner's report is unavailable.", score: result.score == null ? null : Number(result.score), total: Number(result.total_marks), note: result.status === "needs_review" ? "AI report needs an examiner review." : "Marked against the submitted paper and saved course material." });
+      const reason = result.result_data?.review_reason;
+      const reviewNote = reason === "uncertain_scan_text" || reason === "ocr_low_confidence"
+        ? "OCR found uncertain handwriting or low confidence. Score withheld pending human review; original uploads and separate OCR text are preserved."
+        : reason === "ocr_file_too_large" || reason === "ocr_unavailable" || reason === "ocr_failed"
+          ? "OCR could not reliably process every scan. Score withheld pending human review; original uploads are preserved."
+          : result.status === "needs_review" ? "AI report needs an examiner review." : "Marked against the submitted paper and saved course material.";
+      finishGrading({ content: result.report || "The examiner's report is unavailable.", score: result.score == null ? null : Number(result.score), total: Number(result.total_marks), note: reviewNote });
       return;
     }
     if (result?.status === "failed") {
@@ -899,6 +977,11 @@ function initExaminer() {
       event.target.value = "";
     });
     uploadsHolder.addEventListener("click", async event => {
+      const move = event.target.closest("[data-move-upload]");
+      if (move) {
+        await moveUpload(Number(move.dataset.moveUpload), Number(move.dataset.direction));
+        return;
+      }
       const button = event.target.closest("[data-remove-upload]");
       if (!button) return;
       const index = Number(button.dataset.removeUpload);
@@ -909,6 +992,9 @@ function initExaminer() {
       }
       uploads.splice(index, 1);
       if (removed?.preview) URL.revokeObjectURL(removed.preview);
+      uploads.filter(item => item.question_id === removed?.question_id)
+        .sort((a, b) => Number(a.page_number || 0) - Number(b.page_number || 0))
+        .forEach((item, pageIndex) => { item.page_number = pageIndex + 1; });
       renderUploads();
     });
 

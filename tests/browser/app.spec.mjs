@@ -270,7 +270,7 @@ test("mock exam: the chat only announces the paper — the hall holds every deta
   await expect(page.locator(".fc-exam-card details")).toHaveCount(0, "no paper or answer key in the chat");
   await expect(page.locator(".fc-exam-card .ai-markdown")).toHaveCount(0);
   await expect(page.locator(".fc-exam-bar")).toBeVisible();
-  await expect(page.locator(".fc-exam-bar [data-open-examiner=m2]")).toHaveText("🏫 Open Exam Hall");
+  await expect(page.locator(".fc-exam-bar [data-open-examiner=m2]")).toHaveText("🏫 Enter Examiner Hall");
 
   // Read aloud: toggle auto-read, then the next answer is spoken.
   await page.locator("#fc-open-functions-top").click();
@@ -282,56 +282,56 @@ test("mock exam: the chat only announces the paper — the hall holds every deta
   await page.locator("[data-speak=a2]").click();
   await expect.poll(() => page.evaluate(() => window.__spoken.join(" "))).toContain("Score: 7 / 10");
 
-  // Open Exam Hall: the full paper lands in the Examiner packet and the
-  // briefing shows the details the chat withholds.
-  await page.locator(".fc-exam-bar [data-open-examiner=m2]").click();
-  await page.waitForURL(/examiner\.html/);
-  await expect(page.locator("#ex-brief-title")).toHaveText("Torts mock");
-  await expect(page.locator("#ex-brief-facts")).toContainText("5 minutes");
-  const packet = await page.evaluate(() => JSON.parse(localStorage.getItem("fire-counsel-examiner-packet-v1")));
-  expect(packet.questions).toHaveLength(3);
-  expect(packet.minutes).toBe(5);
-  expect(packet.totalMarks).toBe(12);
+  // Generation leaves the card in the chat; it never auto-starts a local exam.
+  await expect(page).toHaveURL(/ai\.html$/);
+  await expect(page.locator("[data-start-exam]")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
 });
 
-test("a free-chat exam paper becomes an exam-ready card, never the paper itself", async ({ page }) => {
+test("free-chat exam intent stays in chat as a private launch card, then opens the real Examiner invitation", async ({ page }) => {
   await stubAuth(page, { user: student });
-  const conversation = { id: "723e4567-e89b-42d3-a456-426614174000", mode: "chat", title: "Constitutional Law" };
-  const paper = [
-    "# FIRE COUNSEL EXAM MOCK",
-    "",
-    "**LAW 271 – CONSTITUTIONAL LAW**",
-    "",
-    "**TIME ALLOWED:** TWO HOURS (120 MINUTES)",
-    "",
-    "**TOTAL MARKS:** 70",
-    "",
-    "**INSTRUCTION:** ANSWER THREE QUESTIONS IN ALL.",
-    "",
-    "## SECTION A",
-    "",
-    "1. Discuss the doctrine of supremacy of the constitution. (20 marks)",
-    "",
-    "2. Examine the fundamental rights under the 1999 Constitution. (20 marks)",
-    "",
-    "## SECTION B",
-    "",
-    "1. Explain the amendment procedure of the 1999 Constitution. (15 marks)",
-    "",
-    "2. Critically analyse the separation of powers. (15 marks)"
-  ].join("\n");
-  const exam = { id: "m3", role: "assistant", status: "done", content: paper, sources: [], meta: {} };
+  const conversation = { id: "723e4567-e89b-42d3-a456-426614174000", mode: "chat", title: "Set exam for me in constitutional law" };
+  const examId = "aa3e4567-e89b-42d3-a456-426614174000";
+  const questions = Array.from({ length: 5 }, (_, index) => ({
+    id: `bb3e4567-e89b-42d3-a456-42661417400${index + 1}`,
+    number: index + 1,
+    text: `Full Constitutional Law question ${index + 1}: explain the governing doctrine, cite Nigerian authorities and apply the rule to the facts provided.`,
+    marks: index === 0 ? 24 : 23,
+    type: "essay", options: [], required: index === 0, selected: false
+  }));
+  const exam = {
+    id: examId, can_invite: false, course_id: null, course: "LAW 271 — Constitutional Law", institution: "University of Nigeria",
+    title: "CONSTITUTIONAL LAW", examination_type: "Theory", instructions: "Answer Question 1 and any TWO other questions.",
+    format: { format_key: "default", institution_name: "University of Nigeria", question_count: 5, answer_count: 3, duration_seconds: 7200,
+      required_question_number: 1, required_question_marks: 24, other_question_marks: 23, total_marks: 70, instructions: "Answer Question 1 and any TWO other questions." },
+    session: { id: "cc3e4567-e89b-42d3-a456-426614174000", status: "instructions", acknowledged: false, started_at: null, deadline_at: null,
+      selection_locked: false, submitted_at: null, receipt: null, selected_question_ids: [], answers: [], uploads: [], result: null },
+    questions
+  };
+  const completed = {
+    id: "3", role: "assistant", status: "done", content: "", sources: [],
+    meta: { exam_hall: true, exam_card: { title: "CONSTITUTIONAL LAW", course: "LAW 271 — Constitutional Law", institution: "University of Nigeria",
+      duration_minutes: 120, question_count: 5, answer_count: 3, total_marks: 70, mode: "Theory", instructions: "Answer Question 1 and any TWO other questions." } }
+  };
   await page.route("**/api/**", route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/ai/me") return json(route, { data: { configured: true, web_search: true, email_verified: true, admin: true, allowance: null } });
-    if (path === `/api/v1/ai/conversations/${conversation.id}`) return json(route, { data: { conversation, messages: [{ id: "u1", role: "user", status: "done", content: "Set exam for me in constitutional law", meta: {} }, exam] } });
+    if (path === "/api/v1/ai/courses") return json(route, { data: [] });
+    if (path === "/api/v1/ai/conversations") return json(route, { data: [] });
+    if (path === `/api/v1/ai/conversations/${conversation.id}`) {
+      return json(route, { data: { conversation, messages: [{ id: "u1", role: "user", status: "done", content: "Set exam for me in constitutional law", meta: {} }, completed] } });
+    }
     if (path === "/api/v1/ai/messages" && request.method() === "POST") {
       const body = request.postDataJSON();
-      return json(route, { data: { conversation, messages: [{ id: "u1", role: "user", status: "done", content: body.text, meta: {} }, { id: "p", role: "assistant", status: "pending", content: "", meta: {} }] } }, 202);
+      return json(route, { data: { conversation, messages: [
+        { id: "u1", role: "user", status: "done", content: body.text, meta: {} },
+        { id: "4", role: "assistant", status: "pending", content: "", meta: { exam_hall: true } }
+      ] } }, 202);
     }
+    if (path === "/api/v1/exams/from-ai-message" && request.method() === "POST") return json(route, { data: { exam: { id: examId } } }, 201);
+    if (path === `/api/v1/exams/${examId}`) return json(route, { data: { exam, server_time: new Date().toISOString() } });
     if (path === "/api/v1/presence") return route.fulfill({ status: 204 });
     return json(route, { data: [] });
   });
@@ -339,21 +339,20 @@ test("a free-chat exam paper becomes an exam-ready card, never the paper itself"
   await page.locator("#ai-input").fill("Set exam for me in constitutional law");
   await page.locator("#ai-send").click();
 
-  await expect(page.locator(".fc-exam-card > h3")).toHaveText("LAW 271 — CONSTITUTIONAL LAW", { timeout: 15_000 });
-  await expect(page.locator(".fc-exam-card .fc-exam-card-note")).toHaveText("Your exam is ready — open the exam hall to take it.");
-  await expect(page.locator(".fc-exam-bar [data-open-examiner=m3]")).toHaveText("🏫 Open Exam Hall");
-  await expect(page.locator(".ai-answer .ai-markdown")).toHaveCount(0, "the paper never renders as chat markdown");
-  await expect(page.getByText("supremacy of the constitution")).toHaveCount(0);
+  await expect(page.locator(".fc-exam-card > h3")).toHaveText("CONSTITUTIONAL LAW", { timeout: 15_000 });
+  await expect(page.locator(".fc-exam-detail")).toContainText(["University of Nigeria", "LAW 271 — Constitutional Law", "5 questions · answer 3", "120 minutes", "70", "Theory"]);
+  await expect(page.locator(".fc-exam-card .fc-exam-card-note")).toContainText("Answer Question 1");
+  await expect(page.locator(".fc-exam-bar [data-open-examiner='3']")).toHaveText("🏫 Enter Examiner Hall");
+  await expect(page.locator(".ai-answer .ai-markdown")).toHaveCount(0, "the generated paper never renders as chat markdown");
+  await expect(page.getByText(/Full Constitutional Law question/)).toHaveCount(0, "question and marking content remain server-side");
+  await expect(page).toHaveURL(/ai\.html$/, "the student sees the launch card and chooses when to enter");
 
-  await page.locator(".fc-exam-bar [data-open-examiner=m3]").click();
+  await page.locator(".fc-exam-bar [data-open-examiner='3']").click();
   await page.waitForURL(/examiner\.html/);
-  await expect(page.locator("#ex-brief-title")).toHaveText("CONSTITUTIONAL LAW");
-  await expect(page.locator("#ex-brief-course")).toHaveText("LAW 271");
-  const packet = await page.evaluate(() => JSON.parse(localStorage.getItem("fire-counsel-examiner-packet-v1")));
-  expect(packet.questions).toHaveLength(4);
-  expect(packet.minutes).toBe(120);
-  expect(packet.totalMarks).toBe(70);
-  expect(packet.instructions).toContain("ANSWER THREE QUESTIONS");
+  await expect(page.locator("#ex-invitation")).toBeVisible();
+  await expect(page.locator("#ex-invite-title")).toHaveText("CONSTITUTIONAL LAW");
+  await expect(page.locator("#ex-invite-facts")).toContainText("70");
+  await expect(page.locator("#ex-review-instructions")).toBeVisible();
 });
 
 test("the answer appears word by word while the AI is still writing", async ({ page }) => {
