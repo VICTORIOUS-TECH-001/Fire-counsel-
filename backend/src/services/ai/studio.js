@@ -6,6 +6,7 @@ import { AiError, generate as defaultGenerate, parseJsonReply } from "./provider
 import { extractUrls, termsFrom, verifySources as defaultVerify } from "./linkCheck.js";
 import { composeSystem, loadPrompt } from "./prompts.js";
 import { backgroundInstructions, detectIntents, loadInstructions as defaultLoadInstructions, researchGuidance } from "./instructions.js";
+import { resolveExamFormat } from "../examFormat.js";
 
 const RESEARCHER = `You are a meticulous legal research assistant using the configured web-search connector. Search the whole web (court and law-report websites, Nigerian legal databases, university repositories, law-firm notes, blogs and other secondary sources). Run several searches with different wording (party names, citation formats such as NWLR/SC/CA/LPELR, court, year, key phrases).
 Return concise research notes:
@@ -633,7 +634,8 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       course ? libraryExcerpts(text, { courseId: course.id, limit: 4, maxChars: 8_000 }) : []
     ]);
     const profile = formatProfile(questions);
-    const count = Math.min(Math.max(Number(options.count) || 0, 0), 20);
+    const format = await resolveExamFormat(db, course?.university || "");
+    const count = format.question_count;
     const [custom, saved] = await Promise.all([loadPrompt(db, "question_setter"), instructions()]);
     const routing = detectIntents("", { mode: "questions", attachments });
     const brief = [
@@ -641,7 +643,8 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       profile
         ? `PAST-QUESTION FORMAT PROFILE for this course: ${profile.papers} paper(s) (${profile.years.join(", ")}); about ${profile.questionsPerPaper} question(s) per paper; marks used: ${profile.marks.join(", ") || "not recorded"}; paper duration: ${profile.durations.map((d) => `${d} min`).join(", ") || "not recorded"}.\nCopy this format exactly (rubric/instructions, numbering, marks, time, essay vs problem mix, style and length of facts).\n\nPAST QUESTIONS FOR THIS COURSE (verbatim):\n${profile.text}`
         : "PAST QUESTIONS: none are stored for this course yet. Say so at the top, then use a standard Nigerian university law examination format and label it as a generic format.",
-      count ? `NUMBER OF QUESTIONS REQUESTED: ${count}` : "NUMBER OF QUESTIONS: same as a typical paper above.",
+      `REQUIRED EXAM HALL FORMAT — comply exactly: Produce ${format.question_count} numbered questions. Total duration: ${Math.round(format.duration_seconds / 60)} minutes. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Students answer exactly ${format.answer_count} questions total${format.required_question_number == null ? "" : `, including Question ${format.required_question_number}`}. Total marks for the selected answers: ${format.required_question_number == null ? format.other_question_marks * format.answer_count : format.required_question_marks + format.other_question_marks * (format.answer_count - 1)}. Include a clear title, time allowed, total marks, explicit instructions, and a separate answer guide after all questions. Exam Hall institution format: ${format.institution_name}. Do not alter this allocation to match source material.`,
+      count && count !== format.question_count ? `The student's requested count (${count}) differs from the institution's required Exam Hall count; use ${format.question_count}.` : "",
       `STUDENT'S NOTES / SOURCE MATERIAL TO SET QUESTIONS FROM:\n${truncate(text, 60000) || "(see attached files)"}`,
       library.length ? `${libraryBlock(library)}\n(Use these course passages only to keep the questions within this course's syllabus.)` : ""
     ].filter(Boolean).join("\n\n");

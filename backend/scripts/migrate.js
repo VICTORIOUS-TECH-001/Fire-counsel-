@@ -14,13 +14,16 @@ export const APPLY = [
   "003_site_and_documents.sql",
   "004_ai_instructions.sql",
   "005_premium.sql",
-  "006_indexes_and_constraints.sql"
+  "006_indexes_and_constraints.sql",
+  "007_examiner_hall.sql"
 ];
 
 export const EXPECTED_TABLES = [
   "ai_settings", "ai_prompts", "ai_instructions", "ai_user_limits", "ai_usage",
   "user_presence", "ai_conversations", "ai_messages", "schema_migrations",
-  "site_content", "site_content_versions", "site_images", "uploaded_files"
+  "site_content", "site_content_versions", "site_images", "uploaded_files",
+  "exam_formats", "exams", "exam_invitations", "exam_questions", "exam_sessions", "exam_selections",
+  "exam_answers", "exam_uploads", "exam_submissions", "exam_events", "exam_results"
 ];
 
 /** Escapes special workflow command characters for GitHub Actions annotations. */

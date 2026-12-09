@@ -27,7 +27,7 @@ test("migrate.js applies 002–006 idempotently, tracks schema_migrations, and d
         };
       }
     };
-    const first = await runMigrations({ pool, files: APPLY.slice(0, 4) });
+    const first = await runMigrations({ pool, files: APPLY.slice(0, 4), expectedTables: ["ai_settings", "ai_prompts", "ai_instructions", "ai_user_limits", "ai_usage", "user_presence", "ai_conversations", "ai_messages", "schema_migrations", "site_content", "site_content_versions", "site_images", "uploaded_files"] });
     assert.deepEqual(first.applied, APPLY.slice(0, 4));
     assert.deepEqual(first.missing, []);
 
@@ -36,9 +36,13 @@ test("migrate.js applies 002–006 idempotently, tracks schema_migrations, and d
     const convId = conv.rows[0].id;
     await db.query("INSERT INTO ai_messages (conversation_id, role, content, status) VALUES ($1, 'assistant', '', 'pending'), ($1, 'assistant', '', 'pending')", [convId]);
 
-    const second = await runMigrations({ pool });
+    const second = await runMigrations({ pool, files: APPLY.slice(4, 5), expectedTables: ["ai_messages"] });
     assert.deepEqual(second.applied, ["006_indexes_and_constraints.sql"]);
-    assert.equal(second.skipped.length, 4);
+    assert.equal(second.skipped.length, 0);
+
+    const third = await runMigrations({ pool, files: APPLY.slice(5), expectedTables: EXPECTED_TABLES });
+    assert.deepEqual(third.applied, ["007_examiner_hall.sql"]);
+    assert.deepEqual(third.missing, []);
 
     const pending = await db.query("SELECT id, status FROM ai_messages WHERE conversation_id = $1 ORDER BY id", [convId]);
     assert.equal(pending.rows.filter((r) => r.status === "pending").length, 1);
@@ -50,9 +54,9 @@ test("migrate.js applies 002–006 idempotently, tracks schema_migrations, and d
       (error) => error?.code === "23505"
     );
 
-    const third = await runMigrations({ pool });
-    assert.deepEqual(third.applied, []);
-    assert.equal(third.skipped.length, APPLY.length);
+    const fourth = await runMigrations({ pool });
+    assert.deepEqual(fourth.applied, []);
+    assert.equal(fourth.skipped.length, APPLY.length);
   } finally {
     await db.close();
   }

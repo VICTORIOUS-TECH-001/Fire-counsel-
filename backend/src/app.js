@@ -14,6 +14,7 @@ import { createStudentProfileRouter } from "./routes/studentProfile.js";
 import { trustedProxyNetworks } from "./config/trustedProxy.js";
 import { createWebsiteHandler, websiteHeaders } from "./website.js";
 import { createAiRouter } from "./routes/ai.js";
+import { createExamRouter } from "./routes/exams.js";
 import { createAdminAiRouter } from "./routes/adminAi.js";
 import { describeProviders } from "./services/ai/providers.js";
 import { createPresenceRouter } from "./routes/presence.js";
@@ -106,7 +107,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // AI uploads (photos/PDFs as base64) need a larger body than other routes.
   // Skip express.json on raw binary upload endpoints so express.raw owns them.
   const rawUploadPaths = (req) => req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images");
-  app.use(["/api/v1/ai/messages", "/api/v1/admin/ai/extract", "/api/v1/admin/workstation/jobs"], express.json({ limit: "26mb" }));
+  app.use(["/api/v1/ai/messages", "/api/v1/exams", "/api/v1/admin/ai/extract", "/api/v1/admin/workstation/jobs"], express.json({ limit: "26mb" }));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
   const defaultJson = express.json({ limit: "2mb" });
   app.use((req, res, next) => (rawUploadPaths(req) ? next() : defaultJson(req, res, next)));
@@ -261,6 +262,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/courses", createCoursesRouter({ configured: databaseConfigured }));
   app.use("/api/v1/presence", createPresenceRouter({ verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/ai", createAiRouter({ env, verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/exams", createExamRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/documents", adminDocumentsRouter);
