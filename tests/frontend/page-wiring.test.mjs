@@ -112,8 +112,10 @@ test("admin AI panels never collect API keys and no longer show sample accounts 
   const admin = read("admin.js");
   assert.match(html, /<[^>]*id="publish-site"[^>]*\bdisabled\b/);
   assert.doesNotMatch(html, /id="provider-key"|type="password"/, "keys are set in Render, never typed into the page");
-  assert.match(html, /GEMINI_API_KEY/);
-  assert.match(html, /OPENROUTER_API_KEY/);
+  assert.match(html, /AI_API_KEY/);
+  assert.match(html, /VICTORIOUS_API_KEY/);
+  assert.match(html, /Victorious Tech AI student key/);
+  assert.match(html, /does not create student fallback/);
   assert.doesNotMatch(html, /SAMPLE ACCOUNTS|LOCAL DRAFT · NOT ENFORCED/);
   assert.doesNotMatch(admin, /DEMO_USERS|quota-preview/);
   const module = read("admin-ai.mjs");
