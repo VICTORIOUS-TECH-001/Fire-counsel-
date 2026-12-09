@@ -22,6 +22,7 @@ import { describePastedKey, firebaseAdminStatus, getFirebaseAuth } from "./confi
 import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
 import { createAdminSiteRouter, createPublicSiteHandlers } from "./routes/siteContent.js";
+import { describeAdminProviders } from "./services/documents/adminProviders.js";
 
 // Emails allowed to give themselves the admin claim once (set ADMIN_EMAILS in
 // Render). The account must have a verified email. Nobody else can.
@@ -153,14 +154,78 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     return { database, databaseError, healthy: database === "connected" };
   }
 
-  // Minimal public readiness check — leaks no keys, setup notes, provider order
-  // or commit SHA to unauthenticated callers. Full diagnostics live behind
-  // administrator authentication at GET /api/v1/admin/health.
+  // Public, rate-limited readiness and presence-only setup diagnostics. This
+  // intentionally reports an allowlist of environment setting states only:
+  // never values, fragments, URLs containing credentials, or arbitrary env
+  // names. Render's restart/liveness probe remains the cheap /healthz route.
   app.get("/api/health", async (_req, res) => {
-    const { healthy } = await runDatabaseProbe();
+    const { database, databaseError, healthy } = await runDatabaseProbe();
+    const firebase = firebaseAdminStatus(env);
+    const studentAi = describeProviders(env);
+    const adminAi = describeAdminProviders(env);
+    const present = value => String(value ?? "").trim() ? "present" : value === undefined ? "missing" : "empty";
+    const selectedKeyState = configured => configured ? "configured" : "missing_or_invalid";
+    const legacyState = value => String(value ?? "").trim() ? "present_ignored_by_student" : value === undefined ? "missing" : "empty";
+    const environment = {
+      DATABASE_URL: { state: databaseConfigured() ? database : "missing" },
+      FIREBASE_SERVICE_ACCOUNT_JSON: { state: firebase.ok ? "valid" : firebase.code },
+      AI_API_KEY: { state: present(env.AI_API_KEY), effective: selectedKeyState(studentAi.victorious.configured) },
+      VICTORIOUS_API_KEY: { state: present(env.VICTORIOUS_API_KEY), effective: selectedKeyState(studentAi.victorious.configured) },
+      AI_BASE_URL: { state: studentAi.victorious.warning ? "invalid" : "valid", using_default: !String(env.AI_BASE_URL || "").trim(), value: studentAi.victorious.base_url },
+      AI_DEFAULT_MODEL: { state: String(env.AI_DEFAULT_MODEL || env.AI_MODELS || "").trim() ? "configured" : "default", configured: Boolean(String(env.AI_DEFAULT_MODEL || env.AI_MODELS || "").trim()) },
+      GEMINI_API_KEY: { state: legacyState(env.GEMINI_API_KEY), student_use: "ignored" },
+      GROQ_API_KEY: { state: legacyState(env.GROQ_API_KEY), student_use: "ignored" },
+      DEEPSEEK_API_KEY: { state: legacyState(env.DEEPSEEK_API_KEY), student_use: "ignored" },
+      OPENROUTER_API_KEY: { state: legacyState(env.OPENROUTER_API_KEY), student_use: "ignored" },
+      TAVILY_API_KEY: { state: present(env.TAVILY_API_KEY), configured: studentAi.tavily.configured },
+      BRAVE_SEARCH_API_KEY: { state: present(env.BRAVE_SEARCH_API_KEY), configured: studentAi.brave.configured },
+      SERPAPI_API_KEY: { state: present(env.SERPAPI_API_KEY), configured: studentAi.serpapi.configured },
+      ADMIN_GEMINI_API_KEY: { state: adminAi.gemini.setting_state, configured: adminAi.gemini.configured },
+      ADMIN_GROQ_API_KEY: { state: adminAi.groq.setting_state, configured: adminAi.groq.configured },
+      ADMIN_CLOUDFLARE_API_TOKEN: { state: adminAi.cloudflare.token_state, configured: adminAi.cloudflare.configured },
+      ADMIN_CLOUDFLARE_ACCOUNT_ID: { state: adminAi.cloudflare.account_state, configured: adminAi.cloudflare.configured },
+      OCR_SPACE_API_KEY: { state: present(env.OCR_SPACE_API_KEY) },
+      ADMIN_EMAILS: { state: present(env.ADMIN_EMAILS) },
+      SERVE_WEBSITE: { state: serveWebsite ? "enabled" : "disabled" }
+    };
     return res.status(healthy ? 200 : 503).json({
+      service: "FIRE COUNSEL API",
       ok: healthy,
-      status: healthy ? "ok" : "degraded"
+      status: healthy ? "ok" : "degraded",
+      database,
+      ...(databaseError ? { database_error: databaseError } : {}),
+      setup: {
+        website: serveWebsite,
+        firebase_admin_key: firebase.ok,
+        ai_writer_key: studentAi.configured,
+        ai_writer_provider: studentAi.victorious.configured ? "victorious" : null,
+        web_search_key: studentAi.search.configured,
+        web_search_providers: studentAi.search.order,
+        admin_ai: adminAi.configured,
+        admin_gemini: adminAi.gemini.configured,
+        admin_groq: adminAi.groq.configured,
+        admin_cloudflare: adminAi.cloudflare.configured,
+        ocr_space_key: present(env.OCR_SPACE_API_KEY) === "present",
+        admin_emails: Boolean(String(env.ADMIN_EMAILS || "").trim())
+      },
+      config_diagnostics_version: 3,
+      environment,
+      firebase_admin: { configured: firebase.ok, ...(firebase.ok ? {} : { reason: firebase.code }) },
+      student_ai: {
+        configured: studentAi.configured,
+        provider: "victorious",
+        base_url: studentAi.victorious.base_url,
+        model_count: studentAi.victorious.models.length,
+        writer_order: studentAi.writer_order,
+        warning: studentAi.victorious.warning
+      },
+      web_search: { configured: studentAi.search.configured, provider_order: studentAi.search.order },
+      admin_ai: {
+        configured: adminAi.configured,
+        gemini: { configured: adminAi.gemini.configured, setting_state: adminAi.gemini.setting_state, model_count: adminAi.gemini.models.length },
+        groq: { configured: adminAi.groq.configured, setting_state: adminAi.groq.setting_state, model_count: adminAi.groq.models.length },
+        cloudflare: { configured: adminAi.cloudflare.configured, token_state: adminAi.cloudflare.token_state, account_state: adminAi.cloudflare.account_state, model_configured: Boolean(adminAi.cloudflare.model) }
+      }
     });
   });
 
