@@ -4,7 +4,7 @@ import test from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 
-import { createExamRouter } from "../src/routes/exams.js";
+import { adjudicateExamMark, createExamRouter } from "../src/routes/exams.js";
 
 const UID = "student-1";
 const QUESTIONS = [1, 2, 3, 4, 5].map(number => ({ type: "essay", question: `Explain legal principle ${number} with authority and application.`, marks: number === 1 ? 24 : 23, guide: "Apply the governing Nigerian law." }));
@@ -18,6 +18,7 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
     CREATE TABLE ai_messages (id bigserial PRIMARY KEY, conversation_id uuid, role text, status text, content text, meta jsonb);
   `);
   await db.exec(await readFile(new URL("../migrations/007_examiner_hall.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../migrations/008_exam_upload_review.sql", import.meta.url), "utf8"));
   const conversationId = "00000000-0000-4000-8000-000000000010";
   await db.query("INSERT INTO ai_conversations (id,mode,course_id,firebase_uid) VALUES ($1,'questions',NULL,$2)", [conversationId, UID]);
   await db.query("INSERT INTO ai_messages (conversation_id,role,status,content,meta) VALUES ($1,'assistant','done','## Practice paper',$2::jsonb)", [conversationId, JSON.stringify({ quiz: { title: "Contract law paper", questions: QUESTIONS }, course: { label: "Contract Law" } })]);
@@ -47,13 +48,26 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
   };
   return {
     db, call,
+    raw: async path => fetch(`${base}${path}`),
     setIdentity: (uid, email = `${uid}@example.test`) => { activeIdentity = { uid, email }; },
     setClock: value => { activeClock = () => value; }
   };
 }
 
+test("uncertain uploaded handwriting withholds the score and requires human review", () => {
+  const uncertain = adjudicateExamMark("**Score: 64 / 70**\n\nThe answer contains [unclear] handwriting in the key analysis.", 70, true);
+  assert.equal(uncertain.status, "needs_review");
+  assert.equal(uncertain.score, null);
+  assert.match(uncertain.report, /Score withheld pending human review/);
+  assert.equal(uncertain.reviewReason, "uncertain_scan_text");
+
+  const clear = adjudicateExamMark("**Score: 64 / 70**\n\nThe handwriting is legible.", 70, true);
+  assert.equal(clear.status, "marked");
+  assert.equal(clear.score, 64);
+});
+
 test("server creates an owned exam from a completed Question Setter paper and enforces Q1 + two others", async t => {
-  const { call, db } = await fixture(t);
+  const { call, raw, db } = await fixture(t);
   const created = await call("/from-ai-message", "POST", { message_id: "1" });
   assert.equal(created.status, 201);
   const exam = created.body.data.exam;
@@ -81,6 +95,20 @@ test("server creates an owned exam from a completed Question Setter paper and en
   const scan = Buffer.from("%PDF-1.4\\nexam script scan").toString("base64");
   const uploaded = await call(`/${exam.id}/uploads`, "POST", { file_name: "script.pdf", mime_type: "application/pdf", question_id: ids[0], data: scan });
   assert.equal(uploaded.status, 201);
+  assert.equal(uploaded.body.data.upload.page_number, 1);
+  const originalUpload = await db.query("SELECT data, mime_type FROM exam_uploads WHERE id=$1", [uploaded.body.data.upload.id]);
+  assert.equal(originalUpload.rows[0].mime_type, "application/pdf");
+  assert.equal(Buffer.from(originalUpload.rows[0].data).equals(Buffer.from(scan, "base64")), true, "the server retains the original scan bytes");
+  const preview = await raw(`/${exam.id}/uploads/${uploaded.body.data.upload.id}/content`);
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get("cache-control"), "private, no-store");
+  assert.equal(Buffer.from(await preview.arrayBuffer()).equals(Buffer.from(scan, "base64")), true, "authenticated preview returns the unchanged original file");
+  const secondPage = await call(`/${exam.id}/uploads`, "POST", { file_name: "script-page-2.pdf", mime_type: "application/pdf", question_id: ids[0], data: scan });
+  assert.equal(secondPage.body.data.upload.page_number, 2);
+  const reordered = await call(`/${exam.id}/uploads/order`, "PUT", { question_id: ids[0], upload_ids: [secondPage.body.data.upload.id, uploaded.body.data.upload.id] });
+  assert.equal(reordered.status, 200);
+  const pageOrder = await db.query("SELECT id,page_number FROM exam_uploads WHERE session_id=$1 AND question_id=$2 ORDER BY page_number", [exam.session.id, ids[0]]);
+  assert.deepEqual(pageOrder.rows.map(row => [row.id, row.page_number]), [[secondPage.body.data.upload.id, 1], [uploaded.body.data.upload.id, 2]]);
   assert.equal((await call(`/${exam.id}/answers/${ids[1]}`, "PUT", { answer_text: "not selected" })).body.code, "QUESTION_NOT_SELECTED");
   assert.equal((await call(`/${exam.id}/submit`, "POST", {})).body.code, "INCOMPLETE_ANSWERS");
   const submitted = await call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true });
@@ -90,7 +118,21 @@ test("server creates an owned exam from a completed Question Setter paper and en
   const snapshot = await db.query("SELECT answers_snapshot, upload_ids FROM exam_submissions WHERE session_id=$1", [exam.session.id]);
   assert.equal(snapshot.rows[0].answers_snapshot.length, 3);
   assert.equal(snapshot.rows[0].answers_snapshot[0].answer_text, "The student answer, saved on the server.");
-  assert.deepEqual(snapshot.rows[0].upload_ids, [uploaded.body.data.upload.id]);
+  assert.deepEqual([...snapshot.rows[0].upload_ids].sort(), [uploaded.body.data.upload.id, secondPage.body.data.upload.id].sort());
+});
+
+test("the authenticated Exams API can materialize an explicit free-chat exam card, not ordinary chat", async t => {
+  const { call, db } = await fixture(t);
+  const chatId = "00000000-0000-4000-8000-000000000011";
+  await db.query("INSERT INTO ai_conversations (id,mode,course_id,firebase_uid) VALUES ($1,'chat',NULL,$2)", [chatId, UID]);
+  await db.query("INSERT INTO ai_messages (conversation_id,role,status,content,meta) VALUES ($1,'assistant','done','Your examination is ready.', $2::jsonb)", [chatId, JSON.stringify({
+    exam_hall: true,
+    quiz: { title: "Free-chat constitutional law paper", questions: QUESTIONS }
+  })]);
+  const created = await call("/from-ai-message", "POST", { message_id: "2" });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.data.exam.title, "Free-chat constitutional law paper");
+  assert.equal(created.body.data.exam.questions.length, 5);
 });
 
 test("invitation codes are single-use and bound to the invited, verified Firebase email", async t => {

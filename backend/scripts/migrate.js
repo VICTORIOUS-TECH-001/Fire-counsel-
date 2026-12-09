@@ -15,7 +15,8 @@ export const APPLY = [
   "004_ai_instructions.sql",
   "005_premium.sql",
   "006_indexes_and_constraints.sql",
-  "007_examiner_hall.sql"
+  "007_examiner_hall.sql",
+  "008_exam_upload_review.sql"
 ];
 
 export const EXPECTED_TABLES = [

@@ -6,7 +6,7 @@ import { AiError, generate as defaultGenerate, parseJsonReply } from "./provider
 import { extractUrls, termsFrom, verifySources as defaultVerify } from "./linkCheck.js";
 import { composeSystem, loadPrompt } from "./prompts.js";
 import { backgroundInstructions, detectIntents, loadInstructions as defaultLoadInstructions, researchGuidance } from "./instructions.js";
-import { resolveExamFormat } from "../examFormat.js";
+import { resolveExamFormat, examFormatView } from "../examFormat.js";
 
 const RESEARCHER = `You are a meticulous legal research assistant using the configured web-search connector. Search the whole web (court and law-report websites, Nigerian legal databases, university repositories, law-firm notes, blogs and other secondary sources). Run several searches with different wording (party names, citation formats such as NWLR/SC/CA/LPELR, court, year, key phrases).
 Return concise research notes:
@@ -650,13 +650,59 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     ].filter(Boolean).join("\n\n");
     onProgress("writing");
     const system = composeSystem("question_setter", custom, "", background(saved, text, routing));
-    const examHallFormat = "For the Exam Hall, make the question set a complete paper with a clear title, an explicit 'Time allowed: ...' line, an explicit 'Total marks: ...' line, numbered questions with marks, and any answer guides under a separate heading after the paper. Preserve course-specific timing and marking conventions when known; otherwise choose sensible values.";
-    const answer = await gen({ system: `${system}\n\n${examHallFormat}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 24576, temperature: 0.5, onText: onPartial });
+    const examHallFormat = `EXAM HALL OUTPUT CONTRACT — return valid JSON only, with this exact shape and no markdown fences or prose outside it:
+{"title":"short paper title","instructions":"candidate instructions","questions":[{"type":"essay","question":"complete question wording","marks":${format.required_question_marks},"guide":"marking points and authorities"}]}
+Create exactly ${format.question_count} complete questions. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Candidates answer exactly ${format.answer_count} questions. Do not add/remove/subdivide numbered questions. Use essay/problem questions unless the course format clearly calls for MCQs; for each MCQ provide exactly four options, a zero-based answer index, and a brief explanation. Include a useful marking guide for essay questions. Never invent a past-question source or case citation. The application enforces the marks, duration, institution and instructions; do not improvise these values.`;
+    const answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 24576, temperature: 0.3 });
+    const generated = parseJsonReply(answer.text);
+    const questionShapeValid = Array.isArray(generated?.questions)
+      && generated.questions.length === format.question_count
+      && generated.questions.every(question => {
+        if (!question || typeof question.question !== "string" || !question.question.trim()) return false;
+        if (question.type === "essay") return typeof question.guide === "string" && Boolean(question.guide.trim());
+        return question.type === "mcq"
+          && Array.isArray(question.options) && question.options.length === 4 && question.options.every(option => typeof option === "string" && option.trim())
+          && Number.isInteger(question.answer) && question.answer >= 0 && question.answer < question.options.length
+          && typeof question.explanation === "string" && Boolean(question.explanation.trim());
+      });
+    const parsed = questionShapeValid
+      ? normalizeQuiz(generated, { type: "mixed", count: format.question_count, minutes: Math.round(format.duration_seconds / 60) })
+      : null;
+    if (!parsed || parsed.questions.length !== format.question_count) {
+      throw new AiError(502, "Fire Counsel could not validate a complete examination paper. Please try the request again; no paper was created.", "EXAM_PAPER_INVALID");
+    }
+    const questionsWithMarks = parsed.questions.map((question, index) => ({
+      ...question,
+      marks: index + 1 === format.required_question_number ? format.required_question_marks : format.other_question_marks
+    }));
+    const view = examFormatView(format);
+    const quiz = {
+      title: parsed.title,
+      course: course ? courseLabel(course) : "General law examination",
+      institution: format.institution_name,
+      minutes: Math.round(format.duration_seconds / 60),
+      total_marks: view.total_marks,
+      instructions: format.instructions,
+      questions: questionsWithMarks
+    };
+    const examCard = {
+      title: quiz.title,
+      course: quiz.course,
+      institution: quiz.institution,
+      duration_minutes: quiz.minutes,
+      question_count: format.question_count,
+      answer_count: format.answer_count,
+      total_marks: view.total_marks,
+      mode: "Theory",
+      instructions: format.instructions
+    };
     return {
-      content: answer.text + lengthNote(answer),
+      // Do not stream/render the paper as chat prose. The private structured
+      // payload is consumed by the authenticated Examiner API on button click.
+      content: "Your examination is ready. Open Examiner Hall to review the paper and instructions.",
       sources: [],
       provider: answer.provider, model: answer.model,
-      meta: { instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : null, detection, past_questions: questions.length, library_passages: library.length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { exam_hall: true, exam_card: examCard, quiz, instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : null, detection, past_questions: questions.length, library_passages: library.length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 

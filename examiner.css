@@ -255,11 +255,28 @@ body.fc-examiner .ex-brand-copy small {
 .ex-upload-chip {
   display: flex; align-items: center; gap: 9px; padding: 7px 10px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--soft);
-  font-size: 13px; max-width: 240px;
+  font-size: 13px; max-width: 100%;
 }
-.ex-upload-chip img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; flex: none; }
-.ex-upload-chip .ex-upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ex-upload-chip button { border: 0; background: transparent; color: var(--warn); font-size: 16px; line-height: 1; padding: 4px 6px; flex: none; }
+.ex-page-preview { width: 52px; height: 52px; display: grid; place-items: center; flex: none; color: var(--accent); font-weight: 800; }
+.ex-page-preview img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; }
+.ex-page-pdf { border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+.ex-upload-chip .ex-upload-name { min-width: 0; flex: 1; overflow: hidden; }
+.ex-upload-chip .ex-upload-name strong, .ex-upload-chip .ex-upload-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-upload-chip .ex-upload-name small { color: var(--muted); margin-top: 3px; }
+.ex-upload-actions { display: flex; align-items: center; flex: none; }
+.ex-upload-chip button { border: 0; background: transparent; color: var(--accent); font-size: 16px; line-height: 1; padding: 8px; min-width: 36px; min-height: 36px; border-radius: 8px; }
+.ex-upload-chip button:disabled { opacity: .35; }
+.ex-upload-chip button[data-remove-upload] { color: var(--warn); }
+.ex-review-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.ex-review-pages > strong { width: 100%; font-size: 12px; color: var(--muted); }
+.ex-review-pages a, .ex-review-pages span { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 12px; }
+.ex-review-pages img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; }
+.ex-scan-review { margin-top: 22px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.ex-scan-review h3 { margin: 0 0 8px; font-size: 17px; }
+.ex-ocr-item { padding: 12px 0; border-top: 1px solid var(--line); }
+.ex-ocr-item header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.ex-ocr-item pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; margin: 10px 0 0; font: inherit; color: var(--text); }
+.ex-ocr-item a { color: var(--accent); }
 .ex-upload-bar { display: flex; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
 .ex-upload-opt {
   flex: 1; min-width: 170px; display: flex; align-items: center; gap: 11px;

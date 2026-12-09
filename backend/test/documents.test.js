@@ -169,10 +169,13 @@ test("OCR.space is used as the free fallback for small scans", async () => {
   const fetchImpl = async (url, options) => {
     assert.equal(url, "https://api.ocr.space/parse/image");
     assert.equal(options.headers.apikey, "ocr-key");
-    return new Response(JSON.stringify({ ParsedResults: [{ ParsedText: "Page one text" }, { ParsedText: "Page two text" }] }), { status: 200 });
+    return new Response(JSON.stringify({ ParsedResults: [
+      { ParsedText: "Page one text", TextOverlay: { Lines: [{ Words: [{ WordText: "Page", Confidence: 90 }, { WordText: "one", Confidence: 80 }] }] } },
+      { ParsedText: "Page two text", TextOverlay: { Lines: [{ Words: [{ WordText: "Page", Confidence: 60 }] }] } }
+    ] }), { status: 200 });
   };
   const pages = await ocrSpace({ data: Buffer.from("%PDF-1.4 tiny"), mimeType: "application/pdf", name: "a.pdf" }, { key: "ocr-key", fetchImpl });
-  assert.deepEqual(pages, [{ page: 1, text: "Page one text" }, { page: 2, text: "Page two text" }]);
+  assert.deepEqual(pages, [{ page: 1, text: "Page one text", confidence: 85, confidence_words: 2 }, { page: 2, text: "Page two text", confidence: 60, confidence_words: 1 }]);
   await assert.rejects(ocrSpace({ data: Buffer.alloc(1024 * 1024 + 1), mimeType: "image/jpeg" }, { key: "k", fetchImpl }), (e) => e.code === "OCR_FILE_TOO_LARGE");
   const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
   const result = await extractDocument({ buffer: photo, mimeType: "image/jpeg", name: "p.jpg" }, { env: { GEMINI_API_KEY: "k", OCR_SPACE_API_KEY: "ocr-key" }, generate: async () => { throw new Error("AI down"); }, fetchImpl });
