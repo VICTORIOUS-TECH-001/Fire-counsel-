@@ -82,7 +82,7 @@ test("examiner packet: values are clamped and cleaned", () => {
   assert.equal(packet.totalMarks, 11, "marks are summed when not supplied");
 });
 
-test("examiner page: wired for voice, auth, branding and safe same-origin marking", () => {
+test("examiner page: wired for voice, auth, branding and server-owned marking", () => {
   const html = read("examiner.html");
   const source = read("examiner.mjs");
   assert.match(html, /type="module" src="\.\/examiner\.mjs"/);
@@ -90,19 +90,29 @@ test("examiner page: wired for voice, auth, branding and safe same-origin markin
   assert.match(html, /auth\.html\?next=examiner\.html/);
   assert.match(html, /fire-counsel-flame\.png/);
   assert.match(html, /fc-brand-lockup/);
+  assert.match(html, /id="ex-invitation"/);
+  assert.match(html, /id="ex-launch"/);
+  assert.match(html, /id="ex-selection"/);
+  assert.match(html, /id="ex-review"/);
+  assert.match(source, /\/api\/v1\/exams/);
+  assert.match(source, /serverOffsetMs/);
+  assert.match(source, /savedQuestionIds/);
   // Voice engines: the free device voice plus the opt-in on-device Kokoro.
   assert.match(read("examiner-voice.mjs"), /speechSynthesis/);
   assert.match(read("examiner-voice.mjs"), /kokoro-js/);
-  // Marking only through this site's own AI API — keys stay on the server.
-  assert.match(source, /\/api\/v1\/ai\/messages/);
+  // Answers, submissions, attachments, and results are all server-owned.
+  assert.match(source, /\/api\/v1\/exams/);
+  assert.match(source, /\/submit/);
+  assert.match(source, /\/retry-marking/);
+  assert.doesNotMatch(source, /\/api\/v1\/ai\/messages|localStorage|demoMarking|offline preview|Saved on this device/i);
   assert.doesNotMatch(source, /generativelanguage|openrouter\.ai\/api|localhost|AIza[0-9A-Za-z_-]{20}|sk-/i);
-  assert.match(source, /task:\s*"marker"/, "scripts are marked with the marker task");
 });
 
 test("Fire Counsel AI hands the paper to the Examiner", () => {
   const studio = read("ai-studio.mjs");
   assert.match(studio, /data-open-examiner=/, "the mock exam card offers Open Examiner");
-  assert.match(studio, /saveExaminerPacket\(/, "the full quiz is serialised into the packet");
+  assert.match(studio, /message_id=\$\{encodeURIComponent\(String\(message\.id\)\)\}/, "the server receives the stored AI message ID, not client-authored exam data");
+  assert.doesNotMatch(studio, /saveExaminerPacket\(/, "the browser does not create the authoritative exam packet");
   assert.match(studio, /EXAMINER_URL/, "and opens examiner.html");
   assert.equal(EXAMINER_URL, "./examiner.html");
 });
@@ -113,11 +123,13 @@ test("Question Setter auto-opens a valid newly generated paper, but not a saved 
   assert.match(studio, /latest\.status === "done" && latest\.role === "assistant" && !latest\.meta\?\.needs_course/);
   assert.match(studio, /if \(resolveQuiz\(latest\)\?\.questions\?\.length\) openExaminer\(examId\)/);
   assert.match(studio, /autoLaunchExamId = null;/, "the one-shot handoff is cleared before navigation");
-  assert.match(studio, /function openExaminer\(id\)[\s\S]*?saveExaminerPacket\([\s\S]*?location\.href = EXAMINER_URL/);
+  assert.match(studio, /function openExaminer\(id\)[\s\S]*?location\.href = `\$\{EXAMINER_URL\}\?message_id=\$\{encodeURIComponent\(String\(message\.id\)\)\}`/);
 });
 
-test("auth routes accept the Examiner as a sign-in destination", () => {
-  assert.match(read("auth-gate.mjs"), /examiner\.html/);
+test("auth routes accept the Examiner as a sign-in destination and preserve secure invitation links", () => {
+  const gate = read("auth-gate.mjs");
+  assert.match(gate, /examiner\.html/);
+  assert.match(gate, /returnPage \+= `\?invite=/);
   assert.match(read("auth-page.mjs"), /"examiner\.html"/);
 });
 

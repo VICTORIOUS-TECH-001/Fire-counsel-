@@ -4,7 +4,7 @@
 // job runs the page shows "Fire is coming" with the live step from the server,
 // and it stops waiting (with a retry button) if a reply takes far too long.
 import { escapeHTML, renderMarkdown, safeHref } from "./ai-markdown.mjs";
-import { EXAMINER_URL, saveExaminerPacket, parseExamMarkdown, looksLikeExamPaper } from "./examiner-packet.mjs";
+import { EXAMINER_URL, parseExamMarkdown, looksLikeExamPaper } from "./examiner-packet.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const workspace = $("#ai-workspace");
@@ -864,23 +864,10 @@ function initStudio() {
       setStatus("This paper is no longer available. Ask Fire Counsel AI to set the exam again.", "error");
       return;
     }
-    const selected = courseSelect?.selectedOptions?.[0];
-    const course = message.meta?.course?.label || quiz.course || (selected && courseSelect.value !== "auto" ? selected.textContent.trim() : "") || "";
-    const packet = saveExaminerPacket({
-      id: String(message.id),
-      createdAt: Date.now(),
-      course,
-      title: quiz.title || "Timed examination",
-      minutes: quiz.minutes ?? 60,
-      totalMarks: quiz.total_marks ?? quiz.totalMarks,
-      instructions: quiz.instructions,
-      questions: quiz.questions
-    });
-    if (!packet) {
-      setStatus("This paper could not be opened in the Examiner. Ask Fire Counsel AI to set it again.", "error");
-      return;
-    }
-    location.href = EXAMINER_URL;
+    // The server resolves the stored AI message into an owned examination and
+    // creates the authoritative session. Never pass answer keys or depend on a
+    // browser-only packet as the source of exam state.
+    location.href = `${EXAMINER_URL}?message_id=${encodeURIComponent(String(message.id))}`;
   }
 
   // ------------------------------------------------------------ timed mock exam

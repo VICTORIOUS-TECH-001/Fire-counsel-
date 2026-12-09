@@ -34,7 +34,17 @@ function boot() {
     : file === "examiner" || file === "examiner.html"
       ? "examiner.html"
       : "study.html";
-  signin.href = `./auth.html?next=${encodeURIComponent(page)}`;
+  let returnPage = page;
+  if (page === "examiner.html") {
+    const query = new URLSearchParams(location.search);
+    const invite = query.get("invite");
+    const messageId = query.get("message_id");
+    const examId = query.get("exam_id");
+    if (invite && /^[A-Za-z0-9_-]{40,48}$/.test(invite)) returnPage += `?invite=${encodeURIComponent(invite)}`;
+    else if (messageId && /^\d{1,18}$/.test(messageId)) returnPage += `?message_id=${encodeURIComponent(messageId)}`;
+    else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) returnPage += `?exam_id=${encodeURIComponent(examId)}`;
+  }
+  signin.href = `./auth.html?next=${encodeURIComponent(returnPage)}`;
   let revision = 0;
 
   function apply(state) {

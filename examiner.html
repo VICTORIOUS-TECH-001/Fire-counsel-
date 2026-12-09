@@ -64,6 +64,27 @@
     </div>
   </section>
 
+  <!-- invitation: server-owned details for the authenticated candidate -->
+  <section class="ex-view" id="ex-invitation" hidden>
+    <div class="ex-brief">
+      <div class="ex-brief-head"><span class="ex-eyebrow">FIRE COUNSEL EXAMINATION INVITATION</span><span class="ex-tag">Ready</span></div>
+      <h1>Your examination is ready</h1>
+      <h2 id="ex-invite-title">Examination</h2>
+      <div class="ex-facts" id="ex-invite-facts"></div>
+      <div class="ex-panel" style="margin-top:18px">
+        <header class="ex-panel-head"><span class="ex-panel-icon">📘</span><h2>Before you begin</h2></header>
+        <div style="padding:16px 18px"><p id="ex-invite-preview" class="ex-brief-text"></p><p class="ex-footnote">This examination is linked to your signed-in Fire Counsel account.</p></div>
+      </div>
+      <form id="ex-invite-form" class="ex-invite-form" hidden>
+        <label for="ex-invite-emails">Invite candidates by verified email</label>
+        <div><input id="ex-invite-emails" type="text" autocomplete="off" placeholder="student@example.com, another@example.com"><button class="ex-btn" type="submit">Create invite links</button></div>
+        <p class="ex-footnote">Links are single-use and only the matching verified Google account can accept.</p>
+        <div id="ex-invite-links" class="ex-invite-links" hidden></div>
+      </form>
+      <div class="ex-start-row"><button class="ex-btn ex-btn-go ex-btn-big" id="ex-review-instructions" type="button">Review examination instructions</button></div>
+    </div>
+  </section>
+
   <!-- briefing: exam details + voice reads the instructions -->
   <section class="ex-view" id="ex-briefing" hidden>
     <div class="ex-brief">
@@ -89,8 +110,34 @@
         </div>
       </div>
       <div class="ex-start-row">
-        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-start" type="button">▶ Start exam — I'm ready</button>
-        <p>The clock starts only when you press start. The Examiner reads the rules first — tap 🔊 in the header to replay them.</p>
+        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-start" type="button">I have read these instructions</button>
+        <p>After acknowledging, you will see one final launch confirmation. The official clock does not start until that launch is accepted.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- final launch confirmation, shown after instructions are acknowledged -->
+  <section class="ex-view" id="ex-launch" hidden>
+    <div class="ex-wait-card ex-launch-card">
+      <span class="ex-eyebrow">READY TO BEGIN</span>
+      <h1>Launch Examination Hall</h1>
+      <div class="ex-facts" id="ex-launch-facts"></div>
+      <p class="ex-launch-warning">The official clock begins when Fire Counsel accepts your launch. You must complete your question selection and submit before the server deadline.</p>
+      <button class="ex-btn ex-btn-go ex-btn-big" id="ex-launch-confirm" type="button">Launch Examination Hall</button>
+    </div>
+  </section>
+
+  <!-- question choice is committed to the server before answers are unlocked -->
+  <section class="ex-view" id="ex-selection" hidden>
+    <div class="ex-brief ex-selection-wrap">
+      <span class="ex-eyebrow">Choose your questions</span>
+      <h1>Select your paper</h1>
+      <p class="ex-selection-intro" id="ex-selection-instructions">Choose the required number of questions. Your selection locks when you continue.</p>
+      <div class="ex-selection-list" id="ex-selection-list"></div>
+      <div class="ex-selection-footer">
+        <span id="ex-select-clock" class="ex-receipt" role="timer" aria-live="off" hidden></span>
+        <span id="ex-selection-count" role="status" aria-live="polite">Select your questions.</span>
+        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-selection-confirm" type="button">Confirm selection &amp; begin</button>
       </div>
     </div>
   </section>
@@ -106,7 +153,7 @@
       <div class="ex-clock" id="ex-clock" role="timer" aria-live="off"><div><span id="ex-clock-value">00:00</span><small>Time remaining</small></div></div>
       <div class="ex-autosave" id="ex-autosave" data-state="idle"><i aria-hidden="true"></i><span id="ex-autosave-text">Auto save on</span></div>
     </div>
-    <div class="ex-banner" id="ex-timeup-banner" hidden>⏰ Time is up — type your answers or snap your script, then press <b>Submit for marking</b>.</div>
+    <div class="ex-banner" id="ex-timeup-banner" hidden>Official time has ended. Editing and new uploads are locked. Review and submit answers already saved to Fire Counsel.</div>
     <div class="ex-layout">
       <section class="ex-panel">
         <header class="ex-panel-head"><span class="ex-panel-icon">📖</span><h2>Question paper</h2><span class="ex-badge" id="ex-badge">Question 1 of 1</span></header>
@@ -147,7 +194,7 @@
           <label class="ex-upload-opt"><span aria-hidden="true">📄</span><span><strong>Upload script</strong><small>JPG, PNG, PDF · max 10 MB</small></span><input id="ex-upload-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
           <label class="ex-upload-opt"><span aria-hidden="true">📷</span><span><strong>Use camera</strong><small>Snap your handwritten page</small></span><input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden></label>
         </div>
-        <p class="ex-upload-note" id="ex-upload-note">Photos stay on this device until you submit — up to 6 pages, read by Fire Counsel AI at marking.</p>
+        <p class="ex-upload-note" id="ex-upload-note">Attach up to 6 script pages. They are saved to your exam session and read by Fire Counsel AI at marking.</p>
       </section>
     </div>
     <div class="ex-bottom">
@@ -159,6 +206,21 @@
     </div>
   </section>
 
+  <!-- explicit answer review before the irreversible submission -->
+  <section class="ex-view" id="ex-review" hidden>
+    <div class="ex-brief ex-review-wrap">
+      <span class="ex-eyebrow">FINAL REVIEW</span>
+      <h1>Review your answers</h1>
+      <p class="ex-receipt" id="ex-review-clock" role="timer" aria-live="off" hidden></p>
+      <p class="ex-selection-intro">Check each selected answer and its server save status. Submission cannot be edited after Fire Counsel records it.</p>
+      <div id="ex-review-list" class="ex-selection-list"></div>
+      <div class="ex-selection-footer">
+        <button class="ex-btn" id="ex-review-return" type="button">Return to answers</button>
+        <button class="ex-btn ex-btn-danger" id="ex-review-submit" type="button">Continue to final submission</button>
+      </div>
+    </div>
+  </section>
+
   <!-- result: AI marking report + close section -->
   <section class="ex-view" id="ex-result" hidden>
     <div class="ex-result-card">
@@ -166,6 +228,7 @@
         <span class="ex-result-check" aria-hidden="true">✓</span>
         <h1>Answers submitted</h1>
         <p id="ex-grade-status" role="status" aria-live="polite">Reading your script…</p>
+        <p class="ex-receipt" id="ex-receipt" hidden></p>
       </div>
       <div class="ex-progress ex-progress-lg" aria-hidden="true"><i id="ex-grade-progress"></i></div>
       <div id="ex-grade-result" hidden>

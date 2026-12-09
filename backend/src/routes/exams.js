@@ -1,0 +1,689 @@
+import { createHash, randomBytes } from "node:crypto";
+import express from "express";
+import { rateLimit } from "express-rate-limit";
+import { getPool } from "../config/database.js";
+import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
+import { AiError, aiConfig } from "../services/ai/providers.js";
+import { createStudio } from "../services/ai/studio.js";
+import { reserveUsage, finishUsage } from "../services/ai/quota.js";
+import { validateAttachments } from "../services/ai/attachments.js";
+import { resolveExamFormat, examFormatView, listExamFormats, validateExamFormat } from "../services/examFormat.js";
+import { parseExamMarkdown } from "../../../examiner-packet.mjs";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ID_RE = /^\d{1,18}$/;
+const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
+const MARKING_TIMEOUT_MS = 240_000;
+
+function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
+function sendError(res, error) {
+  if (error instanceof AiError || error?.status) return res.status(error.status).json({ error: error.message, code: error.code || "EXAM_REQUEST_FAILED" });
+  if (["42P01", "42703"].includes(error?.code)) return res.status(503).json({ error: "Exam Hall database tables are not installed. Run the Neon examination migration first.", code: "EXAM_SCHEMA_NOT_READY" });
+  console.error("Exam Hall request failed:", error?.code || error?.name || "unknown");
+  return res.status(503).json({ error: "Exam Hall is temporarily unavailable.", code: "EXAM_UNAVAILABLE" });
+}
+
+const numericId = value => ID_RE.test(String(value ?? ""));
+const safeMeta = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+
+export function validateQuestionSelection(format, ids, questionRows) {
+  const unique = [...new Set(ids.map(String))];
+  if (unique.length !== ids.length || unique.length !== Number(format.answer_count)) {
+    return { ok: false, code: "SELECTION_COUNT_INVALID" };
+  }
+  const byId = new Map(questionRows.map(question => [String(question.id), Number(question.question_number)]));
+  if (unique.some(id => !byId.has(id))) return { ok: false, code: "SELECTION_INVALID" };
+  if (format.required_question_number != null && !unique.some(id => byId.get(id) === Number(format.required_question_number))) {
+    return { ok: false, code: "REQUIRED_QUESTION_MISSING" };
+  }
+  return { ok: true, ids: unique };
+}
+
+export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, clock = () => new Date(), scheduleMarking = null } = {}) {
+  const router = express.Router();
+  const markingJobs = new Set();
+  let lastExpirySweep = 0;
+  router.use(verifyToken);
+  router.use(rateLimit({ windowMs: 15 * 60_000, limit: 240, standardHeaders: "draft-8", legacyHeaders: false, keyGenerator: req => `exams:${req.user.uid}`, validate: false }));
+
+  async function sweepExpired() {
+    const now = Date.now();
+    if (now - lastExpirySweep < 60 * 60_000) return;
+    lastExpirySweep = now;
+    try { await poolProvider().query("DELETE FROM exams WHERE expires_at <= NOW()"); }
+    catch (error) { if (!['42P01'].includes(error?.code)) console.warn("Exam retention sweep failed:", error?.code || error?.name); }
+  }
+  router.use(async (_req, _res, next) => {
+    if (!configured()) return next(httpError(503, "DATABASE_NOT_CONFIGURED", "Neon is not configured on this server."));
+    await sweepExpired();
+    return next();
+  });
+
+  function database() { return poolProvider(); }
+
+  router.get("/formats", async (_req, res) => {
+    try {
+      const formats = await resolveExamFormat(database(), "");
+      return res.json({ data: { default: examFormatView(formats) } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.get("/admin/formats", async (req, res) => {
+    if (!req.user.admin) return res.status(403).json({ error: "Administrator permission required.", code: "ADMIN_REQUIRED" });
+    try { return res.json({ data: { formats: await listExamFormats(database()) } }); }
+    catch (error) { return sendError(res, error); }
+  });
+
+  router.put("/admin/formats/:formatKey", async (req, res) => {
+    if (!req.user.admin) return res.status(403).json({ error: "Administrator permission required.", code: "ADMIN_REQUIRED" });
+    try {
+      const format = validateExamFormat({ ...req.body, format_key: req.params.formatKey });
+      const enabled = req.body?.enabled !== false;
+      if (format.format_key === "default" && !enabled) throw httpError(400, "DEFAULT_FORMAT_REQUIRED", "The fallback exam format cannot be disabled.");
+      const { rows } = await database().query(`INSERT INTO exam_formats (format_key, institution_name, institution_match, question_count, answer_count,
+                                      duration_seconds, required_question_number, required_question_marks, other_question_marks, instructions, enabled, updated_by, updated_at)
+                                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW())
+                                    ON CONFLICT (format_key) DO UPDATE SET institution_name=EXCLUDED.institution_name,
+                                      institution_match=EXCLUDED.institution_match, question_count=EXCLUDED.question_count,
+                                      answer_count=EXCLUDED.answer_count, duration_seconds=EXCLUDED.duration_seconds,
+                                      required_question_number=EXCLUDED.required_question_number,
+                                      required_question_marks=EXCLUDED.required_question_marks, other_question_marks=EXCLUDED.other_question_marks,
+                                      instructions=EXCLUDED.instructions, enabled=EXCLUDED.enabled, updated_by=EXCLUDED.updated_by, updated_at=NOW()
+                                    RETURNING format_key, institution_name, institution_match, question_count, answer_count, duration_seconds,
+                                      required_question_number, required_question_marks, other_question_marks, instructions, enabled, updated_at`, [
+        format.format_key, format.institution_name, format.institution_match, format.question_count, format.answer_count,
+        format.duration_seconds, format.required_question_number, format.required_question_marks, format.other_question_marks,
+        format.instructions, enabled, req.user.uid
+      ]);
+      return res.json({ data: { format: { ...rows[0], view: examFormatView(rows[0]) } } });
+    } catch (error) {
+      if (error instanceof Error && !error.status && !error.code?.match(/^[A-Z0-9_]+$/)) return res.status(400).json({ error: error.message, code: "FORMAT_INVALID" });
+      return sendError(res, error);
+    }
+  });
+
+  async function findOwnedExam(examId, uid, db = database()) {
+    if (!UUID_RE.test(String(examId || ""))) throw httpError(404, "EXAM_NOT_FOUND", "Examination not found.");
+    const result = await db.query(`SELECT e.*, s.id AS session_id, s.status AS session_status, s.instructions_acknowledged_at,
+                                          s.started_at, s.deadline_at, s.selection_locked_at, s.submitted_at
+                                     FROM exams e
+                                     LEFT JOIN exam_sessions s ON s.exam_id = e.id AND s.student_uid = $2
+                                    WHERE e.id = $1 AND (e.owner_uid = $2 OR s.student_uid = $2) AND e.expires_at > NOW()
+                                    LIMIT 1`, [examId, uid]);
+    if (!result.rows[0]) throw httpError(404, "EXAM_NOT_FOUND", "Examination not found.");
+    return result.rows[0];
+  }
+
+  async function publicExam(exam, uid, db = database()) {
+    const [questions, selected, answers, uploads, result, submission] = await Promise.all([
+      db.query(`SELECT id, question_number, content, marks, question_type, options
+                  FROM exam_questions WHERE exam_id = $1 ORDER BY question_number`, [exam.id]),
+      db.query(`SELECT question_id FROM exam_selections WHERE session_id = $1 ORDER BY question_id`, [exam.session_id]),
+      db.query(`SELECT question_id, answer_text, selected_option, last_saved_at FROM exam_answers WHERE session_id = $1`, [exam.session_id]),
+      db.query(`SELECT id, question_id, file_name, mime_type, size_bytes, created_at FROM exam_uploads WHERE session_id = $1 AND expires_at > NOW() ORDER BY created_at`, [exam.session_id]),
+      db.query(`SELECT score, total_marks, report, result_data, status, marked_at FROM exam_results WHERE session_id = $1`, [exam.session_id]),
+      db.query(`SELECT receipt_code, submitted_at FROM exam_submissions WHERE session_id = $1`, [exam.session_id])
+    ]);
+    const format = safeMeta(exam.format_snapshot);
+    const answerMap = new Map(answers.rows.map(row => [row.question_id, row]));
+    const selectedIds = new Set(selected.rows.map(row => row.question_id));
+    return {
+      id: exam.id,
+      can_invite: exam.owner_uid === uid,
+      course_id: exam.course_id,
+      course: exam.course_name,
+      institution: exam.institution,
+      title: exam.title,
+      examination_type: exam.examination_type,
+      instructions: exam.instructions,
+      status: exam.session_status || exam.status,
+      format: examFormatView(format),
+      created_at: exam.created_at,
+      expires_at: exam.expires_at,
+      session: exam.session_id ? {
+        id: exam.session_id,
+        status: exam.session_status,
+        acknowledged: Boolean(exam.instructions_acknowledged_at),
+        started_at: exam.started_at,
+        deadline_at: exam.deadline_at,
+        selection_locked: Boolean(exam.selection_locked_at),
+        submitted_at: exam.submitted_at,
+        receipt: submission.rows[0] || null,
+        selected_question_ids: [...selectedIds],
+        answers: questions.rows.filter(q => selectedIds.has(q.id)).map(q => {
+          const answer = answerMap.get(q.id);
+          return { question_id: q.id, text: answer?.answer_text || "", selected_option: answer?.selected_option ?? null, saved_at: answer?.last_saved_at || null };
+        }),
+        uploads: uploads.rows,
+        result: result.rows[0] || null
+      } : null,
+      questions: questions.rows.map(row => ({
+        id: row.id, number: row.question_number, text: row.content, marks: row.marks,
+        type: row.question_type, options: row.options || [], required: row.question_number === format.required_question_number,
+        selected: selectedIds.has(row.id)
+      }))
+    };
+  }
+
+  async function formatForMessage(row) {
+    const meta = safeMeta(row.meta);
+    if (meta.needs_course) throw httpError(409, "COURSE_REQUIRED", "Choose the course first, then set the paper again.");
+    const courseId = row.course_id && UUID_RE.test(String(row.course_id)) ? row.course_id : null;
+    let courseName = meta.course?.label || "General law examination";
+    let institution = "";
+    if (courseId) {
+      const course = await database().query(`SELECT c.id, c.course_code, c.title, COALESCE(u.name, u.short_name) AS institution
+                                                FROM courses c LEFT JOIN universities u ON u.id = c.university_id WHERE c.id = $1 LIMIT 1`, [courseId]);
+      const value = course.rows[0];
+      if (value) {
+        courseName = [value.course_code, value.title].filter(Boolean).join(" — ") || courseName;
+        institution = value.institution || "";
+      }
+    }
+    const format = await resolveExamFormat(database(), institution);
+    const raw = meta.quiz?.questions?.length ? meta.quiz : parseExamMarkdown(row.content);
+    if (!raw?.questions?.length || raw.questions.length !== format.question_count) {
+      throw httpError(422, "EXAM_PAPER_INVALID", `The generated paper must contain exactly ${format.question_count} numbered questions with a stated duration or total marks. Ask Fire Counsel AI to generate it again.`);
+    }
+    const questions = raw.questions.map((item, index) => {
+      const question = String(item.question || item.content || "").trim().slice(0, 12_000);
+      if (!question) throw httpError(422, "EXAM_PAPER_INVALID", `Question ${index + 1} is empty. Generate the paper again.`);
+      const options = Array.isArray(item.options) ? item.options.map(option => String(option).slice(0, 400)).filter(Boolean).slice(0, 6) : [];
+      const questionNumber = index + 1;
+      const required = format.required_question_number === questionNumber;
+      return {
+        question_number: questionNumber,
+        content: question,
+        marks: required ? format.required_question_marks : format.other_question_marks,
+        question_type: options.length >= 2 ? "mcq" : "essay",
+        options,
+        answer_key: Number.isInteger(item.answer) ? { answer: item.answer, explanation: String(item.explanation || "").slice(0, 1500) } : null,
+        marking_guide: String(item.guide || "").slice(0, 6000),
+        source_references: Array.isArray(meta.source_references) ? meta.source_references.slice(0, 30) : []
+      };
+    });
+    const title = String(raw.title || `${courseName} examination`).trim().slice(0, 200) || `${courseName} examination`;
+    return { courseId, courseName, institution: institution || format.institution_name, format, title,
+      instructions: format.instructions || String(raw.instructions || "Answer the required number of questions.").slice(0, 2000), questions };
+  }
+
+  router.post("/invitations/accept", async (req, res) => {
+    if (!req.user.emailVerified || !req.user.email) return res.status(403).json({ error: "Verify your email before accepting an examination invitation.", code: "EMAIL_NOT_VERIFIED" });
+    const token = typeof req.body?.token === "string" ? req.body.token : "";
+    if (!/^[A-Za-z0-9_-]{40,48}$/.test(token)) return res.status(400).json({ error: "This invitation link is invalid.", code: "INVITATION_INVALID" });
+    const digest = createHash("sha256").update(token).digest("hex");
+    const db = database();
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query(`SELECT i.id, i.exam_id, i.invitee_email, i.status, i.accepted_uid, i.expires_at, e.expires_at AS exam_expires_at
+                                          FROM exam_invitations i JOIN exams e ON e.id=i.exam_id
+                                         WHERE i.invite_code_hash=$1 FOR UPDATE OF i`, [digest]);
+      const invite = found.rows[0];
+      if (!invite || invite.invitee_email.toLowerCase() !== String(req.user.email).toLowerCase() || new Date(invite.expires_at) <= clock() || new Date(invite.exam_expires_at) <= clock()) {
+        throw httpError(404, "INVITATION_NOT_FOUND", "This invitation is invalid, expired, or addressed to another account.");
+      }
+      if (invite.status === "accepted" && invite.accepted_uid !== req.user.uid) throw httpError(409, "INVITATION_ALREADY_USED", "This single-use invitation has already been accepted.");
+      if (invite.status !== "pending" && !(invite.status === "accepted" && invite.accepted_uid === req.user.uid)) throw httpError(409, "INVITATION_NOT_AVAILABLE", "This invitation is no longer available.");
+      await client.query("INSERT INTO exam_sessions (exam_id, student_uid) VALUES ($1,$2) ON CONFLICT (exam_id, student_uid) DO NOTHING", [invite.exam_id, req.user.uid]);
+      await client.query("UPDATE exam_invitations SET status='accepted', accepted_uid=$2, accepted_at=COALESCE(accepted_at,NOW()) WHERE id=$1", [invite.id, req.user.uid]);
+      if (invite.status === "pending") {
+        await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) SELECT $1,id,$2,'invitation_accepted' FROM exam_sessions WHERE exam_id=$1 AND student_uid=$2", [invite.exam_id, req.user.uid]);
+      }
+      await client.query("COMMIT");
+      return res.json({ data: { exam_id: invite.exam_id, accepted: true } });
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* preserve original */ }
+      return sendError(res, error);
+    } finally { client.release(); }
+  });
+
+  router.post("/:examId/invitations", async (req, res) => {
+    if (!req.user.emailVerified) return res.status(403).json({ error: "Verify your email before creating examination invitations.", code: "EMAIL_NOT_VERIFIED" });
+    const raw = req.body?.emails;
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 50) return res.status(400).json({ error: "Provide between one and fifty candidate email addresses.", code: "INVITATION_LIST_INVALID" });
+    const emails = [...new Set(raw.map(value => String(value || "").trim().toLowerCase()))];
+    if (emails.length !== raw.length || emails.some(email => email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return res.status(400).json({ error: "Invitation emails must be valid and unique.", code: "INVITATION_EMAIL_INVALID" });
+    try {
+      if (!UUID_RE.test(req.params.examId)) throw httpError(404, "EXAM_NOT_FOUND", "Examination not found.");
+      const db = database();
+      const exam = await db.query("SELECT id FROM exams WHERE id=$1 AND owner_uid=$2 AND expires_at>NOW()", [req.params.examId, req.user.uid]);
+      if (!exam.rowCount) throw httpError(404, "EXAM_NOT_FOUND", "Only the examination owner can invite candidates.");
+      const invitations = [];
+      for (const email of emails) {
+        const token = randomBytes(32).toString("base64url");
+        const digest = createHash("sha256").update(token).digest("hex");
+        const saved = await db.query(`INSERT INTO exam_invitations (exam_id, invitee_email, invite_code_hash, created_by)
+                                      VALUES ($1,$2,$3,$4)
+                                      ON CONFLICT (exam_id, invitee_email) DO UPDATE SET invite_code_hash=EXCLUDED.invite_code_hash,
+                                        status='pending', accepted_uid=NULL, accepted_at=NULL, expires_at=NOW()+interval '90 days', created_by=EXCLUDED.created_by, created_at=NOW()
+                                      WHERE exam_invitations.status <> 'accepted'
+                                      RETURNING id, invitee_email, expires_at`, [req.params.examId, email, digest, req.user.uid]);
+        if (!saved.rows[0]) throw httpError(409, "INVITATION_ALREADY_ACCEPTED", `${email} has already accepted this examination invitation.`);
+        invitations.push({ ...saved.rows[0], invite_path: `./examiner.html?invite=${token}` });
+      }
+      return res.status(201).json({ data: { invitations } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.post("/from-ai-message", async (req, res) => {
+    if (!req.user.emailVerified) return res.status(403).json({ error: "Verify your email before launching a Fire Counsel examination.", code: "EMAIL_NOT_VERIFIED" });
+    if (!numericId(req.body?.message_id)) return res.status(400).json({ error: "A valid completed AI paper is required.", code: "VALIDATION_ERROR" });
+    try {
+      const db = database();
+      const source = await db.query(`SELECT m.id, m.role, m.status, m.content, m.meta, c.mode, c.course_id
+                                      FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
+                                     WHERE m.id = $1 AND c.firebase_uid = $2 LIMIT 1`, [String(req.body.message_id), req.user.uid]);
+      const row = source.rows[0];
+      if (!row || row.role !== "assistant" || row.status !== "done" || !(row.mode === "questions" || (row.mode === "chat" && safeMeta(row.meta).task === "mock"))) {
+        return res.status(404).json({ error: "A completed exam paper from your account was not found.", code: "AI_PAPER_NOT_FOUND" });
+      }
+      const existing = await db.query("SELECT id FROM exams WHERE source_ai_message_id = $1 AND owner_uid = $2", [String(row.id), req.user.uid]);
+      if (existing.rows[0]) {
+        const exam = await findOwnedExam(existing.rows[0].id, req.user.uid, db);
+        return res.status(200).json({ data: { exam: await publicExam(exam, req.user.uid, db) } });
+      }
+      const prepared = await formatForMessage(row);
+      const client = await db.connect();
+      let examId;
+      try {
+        await client.query("BEGIN");
+        const inserted = await client.query(`INSERT INTO exams (owner_uid, source_ai_message_id, course_id, course_name, institution, title,
+                                                    examination_type, format_key, format_snapshot, instructions)
+                                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10)
+                                             ON CONFLICT (source_ai_message_id) DO NOTHING RETURNING id`, [
+          req.user.uid, String(row.id), prepared.courseId, prepared.courseName, prepared.institution, prepared.title,
+          prepared.questions.some(q => q.question_type === "mcq") ? "Mixed" : "Theory", prepared.format.format_key,
+          JSON.stringify(prepared.format), prepared.instructions
+        ]);
+        if (inserted.rows[0]) {
+          examId = inserted.rows[0].id;
+          for (const question of prepared.questions) {
+            await client.query(`INSERT INTO exam_questions (exam_id, question_number, content, marks, question_type, options, answer_key, marking_guide, source_references)
+                                VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9::jsonb)`, [
+              examId, question.question_number, question.content, question.marks, question.question_type,
+              JSON.stringify(question.options), question.answer_key ? JSON.stringify(question.answer_key) : null,
+              question.marking_guide, JSON.stringify(question.source_references)
+            ]);
+          }
+          await client.query("INSERT INTO exam_sessions (exam_id, student_uid) VALUES ($1,$2) ON CONFLICT (exam_id, student_uid) DO NOTHING", [examId, req.user.uid]);
+          await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) SELECT $1,id,$2,'instructions_acknowledged','{}'::jsonb FROM exam_sessions WHERE exam_id=$1 AND student_uid=$2", [examId, req.user.uid]);
+        }
+        await client.query("COMMIT");
+        if (!examId) {
+          const retry = await db.query("SELECT id FROM exams WHERE source_ai_message_id = $1 AND owner_uid = $2", [String(row.id), req.user.uid]);
+          examId = retry.rows[0]?.id;
+        }
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+        throw error;
+      } finally { client.release(); }
+      if (!examId) throw httpError(503, "EXAM_CREATE_FAILED", "The exam could not be saved. Please try again.");
+      const exam = await findOwnedExam(examId, req.user.uid, db);
+      return res.status(201).json({ data: { exam: await publicExam(exam, req.user.uid, db) } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.get("/:examId", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(exam, req.user.uid, db), server_time: clock().toISOString() } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.post("/:examId/acknowledge", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      const result = await db.query(`UPDATE exam_sessions SET instructions_acknowledged_at = COALESCE(instructions_acknowledged_at, NOW()),
+                                             updated_at = NOW()
+                                      WHERE id = $1 AND student_uid = $2 AND status = 'instructions' RETURNING id`, [exam.session_id, req.user.uid]);
+      if (!result.rowCount && !exam.instructions_acknowledged_at) throw httpError(409, "EXAM_STATE_CONFLICT", "This exam is no longer awaiting instruction acknowledgement.");
+      await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) VALUES ($1,$2,$3,'instructions_acknowledged')", [exam.id, exam.session_id, req.user.uid]);
+      const updated = await findOwnedExam(exam.id, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(updated, req.user.uid, db) } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.post("/:examId/launch", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (!exam.instructions_acknowledged_at) throw httpError(409, "INSTRUCTIONS_NOT_ACKNOWLEDGED", "Read and acknowledge the instructions before launch.");
+      if (exam.session_status === "selecting" || exam.session_status === "in_progress" || exam.session_status === "submitted" || exam.session_status === "marking" || exam.session_status === "marked") {
+        return res.json({ data: { exam: await publicExam(exam, req.user.uid, db), server_time: clock().toISOString() } });
+      }
+      const updated = await db.query(`UPDATE exam_sessions
+                                         SET started_at = NOW(), deadline_at = NOW() + (($2::int) * interval '1 second'), status = 'selecting', updated_at = NOW()
+                                       WHERE id = $1 AND student_uid = $3 AND status = 'instructions' AND instructions_acknowledged_at IS NOT NULL
+                                       RETURNING id`, [exam.session_id, Number(safeMeta(exam.format_snapshot).duration_seconds), req.user.uid]);
+      if (!updated.rowCount) throw httpError(409, "EXAM_STATE_CONFLICT", "This examination cannot be launched now.");
+      await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'session_started',jsonb_build_object('duration_seconds',$4::int))", [exam.id, exam.session_id, req.user.uid, Number(safeMeta(exam.format_snapshot).duration_seconds)]);
+      const refreshed = await findOwnedExam(exam.id, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(refreshed, req.user.uid, db), server_time: clock().toISOString() } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.put("/:examId/selection", async (req, res) => {
+    const requested = req.body?.question_ids;
+    if (!Array.isArray(requested) || requested.some(id => !UUID_RE.test(String(id)))) return res.status(400).json({ error: "Select questions from this paper.", code: "VALIDATION_ERROR" });
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      const format = safeMeta(exam.format_snapshot);
+      const ids = requested.map(String);
+      const questions = await db.query("SELECT id, question_number FROM exam_questions WHERE exam_id=$1 AND id=ANY($2::uuid[])", [exam.id, ids]);
+      const selection = validateQuestionSelection(format, ids, questions.rows);
+      if (!selection.ok) {
+        if (selection.code === "REQUIRED_QUESTION_MISSING") throw httpError(400, selection.code, `Question ${format.required_question_number} is required. Select it and ${format.answer_count - 1} other questions.`);
+        if (selection.code === "SELECTION_COUNT_INVALID") throw httpError(400, selection.code, `Select exactly ${format.answer_count} different questions.`);
+        throw httpError(400, selection.code, "One or more questions are not part of this paper.");
+      }
+      if (exam.session_status === "in_progress" && exam.selection_locked_at) {
+        const current = await db.query("SELECT question_id FROM exam_selections WHERE session_id=$1", [exam.session_id]);
+        if (current.rows.length === ids.length && current.rows.every(row => ids.includes(row.question_id))) return res.json({ data: { exam: await publicExam(exam, req.user.uid, db) } });
+        throw httpError(409, "SELECTION_LOCKED", "Your selection is locked after you confirm it.");
+      }
+      if (exam.session_status !== "selecting" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_SELECTING", "This exam is not accepting question selections.");
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM exam_sessions WHERE id=$1 AND student_uid=$2 FOR UPDATE", [exam.session_id, req.user.uid]);
+        await client.query("DELETE FROM exam_selections WHERE session_id=$1", [exam.session_id]);
+        for (const id of ids) await client.query("INSERT INTO exam_selections (session_id, question_id, exam_id) VALUES ($1,$2,$3)", [exam.session_id, id, exam.id]);
+        const locked = await client.query("UPDATE exam_sessions SET status='in_progress', selection_locked_at=NOW(), updated_at=NOW() WHERE id=$1 AND status='selecting' AND deadline_at>NOW() RETURNING id", [exam.session_id]);
+        if (!locked.rowCount) throw httpError(409, "EXAM_DEADLINE_PASSED", "The official examination time has expired; the selection was not saved.");
+        await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'selection_saved',jsonb_build_object('count',$4::int))", [exam.id, exam.session_id, req.user.uid, ids.length]);
+        await client.query("COMMIT");
+      } catch (error) { try { await client.query("ROLLBACK"); } catch { /* preserve */ } throw error; }
+      finally { client.release(); }
+      const updated = await findOwnedExam(exam.id, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(updated, req.user.uid, db) } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.put("/:examId/answers/:questionId", async (req, res) => {
+    const answerText = typeof req.body?.answer_text === "string" ? req.body.answer_text : "";
+    const selectedOption = req.body?.selected_option == null ? null : Number(req.body.selected_option);
+    if (answerText.length > 60_000 || (selectedOption !== null && (!Number.isInteger(selectedOption) || selectedOption < 0))) return res.status(400).json({ error: "Answer input is invalid or too long.", code: "VALIDATION_ERROR" });
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (!UUID_RE.test(req.params.questionId)) throw httpError(404, "QUESTION_NOT_FOUND", "Question not found.");
+      if (exam.session_status !== "in_progress" || !exam.selection_locked_at || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Answers can only be changed during an active examination.");
+      const selected = await db.query("SELECT 1 FROM exam_selections WHERE session_id=$1 AND question_id=$2", [exam.session_id, req.params.questionId]);
+      if (!selected.rowCount) throw httpError(403, "QUESTION_NOT_SELECTED", "You can only answer a selected question.");
+      const question = await db.query("SELECT question_type, options FROM exam_questions WHERE id=$1 AND exam_id=$2", [req.params.questionId, exam.id]);
+      if (!question.rows[0]) throw httpError(404, "QUESTION_NOT_FOUND", "Question not found.");
+      if (question.rows[0].question_type === "mcq") {
+        const options = Array.isArray(question.rows[0].options) ? question.rows[0].options : [];
+        if (selectedOption == null || selectedOption >= options.length) throw httpError(400, "OPTION_INVALID", "Select a valid answer option.");
+      } else if (selectedOption !== null) throw httpError(400, "OPTION_INVALID", "This question requires a written answer.");
+      const saved = await db.query(`INSERT INTO exam_answers (session_id, question_id, exam_id, answer_text, selected_option)
+                                    SELECT $1,$2,$3,$4,$5 WHERE EXISTS (
+                                      SELECT 1 FROM exam_sessions s WHERE s.id=$1 AND s.student_uid=$6 AND s.status='in_progress' AND s.deadline_at>NOW())
+                                    ON CONFLICT (session_id, question_id) DO UPDATE SET answer_text=EXCLUDED.answer_text,
+                                      selected_option=EXCLUDED.selected_option, last_saved_at=NOW()
+                                    RETURNING last_saved_at`, [exam.session_id, req.params.questionId, exam.id, answerText, selectedOption, req.user.uid]);
+      if (!saved.rowCount) throw httpError(409, "EXAM_DEADLINE_PASSED", "The official exam deadline has passed; this answer was not saved.");
+      await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'answer_saved',jsonb_build_object('question_id',$4::text))", [exam.id, exam.session_id, req.user.uid, req.params.questionId]);
+      return res.json({ data: { question_id: req.params.questionId, saved_at: saved.rows[0].last_saved_at } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.post("/:examId/uploads", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (exam.session_status !== "in_progress" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Uploads are only accepted during the active examination.");
+      const mimeType = String(req.body?.mime_type || "").toLowerCase();
+      const name = String(req.body?.file_name || "").replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(0, 200);
+      const encoded = typeof req.body?.data === "string" ? req.body.data.replace(/^data:[^,]*,/, "").replace(/\s+/g, "") : "";
+      if (!FILE_TYPES.has(mimeType) || !name || !encoded || encoded.length % 4) throw httpError(400, "UPLOAD_INVALID", "Choose a JPG, PNG, WebP or PDF file.");
+      let validatedUpload;
+      try { validatedUpload = validateAttachments([{ name, mimeType, data: encoded }])[0]; }
+      catch (error) { throw httpError(error.status || 400, error.code || "UPLOAD_INVALID", error.message); }
+      const bytes = Buffer.from(validatedUpload.data, "base64");
+      if (!bytes.length || bytes.length > MAX_FILE_BYTES) throw httpError(413, "UPLOAD_TOO_LARGE", "Each uploaded script file must be valid and no larger than 10 MB.");
+      const total = await db.query("SELECT COALESCE(sum(size_bytes),0)::int AS used, count(*)::int AS count FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW()", [exam.session_id]);
+      if (total.rows[0].count >= 6 || total.rows[0].used + bytes.length > MAX_TOTAL_BYTES) throw httpError(413, "UPLOAD_LIMIT", "A submission can include at most six files and 18 MB total.");
+      const questionId = req.body?.question_id == null ? null : String(req.body.question_id);
+      if (questionId && !UUID_RE.test(questionId)) throw httpError(400, "UPLOAD_QUESTION_INVALID", "Choose a question from this examination.");
+      if (questionId) {
+        const owned = await db.query("SELECT 1 FROM exam_selections WHERE session_id=$1 AND question_id=$2", [exam.session_id, questionId]);
+        if (!owned.rowCount) throw httpError(403, "QUESTION_NOT_SELECTED", "Attach this scan to one of your selected questions.");
+      }
+      const hash = createHash("sha256").update(bytes).digest("hex");
+      const stored = await db.query(`INSERT INTO exam_uploads (exam_id, session_id, question_id, file_name, mime_type, size_bytes, sha256, data)
+                                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, question_id, file_name, mime_type, size_bytes, created_at`, [exam.id, exam.session_id, questionId, name, mimeType, bytes.length, hash, bytes]);
+      await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'upload_saved',jsonb_build_object('upload_id',$4::uuid))", [exam.id, exam.session_id, req.user.uid, stored.rows[0].id]);
+      return res.status(201).json({ data: { upload: stored.rows[0] } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.delete("/:examId/uploads/:uploadId", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (exam.session_status !== "in_progress" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Uploads can only be removed during the active examination.");
+      if (!UUID_RE.test(req.params.uploadId)) throw httpError(404, "UPLOAD_NOT_FOUND", "Upload not found.");
+      const removed = await db.query("DELETE FROM exam_uploads WHERE id=$1 AND exam_id=$2 AND session_id=$3 RETURNING id", [req.params.uploadId, exam.id, exam.session_id]);
+      if (!removed.rowCount) throw httpError(404, "UPLOAD_NOT_FOUND", "Upload not found.");
+      return res.json({ data: { removed: true } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.post("/:examId/submit", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (exam.session_status === "submitted" || exam.session_status === "marking" || exam.session_status === "marked") {
+        const saved = await db.query("SELECT id, receipt_code, submitted_at FROM exam_submissions WHERE session_id=$1", [exam.session_id]);
+        return res.json({ data: { submission: saved.rows[0] || null, exam_status: exam.session_status, duplicate: true } });
+      }
+      if (exam.session_status !== "in_progress" || !exam.selection_locked_at) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Complete the question selection before submitting.");
+      if (!exam.deadline_at || new Date(exam.deadline_at) <= clock()) {
+        const finalized = await finalizeExpiredSession(exam.id, exam.session_id, req.user.uid, db);
+        if (finalized.submission) return res.status(202).json({ data: { submission: finalized.submission, exam_status: "marking", duplicate: false, automatic: true } });
+        throw httpError(409, "EXAM_DEADLINE_PASSED", "The server deadline has passed. Fire Counsel is finalizing answers already saved.");
+      }
+      const format = safeMeta(exam.format_snapshot);
+      const selected = await db.query(`SELECT q.id, q.question_number, q.content, q.marks, q.question_type, q.options, q.answer_key, q.marking_guide,
+                                              a.answer_text, a.selected_option
+                                         FROM exam_selections s JOIN exam_questions q ON q.id=s.question_id AND q.exam_id=s.exam_id
+                                         LEFT JOIN exam_answers a ON a.session_id=s.session_id AND a.question_id=q.id
+                                        WHERE s.session_id=$1 AND s.exam_id=$2 ORDER BY q.question_number`, [exam.session_id, exam.id]);
+      if (selected.rows.length !== format.answer_count) throw httpError(409, "SELECTION_COUNT_INVALID", `This paper requires exactly ${format.answer_count} selected questions.`);
+      const unanswered = selected.rows.filter(row => row.question_type === "mcq" ? row.selected_option == null : !String(row.answer_text || "").replace(/<[^>]*>/g, " ").trim());
+      if (unanswered.length && req.body?.confirm_incomplete !== true) return res.status(409).json({ error: `${unanswered.length} selected answer(s) are blank. Review them or confirm that you want to submit anyway.`, code: "INCOMPLETE_ANSWERS", question_numbers: unanswered.map(row => row.question_number) });
+      const client = await db.connect();
+      let submission;
+      try {
+        await client.query("BEGIN");
+        const locked = await client.query("SELECT id, status, deadline_at FROM exam_sessions WHERE id=$1 AND student_uid=$2 FOR UPDATE", [exam.session_id, req.user.uid]);
+        if (!locked.rows[0] || locked.rows[0].status !== "in_progress") throw httpError(409, "SUBMISSION_CONFLICT", "This examination cannot be submitted again.");
+        if (!locked.rows[0].deadline_at || new Date(locked.rows[0].deadline_at) <= clock()) throw httpError(409, "EXAM_DEADLINE_PASSED", "The official server deadline has passed.");
+        const uploadRows = await client.query("SELECT id FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW()", [exam.session_id]);
+        const snapshot = selected.rows.map(row => ({
+          question_id: row.id, number: row.question_number, text: row.content, marks: row.marks,
+          type: row.question_type, options: row.options || [], answer_key: row.answer_key,
+          marking_guide: row.marking_guide, answer_text: row.answer_text || "", selected_option: row.selected_option ?? null
+        }));
+        const inserted = await client.query(`INSERT INTO exam_submissions (exam_id, session_id, student_uid, answers_snapshot, upload_ids)
+                                             VALUES ($1,$2,$3,$4::jsonb,$5) ON CONFLICT (session_id) DO NOTHING
+                                             RETURNING id, receipt_code, submitted_at`, [exam.id, exam.session_id, req.user.uid, JSON.stringify(snapshot), uploadRows.rows.map(row => row.id)]);
+        if (inserted.rows[0]) submission = inserted.rows[0];
+        else submission = (await client.query("SELECT id, receipt_code, submitted_at FROM exam_submissions WHERE session_id=$1", [exam.session_id])).rows[0];
+        await client.query("UPDATE exam_answers SET submitted_at=NOW() WHERE session_id=$1", [exam.session_id]);
+        await client.query("UPDATE exam_sessions SET status='marking', submitted_at=NOW(), updated_at=NOW() WHERE id=$1", [exam.session_id]);
+        await client.query("INSERT INTO exam_results (exam_id, session_id, student_uid, total_marks, status) VALUES ($1,$2,$3,$4,'pending') ON CONFLICT (session_id) DO NOTHING", [exam.id, exam.session_id, req.user.uid, format.required_question_marks + format.other_question_marks * (format.answer_count - 1)]);
+        await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'submitted',jsonb_build_object('receipt',$4::text))", [exam.id, exam.session_id, req.user.uid, submission.receipt_code]);
+        await client.query("COMMIT");
+      } catch (error) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } throw error; }
+      finally { client.release(); }
+      (scheduleMarking || queueMarking)(exam.id, exam.session_id, req.user.uid, db);
+      return res.status(202).json({ data: { submission, exam_status: "marking", duplicate: false } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  router.post("/:examId/retry-marking", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (!['submitted', 'marking'].includes(exam.session_status)) throw httpError(409, "SUBMISSION_REQUIRED", "Submit the exam before asking for marking.");
+      const result = await db.query("SELECT status FROM exam_results WHERE session_id=$1", [exam.session_id]);
+      if (!result.rows[0] || !['failed', 'pending'].includes(result.rows[0].status)) throw httpError(409, "MARKING_NOT_RETRYABLE", "This result is not waiting for a retry.");
+      (scheduleMarking || queueMarking)(exam.id, exam.session_id, req.user.uid, db);
+      return res.status(202).json({ data: { status: "marking" } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  async function finalizeExpiredSession(examId, sessionId, uid, db = database()) {
+    const client = await db.connect();
+    let submission = null;
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query("SELECT status, deadline_at FROM exam_sessions WHERE id=$1 AND exam_id=$2 AND student_uid=$3 FOR UPDATE", [sessionId, examId, uid]);
+      const session = locked.rows[0];
+      if (!session || !["selecting", "in_progress"].includes(session.status) || !session.deadline_at || new Date(session.deadline_at) > clock()) {
+        await client.query("ROLLBACK");
+        return { status: session?.status || "missing", submission: null };
+      }
+      if (session.status === "selecting") {
+        await client.query("UPDATE exam_sessions SET status='expired', updated_at=NOW() WHERE id=$1", [sessionId]);
+        await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'expired',jsonb_build_object('reason','selection_deadline'))", [examId, sessionId, uid]);
+        await client.query("COMMIT");
+        return { status: "expired", submission: null };
+      }
+      const paper = await client.query("SELECT format_snapshot FROM exams WHERE id=$1", [examId]);
+      const format = safeMeta(paper.rows[0]?.format_snapshot);
+      const selected = await client.query(`SELECT q.id, q.question_number, q.content, q.marks, q.question_type, q.options, q.answer_key, q.marking_guide,
+                                                  a.answer_text, a.selected_option
+                                             FROM exam_selections s JOIN exam_questions q ON q.id=s.question_id AND q.exam_id=s.exam_id
+                                             LEFT JOIN exam_answers a ON a.session_id=s.session_id AND a.question_id=q.id
+                                            WHERE s.session_id=$1 AND s.exam_id=$2 ORDER BY q.question_number`, [sessionId, examId]);
+      if (!format.answer_count || selected.rows.length !== Number(format.answer_count)) {
+        await client.query("UPDATE exam_sessions SET status='expired', updated_at=NOW() WHERE id=$1", [sessionId]);
+        await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'expired',jsonb_build_object('reason','invalid_selection'))", [examId, sessionId, uid]);
+        await client.query("COMMIT");
+        return { status: "expired", submission: null };
+      }
+      const uploadRows = await client.query("SELECT id FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW()", [sessionId]);
+      const snapshot = selected.rows.map(row => ({
+        question_id: row.id, number: row.question_number, text: row.content, marks: row.marks,
+        type: row.question_type, options: row.options || [], answer_key: row.answer_key,
+        marking_guide: row.marking_guide, answer_text: row.answer_text || "", selected_option: row.selected_option ?? null
+      }));
+      const saved = await client.query(`INSERT INTO exam_submissions (exam_id, session_id, student_uid, answers_snapshot, upload_ids)
+                                        VALUES ($1,$2,$3,$4::jsonb,$5) ON CONFLICT (session_id) DO NOTHING
+                                        RETURNING id, receipt_code, submitted_at`, [examId, sessionId, uid, JSON.stringify(snapshot), uploadRows.rows.map(row => row.id)]);
+      submission = saved.rows[0] || (await client.query("SELECT id, receipt_code, submitted_at FROM exam_submissions WHERE session_id=$1", [sessionId])).rows[0];
+      await client.query("UPDATE exam_answers SET submitted_at=NOW() WHERE session_id=$1", [sessionId]);
+      await client.query("UPDATE exam_sessions SET status='marking', submitted_at=COALESCE(submitted_at,NOW()), updated_at=NOW() WHERE id=$1", [sessionId]);
+      await client.query("INSERT INTO exam_results (exam_id, session_id, student_uid, total_marks, status) VALUES ($1,$2,$3,$4,'pending') ON CONFLICT (session_id) DO NOTHING", [examId, sessionId, uid, Number(format.required_question_marks) + Number(format.other_question_marks) * (Number(format.answer_count) - 1)]);
+      await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'submitted',jsonb_build_object('receipt',$4::text,'automatic',true))", [examId, sessionId, uid, submission.receipt_code]);
+      await client.query("COMMIT");
+      (scheduleMarking || queueMarking)(examId, sessionId, uid, db);
+      return { status: "marking", submission };
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* preserve original */ }
+      throw error;
+    } finally { client.release(); }
+  }
+
+  let expirySweepRunning = false;
+  async function expireDueSessions() {
+    if (!configured() || expirySweepRunning) return;
+    expirySweepRunning = true;
+    try {
+      const { rows } = await database().query(`SELECT exam_id, id AS session_id, student_uid FROM exam_sessions
+                                                WHERE status IN ('selecting','in_progress') AND deadline_at <= NOW()
+                                                ORDER BY deadline_at LIMIT 50`);
+      for (const row of rows) await finalizeExpiredSession(row.exam_id, row.session_id, row.student_uid).catch(error => console.warn("Exam deadline finalization failed:", error?.code || error?.name || "unknown"));
+    } catch (error) {
+      if (error?.code !== "42P01") console.warn("Exam deadline sweep failed:", error?.code || error?.name || "unknown");
+    } finally { expirySweepRunning = false; }
+  }
+
+  let markingRecoveryRunning = false;
+  async function recoverPendingMarking() {
+    if (!configured() || markingRecoveryRunning) return;
+    markingRecoveryRunning = true;
+    try {
+      const { rows } = await database().query(`SELECT exam_id, session_id, student_uid FROM exam_results
+                                                WHERE (status='pending' OR (status='processing' AND processing_started_at < NOW()-interval '5 minutes')) AND expires_at>NOW()
+                                                ORDER BY id LIMIT 20`);
+      for (const row of rows) (scheduleMarking || queueMarking)(row.exam_id, row.session_id, row.student_uid, database());
+    } catch (error) {
+      if (error?.code !== "42P01") console.warn("Pending exam marking recovery failed:", error?.code || error?.name || "unknown");
+    } finally { markingRecoveryRunning = false; }
+  }
+
+  function queueMarking(examId, sessionId, uid, db) {
+    const key = `${sessionId}`;
+    if (markingJobs.has(key)) return;
+    markingJobs.add(key);
+    void (async () => {
+      let usageId = null;
+      try {
+        const claim = await db.query("UPDATE exam_results SET status='processing', processing_started_at=NOW() WHERE session_id=$1 AND student_uid=$2 AND (status IN ('pending','failed') OR (status='processing' AND processing_started_at < NOW()-interval '5 minutes')) RETURNING id", [sessionId, uid]);
+        if (!claim.rowCount) return;
+        usageId = await reserveUsage(db, uid, "chat", { env, isAdmin: false });
+        const [submission, uploads] = await Promise.all([
+          db.query(`SELECT e.title, e.course_id, e.course_name, e.institution, e.instructions, e.format_snapshot, s.answers_snapshot
+                      FROM exams e JOIN exam_submissions s ON s.exam_id=e.id WHERE e.id=$1 AND s.session_id=$2 AND s.student_uid=$3`, [examId, sessionId, uid]),
+          db.query("SELECT file_name, mime_type, data FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW() ORDER BY created_at", [sessionId])
+        ]);
+        const paper = submission.rows[0];
+        if (!paper) throw httpError(404, "SUBMISSION_NOT_FOUND", "The submitted script is no longer available.");
+        const answers = Array.isArray(paper.answers_snapshot) ? paper.answers_snapshot : [];
+        const lines = ["Mark this submitted Fire Counsel theory examination. Mark selected questions only, using the stored question-specific guide and any relevant Fire Counsel course-library passages.",
+          `EXAMINATION: ${paper.title}`, `COURSE: ${paper.course_name}`, `INSTITUTION: ${paper.institution || ""}`, `INSTRUCTIONS: ${paper.instructions}`,
+          "Each question has its stored mark allocation. Do not exceed it. Return a separate mark and explanation for every selected question, verify legal authorities against the course material where possible, and flag uncertain references."];
+        for (const item of answers) {
+          lines.push(`\nQUESTION ${item.number} (${item.marks} marks): ${item.text}`);
+          if (item.marking_guide) lines.push(`Marking guide: ${item.marking_guide}`);
+          if (item.type === "mcq") {
+            lines.push(`Options: ${item.options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join(" | ")}`);
+            if (Number.isInteger(item.selected_option)) lines.push(`Student selected option ${String.fromCharCode(65 + item.selected_option)}.`);
+            if (Number.isInteger(item.answer_key?.answer)) lines.push(`Official option ${String.fromCharCode(65 + item.answer_key.answer)}. ${item.answer_key.explanation || ""}`);
+          } else lines.push(`STUDENT ANSWER:\n${String(item.answer_text || "").slice(0, 30_000) || "(blank)"}`);
+        }
+        const attachments = validateAttachments(uploads.rows.map(row => ({ name: row.file_name, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") })));
+        const studio = studioFactory({ db, env });
+        const maxMarks = Number(safeMeta(paper.format_snapshot).required_question_marks) + Number(safeMeta(paper.format_snapshot).other_question_marks) * (Number(safeMeta(paper.format_snapshot).answer_count) - 1);
+        const marked = await studio.run("chat", { text: `${lines.join("\n\n")}\n\nReturn the total exactly as **Score: X / ${maxMarks || 70}**. Give mark breakdown by selected question, legal authorities, strengths, gaps, and improvement advice. Do not claim authoritative grading certainty.`, attachments,
+          options: { task: "marker", webSearch: false, courseId: paper.course_id || undefined } });
+        const match = marked.content.match(/\bScore\s*:\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/i);
+        const max = Number(safeMeta(paper.format_snapshot).required_question_marks) + Number(safeMeta(paper.format_snapshot).other_question_marks) * (Number(safeMeta(paper.format_snapshot).answer_count) - 1);
+        const total = Number.isFinite(max) && max > 0 ? max : 70;
+        const score = match ? Math.min(total, Math.max(0, Number(match[1]))) : null;
+        const status = match && Number(match[2]) === total ? "marked" : "needs_review";
+        await db.query(`UPDATE exam_results SET score=$3, total_marks=$4, report=$5, result_data=$6::jsonb, status=$7, processing_started_at=NULL,
+                                                provider=$8, model=$9, marked_at=NOW(), expires_at=NOW()+interval '90 days'
+                         WHERE session_id=$1 AND student_uid=$2`, [sessionId, uid, score, total, marked.content.slice(0, 60_000), JSON.stringify({ writer_attempts: marked.meta?.writer_attempts || [], needs_review: status !== "marked" }), status, marked.provider || null, marked.model || null]);
+        await db.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]);
+        await db.query("UPDATE exams SET expires_at=GREATEST(expires_at,NOW()+interval '90 days'), updated_at=NOW() WHERE id=$1", [examId]);
+        await db.query("UPDATE exam_submissions SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
+        await db.query("UPDATE exam_uploads SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
+        await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) VALUES ($1,$2,$3,'marked')", [examId, sessionId, uid]);
+        await finishUsage(db, usageId, "completed", { provider: marked.provider, model: marked.model });
+        usageId = null;
+      } catch (error) {
+        if (usageId) await finishUsage(db, usageId, "failed").catch(() => {});
+        await db.query("UPDATE exam_results SET status='failed', processing_started_at=NULL, report=$2 WHERE session_id=$1 AND status='processing'", [sessionId, "AI marking could not be completed. Your submission is preserved; retry marking when the service is available."]).catch(() => {});
+        if (error?.code !== "AI_PAUSED" && error?.code !== "LIMIT_REACHED" && error?.code !== "PREMIUM_REQUIRED") console.warn("Exam marking failed:", error?.code || error?.name || "unknown");
+      } finally { markingJobs.delete(key); }
+    })();
+  }
+
+  const deadlineTimer = setInterval(() => { void expireDueSessions(); }, 5_000);
+  const markingRecoveryTimer = setInterval(() => { void recoverPendingMarking(); }, 10_000);
+  deadlineTimer.unref?.();
+  markingRecoveryTimer.unref?.();
+  router.onClose = () => { clearInterval(deadlineTimer); clearInterval(markingRecoveryTimer); };
+  return router;
+}

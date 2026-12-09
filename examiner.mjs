@@ -6,14 +6,12 @@
 //   2. runs the AI-set countdown from the moment Start is pressed;
 //   3. announces "time is up" and requests the answers;
 //   4. accepts typed answers plus snapped photos of the handwritten script;
-//   5. marks through the site's own /api/v1/ai marker (vision + course
-//      materials in the database), with an offline preview fallback;
-//   6. shows the score, correct answers with authorities and improvement
-//      advice, then asks the student to close the section.
+//   5. submits saved work to the authenticated Examiner API for server-side marking;
+//   6. shows the server-owned result and asks the student to close the section.
 //
 // Same-origin API only: the server holds the AI keys and the daily allowance.
 import { escapeHTML, renderMarkdown } from "./ai-markdown.mjs";
-import { clearExaminerPacket, readExaminerPacket } from "./examiner-packet.mjs";
+import { clearExaminerPacket } from "./examiner-packet.mjs";
 import {
   cancelSpeech, kokoroReady, prepareKokoro, readVoicePref, saveVoicePref,
   setVoiceEvents, speak, webSpeechSupported
@@ -21,21 +19,20 @@ import {
 
 const $ = selector => document.querySelector(selector);
 const LETTERS = "ABCDEFGH";
-const RUN_KEY = id => `fire-counsel-examiner-run-${id}`;
-const ANSWERS_KEY = id => `fire-counsel-examiner-answers-${id}`;
-const RESULT_KEY = id => `fire-counsel-examiner-result-${id}`;
 const MAX_FILES = 6;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
-const MARKING_DEADLINE_MS = 5 * 60_000;
-
 if (document.querySelector("#ex-briefing")) initExaminer();
 
 function initExaminer() {
   const views = {
     waiting: $("#ex-waiting"),
+    invitation: $("#ex-invitation"),
     briefing: $("#ex-briefing"),
+    launch: $("#ex-launch"),
+    selection: $("#ex-selection"),
     exam: $("#ex-exam"),
+    review: $("#ex-review"),
     result: $("#ex-result")
   };
   const editor = $("#ex-editor");
@@ -52,7 +49,13 @@ function initExaminer() {
   let timeUp = false;
   let saveTimer = null;
   let toastTimer = null;
-  let grading = false;
+  let serverMode = false;
+  let serverExam = null;
+  let serverOffsetMs = 0;
+  let selectedQuestionIds = new Set();
+  let savedQuestionIds = new Set();
+  let answerSaveChain = Promise.resolve();
+  let answerSaveError = null;
 
   // ------------------------------------------------------------- helpers
   function toast(message) {
@@ -68,34 +71,22 @@ function initExaminer() {
     window.scrollTo({ top: 0 });
   }
 
-  function storageGet(key) {
-    try { return localStorage.getItem(key); } catch { return null; }
-  }
-  function storageSet(key, value) {
-    try { localStorage.setItem(key, value); return true; } catch { return false; }
-  }
-  function storageRemove(key) {
-    try { localStorage.removeItem(key); } catch { /* ignore */ }
-  }
-
-  function loadAnswers() {
-    const raw = storageGet(ANSWERS_KEY(packet.id));
-    let saved = null;
-    try { saved = raw ? JSON.parse(raw) : null; } catch { saved = null; }
-    return packet.questions.map((question, index) => {
-      if (Array.isArray(saved) && saved.length === packet.questions.length) {
-        const value = saved[index];
-        if (question.type === "mcq") return Number.isInteger(value) && value >= 0 && value < (question.options?.length || 0) ? value : null;
-        return typeof value === "string" ? value : "";
-      }
-      return question.type === "mcq" ? null : "";
-    });
-  }
-
   function persistAnswers() {
-    if (!packet) return;
-    storageSet(ANSWERS_KEY(packet.id), JSON.stringify(answers));
-    setAutosave("saved");
+    if (!serverMode || !packet) return;
+    const question = packet.questions[qi];
+    if (!question?.id || !serverExam?.session?.id) return;
+    const payload = { answer_text: question.type === "mcq" ? "" : String(editor.innerText || ""), selected_option: question.type === "mcq" ? answers[qi] : null };
+    setAutosave("saving");
+    answerSaveChain = answerSaveChain.catch(() => {}).then(async () => {
+      await examApi(`/${serverExam.id}/answers/${question.id}`, "PUT", payload);
+      savedQuestionIds.add(question.id);
+      answerSaveError = null;
+      setAutosave("saved");
+    }).catch(error => {
+      answerSaveError = error;
+      setAutosave("error");
+      toast(`Answer not saved: ${error.message}`);
+    });
   }
 
   function scheduleSave() {
@@ -106,26 +97,38 @@ function initExaminer() {
 
   function setAutosave(mode) {
     const box = $("#ex-autosave");
-    box.dataset.state = mode === "saving" ? "saving" : "idle";
-    $("#ex-autosave-text").textContent = mode === "saving" ? "Saving…" : "Auto save on";
-  }
-
-  function loadRun() {
-    const raw = storageGet(RUN_KEY(packet.id));
-    try { return raw ? JSON.parse(raw) : null; } catch { return null; }
-  }
-
-  function persistRun() {
-    if (!packet || !run) return;
-    storageSet(RUN_KEY(packet.id), JSON.stringify(run));
-  }
-
-  function loadResult() {
-    const raw = storageGet(RESULT_KEY(packet.id));
-    try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+    box.dataset.state = mode === "saving" ? "saving" : mode === "error" ? "error" : "idle";
+    $("#ex-autosave-text").textContent = mode === "saving" ? "Saving…" : mode === "error" ? "Save failed" : mode === "saved" ? "Saved" : "Auto save on";
   }
 
   // ------------------------------------------------------------- briefing
+  function renderInvitation() {
+    const format = serverExam.format;
+    $("#ex-top-title").textContent = "Examination invitation";
+    $("#ex-invite-title").textContent = packet.title;
+    $("#ex-invite-facts").innerHTML = [
+      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Course", packet.course || "General law examination"),
+      fact("Examination", serverExam.examination_type || "Theory"),
+      fact("Duration", `${Math.ceil(format.duration_seconds / 60)} minutes`),
+      fact("Questions", `${format.question_count} available · answer ${format.answer_count}`),
+      fact("Marks", `${format.total_marks} total`)
+    ].join("");
+    $("#ex-invite-preview").textContent = format.instructions;
+    $("#ex-invite-form").hidden = !serverExam.can_invite;
+  }
+
+  function renderLaunch() {
+    const format = serverExam.format;
+    $("#ex-launch-facts").innerHTML = [
+      fact("Course", packet.course || "General law examination"),
+      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Duration", `${Math.ceil(format.duration_seconds / 60)} minutes`),
+      fact("Selection", `${format.answer_count} of ${format.question_count} questions`),
+      fact("Marks", `${format.total_marks} total`)
+    ].join("");
+  }
+
   function renderBriefing() {
     $("#ex-top-title").textContent = packet.title;
     $("#ex-brief-title").textContent = packet.title;
@@ -195,8 +198,8 @@ function initExaminer() {
 
   function renderQuestion() {
     const question = packet.questions[qi];
-    $("#ex-badge").textContent = `Question ${qi + 1} of ${packet.questions.length}`;
-    $("#ex-paper-no").textContent = `${qi + 1}.`;
+    $("#ex-badge").textContent = `Question ${question.number || qi + 1} of ${packet.questions.length}`;
+    $("#ex-paper-no").textContent = `${question.number || qi + 1}.`;
     $("#ex-paper-title").textContent = question.question;
     $("#ex-paper-marks").textContent = `(${question.marks} mark${question.marks === 1 ? "" : "s"})`;
     const options = $("#ex-paper-options");
@@ -210,7 +213,8 @@ function initExaminer() {
       $("#ex-paper-sub").textContent = "Write your answer in the answer sheet — or snap your handwritten script below.";
       pane.hidden = false;
       options.innerHTML = "";
-      editor.innerHTML = typeof answers[qi] === "string" ? answers[qi] : "";
+      if (serverMode) editor.textContent = typeof answers[qi] === "string" ? answers[qi] : "";
+      else editor.innerHTML = typeof answers[qi] === "string" ? answers[qi] : "";
       updateWordCount();
     }
     $("#ex-prev").disabled = qi === 0;
@@ -238,7 +242,7 @@ function initExaminer() {
   function storeCurrentAnswer() {
     if (!packet) return;
     const question = packet.questions[qi];
-    if (question && question.type !== "mcq") answers[qi] = editor.innerHTML;
+    if (question && question.type !== "mcq") answers[qi] = serverMode ? String(editor.innerText || "") : editor.innerHTML;
   }
 
   function goNext() {
@@ -250,7 +254,7 @@ function initExaminer() {
       updateProgress();
       return;
     }
-    confirmSubmit();
+    renderReview();
   }
 
   function goPrev() {
@@ -267,8 +271,14 @@ function initExaminer() {
     const clock = $("#ex-clock");
     const value = $("#ex-clock-value");
     if (!run) return;
-    const left = Math.max(0, run.endsAt - Date.now());
+    const left = Math.max(0, run.endsAt - (Date.now() - (serverMode ? serverOffsetMs : 0)));
     value.textContent = formatClock(left);
+    if (serverMode && state === "selection") $("#ex-select-clock").textContent = `Time remaining · ${formatClock(left)}`;
+    if (serverMode && state === "review") {
+      const reviewClock = $("#ex-review-clock");
+      reviewClock.hidden = false;
+      reviewClock.textContent = left ? `Server deadline · ${formatClock(left)}` : "Official deadline reached";
+    }
     clock.dataset.urgent = String(left > 0 && left <= 60_000);
     clock.dataset.done = String(left <= 0);
     if (left <= 0 && !timeUp) enterTimeUp();
@@ -293,14 +303,17 @@ function initExaminer() {
     clearInterval(timerId);
     timerId = null;
     run && (run.timeUp = true);
-    persistRun();
     $("#ex-timeup-banner").hidden = false;
-    $("#ex-next").disabled = true;
+    if (serverMode) {
+      editor.contentEditable = "false";
+      document.querySelectorAll('#ex-paper-options input, #ex-upload-input, #ex-camera-input').forEach(input => { input.disabled = true; });
+    }
+    $("#ex-selection-confirm").disabled = true;
     $("#ex-clock").dataset.urgent = "false";
     $("#ex-clock").dataset.done = "true";
     $("#ex-clock-value").textContent = "00:00";
     if (announce) {
-      speak("Time is up. The exam is over. Please submit your answers now: type them into the answer sheet, or take a photo of your script, then press submit for marking.");
+      speak("The official time has ended. New edits and uploads are locked. Review and submit the answers already saved to Fire Counsel.");
     }
   }
 
@@ -345,7 +358,7 @@ function initExaminer() {
   async function addFiles(fileList) {
     const files = [...fileList];
     if (!files.length) return;
-    let total = uploads.reduce((sum, item) => sum + item.data.length, 0);
+    let total = uploads.reduce((sum, item) => sum + (item.size_bytes || item.data?.length || 0), 0);
     for (const raw of files) {
       if (uploads.length >= MAX_FILES) { toast(`Up to ${MAX_FILES} pages per submission.`); break; }
       const file = await shrinkImage(raw).catch(() => raw);
@@ -355,7 +368,18 @@ function initExaminer() {
       try { data = await readAsBase64(file); } catch { toast(`${file.name} could not be read.`); continue; }
       total += data.length;
       if (total > MAX_TOTAL_BYTES) { toast("Photos are larger than 18 MB together — send fewer pages."); break; }
-      uploads.push({ name: file.name.slice(0, 120), mimeType: file.type, data, preview: file.type === "application\/pdf" ? null : URL.createObjectURL(file) });
+      const item = { name: file.name.slice(0, 120), mimeType: file.type, data, preview: file.type === "application\/pdf" ? null : URL.createObjectURL(file) };
+      if (serverMode) {
+        try {
+          const result = await examApi(`/${serverExam.id}/uploads`, "POST", { file_name: item.name, mime_type: item.mimeType, question_id: packet.questions[qi]?.id || null, data: item.data });
+          Object.assign(item, result.upload, { id: result.upload.id, data: "" });
+        } catch (error) {
+          if (item.preview) URL.revokeObjectURL(item.preview);
+          toast(`Upload failed: ${error.message}`);
+          continue;
+        }
+      }
+      uploads.push(item);
     }
     renderUploads();
   }
@@ -364,11 +388,27 @@ function initExaminer() {
     uploadsHolder.innerHTML = uploads.map((item, index) => `
       <span class="ex-upload-chip">${item.preview ? `<img src="${item.preview}" alt="">` : "<span aria-hidden=\"true\">📄</span>"}<span class="ex-upload-name">${escapeHTML(item.name)}</span><button type="button" data-remove-upload="${index}" aria-label="Remove ${escapeHTML(item.name)}">×</button></span>`).join("");
     $("#ex-upload-note").textContent = uploads.length
-      ? `${uploads.length} page${uploads.length === 1 ? "" : "s"} attached — read by Fire Counsel AI at marking.`
-      : "Photos stay on this device until you submit — up to 6 pages, read by Fire Counsel AI at marking.";
+      ? `${uploads.length} page${uploads.length === 1 ? "" : "s"} attached to your exam session — read by Fire Counsel AI at marking.`
+      : "Attach up to 6 script pages. They are saved to your exam session and read by Fire Counsel AI at marking.";
   }
 
   // --------------------------------------------------------- submitting
+  function renderReview() {
+    storeCurrentAnswer();
+    if (serverMode) persistAnswers();
+    const holder = $("#ex-review-list");
+    holder.innerHTML = packet.questions.map((question, index) => {
+      const answer = answers[index];
+      const hasAnswer = question.type === "mcq" ? Number.isInteger(answer) : Boolean(String(answer || "").trim());
+      const preview = question.type === "mcq"
+        ? (Number.isInteger(answer) ? `${LETTERS[answer]}. ${question.options[answer] || ""}` : "No option selected")
+        : (String(answer || "").trim() || "No written answer yet");
+      const saveState = savedQuestionIds.has(question.id) ? "Saved to server" : hasAnswer ? "Waiting for server save" : "Blank";
+      return `<article class="ex-selection-card"><span class="ex-qno">${question.number || index + 1}</span><span><strong>Question ${question.number || index + 1} · ${saveState}</strong><p class="ex-review-answer">${escapeHTML(truncate(preview, 450))}</p></span><span class="ex-review-actions"><button class="ex-btn" type="button" data-review-question="${index}">Edit</button></span></article>`;
+    }).join("");
+    show("review");
+  }
+
   function confirmSubmit() {
     storeCurrentAnswer();
     persistAnswers();
@@ -385,37 +425,6 @@ function initExaminer() {
     $("#ex-confirm").hidden = true;
   }
 
-  // ------------------------------------------------------------- marking
-  function buildMarkingText() {
-    const lines = [
-      "Mark this timed FIRE COUNSEL theory examination. Attached photo(s) show the student's handwritten script — read them carefully, even if the handwriting is faint.",
-      "",
-      `EXAM: ${packet.title}`
-    ];
-    if (packet.course) lines.push(`COURSE: ${packet.course}`);
-    lines.push(`TIME ALLOWED: ${packet.minutes} minutes · TOTAL: ${packet.totalMarks} marks`);
-    lines.push(`INSTRUCTIONS: ${packet.instructions}`);
-    lines.push("", "QUESTIONS, OFFICIAL ANSWER MATERIAL, AND THE STUDENT'S ANSWERS:");
-    packet.questions.forEach((question, index) => {
-      lines.push("", `Q${index + 1} (${question.marks} marks): ${question.question}`);
-      if (question.type === "mcq" && question.options?.length) {
-        lines.push(`Options: ${question.options.map((option, letter) => `${LETTERS[letter]}. ${option}`).join(" | ")}`);
-        if (Number.isInteger(question.answer)) lines.push(`Official answer: ${LETTERS[question.answer]}${question.explanation ? ` — ${question.explanation}` : ""}`);
-      }
-      if (question.guide) lines.push(`Marking guide: ${question.guide}`);
-      const answer = answers[index];
-      const typed = question.type === "mcq"
-        ? (Number.isInteger(answer) ? `Option ${LETTERS[answer]}` : "(not answered)")
-        : (String(answer || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || "(nothing typed)");
-      lines.push(`Student's answer: ${typed}`);
-    });
-    lines.push(
-      "",
-      "For every question give the score earned and the correct answer with the case or statutory authority it must cite. Then give the overall line exactly as **Score: X / Y** with the grade band, what was missing or wrong, a model answer outline, and three specific tips to improve. Be fair, specific and encouraging."
-    );
-    return lines.join("\n");
-  }
-
   function api(path, options = {}) {
     return import("./firebase/auth-client.mjs").then(authClient => authClient.apiRequest(path, options));
   }
@@ -424,164 +433,252 @@ function initExaminer() {
     try { return await response.json(); } catch { return {}; }
   }
 
-  const STAGE_TEXT = {
-    reading: "Reading your script photos…",
-    library: "Checking your course materials…",
-    searching: "Checking trusted sources…",
-    checking: "Verifying the authorities…",
-    writing: "Writing the examiner's report…",
-    finishing: "Finishing the report…"
-  };
-
-  async function requestAiMarking() {
-    const response = await api("/api/v1/ai/messages", {
-      method: "POST",
-      body: JSON.stringify({
-        mode: "chat",
-        text: buildMarkingText(),
-        attachments: uploads.map(({ name, mimeType, data }) => ({ name, mimeType, data })),
-        options: { task: "marker", webSearch: false }
-      })
-    });
-    const body = await readJson(response);
-    if (!response.ok) throw new Error(body.error || `Marking failed (${response.status}).`);
-    const conversationId = body?.data?.conversation?.id;
-    if (!conversationId) throw new Error("The marker did not accept this script.");
-    const deadline = Date.now() + MARKING_DEADLINE_MS;
-    while (Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      const poll = await api(`/api/v1/ai/conversations/${encodeURIComponent(conversationId)}`);
-      const pollBody = await readJson(poll);
-      if (!poll.ok) continue;
-      const messages = pollBody?.data?.messages || [];
-      const assistant = messages.find(message => message.role === "assistant");
-      if (!assistant) continue;
-      const stage = STAGE_TEXT[assistant.meta?.stage];
-      if (stage) $("#ex-grade-status").textContent = stage;
-      if (assistant.status === "done" && String(assistant.content || "").trim()) return assistant.content;
-      if (assistant.status === "failed") throw new Error(String(assistant.content || "The marker failed on this script."));
-    }
-    throw new Error("Marking took too long. Check your connection and try again.");
+  async function examApi(path, method = "GET", body) {
+    const response = await api(`/api/v1/exams${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const payload = await readJson(response);
+    if (!response.ok) throw Object.assign(new Error(payload.error || `Exam Hall request failed (${response.status}).`), { code: payload.code, status: response.status, payload });
+    return payload.data || {};
   }
 
-  function demoMarking() {
-    let score = 0;
-    let possible = 0;
-    let mcqTotal = 0;
-    let mcqGot = 0;
-    const rows = packet.questions.map((question, index) => {
-      possible += question.marks;
-      const answer = answers[index];
-      if (question.type === "mcq") {
-        mcqTotal += question.marks;
-        const right = Number.isInteger(question.answer) && answer === question.answer;
-        if (right) { score += question.marks; mcqGot += question.marks; }
-        return `- **Q${index + 1}** — ${right ? `correct ✓ (${LETTERS[question.answer]})` : `not correct — official answer ${Number.isInteger(question.answer) ? LETTERS[question.answer] : "—"}`}${question.explanation ? `: ${escapeHTML(question.explanation)}` : ""}`;
-      }
-      const typed = String(answer || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-      return `- **Q${index + 1}** — essay answer received (${typed ? typed.split(/\s+/).length : 0} words). Awaiting AI marking for full marks and authorities.`;
-    });
-    const essayCount = packet.questions.filter(question => question.type === "essay").length;
-    const lines = [
-      `### Score: ${mcqTotal ? score : "—"} / ${mcqTotal || possible}`,
-      "",
-      "**Offline preview marking** — the connection to Fire Counsel AI's marker is unavailable, so objective questions were marked on the device with the official answer key.",
-      "",
-      "#### Per question",
-      ...rows
-    ];
-    if (essayCount) {
-      lines.push("", `#### What to do next`, `Reconnect and press **Mark again with AI** so your ${essayCount} essay question${essayCount === 1 ? "" : "s"} and any script photos are read by the examiner, with case authorities and a model answer outline.`);
-    } else {
-      lines.push("", "#### How to improve", "Review every option you missed against the official answer above, then ask Fire Counsel AI to explain the authorities behind each one.");
-    }
-    return {
-      content: lines.join("\n"),
-      score: mcqTotal ? score : null,
-      total: mcqTotal || possible,
-      note: essayCount ? `${mcqGot} of ${mcqTotal} objective marks earned on-device · essays need AI marking` : "Marked on-device with the official answer key",
-      demo: true
+  function applyServerExam(exam) {
+    serverExam = exam;
+    const format = exam.format || {};
+    packet = {
+      id: exam.id,
+      createdAt: Date.parse(exam.created_at) || Date.now(),
+      course: exam.course || "",
+      title: exam.title || "Examination",
+      minutes: Math.ceil(Number(format.duration_seconds || 3600) / 60),
+      totalMarks: Number(format.total_marks || 0),
+      instructions: exam.instructions || format.instructions || "Read all questions and follow the stated answer selection.",
+      questions: (exam.questions || []).map(question => ({
+        id: question.id, number: Number(question.number), type: question.type === "mcq" ? "mcq" : "essay",
+        question: question.text, marks: Number(question.marks), options: question.options || [],
+        required: Boolean(question.required), answer: null, guide: ""
+      }))
     };
+    const savedAnswers = new Map((exam.session?.answers || []).map(answer => [answer.question_id, answer]));
+    savedQuestionIds = new Set([...savedAnswers.keys()]);
+    answers = packet.questions.map(question => {
+      const saved = savedAnswers.get(question.id);
+      return question.type === "mcq" ? (saved?.selected_option ?? null) : (saved?.text || "");
+    });
+    const remoteUploads = exam.session?.uploads || [];
+    uploads = remoteUploads.map(file => ({ id: file.id, question_id: file.question_id, name: file.file_name, mimeType: file.mime_type, size_bytes: file.size_bytes, preview: null, data: "" }));
+    selectedQuestionIds = new Set(exam.session?.selected_question_ids || []);
+    renderUploads();
   }
 
-  function parseScore(content) {
-    const match = String(content).match(/score:\s*\**\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+)/i);
-    if (!match) return { score: null, total: null };
-    return { score: Number(match[1]), total: Number(match[2]) };
+  function updateServerClock(serverTime) {
+    if (serverTime) serverOffsetMs = Date.now() - Date.parse(serverTime);
   }
 
-  async function gradeSubmission() {
-    if (grading) return;
-    grading = true;
-    closeConfirm();
-    clearInterval(timerId);
-    timerId = null;
-    cancelSpeech();
-    run && (run.done = true);
-    persistRun();
+  function renderSelection() {
+    if (!packet || !serverExam) return;
+    const format = serverExam.format;
+    const limit = Number(format.answer_count || 1);
+    const required = format.required_question_number == null ? null : Number(format.required_question_number);
+    const holder = $("#ex-selection-list");
+    const requiredQuestion = packet.questions.find(question => question.number === required);
+    if (requiredQuestion) selectedQuestionIds.add(requiredQuestion.id);
+    $("#ex-selection-instructions").textContent = `${format.instructions} Select exactly ${limit} questions. Your selection locks when you continue.`;
+    holder.innerHTML = packet.questions.map(question => `
+      <label class="ex-selection-card">
+        <input type="checkbox" value="${escapeHTML(question.id)}"${selectedQuestionIds.has(question.id) ? " checked" : ""}${question.number === required ? " checked disabled" : ""}>
+        <span><strong>Question ${question.number}${question.number === required ? " · Required" : ""}</strong><p>${escapeHTML(truncate(question.question, 320))}</p></span>
+        <em>${question.marks} marks</em>
+      </label>`).join("");
+    updateSelectionCount();
+  }
+
+  function updateSelectionCount() {
+    const required = Number(serverExam?.format?.answer_count || 1);
+    const count = selectedQuestionIds.size;
+    $("#ex-selection-count").textContent = `${count} of ${required} questions selected`;
+    $("#ex-selection-confirm").disabled = count !== required;
+  }
+
+  function startSelectionClock() {
+    const deadline = Date.parse(serverExam?.session?.deadline_at || "");
+    run = Number.isFinite(deadline) ? { startedAt: Date.now(), endsAt: deadline, done: false, timeUp: false } : null;
+    const clock = $("#ex-select-clock");
+    clock.hidden = !run;
+    if (run) {
+      startTimerLoop();
+      tickClock();
+    }
+  }
+
+  function applySelectedQuestions() {
+    const allQuestions = packet.questions;
+    const allAnswers = new Map(allQuestions.map((question, index) => [question.id, answers[index]]));
+    packet.questions = allQuestions.filter(question => selectedQuestionIds.has(question.id));
+    answers = packet.questions.map(question => allAnswers.get(question.id) ?? (question.type === "mcq" ? null : ""));
+    qi = 0;
+    uploads = (serverExam.session?.uploads || []).map(file => ({ id: file.id, question_id: file.question_id, name: file.file_name, mimeType: file.mime_type, size_bytes: file.size_bytes, preview: null, data: "" }));
+    renderUploads();
+  }
+
+  async function enterServerResult() {
     show("result");
+    const receipt = serverExam?.session?.receipt;
+    if (receipt?.receipt_code) {
+      $("#ex-receipt").hidden = false;
+      $("#ex-receipt").textContent = `Receipt ${receipt.receipt_code} · submitted ${new Date(receipt.submitted_at).toLocaleString()}`;
+    }
+    const result = serverExam?.session?.result;
+    if (result && ["marked", "needs_review"].includes(result.status)) {
+      finishGrading({ content: result.report || "The examiner's report is unavailable.", score: result.score == null ? null : Number(result.score), total: Number(result.total_marks), note: result.status === "needs_review" ? "AI report needs an examiner review." : "Marked against the submitted paper and saved course material." });
+      return;
+    }
+    if (result?.status === "failed") {
+      $("#ex-grade-status").textContent = "Your submission is safely stored; automatic marking needs a retry.";
+      $("#ex-grade-progress").style.width = "100%";
+      $("#ex-grade-result").hidden = true;
+      $("#ex-retry-mark").hidden = false;
+      $("#ex-close").hidden = false;
+      return;
+    }
     $("#ex-grade-result").hidden = true;
     $("#ex-retry-mark").hidden = true;
-    $("#ex-grade-progress").style.width = "10%";
-    $("#ex-grade-status").textContent = uploads.length ? "Reading your script photos…" : "Sending your answers to the examiner…";
     $("#ex-close").hidden = true;
-
-    let result = null;
-    let failure = null;
-    try {
-      const content = await requestAiMarking();
-      const { score, total } = parseScore(content);
-      result = { content, score, total, note: "Marked by Fire Counsel AI against your question paper and course materials.", demo: false };
-      $("#ex-grade-progress").style.width = "100%";
-    } catch (error) {
-      failure = error;
-      result = demoMarking();
-      $("#ex-grade-progress").style.width = "70%";
-    }
-
-    storageSet(RESULT_KEY(packet.id), JSON.stringify({ ...result, at: Date.now() }));
-    finishGrading(result, failure);
+    $("#ex-grade-status").textContent = "Submission received. Fire Counsel is preparing the examiner's report…";
+    $("#ex-grade-progress").style.width = "62%";
+    await pollServerResult();
   }
 
-  function finishGrading(result, failure = null) {
-    grading = false;
+  async function pollServerResult() {
+    const deadline = Date.now() + MARKING_TIMEOUT_MS;
+    while (Date.now() < deadline && serverMode && serverExam) {
+      await new Promise(resolve => setTimeout(resolve, 2500));
+      try {
+        const data = await examApi(`/${serverExam.id}`);
+        updateServerClock(data.server_time);
+        applyServerExam(data.exam);
+        const result = serverExam.session?.result;
+        if (result && ["marked", "needs_review", "failed"].includes(result.status)) return enterServerResult();
+      } catch { /* retain the receipt and retry during the current report wait */ }
+    }
+    $("#ex-grade-status").textContent = "Your submission is saved. The examiner's report is still processing; you can return later and reopen this paper.";
+    $("#ex-close").hidden = false;
+  }
+
+  async function bootServerExam({ messageId = null, invitationToken = null, examId = null } = {}) {
+    serverMode = true;
+    try {
+      let id = examId;
+      if (invitationToken) {
+        const accepted = await examApi("/invitations/accept", "POST", { token: invitationToken });
+        id = accepted.exam_id;
+        history.replaceState(null, "", `${location.pathname}?exam_id=${encodeURIComponent(id)}`);
+      } else if (messageId) {
+        const created = await examApi("/from-ai-message", "POST", { message_id: messageId });
+        id = created.exam.id;
+      }
+      if (!id) throw new Error("Open a valid examination invitation link or return to Fire Counsel AI.");
+      const data = await examApi(`/${id}`);
+      updateServerClock(data.server_time);
+      applyServerExam(data.exam);
+      renderBriefing();
+      if (serverExam.session.status === "instructions") {
+        renderInvitation();
+        show("invitation");
+      } else if (serverExam.session.status === "selecting") {
+        renderSelection();
+        show("selection");
+        startSelectionClock();
+      } else if (serverExam.session.status === "in_progress") {
+        applySelectedQuestions();
+        run = { startedAt: Date.parse(serverExam.session.started_at) || Date.now(), endsAt: Date.parse(serverExam.session.deadline_at), done: false, timeUp: false };
+        beginExam(true);
+        tickClock();
+      } else if (["submitted", "marking", "marked"].includes(serverExam.session.status)) {
+        await enterServerResult();
+      } else {
+        show("result");
+        $("#ex-grade-status").textContent = "This examination session has expired.";
+        $("#ex-grade-result").hidden = true;
+        $("#ex-close").hidden = false;
+      }
+    } catch (error) {
+      show("waiting");
+      $("#ex-waiting-note").textContent = error.message || "This paper could not be opened. Return to Fire Counsel AI and try again.";
+    }
+  }
+
+  async function submitServerExam() {
+    storeCurrentAnswer();
+    clearTimeout(saveTimer);
+    persistAnswers();
+    await answerSaveChain;
+    if (answerSaveError) { toast(`Your latest answer is not saved yet: ${answerSaveError.message}`); return; }
+    closeConfirm();
+    $("#ex-confirm-go").disabled = true;
+    try {
+      const response = await examApi(`/${serverExam.id}/submit`, "POST", { confirm_incomplete: true });
+      const submission = response.submission;
+      if (submission?.receipt_code) {
+        $("#ex-receipt").hidden = false;
+        $("#ex-receipt").textContent = `Receipt ${submission.receipt_code} · submitted ${new Date(submission.submitted_at).toLocaleString()}`;
+      }
+      run && (run.done = true);
+      clearInterval(timerId);
+      timerId = null;
+      cancelSpeech();
+      show("result");
+      $("#ex-grade-result").hidden = true;
+      $("#ex-retry-mark").hidden = true;
+      $("#ex-close").hidden = true;
+      $("#ex-grade-status").textContent = "Your answers and any uploaded scans are safely submitted. Preparing the examiner's report…";
+      $("#ex-grade-progress").style.width = "66%";
+      const latest = await examApi(`/${serverExam.id}`);
+      updateServerClock(latest.server_time);
+      applyServerExam(latest.exam);
+      await enterServerResult();
+    } catch (error) {
+      toast(error.message);
+      show("exam");
+    } finally { $("#ex-confirm-go").disabled = false; }
+  }
+
+  function gradeSubmission() {
+    return submitServerExam();
+  }
+
+  function finishGrading(result) {
     $("#ex-grade-progress").style.width = "100%";
-    $("#ex-grade-status").textContent = result.demo ? "Offline preview report ready" : "Examiner's report ready";
+    $("#ex-grade-status").textContent = "Examiner's report ready";
     $("#ex-grade-result").hidden = false;
     $("#ex-close").hidden = false;
     $("#ex-score").textContent = result.score == null ? "—" : `${result.score} / ${result.total}`;
     $("#ex-score-note").textContent = result.note;
     $("#ex-feedback").innerHTML = renderMarkdown(result.content);
-    const remarks = [];
-    if (failure) remarks.push(`AI marking unavailable: ${escapeHTML(failure.message)} Showing an offline preview instead — reconnect and press “Mark again with AI” for the full report with authorities.`);
-    if (result.demo && !failure) remarks.push("Offline preview marking — reconnect for full AI marking of your script photos and essay answers.");
-    if (!result.demo) remarks.push("Scores are AI-generated from your question paper and course materials; review the authorities cited before relying on them.");
-    $("#ex-remark").textContent = remarks.join(" ");
-    $("#ex-retry-mark").hidden = !result.demo;
+    $("#ex-remark").textContent = "AI-assisted feedback is advisory. Please review any legal authorities cited before relying on them.";
+    $("#ex-retry-mark").hidden = true;
     const script = result.score != null
       ? `Your script has been marked. Score ${result.score} out of ${result.total}. Read the examiner's feedback and advice, then close the section.`
       : "Your examiner's report is ready. Read the feedback and advice, then close the section.";
     speak(script);
   }
 
-  function retryMarking() {
-    if (grading) return;
-    storageRemove(RESULT_KEY(packet.id));
-    gradeSubmission();
+  async function retryMarking() {
+    $("#ex-retry-mark").disabled = true;
+    try {
+      await examApi(`/${serverExam.id}/retry-marking`, "POST", {});
+      $("#ex-retry-mark").hidden = true;
+      $("#ex-close").hidden = true;
+      $("#ex-grade-status").textContent = "Your saved submission is queued for marking again…";
+      await pollServerResult();
+    } catch (error) { toast(error.message); }
+    finally { $("#ex-retry-mark").disabled = false; }
   }
 
   function closeSection() {
     cancelSpeech();
-    const id = packet?.id;
-    // Drop in-memory state first so the unload handler cannot re-persist it.
     packet = null;
+    serverExam = null;
     run = null;
     answers = [];
-    if (id) {
-      storageRemove(RUN_KEY(id));
-      storageRemove(ANSWERS_KEY(id));
-      storageRemove(RESULT_KEY(id));
-    }
     clearExaminerPacket();
     uploads.forEach(item => item.preview && URL.revokeObjectURL(item.preview));
     location.href = "./ai.html";
@@ -662,10 +759,98 @@ function initExaminer() {
 
   // --------------------------------------------------------------- boot
   function wireEvents() {
-    $("#ex-start").addEventListener("click", () => {
-      run = { startedAt: Date.now(), endsAt: Date.now() + packet.minutes * 60_000, done: false, timeUp: false };
-      persistRun();
-      beginExam(false);
+    $("#ex-invite-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const emails = $("#ex-invite-emails").value.split(/[;,\s]+/).map(value => value.trim()).filter(Boolean);
+      const button = $("#ex-invite-form button[type=submit]");
+      button.disabled = true;
+      try {
+        const data = await examApi(`/${serverExam.id}/invitations`, "POST", { emails });
+        const links = $("#ex-invite-links");
+        links.hidden = false;
+        links.innerHTML = data.invitations.map(item => {
+          const href = new URL(item.invite_path, location.href).href;
+          return `<div class="ex-invite-link"><strong>${escapeHTML(item.invitee_email)}</strong><br><a href="${escapeHTML(href)}">${escapeHTML(href)}</a></div>`;
+        }).join("");
+        toast("Single-use invitation links created. Share each link with the invited email account.");
+      } catch (error) { toast(error.message); }
+      finally { button.disabled = false; }
+    });
+
+    $("#ex-review-instructions").addEventListener("click", () => {
+      renderBriefing();
+      show("briefing");
+      announceBriefing();
+    });
+
+    $("#ex-start").addEventListener("click", async () => {
+      if (!serverMode) return;
+      const button = $("#ex-start");
+      button.disabled = true;
+      try {
+        const acknowledged = await examApi(`/${serverExam.id}/acknowledge`, "POST", {});
+        applyServerExam(acknowledged.exam);
+        renderLaunch();
+        show("launch");
+      } catch (error) { toast(error.message); }
+      finally { button.disabled = false; }
+    });
+
+    $("#ex-launch-confirm").addEventListener("click", async () => {
+      const button = $("#ex-launch-confirm");
+      button.disabled = true;
+      try {
+        const launched = await examApi(`/${serverExam.id}/launch`, "POST", {});
+        updateServerClock(launched.server_time);
+        applyServerExam(launched.exam);
+        selectedQuestionIds = new Set(serverExam.session.selected_question_ids || []);
+        renderSelection();
+        show("selection");
+        startSelectionClock();
+        speak(`Choose Question ${serverExam.format.required_question_number} and ${serverExam.format.answer_count - 1} other questions. Your official examination clock is now running.`);
+      } catch (error) { toast(error.message); }
+      finally { button.disabled = false; }
+    });
+
+    $("#ex-selection-list").addEventListener("change", event => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== "checkbox") return;
+      const question = packet?.questions.find(item => item.id === input.value);
+      if (question?.required) { input.checked = true; return; }
+      if (input.checked) selectedQuestionIds.add(input.value);
+      else selectedQuestionIds.delete(input.value);
+      const max = Number(serverExam?.format?.answer_count || 1);
+      if (selectedQuestionIds.size > max) {
+        selectedQuestionIds.delete(input.value);
+        input.checked = false;
+        toast(`Select exactly ${max} questions.`);
+      }
+      updateSelectionCount();
+    });
+
+    $("#ex-selection-confirm").addEventListener("click", async () => {
+      const button = $("#ex-selection-confirm");
+      button.disabled = true;
+      try {
+        const result = await examApi(`/${serverExam.id}/selection`, "PUT", { question_ids: [...selectedQuestionIds] });
+        applyServerExam(result.exam);
+        applySelectedQuestions();
+        run = { startedAt: Date.parse(serverExam.session.started_at) || Date.now(), endsAt: Date.parse(serverExam.session.deadline_at), done: false, timeUp: false };
+        beginExam(false);
+      } catch (error) {
+        toast(error.message);
+        button.disabled = selectedQuestionIds.size !== Number(serverExam?.format?.answer_count || 1);
+      }
+    });
+
+    $("#ex-review-return").addEventListener("click", () => { show("exam"); renderQuestion(); });
+    $("#ex-review-submit").addEventListener("click", confirmSubmit);
+    $("#ex-review-list").addEventListener("click", event => {
+      const button = event.target.closest("[data-review-question]");
+      if (!button) return;
+      qi = Number(button.dataset.reviewQuestion);
+      show("exam");
+      renderQuestion();
     });
 
     $("#ex-prev").addEventListener("click", goPrev);
@@ -675,7 +860,7 @@ function initExaminer() {
       persistAnswers();
       toast("Answer saved.");
     });
-    $("#ex-submit").addEventListener("click", confirmSubmit);
+    $("#ex-submit").addEventListener("click", renderReview);
     $("#ex-confirm-keep").addEventListener("click", closeConfirm);
     $("#ex-confirm-go").addEventListener("click", gradeSubmission);
     $("#ex-close").addEventListener("click", closeSection);
@@ -713,11 +898,16 @@ function initExaminer() {
       await addFiles(event.target.files);
       event.target.value = "";
     });
-    uploadsHolder.addEventListener("click", event => {
+    uploadsHolder.addEventListener("click", async event => {
       const button = event.target.closest("[data-remove-upload]");
       if (!button) return;
       const index = Number(button.dataset.removeUpload);
-      const [removed] = uploads.splice(index, 1);
+      const removed = uploads[index];
+      if (serverMode && removed?.id) {
+        try { await examApi(`/${serverExam.id}/uploads/${removed.id}`, "DELETE"); }
+        catch (error) { toast(`Could not remove upload: ${error.message}`); return; }
+      }
+      uploads.splice(index, 1);
       if (removed?.preview) URL.revokeObjectURL(removed.preview);
       renderUploads();
     });
@@ -731,42 +921,30 @@ function initExaminer() {
     window.addEventListener("beforeunload", () => {
       storeCurrentAnswer();
       persistAnswers();
-      persistRun();
-    });
+      });
   }
 
   function boot() {
     wireVoice();
     wireEvents();
     updateVoiceUi();
-    packet = readExaminerPacket();
-    if (!packet) {
-      show("waiting");
+    const params = new URLSearchParams(location.search);
+    const messageId = params.get("message_id");
+    const invitationToken = params.get("invite");
+    const examId = params.get("exam_id");
+    if (invitationToken && /^[A-Za-z0-9_-]{40,48}$/.test(invitationToken)) {
+      void bootServerExam({ invitationToken });
       return;
     }
-    answers = loadAnswers();
-    const savedResult = loadResult();
-    if (savedResult?.content) {
-      show("result");
-      finishGrading(savedResult);
+    if (messageId && /^\d{1,18}$/.test(messageId)) {
+      void bootServerExam({ messageId });
       return;
     }
-    const savedRun = loadRun();
-    if (savedRun && !savedRun.done) {
-      run = savedRun;
-      if (run.endsAt > Date.now()) {
-        beginExam(true);
-        speak("Welcome back. Your exam is still running.");
-        return;
-      }
-      show("exam");
-      renderExam();
-      enterTimeUp({ announce: true });
+    if (examId && /^[0-9a-f-]{36}$/i.test(examId)) {
+      void bootServerExam({ examId });
       return;
     }
-    renderBriefing();
-    show("briefing");
-    announceBriefing();
+    show("waiting");
   }
 
   boot();
