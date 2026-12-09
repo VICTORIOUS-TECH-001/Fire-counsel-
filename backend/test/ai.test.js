@@ -92,47 +92,32 @@ function jsonResponse(status, data, headers = {}) {
 
 // ---------------- providers ----------------
 
-test("Gemini is primary: the key goes in a header and grounding links are returned", async () => {
+test("student search no longer spends Gemini grounding credentials", async () => {
   const calls = [];
-  const fetchImpl = async (url, init) => {
-    calls.push({ url, init, body: JSON.parse(init.body) });
-    return jsonResponse(200, { modelVersion: "gemini-2.5-flash-lite", candidates: [{ finishReason: "STOP", content: { parts: [{ text: "thinking", thought: true }, { text: "Answer" }] },
-      groundingMetadata: { webSearchQueries: ["donoghue stevenson"], groundingChunks: [{ web: { uri: "https://redirect.example/abc", title: "bailii.org" } }] } }] });
-  };
-  const result = await generate({ search: true, system: "S", messages: [{ role: "user", text: "Q" }] }, { env: { GEMINI_API_KEY: "secret-key" }, fetchImpl });
-  assert.equal(result.text, "Answer");
-  assert.equal(result.provider, "gemini");
-  assert.deepEqual(result.sources, [{ url: "https://redirect.example/abc", title: "bailii.org", origin: "google_search" }]);
-  assert.match(calls[0].url, /gemini-3\.5-flash-lite:generateContent$/, "newer keys cannot use 2.5 models, so a Gemini 3 model searches first");
-  assert.equal(calls[0].url.includes("secret-key"), false);
-  assert.equal(calls[0].init.headers["x-goog-api-key"], "secret-key");
-  assert.deepEqual(calls[0].body.tools, [{ google_search: {} }]);
-  assert.equal(calls[0].body.system_instruction.parts[0].text, "S");
+  await assert.rejects(generate({ search: true, messages: [{ role: "user", text: "Q" }] }, {
+    env: { GEMINI_API_KEY: "synthetic-student-gemini" },
+    fetchImpl: async url => { calls.push(url); return jsonResponse(200, {}); }
+  }), { code: "SEARCH_NOT_CONFIGURED" });
+  assert.deepEqual(calls, []);
 });
 
-test("busy Gemini models fall through to the next model, then OpenRouter free models", async () => {
-  const seen = [];
-  const fetchImpl = async (url, init) => {
-    seen.push(url);
-    if (url.includes("generativelanguage")) return jsonResponse(429, { error: { message: "quota" } });
-    assert.equal(init.headers.Authorization, "Bearer or-key");
-    assert.equal(JSON.parse(init.body).model, "openrouter/free");
-    return jsonResponse(200, { model: "x-ai/grok-free", choices: [{ message: { content: "Fallback answer" }, finish_reason: "stop" }] });
-  };
-  const result = await generate({ messages: [{ role: "user", text: "Q" }] }, { env: { GEMINI_API_KEY: "g", OPENROUTER_API_KEY: "or-key", GEMINI_MODELS: "m1,m2" }, fetchImpl });
-  assert.equal(result.provider, "openrouter");
-  assert.equal(result.fallback, true);
-  assert.equal(result.text, "Fallback answer");
-  assert.equal(seen.length, 3);
+test("legacy Gemini and OpenRouter keys cannot run student chat", async () => {
+  const calls = [];
+  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, {
+    env: { GEMINI_API_KEY: "g", OPENROUTER_API_KEY: "or-key", GEMINI_MODELS: "m1,m2" },
+    fetchImpl: async url => { calls.push(url); return jsonResponse(200, {}); }
+  }), { code: "AI_NOT_CONFIGURED" });
+  assert.deepEqual(calls, []);
 });
 
-test("web search never falls back to a provider without verifiable sources", async () => {
-  const fetchImpl = async (url) => {
-    assert.equal(url.includes("openrouter"), false);
-    return jsonResponse(503, {});
-  };
-  await assert.rejects(generate({ search: true, messages: [{ role: "user", text: "Q" }] }, { env: { GEMINI_API_KEY: "g", OPENROUTER_API_KEY: "o" }, fetchImpl }), { code: "PROVIDER_UNAVAILABLE" });
-  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, { env: {}, fetchImpl }), { code: "AI_NOT_CONFIGURED" });
+test("online search does not use Gemini grounding or an ungrounded writer", async () => {
+  const calls = [];
+  await assert.rejects(generate({ search: true, messages: [{ role: "user", text: "Q" }] }, {
+    env: { GEMINI_API_KEY: "g", OPENROUTER_API_KEY: "o" },
+    fetchImpl: async url => { calls.push(url); return jsonResponse(503, {}); }
+  }), { code: "SEARCH_NOT_CONFIGURED" });
+  assert.deepEqual(calls, []);
+  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, { env: {}, fetchImpl: async () => jsonResponse(200, {}) }), { code: "AI_NOT_CONFIGURED" });
 });
 
 test("provider status never exposes keys and JSON replies tolerate code fences", () => {
@@ -386,7 +371,7 @@ test("students send AI messages as background jobs, see results, and cannot read
   const runs = [];
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true), ('user-b', true)");
   const studioFactory = () => ({ run: async (mode, input) => { runs.push({ mode, input }); return { content: `Answer to ${input.text}`, sources: [{ url: "https://a.example", status: "verified" }], provider: "gemini", model: "m", meta: {} }; }, listCourses: async () => [] });
-  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { GEMINI_API_KEY: "k" }, studioFactory, configured: () => true })));
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
 
   const me = await (await request("/api/v1/ai/me")).json();
   assert.equal(me.data.allowance.features.chat.limit, 20);
@@ -438,7 +423,7 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
     },
     listCourses: async () => []
   });
-  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { GEMINI_API_KEY: "k" }, studioFactory, configured: () => true })));
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
   const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set exam for me in constitutional law", options: { webSearch: true } } });
   assert.equal(sentResponse.status, 202);
   const sent = (await sentResponse.json()).data;
@@ -469,7 +454,7 @@ test("AI routes enforce verified email, limits, and do not count failed jobs", a
   let fail = true;
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
   const studioFactory = () => ({ run: async () => { if (fail) throw new Error("boom"); return { content: "ok", sources: [], provider: "gemini", model: "m", meta: {} }; } });
-  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { GEMINI_API_KEY: "k" }, studioFactory, configured: () => true })));
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
   assert.equal((await request("/api/v1/ai/messages", { token: "unverified", method: "POST", body: { mode: "chat", text: "hi" } })).status, 403);
   assert.equal((await request("/api/v1/ai/messages", { method: "POST", body: { mode: "bogus", text: "hi" } })).status, 400);
   const first = await (await request("/api/v1/ai/messages", { method: "POST", body: { mode: "case", text: "Donoghue v Stevenson" } })).json();
@@ -564,8 +549,8 @@ test("AI routes refuse free-plan accounts with PREMIUM_REQUIRED until an admin g
     listUsers: async () => ({ users: [] })
   });
   const request = await serve(t, app => {
-    app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { GEMINI_API_KEY: "k" }, studioFactory, configured: () => true }));
-    app.use("/api/v1/admin/ai", createAdminAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, authProvider, env: { GEMINI_API_KEY: "k" }, configured: () => true }));
+    app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true }));
+    app.use("/api/v1/admin/ai", createAdminAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, authProvider, env: { AI_API_KEY: "test-victorious-key" }, configured: () => true }));
   });
   // Free plan: the paywall refuses before any AI spend, and /me says why.
   const me = await (await request("/api/v1/ai/me")).json();
@@ -599,28 +584,16 @@ test("documents: footnotes, links and verification table make it into the PDF an
 
 // ---------------- reliability: model health, time limits, progress, deadlines ----------------
 
-test("missing or hanging models respect cooldowns, including when every writer is down", async () => {
+test("student writer cooldown tracks only the Victorious engine", async () => {
   const { resetProviderHealth, providerHealth } = await import("../src/services/ai/providers.js");
   resetProviderHealth();
-  const seen = [];
-  const fetchImpl = async (url, init) => {
-    seen.push(url.match(/models\/([^:]+)/)[1]);
-    if (url.includes("/m1:")) return jsonResponse(404, { error: { message: "not found" } });
-    if (url.includes("/slow:")) return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new DOMException("timeout", "TimeoutError"))));
-    return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "ok" }] } }] });
-  };
-  const env = { GEMINI_API_KEY: "g", GEMINI_MODELS: "m1,slow,m3" };
-  const first = await generate({ messages: [{ role: "user", text: "Q" }], timeoutMs: 50 }, { env, fetchImpl });
-  assert.equal(first.text, "ok");
-  assert.deepEqual(seen, ["m1", "slow", "m3"]);
-  assert.deepEqual(providerHealth().map((item) => [item.model, item.code]).sort(), [["m1", "MODEL_UNAVAILABLE"], ["slow", "PROVIDER_TIMEOUT"]]);
-  seen.length = 0;
-  await generate({ messages: [{ role: "user", text: "Q" }], timeoutMs: 50 }, { env, fetchImpl });
-  assert.deepEqual(seen, ["m3"], "known-bad models are skipped");
-  // When every model is cooled down, fail clearly without hammering them.
-  seen.length = 0;
-  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }], timeoutMs: 50 }, { env: { GEMINI_API_KEY: "g", GEMINI_MODELS: "m1,slow" }, fetchImpl }), { code: "PROVIDER_TIMEOUT" });
-  assert.deepEqual(seen, [], "do not bypass the circuit breaker when all models are unavailable");
+  let calls = 0;
+  const env = { AI_API_KEY: "synthetic-engine", AI_FIRST_TOKEN_MS: "10", AI_WRITER_PROVIDER_TIMEOUT_MS: "25", AI_TIMEOUT_MS: "25" };
+  const fetchImpl = async () => { calls += 1; return new Promise(() => {}); };
+  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl }));
+  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl }));
+  assert.equal(calls, 1, "the cooled Victorious endpoint is not retried immediately");
+  assert.ok(providerHealth().some(item => item.provider === "victorious"));
   resetProviderHealth();
 });
 
@@ -666,7 +639,7 @@ test("AI jobs show live progress, stop at the deadline without counting, and ign
     await gate;
     return { content: "late answer", sources: [], provider: "gemini", model: "m", meta: {} };
   } });
-  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { GEMINI_API_KEY: "k", AI_CHAT_DEADLINE_MS: "1200" }, studioFactory, configured: () => true })));
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key", AI_CHAT_DEADLINE_MS: "1200" }, studioFactory, configured: () => true })));
   const sent = await (await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Explain estoppel", options: { task: "explain", webSearch: false } } })).json();
   const id = sent.data.conversation.id;
   let stage = null;
@@ -742,29 +715,20 @@ function sseResponse(events, { hangAfter = false, signal } = {}) {
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 }
 
-test("answers stream word by word from Gemini and keep the grounding links", async () => {
-  const urls = [];
-  const fetchImpl = async (url, init) => {
-    urls.push(url);
-    return sseResponse([
-      { candidates: [{ content: { parts: [{ text: "thinking", thought: true }, { text: "Estoppel " }] } }] },
-      { candidates: [{ content: { parts: [{ text: "stops a party " }] } }] },
-      { modelVersion: "gemini-3.8-flash", candidates: [{ finishReason: "STOP", content: { parts: [{ text: "going back on its word." }] },
-        groundingMetadata: { groundingChunks: [{ web: { uri: "https://redirect.example/e", title: "nigerialii.org" } }] } }] }
-    ]);
+test("Victorious handles student text and JSON replies without Gemini fallback", async () => {
+  const bodies = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    const content = body.response_format ? "{}" : "Estoppel stops a party going back on its word.";
+    return jsonResponse(200, { choices: [{ message: { content, reasoning_content: "private reasoning must not be exposed" }, finish_reason: "stop" }] });
   };
-  const seen = [];
-  const result = await generate({ search: true, messages: [{ role: "user", text: "Q" }], onText: (text) => seen.push(text) }, { env: { GEMINI_API_KEY: "k", GEMINI_SEARCH_MODELS: "gemini-3.8-flash" }, fetchImpl });
-  assert.match(urls[0], /:streamGenerateContent\?alt=sse$/);
+  const result = await generate({ messages: [{ role: "user", text: "Q" }] }, { env: { AI_API_KEY: "synthetic-victorious" }, fetchImpl });
   assert.equal(result.text, "Estoppel stops a party going back on its word.");
-  assert.deepEqual(seen.filter(Boolean), ["Estoppel ", "Estoppel stops a party ", "Estoppel stops a party going back on its word."]);
-  assert.equal(result.sources[0].url, "https://redirect.example/e");
-  assert.equal(result.model, "gemini-3.8-flash");
-  // JSON replies (mock exams, case extraction) are never streamed.
-  const plain = [];
-  await generate({ json: true, messages: [{ role: "user", text: "Q" }], onText: () => {} }, { env: { GEMINI_API_KEY: "k", GEMINI_MODELS: "m1" },
-    fetchImpl: async (url) => { plain.push(url); return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }] }); } });
-  assert.match(plain[0], /:generateContent$/);
+  assert.equal(result.provider, "victorious");
+  await generate({ json: true, messages: [{ role: "user", text: "Q" }] }, { env: { AI_API_KEY: "synthetic-victorious" }, fetchImpl });
+  assert.deepEqual(bodies.map(body => Boolean(body.response_format)), [false, true]);
+  assert.doesNotMatch(JSON.stringify(result), /private reasoning/);
 });
 
 test("a stream that goes silent fails fast instead of waiting the full time limit", async () => {
@@ -871,7 +835,7 @@ test("while the AI is writing, the partial answer is saved so the page can show 
     await gate;
     return { content: "The rule in Carlill is that an advert can be an offer. Done.", sources: [], provider: "gemini", model: "m", meta: {} };
   } });
-  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { GEMINI_API_KEY: "k" }, studioFactory, configured: () => true })));
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
   const sent = await (await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Carlill?", options: { webSearch: false } } })).json();
   const id = sent.data.conversation.id;
   let last;
@@ -895,43 +859,13 @@ test("while the AI is writing, the partial answer is saved so the page can show 
 
 // ---------------- Independent Groq writer and Tavily retrieval ----------------
 
-test("Groq answers when Gemini is busy, with the answer length fitted to the free token budget", async () => {
-  const { resetProviderHealth } = await import("../src/services/ai/providers.js");
-  resetProviderHealth();
-  const groqCalls = [];
-  const fetchImpl = async (url, init) => {
-    if (url.includes("generativelanguage")) return jsonResponse(429, { error: { message: "quota" } });
-    assert.match(url, /^https:\/\/api\.groq\.com\/openai\/v1\/chat\/completions$/);
-    groqCalls.push({ headers: init.headers, body: JSON.parse(init.body) });
-    return jsonResponse(200, { model: "openai/gpt-oss-120b", choices: [{ message: { content: "<think>hidden</think>Estoppel answer" }, finish_reason: "stop" }] });
-  };
-  const result = await generate({ system: "S", messages: [{ role: "user", text: "Explain estoppel" }], maxTokens: 32768 },
-    { env: { GEMINI_API_KEY: "g", GEMINI_MODELS: "m1", GROQ_API_KEY: "gsk_test", OPENROUTER_API_KEY: "o" }, fetchImpl });
-  assert.equal(result.provider, "groq");
-  assert.equal(result.fallback, true);
-  assert.equal(result.text, "Estoppel answer");
-  assert.equal(groqCalls[0].headers.Authorization, "Bearer gsk_test");
-  assert.equal(groqCalls[0].body.model, "openai/gpt-oss-120b");
-  assert.ok(groqCalls[0].body.max_completion_tokens < 8000 && groqCalls[0].body.max_completion_tokens > 7000, `fitted max_completion_tokens: ${groqCalls[0].body.max_completion_tokens}`);
-  assert.deepEqual(groqCalls[0].body.messages[0], { role: "system", content: "S" });
-  resetProviderHealth();
-});
-
-test("requests Groq cannot take (too long, or with photos/PDFs) go straight to OpenRouter", async () => {
-  const { resetProviderHealth, providerHealth } = await import("../src/services/ai/providers.js");
-  resetProviderHealth();
+test("legacy Groq/OpenRouter credentials are never used by student generation", async () => {
   const seen = [];
-  const fetchImpl = async (url) => {
-    seen.push(new URL(url).host);
-    return jsonResponse(200, { model: "free", choices: [{ message: { content: "OpenRouter answer" }, finish_reason: "stop" }] });
-  };
-  const env = { GROQ_API_KEY: "gsk_x", OPENROUTER_API_KEY: "o" };
-  const long = await generate({ messages: [{ role: "user", text: "x".repeat(40_000) }] }, { env, fetchImpl });
-  const photo = await generate({ messages: [{ role: "user", text: "Read this", attachments: [{ name: "a.png", mimeType: "image/png", data: "AA==" }] }] }, { env, fetchImpl });
-  assert.equal(long.provider, "openrouter");
-  assert.equal(photo.provider, "openrouter");
-  assert.deepEqual(seen, ["openrouter.ai", "openrouter.ai"], "Groq was not called at all");
-  assert.equal(providerHealth().length, 0, "Groq is not marked unhealthy for these");
+  await assert.rejects(generate({ messages: [{ role: "user", text: "Explain estoppel" }] }, {
+    env: { GROQ_API_KEY: "gsk_synthetic", OPENROUTER_API_KEY: "synthetic-openrouter" },
+    fetchImpl: async url => { seen.push(new URL(url).host); return jsonResponse(200, {}); }
+  }), { code: "AI_NOT_CONFIGURED" });
+  assert.deepEqual(seen, []);
 });
 
 test("Tavily retrieves real links/extracts without an extra writer; exhausted monthly quota is cooled down", async () => {
@@ -1018,7 +952,7 @@ test("key names are forgiving, wrong keys are explained, and no key is ever show
   assert.match(xai.tavily.warning, /tvly-/);
   assert.equal(JSON.stringify(xai).includes("secret"), false);
   const good = describeProviders({ GROQ_API_KEY: "gsk_abc", TAVILY_API_KEY: "tvly-abc" });
-  assert.equal(good.configured, true, "Groq alone can run the AI");
+  assert.equal(good.configured, false, "Groq is no longer a student writer");
   assert.deepEqual([good.groq.configured, good.groq.warning, good.tavily.warning], [true, null, null]);
   assert.deepEqual(good.groq.models, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
 });
@@ -1080,111 +1014,45 @@ test("keys are found even under unusual Render setting names, or by their gsk_ /
   assert.deepEqual([none.groq.configured, none.tavily.configured], [false, false]);
 });
 
-test("a Gemini model that refuses Google Search on this key is skipped for search, but still writes", async () => {
-  const { resetProviderHealth, providerHealth } = await import("../src/services/ai/providers.js");
-  resetProviderHealth();
-  const urls = [];
-  const fetchImpl = async (url, init) => {
-    urls.push(url);
-    const searching = Boolean(JSON.parse(init.body).tools);
-    if (url.includes("/old:")) return jsonResponse(404, { error: { message: "models/old is not found for API version v1beta" } });
-    if (url.includes("/nosearch:") && searching) return jsonResponse(400, { error: { message: "Search Grounding is not supported for this model." } });
-    return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "ok" }] }, groundingMetadata: { groundingChunks: [{ web: { uri: "https://x.example/", title: "x" } }] } }] });
-  };
-  const env = { GEMINI_API_KEY: "g", GEMINI_SEARCH_MODELS: "old,nosearch,good", GEMINI_MODELS: "nosearch" };
-  const first = await generate({ search: true, messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl });
-  assert.equal(first.text, "ok");
-  assert.deepEqual(urls.map((u) => u.match(/models\/(\w+):/)[1]), ["old", "nosearch", "good"]);
-  const health = providerHealth();
-  assert.ok(health.some((h) => h.model === "search:nosearch" && h.code === "SEARCH_UNSUPPORTED" && h.retry_in_seconds > 3600));
-  assert.match(health.find((h) => h.model === "search:old").message, /not available for this key.*not found/);
-  urls.length = 0;
-  await generate({ search: true, messages: [{ role: "user", text: "Q2" }] }, { env, fetchImpl });
-  assert.deepEqual(urls.map((u) => u.match(/models\/(\w+):/)[1]), ["good"], "refusing models are skipped next time");
-  urls.length = 0;
-  const written = await generate({ messages: [{ role: "user", text: "write" }] }, { env, fetchImpl });
-  assert.equal(written.model, "nosearch", "the same model still writes answers");
-  resetProviderHealth();
-});
-
-test("provider error messages include the provider's own reason", async () => {
-  const { resetProviderHealth, testModels } = await import("../src/services/ai/providers.js");
-  resetProviderHealth();
-  const fetchImpl = async (url) => url.includes("openrouter")
-    ? jsonResponse(401, { error: { message: "User not found." } })
-    : jsonResponse(503, { error: { message: "The model is overloaded. Please try again later." } });
-  const results = await testModels({ env: { GEMINI_API_KEY: "g", GEMINI_MODELS: "m1", OPENROUTER_API_KEY: "o" }, fetchImpl });
-  assert.match(results[0].error, /busy or overloaded.*The model is overloaded/);
-  assert.match(results[1].error, /rejected the API key.*User not found/);
-  resetProviderHealth();
-});
-
-test("a pasted code example or 'Bearer' around a key is cleaned, and a non-key value is explained", async () => {
-  const key = "sk-or-v1-0123456789abcdef0123456789abcdef";
-  const snippet = `fetch("https://openrouter.ai/api/v1/chat/completions", {\n  headers: { "Authorization": "Bearer ${key}" }\n})`;
-  const fromSnippet = describeProviders({ OPENROUTER_API_KEY: snippet });
-  assert.equal(fromSnippet.openrouter.configured, true);
-  assert.match(fromSnippet.openrouter.warning, /extra text around the key/);
-  const seen = [];
-  const fetchImpl = async (url, init) => { seen.push(init.headers.Authorization); return jsonResponse(200, { model: "m", choices: [{ message: { content: "ok" } }] }); };
-  await generate({ messages: [{ role: "user", text: "hi" }] }, { env: { OPENROUTER_API_KEY: snippet }, fetchImpl });
-  await generate({ messages: [{ role: "user", text: "hi" }] }, { env: { OPENROUTER_API_KEY: ` "Bearer ${key}"\u200B ` }, fetchImpl });
-  assert.deepEqual(seen, [`Bearer ${key}`, `Bearer ${key}`]);
-  assert.equal(describeProviders({ OPENROUTER_API_KEY: `Bearer ${key}` }).openrouter.warning, null);
-  assert.match(describeProviders({ OPENROUTER_API_KEY: "openai/gpt-4o" }).openrouter.warning, /start with sk-or-v1-/);
-  assert.match(describeProviders({ GROQ_API_KEY: "Authorization: Bearer gsk_abcdefghijklmnopqrstuvwx" }).groq.warning, /extra text/);
-  assert.equal(describeProviders({ GEMINI_API_KEY: "AIzaSyA0123456789abcdefghijklmnopqrstuv" }).gemini.warning, null);
-});
-
-test("Gemini-first override: shared search-quota failure is cooled down and independent Tavily retrieval takes over", async () => {
-  const { resetProviderHealth, providerHealth } = await import("../src/services/ai/providers.js");
-  resetProviderHealth();
+test("Gemini credentials cannot be used for student web retrieval or writing", async () => {
   const calls = [];
-  const fetchImpl = async (url, init) => {
-    if (url.includes("tavily")) { calls.push({ url, kind: "tavily" }); return jsonResponse(200, { query: "q", results: [{ url: "https://nigerialii.org/x", title: "Case", content: "text", score: 0.9 }] }); }
-    const body = JSON.parse(init.body);
-    calls.push({ url, kind: body.tools ? "gemini-search" : "gemini-write" });
-    if (body.tools) return jsonResponse(429, { error: { message: "Quota exceeded for metric: search_grounding_request, limit: 0" } });
-    return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "notes from Tavily pages" }] } }] });
-  };
-  const env = { GEMINI_API_KEY: "AIzaSyA0123456789abcdefghijklmnopqrstuv", TAVILY_API_KEY: "tvly-abcdefghijkl", WEB_SEARCH_PROVIDER_ORDER: "gemini,tavily,brave" };
-  const first = await generate({ search: true, messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl });
-  assert.equal(first.searchProvider, "tavily");
-  assert.deepEqual(calls.map((c) => c.kind), ["gemini-search", "tavily"], "the other Gemini 3 models share the same quota and are not tried");
-  const health = providerHealth();
-  for (const model of ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"]) {
-    const row = health.find((h) => h.model === `search:${model}`);
-    assert.equal(row.code, "SEARCH_QUOTA");
-    assert.match(row.message, /grounding quota[\s\S]*TAVILY_API_KEY[\s\S]*limit: 0/);
-    assert.ok(row.retry_in_seconds > 3000);
-  }
-  calls.length = 0;
-  await generate({ search: true, messages: [{ role: "user", text: "Q2" }] }, { env, fetchImpl });
-  assert.deepEqual(calls.map((c) => c.kind), ["tavily"], "next time Tavily is used straight away, without an intermediate writer");
-  // Without Tavily the student is told why, in plain words.
-  resetProviderHealth();
-  await assert.rejects(generate({ search: true, messages: [{ role: "user", text: "Q" }] }, { env: { GEMINI_API_KEY: env.GEMINI_API_KEY }, fetchImpl }), (error) => error.code === "SEARCH_QUOTA" && /TAVILY_API_KEY/.test(error.message));
-  resetProviderHealth();
+  const env = { GEMINI_API_KEY: "AIzaSyA0123456789abcdefghijklmnopqrstuv" };
+  await assert.rejects(generate({ search: true, messages: [{ role: "user", text: "Find a case" }] }, {
+    env, fetchImpl: async url => { calls.push(url); return jsonResponse(200, {}); }
+  }), { code: "SEARCH_NOT_CONFIGURED" });
+  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl: async url => { calls.push(url); return jsonResponse(200, {}); } }), { code: "AI_NOT_CONFIGURED" });
+  assert.deepEqual(calls, []);
 });
 
-test("a model closed to new users is skipped for a day; a busy model that never starts is left after the first-token limit", async () => {
-  const { resetProviderHealth, providerHealth } = await import("../src/services/ai/providers.js");
-  resetProviderHealth();
-  const sse = (text) => new Response(`data: ${JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }] })}\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } });
-  const fetchImpl = (url, init) => {
-    if (url.includes("/old:")) return Promise.resolve(jsonResponse(404, { error: { message: "This model models/old is no longer available to new users." } }));
-    if (url.includes("/busy:")) return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
-    return Promise.resolve(sse("streamed answer"));
-  };
-  const started = Date.now();
-  const result = await generate({ messages: [{ role: "user", text: "hi" }], onText: () => {}, timeoutMs: 100_000 }, { env: { GEMINI_API_KEY: "AIzaSyA0123456789abcdefghijklmnopqrstuv", GEMINI_MODELS: "old,busy,good", AI_FIRST_TOKEN_MS: "1000" }, fetchImpl });
-  assert.equal(result.text, "streamed answer");
-  assert.ok(Date.now() - started < 5000, "did not wait the full 100 s for the busy model");
-  const health = providerHealth();
-  assert.equal(health.find((h) => h.model === "old").code, "MODEL_RETIRED");
-  assert.ok(health.find((h) => h.model === "old").retry_in_seconds > 20 * 3600);
-  assert.equal(health.find((h) => h.model === "busy").code, "PROVIDER_TIMEOUT");
-  resetProviderHealth();
+test("Bearer wrapping is cleaned for the Victorious student key without exposing it", async () => {
+  const seen = [];
+  const fetchImpl = async (_url, init) => { seen.push(init.headers.Authorization); return jsonResponse(200, { choices: [{ message: { content: "ok" } }] }); };
+  await generate({ messages: [{ role: "user", text: "hi" }] }, { env: { AI_API_KEY: "Bearer synthetic-victorious-key" }, fetchImpl });
+  assert.deepEqual(seen, ["Bearer synthetic-victorious-key"]);
+  assert.doesNotMatch(JSON.stringify(describeProviders({ AI_API_KEY: "synthetic-victorious-key" })), /synthetic-victorious-key/);
+});
+
+test("legacy Gemini-first web-search order is ignored; retrieval stays on independent search providers", async () => {
+  const calls = [];
+  const env = { GEMINI_API_KEY: "synthetic-gemini", TAVILY_API_KEY: "tvly-synthetic", WEB_SEARCH_PROVIDER_ORDER: "gemini,tavily,brave" };
+  const result = await generate({ search: true, messages: [{ role: "user", text: "Q" }] }, {
+    env,
+    fetchImpl: async (url) => {
+      calls.push(new URL(url).hostname);
+      return jsonResponse(200, { results: [{ title: "Supplied report", url: "https://example.org/report", content: "Evidence", score: 0.9 }] });
+    }
+  });
+  assert.equal(result.searchProvider, "tavily");
+  assert.deepEqual(calls, ["api.tavily.com"]);
+});
+
+test("a Gemini model list cannot enable student chat", async () => {
+  const calls = [];
+  await assert.rejects(generate({ messages: [{ role: "user", text: "hi" }] }, {
+    env: { GEMINI_API_KEY: "synthetic-gemini", GEMINI_MODELS: "old,busy,good" },
+    fetchImpl: async url => { calls.push(url); return jsonResponse(200, {}); }
+  }), { code: "AI_NOT_CONFIGURED" });
+  assert.deepEqual(calls, []);
 });
 
 // Full application paths: synthetic HTTP/DB/providers, never live credentials.
@@ -1192,7 +1060,7 @@ test("online assistant completes a Brave failover + Groq job and reports sources
   const { resetProviderHealth } = await import("../src/services/ai/providers.js");
   resetProviderHealth(); t.after(resetProviderHealth);
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
-  const env = { GROQ_API_KEY: "gsk_synthetic", TAVILY_API_KEY: "tvly-synthetic", BRAVE_SEARCH_API_KEY: "brave-synthetic" };
+  const env = { AI_API_KEY: "synthetic-victorious", TAVILY_API_KEY: "tvly-synthetic", BRAVE_SEARCH_API_KEY: "brave-synthetic" };
   const calls = [];
   const fetchImpl = async (url, init) => {
     calls.push(new URL(url).hostname);
@@ -1211,12 +1079,12 @@ test("online assistant completes a Brave failover + Groq job and reports sources
   const sent = await (await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Explain the supplied synthetic report", options: { webSearch: true } } })).json();
   const done = await waitForMessage(request, sent.data.conversation.id);
   assert.equal(done.status, "done", done.content);
-  assert.equal(done.provider, "groq");
+  assert.equal(done.provider, "victorious");
   assert.equal(done.meta.web_search, true);
   assert.deepEqual(done.meta.search_providers, ["brave"]);
   assert.equal(done.sources[0].origin, "brave");
   assert.equal(done.sources[0].url, "https://example.org/report");
-  assert.deepEqual(calls, ["api.tavily.com", "api.search.brave.com", "api.groq.com"]);
+  assert.deepEqual(calls, ["api.tavily.com", "api.search.brave.com", "new-engine.victorioustechaistudio.workers.dev"]);
   assert.equal((await getAllowance(pool, "user-a")).features.chat.used, 1);
 });
 
@@ -1224,7 +1092,7 @@ test("when online search fails, the queued job fails clearly, never calls the wr
   const { resetProviderHealth } = await import("../src/services/ai/providers.js");
   resetProviderHealth(); t.after(resetProviderHealth);
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
-  const env = { GROQ_API_KEY: "gsk_synthetic", TAVILY_API_KEY: "tvly-synthetic", BRAVE_API_KEY: "brave-synthetic" };
+  const env = { AI_API_KEY: "synthetic-victorious", TAVILY_API_KEY: "tvly-synthetic", BRAVE_API_KEY: "brave-synthetic" };
   const calls = [];
   const studioFactory = options => createStudio({ ...options, researchCache: false, verify: async () => [], fetchImpl: async url => {
     calls.push(new URL(url).hostname);
@@ -1270,7 +1138,7 @@ test("queued RAG job retrieves from SerpAPI once, fails over DeepSeek to Groq an
   const { resetProviderHealth } = await import("../src/services/ai/providers.js");
   resetProviderHealth(); t.after(resetProviderHealth);
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
-  const env = { DEEPSEEK_API_KEY: "sk-synthetic-private-deepseek", GROQ_API_KEY: "gsk_synthetic", SERPAPI_API_KEY: "synthetic-private-serpapi", AI_WRITER_PROVIDER_ORDER: "deepseek,groq" };
+  const env = { AI_API_KEY: "synthetic-victorious", DEEPSEEK_API_KEY: "sk-synthetic-private-deepseek", GROQ_API_KEY: "gsk_synthetic", SERPAPI_API_KEY: "synthetic-private-serpapi", AI_WRITER_PROVIDER_ORDER: "deepseek,groq" };
   const calls = [];
   const studioFactory = options => createStudio({ ...options, researchCache: false, verify: async sources => sources.map(source => ({ ...source, status: "reachable" })), fetchImpl: async (url, init) => {
     calls.push(new URL(url).hostname);
@@ -1288,22 +1156,22 @@ test("queued RAG job retrieves from SerpAPI once, fails over DeepSeek to Groq an
   const sent = await response.json();
   const done = await waitForMessage(request, sent.data.conversation.id);
   assert.equal(done.status, "done", done.content);
-  assert.equal(done.provider, "groq");
-  assert.equal(done.meta.fallback, true);
-  assert.deepEqual(done.meta.writer_attempts.map(item => [item.provider, item.status]), [["deepseek", "failed"], ["groq", "completed"]]);
+  assert.equal(done.provider, "victorious");
+  assert.equal(done.meta.fallback, false);
+  assert.deepEqual(done.meta.writer_attempts.map(item => [item.provider, item.status]), [["victorious", "completed"]]);
   assert.deepEqual(done.meta.search_providers, ["serpapi"]);
   assert.equal(done.sources[0].origin, "serpapi");
   assert.equal((await getAllowance(pool, "user-a")).features.chat.used, 1);
   assert.equal((await request(`/api/v1/ai/conversations/${sent.data.conversation.id}`, { token: "user-b" })).status, 404);
   assert.doesNotMatch(JSON.stringify(done), /synthetic-private|No credit/);
-  assert.deepEqual(calls, ["serpapi.com", "api.deepseek.com", "api.groq.com"]);
+  assert.deepEqual(calls, ["serpapi.com", "new-engine.victorioustechaistudio.workers.dev"]);
 });
 
 test("an exhausted DeepSeek-only writer fails the queued job, refunds usage and never stores reasoning", async t => {
   const { resetProviderHealth } = await import("../src/services/ai/providers.js");
   resetProviderHealth(); t.after(resetProviderHealth);
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
-  const env = { DEEPSEEK_API_KEY: "sk-synthetic-private-deepseek" };
+  const env = { AI_API_KEY: "synthetic-victorious", DEEPSEEK_API_KEY: "sk-synthetic-private-deepseek" };
   const studioFactory = options => createStudio({ ...options, fetchImpl: async () => jsonResponse(200, { choices: [{ finish_reason: "length", message: { content: "", reasoning_content: "PRIVATE REASONING" } }] }) });
   const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env, studioFactory, configured: () => true })));
   const sent = await (await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Supplied question", options: { webSearch: false } } })).json();

@@ -15,7 +15,7 @@ function client({ provider = "password", signInProvider = "google.com" } = {}) {
     async getIdToken(refresh) { calls.push(["token", refresh]); return "synthetic-id-token"; },
     async getIdTokenResult() { return { claims: { admin: false, firebase: { sign_in_provider: signInProvider } } }; }
   };
-  const auth = { currentUser: user };
+  const auth = { currentUser: user, async authStateReady() { calls.push(["auth-state-ready"]); } };
   const sdk = {
     firebaseApp: {}, getAuth: () => auth,
     GoogleAuthProvider: class { setCustomParameters(parameters) { calls.push(["google-parameters", parameters.prompt]); } },
@@ -76,6 +76,15 @@ test("Google sessions are checked from the token provider, never a linked provid
     await assert.rejects(legacy.apiRequest("/api/v1/profile"), /Sign in with Google/);
     assert.equal(legacy.requests.length, 0);
   }
+});
+
+test("protected API waits for Firebase persistence before treating Examiner handoff as signed out", async () => {
+  const api = client();
+  api.auth.currentUser = null; // Firebase has not restored local persistence yet.
+  api.auth.authStateReady = async () => { api.auth.currentUser = api.user; };
+  await api.apiRequest("/api/v1/exams/from-ai-message", { method: "POST", body: JSON.stringify({ message_id: "123" }) });
+  assert.equal(api.requests.length, 1);
+  assert.equal(api.requests[0].options.headers.get("Authorization"), "Bearer synthetic-id-token");
 });
 
 test("password changes reauthenticate the current Firebase user and never call a profile/API route", async () => {

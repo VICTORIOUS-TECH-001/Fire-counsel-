@@ -10,7 +10,11 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PDFDocument } from "pdf-lib";
 import mammoth from "mammoth";
-import { AiError, aiConfig, generate as defaultGenerate } from "../ai/providers.js";
+import { AiError } from "../ai/providers.js";
+
+// OCR inference is always injected by the admin-only route. The student
+// writer registry must never become a document OCR fallback.
+const defaultGenerate = async () => { throw new AiError(503, "Admin OCR provider is not configured.", "AI_NOT_CONFIGURED"); };
 
 export const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export const SUPPORTED_TYPES = new Set(["application/pdf", DOCX_TYPE, "text/plain", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
@@ -232,7 +236,10 @@ export async function ocrSpace({ data, mimeType, name = "file" }, { key, fetchIm
 export async function extractDocument({ buffer, mimeType, name = "document" }, { env = process.env, generate = defaultGenerate, fetchImpl = fetch, onProgress = () => {}, maxPages = Infinity } = {}) {
   const type = sniffType(buffer, name, mimeType);
   if (!type) throw new DocumentError(415, "Upload a PDF, Word (.docx), photo (JPG, PNG, WEBP) or .txt file.", "UNSUPPORTED_FILE");
-  const ai = aiConfig(env).configured;
+  // Admin routes pass a narrowly projected GEMINI_API_KEY only when the
+  // separate ADMIN_GEMINI_API_KEY is usable. Presence is enough here because
+  // generate is injected as generateAdmin by the protected Admin Studio route.
+  const ai = Boolean(String(env.GEMINI_API_KEY || "").trim());
   const keyName = env.DOCUMENT_AI_KEY_NAME === "ADMIN_GEMINI_API_KEY" ? "ADMIN_GEMINI_API_KEY" : "GEMINI_API_KEY";
   const ocrKey = String(env.OCR_SPACE_API_KEY || "").trim();
   const maxOcrPages = Math.min(Math.max(Number(env.DOCUMENT_OCR_MAX_PAGES) || 150, 1), 1000);

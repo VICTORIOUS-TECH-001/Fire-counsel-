@@ -9,11 +9,13 @@ const noDb = { query: async () => ({ rows: [] }) };
 beforeEach(() => { providers.resetProviderHealth(); clearResearchCache(); });
 afterEach(() => { providers.resetProviderHealth(); clearResearchCache(); });
 
-test("a model reply without grounding URLs is not a successful web search", async () => {
+test("Gemini grounding cannot be used as student web search", async () => {
+  let called = false;
   await assert.rejects(providers.generate({ search: true, messages: [{ role: "user", text: "Find the supplied report" }] }, {
     env: { GEMINI_API_KEY: "synthetic-gemini", GEMINI_SEARCH_MODELS: "test-search" },
-    fetchImpl: async () => json(200, { candidates: [{ content: { parts: [{ text: "An answer from memory, without search results." }] } }] })
-  }), { code: "SEARCH_NO_RESULTS" });
+    fetchImpl: async () => { called = true; return json(200, {}); }
+  }), { code: "SEARCH_NOT_CONFIGURED" });
+  assert.equal(called, false);
 });
 
 test("dedicated web search supplies extracts directly, without an extra AI call or dependence on Gemini", async () => {
@@ -104,7 +106,7 @@ test("Brave-first order is explicit, validated, and independent of the writer co
   const config = providers.aiConfig(env);
   assert.equal(config.configured, false, "a search key does not masquerade as an answer-writing model");
   assert.equal(config.search.configured, true);
-  assert.deepEqual(config.search.order, ["brave", "tavily", "serpapi", "gemini"]);
+  assert.deepEqual(config.search.order, ["brave", "tavily", "serpapi"]);
   const result = await providers.generate({ search: true, messages: [{ role: "user", text: "Supplied report" }] }, { env,
     fetchImpl: async (url) => { calls.push(new URL(url).hostname); return json(200, { web: { results: [page] } }); } });
   assert.equal(result.searchProvider, "brave");
@@ -177,23 +179,13 @@ test("provider echoes of real-format or unprefixed credentials are redacted from
   assert.doesNotMatch(JSON.stringify(providers.describeProviders(keys)), /private-synthetic-token/);
 });
 
-test("Groq can be the primary writer, uses current completion parameters, and never leaks reasoning", async () => {
+test("Groq credentials cannot become the student primary writer", async () => {
   const calls = [];
-  const result = await providers.generate({ messages: [{ role: "user", text: "Explain this supplied report" }] }, {
+  await assert.rejects(providers.generate({ messages: [{ role: "user", text: "Explain this supplied report" }] }, {
     env: { GROQ_API_KEY: "gsk_synthetic", GEMINI_API_KEY: "synthetic-gemini", AI_WRITER_PROVIDER_ORDER: "groq,gemini" },
-    fetchImpl: async (url, init) => {
-      calls.push(new URL(url).hostname);
-      const body = JSON.parse(init.body);
-      assert.equal(body.max_tokens, undefined);
-      assert.ok(body.max_completion_tokens > 1000);
-      assert.equal(body.reasoning_effort, "low");
-      return json(200, { model: body.model, choices: [{ message: { content: "<think>private chain</think>Supplied answer", reasoning: "hidden reasoning" }, finish_reason: "stop" }] });
-    }
-  });
-  assert.equal(result.provider, "groq");
-  assert.equal(result.fallback, false);
-  assert.equal(result.text, "Supplied answer");
-  assert.deepEqual(calls, ["api.groq.com"]);
+    fetchImpl: async url => { calls.push(new URL(url).hostname); return json(200, {}); }
+  }), { code: "AI_NOT_CONFIGURED" });
+  assert.deepEqual(calls, []);
 });
 
 test("Groq diagnostics reserve room for reasoning and distinguish an output limit from a rejected API key", async () => {
@@ -227,7 +219,7 @@ test("Gemini search diagnostics do not report healthy without returned source UR
 
 test("the real studio pipeline uses Tavily extracts, checks links and asks Groq to write exactly once", async () => {
   const calls = [];
-  const result = await createStudio({ db: noDb, env: { GROQ_API_KEY: "gsk_synthetic", TAVILY_API_KEY: "tvly-synthetic" }, researchCache: false,
+  const result = await createStudio({ db: noDb, env: { AI_API_KEY: "synthetic-victorious", GROQ_API_KEY: "gsk_synthetic", TAVILY_API_KEY: "tvly-synthetic" }, researchCache: false,
     verify: async (sources) => sources.map(s => ({ ...s, status: "reachable" })),
     fetchImpl: async (url, init) => {
       calls.push(new URL(url).hostname);
@@ -239,13 +231,13 @@ test("the real studio pipeline uses Tavily extracts, checks links and asks Groq 
       return json(200, { choices: [{ message: { content: `See [supplied report](${page.url}).` } }] });
     }
   }).run("chat", { text: "Explain the supplied synthetic report", options: { webSearch: true } });
-  assert.equal(result.provider, "groq");
+  assert.equal(result.provider, "victorious");
   assert.equal(result.meta.web_search, true);
   assert.deepEqual(result.meta.search_providers, ["tavily"]);
   assert.equal(result.meta.search_cached, false);
   assert.equal(Number.isNaN(Date.parse(result.meta.searched_at)), false);
   assert.equal(result.sources[0].url, page.url);
-  assert.deepEqual(calls, ["api.tavily.com", "api.groq.com"]);
+  assert.deepEqual(calls, ["api.tavily.com", "new-engine.victorioustechaistudio.workers.dev"]);
 });
 
 test("explicit non-web mode still works and never contacts a search engine", async () => {
@@ -307,53 +299,39 @@ test("opt-in research reuse is labelled with its original time and is isolated b
   assert.deepEqual(calls, ["search", "search"]);
 });
 
-test("Gemini grounding also bounds a stalled body within the total retrieval budget", async () => {
-  let signal;
-  const started = Date.now();
+test("Gemini grounding credentials do not trigger student search calls", async () => {
+  let called = false;
   await assert.rejects(providers.generate({ search: true, timeoutMs: 35, messages: [{ role: "user", text: "Supplied report" }] }, {
     env: { GEMINI_API_KEY: "synthetic-gemini", GEMINI_SEARCH_MODELS: "synthetic-search" },
-    fetchImpl: async (_url, init) => { signal = init.signal; return { ok: true, json: () => new Promise(() => {}) }; }
-  }), { code: "PROVIDER_TIMEOUT" });
-  assert.equal(signal.aborted, true);
-  assert.ok(Date.now() - started < 1500);
+    fetchImpl: async () => { called = true; return { ok: true, json: () => new Promise(() => {}) }; }
+  }), { code: "SEARCH_NOT_CONFIGURED" });
+  assert.equal(called, false);
 });
 
-test("a malformed writer reply is a retryable provider error, not a reason to abandon fallback", async () => {
+test("a malformed Victorious reply fails without routing to a legacy student provider", async () => {
   const calls = [];
-  const result = await providers.generate({ messages: [{ role: "user", text: "Supplied material" }] }, {
-    env: { GEMINI_API_KEY: "synthetic-gemini", GEMINI_MODELS: "synthetic-writer", GROQ_API_KEY: "gsk_synthetic" },
+  await assert.rejects(providers.generate({ messages: [{ role: "user", text: "Supplied material" }] }, {
+    env: { AI_API_KEY: "synthetic-victorious", GROQ_API_KEY: "gsk_synthetic" },
     fetchImpl: async (url, init) => {
       calls.push(new URL(url).hostname);
       assert.equal(init.redirect, "error");
-      return String(url).includes("googleapis") ? new Response("unreadable-json", { status: 200 })
-        : json(200, { choices: [{ message: { content: "Answer from supplied material" } }] });
+      return new Response("unreadable-json", { status: 200 });
     }
-  });
-  assert.deepEqual(calls, ["generativelanguage.googleapis.com", "api.groq.com"]);
-  assert.equal(result.provider, "groq");
-  assert.equal(result.fallback, true);
-  assert.equal(providers.providerHealth()[0].code, "PROVIDER_INVALID_RESPONSE");
+  }), { code: "PROVIDER_INVALID_RESPONSE" });
+  assert.deepEqual(calls, ["new-engine.victorioustechaistudio.workers.dev"]);
 });
 
-test("Gemini grounding is a third independent retrieval option when Tavily fails and Brave has no usable results", async () => {
+test("Gemini grounding is not a fallback when independent web retrieval fails", async () => {
   const calls = [];
-  const result = await providers.generate({ search: true, messages: [{ role: "user", text: "Supplied report" }] }, {
-    env: { TAVILY_API_KEY: "tvly-synthetic", BRAVE_API_KEY: "synthetic-brave", GEMINI_API_KEY: "synthetic-gemini", GEMINI_SEARCH_MODELS: "synthetic-search", GROQ_API_KEY: "gsk_synthetic" },
-    fetchImpl: async (url, init) => {
+  await assert.rejects(providers.generate({ search: true, messages: [{ role: "user", text: "Supplied report" }] }, {
+    env: { TAVILY_API_KEY: "tvly-synthetic", BRAVE_API_KEY: "synthetic-brave", GEMINI_API_KEY: "synthetic-gemini", GEMINI_SEARCH_MODELS: "synthetic-search" },
+    fetchImpl: async (url) => {
       calls.push(new URL(url).hostname);
       if (String(url).includes("tavily")) return json(503, { error: "Synthetic outage" });
-      if (String(url).includes("brave")) return json(200, { web: { results: [] } });
-      assert.match(String(url), /\/synthetic-search:generateContent$/);
-      assert.deepEqual(JSON.parse(init.body).tools, [{ google_search: {} }]);
-      return json(200, { candidates: [{ content: { parts: [{ text: "Extract from supplied source" }] }, groundingMetadata: { groundingChunks: [
-        { web: { uri: page.url, title: page.title } }, { web: { uri: "http://127.0.0.1/", title: "Unsafe result" } }
-      ] } }] });
+      return json(200, { web: { results: [] } });
     }
-  });
-  assert.deepEqual(calls, ["api.tavily.com", "api.search.brave.com", "generativelanguage.googleapis.com"]);
-  assert.equal(result.searchProvider, "gemini");
-  assert.deepEqual(result.sources, [{ url: page.url, title: page.title, origin: "google_search" }]);
-  assert.equal(providers.providerHealth().some(row => row.model === "brave"), false, "no results is query-specific, not a cooldown-worthy outage");
+  }));
+  assert.deepEqual(calls, ["api.tavily.com", "api.search.brave.com"]);
 });
 
 test("multi-case research retains an explicit partial-failure warning and truthful provenance", async () => {

@@ -154,15 +154,11 @@ export function aiConfig(env = process.env) {
   const braveFound = findKey(env, BRAVE_KEY_NAMES);
   const braveKey = extractKey("brave", braveFound.value);
   const note = (found, kind, key) => (found.extracted ? EXTRACTED_NOTE : keyWarning(kind, key));
-  const writerOrder = orderedProviders(env.AI_WRITER_PROVIDER_ORDER, ["victorious", "gemini", "groq", "deepseek", "openrouter"]);
-  // If the service still has a legacy writer-order value that predates this
-  // connector, the newly configured engine becomes primary. Owners can place
-  // it elsewhere explicitly by including `victorious` in that setting.
-  const requestedWriterOrder = String(env.AI_WRITER_PROVIDER_ORDER || "").toLowerCase().split(",").map(value => value.trim());
-  if (victoriousKey && victoriousBaseUrl && !requestedWriterOrder.includes("victorious")) {
-    writerOrder.splice(writerOrder.indexOf("victorious"), 1);
-    writerOrder.unshift("victorious");
-  }
+  // Student chat and Examiner share one server-side writer by design. Provider
+  // credentials and adapters for admin document workflows live in their own
+  // isolated configuration; stale AI_WRITER_PROVIDER_ORDER values cannot
+  // re-enable student fallbacks.
+  const writerOrder = ["victorious"];
   return {
     gemini: { configured: Boolean(geminiKey), key: geminiKey, warning: note(gemini, "gemini", geminiKey), models: list(env.GEMINI_MODELS, DEFAULT_GEMINI_MODELS), searchModels: list(env.GEMINI_SEARCH_MODELS, DEFAULT_GEMINI_SEARCH_MODELS) },
     openrouter: { configured: Boolean(openrouterKey), key: openrouterKey, warning: note(openrouter, "openrouter", openrouterKey), models: list(env.OPENROUTER_MODELS, DEFAULT_OPENROUTER_MODELS), referer: env.RENDER_EXTERNAL_URL || (env.PUBLIC_HOST ? `https://${env.PUBLIC_HOST}` : "https://fire-counsel.onrender.com") },
@@ -175,8 +171,8 @@ export function aiConfig(env = process.env) {
       depth: env.TAVILY_SEARCH_DEPTH === "advanced" ? "advanced" : "basic", maxResults: Math.min(Math.max(Number(env.TAVILY_MAX_RESULTS) || 8, 3), 20) },
     brave: { configured: Boolean(braveKey.value), key: braveKey.value, keyName: braveFound.name, warning: note(braveKey, "brave", braveKey.value),
       maxResults: intSetting(env.BRAVE_MAX_RESULTS, 8, 1, 20) },
-    search: { configured: Boolean(geminiKey || tavily.value || braveKey.value || serpapiKey.value),
-      order: orderedProviders(env.WEB_SEARCH_PROVIDER_ORDER, ["tavily", "brave", "serpapi", "gemini"]),
+    search: { configured: Boolean(tavily.value || braveKey.value || serpapiKey.value),
+      order: orderedProviders(env.WEB_SEARCH_PROVIDER_ORDER, ["tavily", "brave", "serpapi"]),
       timeoutMs: intSetting(env.WEB_SEARCH_TIMEOUT_MS, 45_000, 1_000, 120_000),
       providerTimeoutMs: intSetting(env.WEB_SEARCH_PROVIDER_TIMEOUT_MS, 12_000, 1_000, 60_000) },
     writerOrder,
@@ -188,7 +184,7 @@ export function aiConfig(env = process.env) {
     // A busy model that has not started answering within this time is left
     // for the next one, still within the total/per-provider deadline.
     firstTokenMs: Math.min(Math.max(Number(env.AI_FIRST_TOKEN_MS) || 45_000, 1_000), 600_000),
-    configured: Boolean(geminiKey || openrouterKey || groqUsable || deepseekKey.value || (victoriousKey && victoriousBaseUrl))
+    configured: Boolean(victoriousKey && victoriousBaseUrl)
   };
 }
 
@@ -680,7 +676,7 @@ export function resetProviderHealth() { unhealthy.clear(); }
 
 /** Online retrieval has its own bounded failover chain, independent of writers. */
 async function generateSearch(request, config, { fetchImpl, signal: parentSignal }) {
-  if (!config.search.configured) throw new AiError(503, "Online search is not configured. Ask the administrator to add TAVILY_API_KEY, BRAVE_SEARCH_API_KEY or SERPAPI_API_KEY on this API service (or configure Gemini grounding).", "SEARCH_NOT_CONFIGURED");
+  if (!config.search.configured) throw new AiError(503, "Online search is not configured. Ask the administrator to add TAVILY_API_KEY, BRAVE_SEARCH_API_KEY or SERPAPI_API_KEY on this API service.", "SEARCH_NOT_CONFIGURED");
   const deadline = Date.now() + Math.min(Number(request.timeoutMs) > 0 ? Number(request.timeoutMs) : config.search.timeoutMs, config.search.timeoutMs);
   const remaining = () => Math.max(0, deadline - Date.now());
   const errors = [];
@@ -771,7 +767,7 @@ const WRITER_CONNECTORS = {
 export async function generate(request, { env = process.env, fetchImpl = fetch, signal: parentSignal } = {}) {
   const config = aiConfig(env);
   if (request.search) return generateSearch(request, config, { fetchImpl, signal: parentSignal });
-  if (!config.configured) throw new AiError(503, "No AI writer key is configured. Add GROQ_API_KEY, DEEPSEEK_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY on the API server.", "AI_NOT_CONFIGURED");
+  if (!config.configured) throw new AiError(503, "Victorious Tech AI is not configured. Set AI_API_KEY (or VICTORIOUS_API_KEY), AI_BASE_URL, and AI_DEFAULT_MODEL on the API server.", "AI_NOT_CONFIGURED");
   const deadline = Date.now() + Math.min(Number(request.timeoutMs) > 0 ? Number(request.timeoutMs) : config.timeoutMs, config.timeoutMs);
   const providers = config.writerOrder.filter(provider => config[provider].configured);
   const errors = [];

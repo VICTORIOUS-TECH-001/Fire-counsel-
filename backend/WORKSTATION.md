@@ -20,8 +20,9 @@ Set these in the environment of the **API service that serves this website**, no
 
 | Setting | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Existing **student** Fire Counsel AI credential. Kept unchanged. Never a document-processing fallback. |
-| `ADMIN_GEMINI_API_KEY` | A **different** Gemini key for admin document processing, scan OCR and the retained admin extraction/import helpers. Reusing the identical student key is refused. |
+| `AI_API_KEY` | Victorious Tech AI key for **student chat and Examiner**. Set this only on the API server; `VICTORIOUS_API_KEY` is accepted as an alias. The default engine URL is `https://new-engine.victorioustechaistudio.workers.dev/v1` and the default model is `auto`. |
+| `AI_BASE_URL` / `AI_DEFAULT_MODEL` | Optional Victorious-compatible API base and model; defaults are the URL and `auto` above. Legacy `AI_WRITER_PROVIDER_ORDER` settings are ignored: student chat and Examiner do not fail over to Gemini, Groq, DeepSeek or OpenRouter. |
+| `ADMIN_GEMINI_API_KEY` | Separate admin-only Gemini key for Admin Studio document processing, scan OCR and retained admin extraction/import helpers. Student credentials are not used. |
 | `ADMIN_GEMINI_MODELS` | Exact ordered allowlist of up to four admin Gemini model IDs, comma-separated, with duplicates removed. Default preferences: `gemini-3.5-flash-lite,gemini-4-hydrogen`. These IDs were observed in shared diagnostics, **not accepted by the admin project here**; test each with the admin key. Independent of student `GEMINI_MODELS`. Invalid lists fail closed; URLs/keys are not models. |
 | `ADMIN_GEMINI_MODEL` | Legacy singular preference. If no nonempty plural list is set, this model is tried first, followed by the default models (deduplicated). A nonempty plural list overrides it exactly; set a one-item list to allow only one Gemini model. |
 | `ADMIN_CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID, 32 hexadecimal characters. Not a token, Worker URL or database URL. |
@@ -39,8 +40,8 @@ Set these in the environment of the **API service that serves this website**, no
 ### Gemini
 
 1. In Google AI Studio, select/create the intended **separate admin project** and create its API key.
-2. Set `ADMIN_GEMINI_API_KEY` privately in the running API service. Leave the old student `GEMINI_API_KEY` in place.
-3. Set `ADMIN_GEMINI_MODELS` to models actually available to that project, in priority order. The legacy singular setting still works as described above. Do not assume the shared/student key's healthy models have admin-project access or independent quota. Review provider billing, quotas, document handling and regional availability.
+2. Set `ADMIN_GEMINI_API_KEY` privately in the running API service. Student Gemini is not used by chat or Examiner.
+3. Set `ADMIN_GEMINI_MODELS` to models actually available to that project, in priority order. The legacy singular setting still works as described above. Do not assume a model's availability or quota from another project; review provider billing, quotas, document handling and regional availability.
 4. Deploy the updated API and frontend. Open **Connections & setup → Test Admin Gemini** for the first configured model and the named additional-model buttons for every backup. Each is one pinned text acceptance check; then process a disposable small scan. Status is only a presence check; even a successful text probe does not prove OCR or a large document fits the project's limits.
 
 ### Cloudflare Workers AI
@@ -56,9 +57,9 @@ Cloudflare processes **extracted text**, not raw PDF bytes in this adapter. A sc
 
 ### Optional admin Groq
 
-Set `ADMIN_GROQ_API_KEY` privately, independently of the existing student `GROQ_API_KEY`/aliases. Optionally set `ADMIN_GROQ_MODELS` and the actual admin token allowance. Test each configured model under **Connections & setup** before using disposable extracted text with **Prefer Admin Groq**. The adapter calls only `https://api.groq.com/openai/v1/chat/completions`, refuses redirects and uses a header credential. It performs no model discovery or web search and cannot read raw scans/PDFs. New settings are included in `.env.example`, Render's template and the Oracle private-settings allowlist; nothing edits the running service automatically.
+Set `ADMIN_GROQ_API_KEY` privately as a distinct Admin Studio credential. Optionally set `ADMIN_GROQ_MODELS` and the actual admin token allowance. Test each configured model under **Connections & setup** before using disposable extracted text with **Prefer Admin Groq**. The adapter calls only `https://api.groq.com/openai/v1/chat/completions`, refuses redirects and uses a header credential. It performs no model discovery or web search and cannot read raw scans/PDFs. New settings are included in `.env.example`, Render's template and the Oracle private-settings allowlist; nothing edits the running service automatically.
 
-The only student-stack change is a credential-isolation guard: legacy alias/prefix discovery excludes `ADMIN_` settings, so student requests cannot discover the new admin Groq key when their own key is missing. Student priorities, models, prompts, features and quotas are unchanged.
+Student chat and Examiner now call only Victorious Tech AI, using `AI_API_KEY`/`VICTORIOUS_API_KEY`, `AI_BASE_URL` and `AI_DEFAULT_MODEL`. Student Gemini/Groq/DeepSeek/OpenRouter credentials and legacy writer-order settings cannot enable or be used as student writers. Admin Studio keeps its own separate Gemini, Cloudflare and optional Groq configuration; never point those settings at student credentials.
 
 ## Automatic processing failover
 
