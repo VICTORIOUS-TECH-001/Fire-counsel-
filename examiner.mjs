@@ -641,6 +641,23 @@ function initExaminer() {
     $("#ex-close").hidden = false;
   }
 
+  function redirectToExamSignIn() {
+    // Preserve only the supported, validated launch handle across Google sign-in.
+    // Never put an auth token, exam contents or answer key in the URL.
+    const query = new URLSearchParams(location.search);
+    const target = new URL("./examiner.html", location.href);
+    const invite = query.get("invite");
+    const messageId = query.get("message_id");
+    const examId = query.get("exam_id");
+    if (invite && /^[A-Za-z0-9_-]{40,48}$/.test(invite)) target.searchParams.set("invite", invite);
+    else if (messageId && /^\d{1,18}$/.test(messageId)) target.searchParams.set("message_id", messageId);
+    else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) target.searchParams.set("exam_id", examId);
+    const next = `${target.pathname.split("/").filter(Boolean).at(-1) || "examiner.html"}${target.search}`;
+    const signIn = new URL("./auth.html", location.href);
+    signIn.searchParams.set("next", next);
+    location.replace(signIn.href);
+  }
+
   async function bootServerExam({ messageId = null, invitationToken = null, examId = null } = {}) {
     serverMode = true;
     try {
@@ -679,6 +696,11 @@ function initExaminer() {
         $("#ex-close").hidden = false;
       }
     } catch (error) {
+      if (error?.status === 401 || error?.code === "auth/google-sign-in-required"
+          || /Sign in with Firebase Auth before managing your account/i.test(error?.message || "")) {
+        redirectToExamSignIn();
+        return;
+      }
       show("waiting");
       $("#ex-waiting-note").textContent = error.message || "This paper could not be opened. Return to Fire Counsel AI and try again.";
     }

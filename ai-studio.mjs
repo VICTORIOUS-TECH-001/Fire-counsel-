@@ -76,6 +76,9 @@ function initStudio() {
   let tickTimer = null;
   const firstSeen = new Map();
   const stalled = new Set();
+  // Newly set Examiner papers are saved to Neon before showing the launch
+  // button. Existing history cards continue to use the idempotent handoff API.
+  const examPreparation = new Map();
 
   function setStatus(text, state = "") {
     status.textContent = text;
@@ -191,6 +194,27 @@ function initStudio() {
     return quiz;
   }
 
+  async function prepareExam(messageId) {
+    const id = String(messageId);
+    const current = examPreparation.get(id);
+    if (!current || !["pending", "retry"].includes(current.status)) return;
+    const requestSession = session;
+    examPreparation.set(id, { status: "preparing" });
+    renderThread({ keepScroll: true });
+    try {
+      const { response, body } = await api("/api/v1/exams/from-ai-message", {
+        method: "POST", body: JSON.stringify({ message_id: id })
+      });
+      if (requestSession !== session) return;
+      if (!response.ok || !body.data?.exam?.id) throw new Error(body.error || `Could not save this exam (${response.status}).`);
+      examPreparation.set(id, { status: "ready", examId: body.data.exam.id });
+    } catch (error) {
+      if (requestSession !== session) return;
+      examPreparation.set(id, { status: "failed", error: error.message || "Could not save the exam." });
+    }
+    renderThread({ keepScroll: true });
+  }
+
   function messageHtml(message) {
     if (message.role === "user") {
       const attachments = (message.attachments || []).map((a) => `<span class="ai-chip">📎 ${escapeHTML(a.name)}</span>`).join("");
@@ -263,7 +287,16 @@ function initStudio() {
         ["Total marks", String(examCard.total_marks)],
         ["Mode", examCard.mode || "Theory"]
       ].filter(([, value]) => value).map(([label, value]) => `<div class="fc-exam-detail"><small>${escapeHTML(label)}</small><strong>${escapeHTML(value)}</strong></div>`).join("") : "";
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3>${examCard ? `<div class="fc-exam-details">${details}</div><p class="fc-exam-card-note">${escapeHTML(examCard.instructions || "Review the full paper and instructions in Examiner Hall before you begin.")}</p>` : `<p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p>`}<div class="fc-exam-bar"><button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Enter Examiner Hall</button></div></div></div>`;
+      const prepared = examPreparation.get(String(message.id));
+      const preparationNote = prepared?.status === "preparing" || prepared?.status === "pending"
+        ? "Saving this private paper to Examiner Hall before you enter…"
+        : prepared?.status === "failed" ? `The paper is ready, but could not be saved to Examiner Hall: ${prepared.error}` : "";
+      const enterButton = prepared?.status === "pending" || prepared?.status === "preparing"
+        ? `<button class="button primary" type="button" disabled>Saving exam…</button>`
+        : prepared?.status === "failed"
+          ? `<button class="button primary" type="button" data-prepare-exam="${escapeHTML(message.id)}">↻ Save exam and try again</button>`
+          : `<button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Enter Examiner Hall</button>`;
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3>${examCard ? `<div class="fc-exam-details">${details}</div><p class="fc-exam-card-note">${escapeHTML(examCard.instructions || "Review the full paper and instructions in Examiner Hall before you begin.")}</p>` : `<p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p>`}${preparationNote ? `<p class="fc-exam-card-note" role="status">${escapeHTML(preparationNote)}</p>` : ""}<div class="fc-exam-bar">${enterButton}</div></div></div>`;
     }
     return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates ? `<div class="ai-candidates">${candidates}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;
   }
@@ -309,7 +342,16 @@ function initStudio() {
     const scroller = workspace.scrollHeight > workspace.clientHeight ? workspace : thread;
     // While an answer is being written, only follow it if the student has not scrolled up to read.
     const follow = !keepScroll || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160;
+    for (const message of messages) {
+      if (message.role === "assistant" && message.meta?.exam_hall === true && !examPreparation.has(String(message.id))) {
+        examPreparation.set(String(message.id), { status: "pending" });
+      }
+    }
     thread.innerHTML = messages.map(messageHtml).join("");
+    for (const message of messages) {
+      if (message.role === "assistant" && message.status === "done" && message.meta?.exam_hall === true
+          && examPreparation.get(String(message.id))?.status === "pending") void prepareExam(message.id);
+    }
     const after = workspace.scrollHeight > workspace.clientHeight ? workspace : thread;
     if (follow) after.scrollTop = after.scrollHeight;
     if (messages.some((m) => m.status === "pending" && !stalled.has(m.id)) && !tickTimer) tickTimer = setInterval(tick, 1000);
@@ -487,6 +529,9 @@ function initStudio() {
       const newConversation = conversationId !== body.data.conversation.id;
       conversationId = body.data.conversation.id;
       messages = newConversation ? body.data.messages : [...messages, ...body.data.messages];
+      for (const message of body.data.messages) {
+        if (message.role === "assistant" && message.meta?.exam_hall === true) examPreparation.set(String(message.id), { status: "pending" });
+      }
       input.value = "";
       autosize();
       files = [];
@@ -543,6 +588,13 @@ function initStudio() {
     if (speakButton) { speak(speakButton.dataset.speak); return; }
     const start = event.target.closest("[data-start-exam]");
     if (start) { startExam(start.dataset.startExam); return; }
+    const prepareExamButton = event.target.closest("[data-prepare-exam]");
+    if (prepareExamButton) {
+      // Reset to pending so renderThread starts the save operation.
+      examPreparation.set(String(prepareExamButton.dataset.prepareExam), { status: "pending" });
+      renderThread({ keepScroll: true });
+      return;
+    }
     const openExaminerButton = event.target.closest("[data-open-examiner]");
     if (openExaminerButton) { openExaminer(openExaminerButton.dataset.openExaminer); return; }
     if (event.target.closest("[data-check]")) {
