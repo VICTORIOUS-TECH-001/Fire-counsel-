@@ -977,9 +977,10 @@ test("admin AI test checks configured writers and explicitly requested search pr
   const body = await (await request("/api/v1/admin/ai/test", { token: "admin", method: "POST", body: { search: true } })).json();
   assert.deepEqual(body.data.models.map((m) => [m.provider, m.model, m.ok]), [
     ["gemini", "w1", false], ["gemini", "w1", false], ["groq", "openai/gpt-oss-120b", true], ["groq", "openai/gpt-oss-20b", false], ["openrouter", "free-model", true], ["tavily", "tavily", true]]);
-  assert.match(body.data.models[3].error, /Groq rejected the API key/);
-  assert.equal(body.data.provider, "groq", "the first healthy writer, not Tavily");
-  assert.equal(body.data.fallback, true);
+  assert.match(body.data.models[3].error, /Groq rejected this request with HTTP 401/);
+  assert.equal(body.data.provider, "groq", "the first healthy diagnostic writer, not Tavily");
+  assert.equal(body.data.fallback, false, "admin probes do not imply student fallback");
+  assert.equal(body.data.student_writer, "victorious");
   assert.deepEqual(body.data.search, { ok: true, provider: "tavily", model: "tavily", sources: 1 });
   resetProviderHealth();
 });
@@ -1030,6 +1031,17 @@ test("Bearer wrapping is cleaned for the Victorious student key without exposing
   await generate({ messages: [{ role: "user", text: "hi" }] }, { env: { AI_API_KEY: "Bearer synthetic-victorious-key" }, fetchImpl });
   assert.deepEqual(seen, ["Bearer synthetic-victorious-key"]);
   assert.doesNotMatch(JSON.stringify(describeProviders({ AI_API_KEY: "synthetic-victorious-key" })), /synthetic-victorious-key/);
+});
+
+test("Victorious diagnostics identify the key setting actually selected without exposing credential data", async () => {
+  const { describeProviders } = await import("../src/services/ai/providers.js");
+  const alias = describeProviders({ AI_API_KEY: "", VICTORIOUS_API_KEY: "secret-alias" });
+  assert.deepEqual(alias.victorious.runtime_setting, { name: "VICTORIOUS_API_KEY", state: "present" });
+  const canonical = describeProviders({ AI_API_KEY: "secret-direct", VICTORIOUS_API_KEY: "secret-alias" });
+  assert.deepEqual(canonical.victorious.runtime_setting, { name: "AI_API_KEY", state: "present" });
+  const placeholder = describeProviders({ AI_API_KEY: "${VICTORIOUS_API_KEY}", VICTORIOUS_API_KEY: "secret-alias" });
+  assert.deepEqual(placeholder.victorious.runtime_setting, { name: "VICTORIOUS_API_KEY", state: "present" });
+  assert.doesNotMatch(JSON.stringify([alias, canonical, placeholder]), /secret-(?:alias|direct)/);
 });
 
 test("legacy Gemini-first web-search order is ignored; retrieval stays on independent search providers", async () => {

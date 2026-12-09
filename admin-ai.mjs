@@ -47,8 +47,9 @@ function setEnabled(on) {
 function renderStatus(data) {
   const p = data.providers;
   const state = (ok, yes, no) => `<span class="fc-state" data-ok="${ok}">${ok ? yes : no}</span>`;
+  const victoriousSetting = p.victorious?.runtime_setting;
   $("#ai-provider-status").innerHTML = `<dl class="fc-kv">
-    <dt>Victorious AI (primary writer)</dt><dd>${state(Boolean(p.victorious?.configured), "KEY ADDED", "NO KEY")} ${escapeHTML((p.victorious?.models || []).join(", "))}${p.victorious?.base_url ? ` <small>(${escapeHTML(p.victorious.base_url)})</small>` : ""}${p.victorious?.warning ? `<br><small class="fc-warn">⚠ ${escapeHTML(p.victorious.warning)}</small>` : ""}</dd>
+    <dt>Victorious AI (student writer)</dt><dd>${state(Boolean(p.victorious?.configured), "KEY ADDED", "NO KEY")} ${victoriousSetting ? `<small>(${escapeHTML(victoriousSetting.name)}: ${escapeHTML(victoriousSetting.state)})</small>` : ""} ${escapeHTML((p.victorious?.models || []).join(", "))}${p.victorious?.base_url ? ` <small>(${escapeHTML(p.victorious.base_url)})</small>` : ""}${p.victorious?.warning ? `<br><small class="fc-warn">⚠ ${escapeHTML(p.victorious.warning)}</small>` : ""}</dd>
     <dt>Google Gemini (writer)</dt><dd>${state(p.gemini.configured, "KEY ADDED", "NO KEY")}${p.gemini.warning ? `<br><small class="fc-warn">⚠ ${escapeHTML(p.gemini.warning)}</small>` : ""}</dd>
     <dt>Writing models</dt><dd>${escapeHTML(p.gemini.models.join(", "))}</dd>
     <dt>Web-search model</dt><dd>${escapeHTML(p.gemini.search_models.join(", "))}</dd>
@@ -175,8 +176,8 @@ $("#ai-test-button")?.addEventListener("click", async () => {
     const body = await api("/api/v1/admin/ai/test", { method: "POST", body: JSON.stringify({ search: $("#ai-test-search").checked }) });
     if (mySession !== session || !verified) return;
     const d = body.data;
-    let text = d.ok ? `Working: ${PROVIDER_NAMES[d.provider] || d.provider} (${d.model}) replied “${d.reply}”.` : "No AI model answered — see the table below.";
-    if (d.fallback) text += " A backup writer was used.";
+    let text = d.ok ? `Diagnostic passed: ${PROVIDER_NAMES[d.provider] || d.provider} (${d.model}) answered the test prompt “${d.reply}”.` : "No AI service answered the diagnostic — see the table below.";
+    text += " This is a connectivity probe, not a student reply: student chat and Examiner writing use Victorious AI only; other providers shown are not student fallbacks.";
     if (d.search) text += d.search.ok ? ` Web search works via ${PROVIDER_NAMES[d.search.provider] || d.search.provider} (${d.search.sources} sources).` : ` Web search failed: ${d.search.error}`;
     setText("#ai-test-result", text, !d.ok || (d.search && !d.search.ok) ? "error" : "ok");
     renderHealth(d.models || []);

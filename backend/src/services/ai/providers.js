@@ -145,8 +145,12 @@ export function aiConfig(env = process.env) {
   // This OpenAI-compatible FIRE COUNSEL engine is a distinct writer. Never
   // discover/reuse unrelated credentials by prefix or scan browser settings.
   const directAiKey = cleanValue(env.AI_API_KEY);
-  const victoriousKey = /^\$\{?VICTORIOUS_API_KEY\}?$/i.test(directAiKey)
-    ? cleanValue(env.VICTORIOUS_API_KEY) : directAiKey || cleanValue(env.VICTORIOUS_API_KEY);
+  const directIsAlias = /^\$\{?VICTORIOUS_API_KEY\}?$/i.test(directAiKey);
+  const victoriousAliasKey = cleanValue(env.VICTORIOUS_API_KEY);
+  const victoriousKeyName = directAiKey && !directIsAlias && directAiKey
+    ? "AI_API_KEY"
+    : victoriousAliasKey ? "VICTORIOUS_API_KEY" : (env.AI_API_KEY !== undefined ? "AI_API_KEY" : "VICTORIOUS_API_KEY");
+  const victoriousKey = victoriousKeyName === "AI_API_KEY" && !directIsAlias ? directAiKey : victoriousAliasKey;
   const victoriousBaseUrl = compatibleApiBase(env.AI_BASE_URL);
   const victoriousModel = list(env.AI_DEFAULT_MODEL || env.AI_MODELS, ["auto"]);
   const serpapiFound = findKey(env, SERPAPI_KEY_NAMES);
@@ -165,7 +169,7 @@ export function aiConfig(env = process.env) {
     groq: { configured: groqUsable, key: groqUsable ? groq.value : "", keyName: groq.name, warning: note(groqKey, "groq", groq.value), models: list(env.GROQ_MODELS, DEFAULT_GROQ_MODELS),
       tokensPerMinute: Math.min(Math.max(Number(env.GROQ_TOKENS_PER_MINUTE) || 8_000, 2_000), 1_000_000) },
     deepseek: { configured: Boolean(deepseekKey.value), key: deepseekKey.value, keyName: deepseekFound.name, warning: null, models: list(env.DEEPSEEK_MODELS, DEFAULT_DEEPSEEK_MODELS) },
-    victorious: { configured: Boolean(victoriousKey && victoriousBaseUrl), key: victoriousKey, baseUrl: victoriousBaseUrl, warning: victoriousKey && !victoriousBaseUrl ? "AI_BASE_URL must be a valid public HTTPS OpenAI-compatible API base URL." : null, models: victoriousModel },
+    victorious: { configured: Boolean(victoriousKey && victoriousBaseUrl), key: victoriousKey, keyName: victoriousKeyName, baseUrl: victoriousBaseUrl, warning: victoriousKey && !victoriousBaseUrl ? "AI_BASE_URL must be a valid public HTTPS OpenAI-compatible API base URL." : null, models: victoriousModel },
     serpapi: { configured: Boolean(serpapiKey.value), key: serpapiKey.value, keyName: serpapiFound.name, warning: null, maxResults: intSetting(env.SERPAPI_MAX_RESULTS, 8, 1, 10) },
     tavily: { configured: Boolean(tavily.value), key: tavily.value, keyName: tavily.name, warning: note(tavilyKey, "tavily", tavily.value),
       depth: env.TAVILY_SEARCH_DEPTH === "advanced" ? "advanced" : "basic", maxResults: Math.min(Math.max(Number(env.TAVILY_MAX_RESULTS) || 8, 3), 20) },
@@ -204,7 +208,7 @@ export function describeProviders(env = process.env) {
     writer_order: config.writerOrder.filter((name) => config[name].configured),
     search: { configured: config.search.configured, order: config.search.order.filter((name) => config[name].configured), timeout_ms: config.search.timeoutMs },
     deepseek: { configured: config.deepseek.configured, key_name: config.deepseek.keyName, runtime_setting: runtimeSetting(env, "DEEPSEEK_API_KEY"), warning: config.deepseek.warning, models: config.deepseek.models },
-    victorious: { configured: config.victorious.configured, runtime_setting: runtimeSetting(env, env.AI_API_KEY !== undefined ? "AI_API_KEY" : "VICTORIOUS_API_KEY"), base_url: config.victorious.baseUrl, warning: config.victorious.warning, models: config.victorious.models },
+    victorious: { configured: config.victorious.configured, runtime_setting: runtimeSetting(env, config.victorious.keyName), base_url: config.victorious.baseUrl, warning: config.victorious.warning, models: config.victorious.models },
     serpapi: { configured: config.serpapi.configured, key_name: config.serpapi.keyName, runtime_setting: runtimeSetting(env, "SERPAPI_API_KEY"), warning: config.serpapi.warning },
     brave: { configured: config.brave.configured, key_name: config.brave.keyName, runtime_setting: runtimeSetting(env, "BRAVE_SEARCH_API_KEY"), warning: config.brave.warning },
     gemini: { configured: config.gemini.configured, warning: config.gemini.warning, models: config.gemini.models, search_models: config.gemini.searchModels },
@@ -240,7 +244,7 @@ function classifyHttp(status, detail, provider) {
   const why = detail ? ` (${provider} said: ${detail})` : "";
   if (status === 408) return new AiError(504, `${provider} timed out.${why}`, "PROVIDER_TIMEOUT", { retryable: true });
   if (status === 429) return new AiError(429, `${provider} rate limit or account quota reached.${why}`, "PROVIDER_QUOTA", { retryable: true });
-  if (status === 401 || status === 403) return new AiError(502, `${provider} rejected the API key. Create a new key and paste it in Render.${why}`, "PROVIDER_AUTH", { retryable: true });
+  if (status === 401 || status === 403) return new AiError(502, `${provider} rejected this request with HTTP ${status}. This confirms an authentication or authorization rejection, but does not by itself prove the key is invalid: check that the active key was issued for this provider, is authorized for this endpoint/model, and is the value deployed on this service. Replace it only if the provider confirms it is invalid.${why}`, "PROVIDER_AUTH", { retryable: true });
   if (status === 402) return new AiError(502, `${provider} says this account has no credit left for this model.${why}`, "PROVIDER_QUOTA", { retryable: true });
   if (status === 413) return new AiError(413, `${provider} cannot fit this request. Use a shorter request or another writer; no evidence was silently removed.`, "PROVIDER_TOO_LARGE", { retryable: true });
   if (status === 404) return new AiError(502, `${provider} model not available for this key.${why}`, "MODEL_UNAVAILABLE", { retryable: true });

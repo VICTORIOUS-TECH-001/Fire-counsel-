@@ -73,7 +73,10 @@ export function createAdminAiRouter({
         provider: first?.provider || null,
         model: first?.model || null,
         reply: first?.reply || "",
-        fallback: Boolean(first) && first.provider !== config.writerOrder.find((name) => config[name].configured),
+        // This endpoint is a connectivity diagnostic, not a student request.
+        // Student chat and Examiner writing are pinned to Victorious only.
+        fallback: false,
+        student_writer: "victorious",
         search: searchResult ? (searchResult.ok ? { ok: true, provider: searchResult.provider, model: searchResult.model, sources: searchResult.sources } : { ok: false, provider: searchResult.provider, error: searchResult.error }) : null,
         models
       } });
