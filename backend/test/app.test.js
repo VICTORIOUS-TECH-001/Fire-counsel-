@@ -169,7 +169,7 @@ test("pasted database URLs are cleaned and failures get a secret-free reason", a
   assert.equal(response.status, 503);
   assert.equal(body.database, "unavailable");
   assert.equal(body.database_error, "wrong_password_or_user");
-  assert.deepEqual(body.setup, { website: true, firebase_admin_key: false, gemini_key: true, openrouter_key: false, groq_key: false, deepseek_key: false, serpapi_key: false, tavily_key: false, brave_search_key: false, ai_writer_key: true, web_search_key: true, admin_emails: false });
+  assert.deepEqual(body.setup, { website: true, firebase_admin_key: false, gemini_key: true, openrouter_key: false, groq_key: false, deepseek_key: false, serpapi_key: false, tavily_key: false, brave_search_key: false, ai_writer_key: false, web_search_key: false, admin_emails: false });
   assert.equal(body.firebase_admin_error, "web_config_not_admin_key");
   assert.doesNotMatch(JSON.stringify(body), /neondb_owner|secret-detail|AIza-hidden/);
 });
@@ -256,7 +256,7 @@ test("DeepSeek/SerpAPI health is presence-only, alias-aware and never includes c
   const body = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
   assert.equal(body.setup.deepseek_key, true);
   assert.equal(body.setup.serpapi_key, true);
-  assert.equal(body.setup.ai_writer_key, true);
+  assert.equal(body.setup.ai_writer_key, false, "DeepSeek is not a student writer");
   assert.equal(body.setup.web_search_key, true);
   assert.equal(body.ai_key_check.deepseek.state, "missing");
   assert.equal(body.ai_key_check.serpapi.state, "missing");

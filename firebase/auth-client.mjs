@@ -134,6 +134,11 @@ export async function refreshAccount() {
 }
 
 export async function getApiAuthorizationHeader(forceRefresh = false) {
+  // A full-page handoff (chat → Examiner) can import this module before the
+  // browser persistence has rehydrated Firebase Auth's currentUser. Wait for
+  // the initial auth state so a valid signed-in session is not mistaken for a
+  // signed-out one on the first protected request.
+  await firebaseAuth.authStateReady();
   const user = currentAccount();
   if (!(await hasGoogleSession(user))) {
     throw Object.assign(new Error("Sign in with Google to use FIRE COUNSEL."), { code: "auth/google-sign-in-required" });
@@ -172,6 +177,7 @@ export async function apiRequest(path, options = {}) {
   }
   const headers = new Headers(options.headers || {});
   if (options.auth !== false) {
+    await firebaseAuth.authStateReady();
     const user = currentAccount();
     const authorization = await getApiAuthorizationHeader();
     headers.set("Authorization", authorization.Authorization);

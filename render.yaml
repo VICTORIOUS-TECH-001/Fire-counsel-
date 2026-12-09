@@ -37,17 +37,16 @@ services:
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
       # --- Fire Counsel AI (keys never go in Git) ---
-      # OpenAI-compatible Victorious AI engine; key is supplied privately in Render.
+      # Victorious AI engine; set AI_API_KEY directly, or provide the alias
+      # and set AI_API_KEY=$VICTORIOUS_API_KEY in the API service environment.
       - key: AI_API_KEY
+        sync: false
+      - key: VICTORIOUS_API_KEY
         sync: false
       - key: AI_BASE_URL
         value: https://new-engine.victorioustechaistudio.workers.dev/v1
       - key: AI_DEFAULT_MODEL
         value: auto
-      # Optional Gemini writer/grounding key: https://aistudio.google.com/apikey.
-      # At least one writer (Victorious/Groq/DeepSeek/Gemini/OpenRouter) is needed for answers.
-      - key: GEMINI_API_KEY
-        sync: false
       # Separate ADMIN document resources (no fallback to the student key).
       # Use a different Google project when you need independent Gemini quota.
       - key: ADMIN_GEMINI_API_KEY
@@ -72,18 +71,7 @@ services:
       # One total budget, including every question batch in a past-paper import.
       - key: ADMIN_AI_TIMEOUT_MS
         value: "90000"
-      # OpenRouter key: https://openrouter.ai/keys (free backup models, used
-      # only when Gemini is busy or out of free quota).
-      - key: OPENROUTER_API_KEY
-        sync: false
-      # Groq writer key: https://console.groq.com/keys (not xAI/Grok).
-      # This Blueprint prefers Groq; Gemini is not required for text answers.
-      - key: GROQ_API_KEY
-        sync: false
-      # Optional usage-billed DeepSeek writer: https://platform.deepseek.com/api_keys
-      - key: DEEPSEEK_API_KEY
-        sync: false
-      # Independent search: Tavily -> Brave -> SerpAPI -> Gemini grounding.
+      # Independent student web retrieval: Tavily -> Brave -> SerpAPI.
       # Configure at least one search key; multiple keys enable independent failover.
       # API access and quota are separate from the writer/hosting plan.
       - key: TAVILY_API_KEY
@@ -101,10 +89,8 @@ services:
         value: "240000"
       - key: AI_WRITER_PROVIDER_TIMEOUT_MS
         value: "60000"
-      - key: AI_WRITER_PROVIDER_ORDER
-        value: victorious,groq,deepseek,gemini,openrouter
       - key: WEB_SEARCH_PROVIDER_ORDER
-        value: tavily,brave,serpapi,gemini
+        value: tavily,brave,serpapi
       - key: WEB_SEARCH_TIMEOUT_MS
         value: "45000"
       - key: WEB_SEARCH_PROVIDER_TIMEOUT_MS
@@ -118,10 +104,6 @@ services:
       # Daily allowances reset at midnight in this time zone.
       - key: AI_TIMEZONE
         value: Africa/Lagos
-      # Optional model overrides: choose IDs supported by the actual account.
-      #   GROQ_MODELS, DEEPSEEK_MODELS, GEMINI_MODELS, GEMINI_SEARCH_MODELS, OPENROUTER_MODELS
-      #   GROQ_TOKENS_PER_MINUTE (conservative default 8000; verify account limit)
-      #   TAVILY_SEARCH_DEPTH, TAVILY_MAX_RESULTS, BRAVE_MAX_RESULTS, SERPAPI_MAX_RESULTS
-      #   AI_TIMEOUT_MS, AI_MAX_CASES_PER_RUN, AI_MAX_CONCURRENT_JOBS
-      # Orders set priority, not exclusion; unlisted defaults are appended and
-      # providers without keys are skipped. See DEPLOYMENT.md section 5.
+      # Optional overrides are documented in backend/.env.example.
+      # Student chat and Examiner use only Victorious Tech AI; Admin Studio
+      # has independently configured Gemini, Cloudflare and optional Groq.
