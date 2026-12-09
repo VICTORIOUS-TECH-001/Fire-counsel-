@@ -97,6 +97,9 @@ test("examiner page: wired for voice, auth, branding and server-owned marking", 
   assert.match(source, /\/api\/v1\/exams/);
   assert.match(source, /serverOffsetMs/);
   assert.match(source, /savedQuestionIds/);
+  assert.match(source, /function redirectToExamSignIn\(\)/);
+  assert.match(source, /messageId && \/\^\\d\{1,18\}\$\//, "only a validated AI message ID survives a sign-in redirect");
+  assert.match(source, /location\.replace\(signIn\.href\)/);
   // Voice engines: the free device voice plus the opt-in on-device Kokoro.
   assert.match(read("examiner-voice.mjs"), /speechSynthesis/);
   assert.match(read("examiner-voice.mjs"), /kokoro-js/);
@@ -125,6 +128,12 @@ test("explicit exam requests render a private launch card in chat and wait for t
   assert.match(studio, /meta\.exam_hall === true/);
   assert.match(studio, /meta\.exam_card/);
   assert.match(studio, /Enter Examiner Hall/);
+  assert.match(studio, /function prepareExam\(messageId\)/, "the server saves the completed paper before the hall launch is enabled");
+  assert.match(studio, /\/api\/v1\/exams\/from-ai-message/);
+  assert.match(studio, /method: "POST", body: JSON\.stringify\(\{ message_id: id \}\)/);
+  assert.match(studio, /Saving exam…/);
+  assert.match(studio, /data-prepare-exam=/, "a failed save can be retried");
+  assert.match(studio, /!examPreparation\.has\(String\(message\.id\)\)/, "completed/history exam cards also enter the server-owned handoff flow");
   assert.match(studio, /meta\.task !== "mock" \? null : resolveQuiz\(message\)/, "ordinary practice questions stay rendered as chat answers");
   assert.doesNotMatch(studio, /autoLaunchExamId/);
   assert.match(studio, /function openExaminer\(id\)[\s\S]*?message_id=\$\{encodeURIComponent\(String\(message\.id\)\)\}/);
