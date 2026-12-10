@@ -1,9 +1,10 @@
-name: Neon database migration (AI, website, uploads)
+name: Neon database migration (AI, website, uploads, examiner)
 
-# Creates the Fire Counsel AI, website-publishing and upload tables in Neon (additive and safe to re-run:
-# existing data is not replaced or deleted; 005 adds the premium column).
-# Run it from: Actions -> "Neon database migration (AI, website, uploads)" -> Run workflow.
-# Uses the DATABASE_URL repository secret.
+# Creates/updates the reviewed Fire Counsel Neon tables (additive and safe to re-run:
+# existing data is not replaced or deleted). The migration runner applies the files
+# listed in backend/scripts/migrate.js (currently 002–008, including 007/008 Exam Hall).
+# Run it from: Actions -> "Neon database migration..." -> Run workflow.
+# Uses the DATABASE_URL repository secret (must point to the same Neon DB the API serves).
 on:
   workflow_dispatch:
 
@@ -26,7 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm --prefix backend ci --omit=dev
-      - name: Apply reviewed migrations 002 through 005
+      - name: Apply reviewed Neon migrations (see backend/scripts/migrate.js)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm --prefix backend run db:migrate

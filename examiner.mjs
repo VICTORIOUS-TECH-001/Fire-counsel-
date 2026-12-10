@@ -702,6 +702,9 @@ function initExaminer() {
         return;
       }
       show("waiting");
+      const heading = $("#ex-waiting h1");
+      const schemaError = error?.code === "EXAM_SCHEMA_NOT_READY" || error?.code === "EXAM_SCHEMA_OUTDATED";
+      if (heading) heading.textContent = schemaError ? "Exam Hall setup needed" : "Examination could not be opened";
       $("#ex-waiting-note").textContent = error.message || "This paper could not be opened. Return to Fire Counsel AI and try again.";
     }
   }
