@@ -39,7 +39,18 @@ export function adjudicateExamMark(content, totalMarks, hasUploads = false, forc
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
 function sendError(res, error) {
   if (error instanceof AiError || error?.status) return res.status(error.status).json({ error: error.message, code: error.code || "EXAM_REQUEST_FAILED" });
-  if (["42P01", "42703"].includes(error?.code)) return res.status(503).json({ error: "Exam Hall database tables are not installed. Run the Neon examination migration first.", code: "EXAM_SCHEMA_NOT_READY" });
+  if (error?.code === "42P01") {
+    return res.status(503).json({
+      error: "Exam Hall database tables are not installed. Run the Neon database migrations (npm --prefix backend run db:migrate).",
+      code: "EXAM_SCHEMA_NOT_READY"
+    });
+  }
+  if (error?.code === "42703") {
+    return res.status(503).json({
+      error: "Exam Hall database schema is out of date. Run the latest Neon database migrations (npm --prefix backend run db:migrate), including 008_exam_upload_review.sql.",
+      code: "EXAM_SCHEMA_OUTDATED"
+    });
+  }
   console.error("Exam Hall request failed:", error?.code || error?.name || "unknown");
   return res.status(503).json({ error: "Exam Hall is temporarily unavailable.", code: "EXAM_UNAVAILABLE" });
 }

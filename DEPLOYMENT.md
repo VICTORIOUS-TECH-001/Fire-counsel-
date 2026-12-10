@@ -44,10 +44,10 @@ This is separate from the preview-branch check. It uses a PostgreSQL connection 
 2. GitHub repository → **Settings → Secrets and variables → Actions → Secrets → New repository secret** (or update):
    - Name: `DATABASE_URL`
    - Value: the complete Neon PostgreSQL connection string. Preserve the SSL options. Do not share the URL; it includes a database password.
-3. Go to **Actions → Neon database migration (AI, website, uploads)**.
+3. Go to **Actions → Neon database migration (AI, website, uploads, examiner)**.
 4. Choose **Run workflow → Use workflow from: main → Run workflow**. If the button/workflow is absent, confirm the PR containing `.github/workflows/neon-migrate.yml` has been merged into the default branch and that your repository role can run Actions.
-5. Open the new run and its **migrate** job. Success logs include `Applied 005_premium.sql` and `Tables present (12/12)`. All four reviewed migrations (`002`–`005`) run; they are additive and idempotent, not a database reset.
-6. Deploy/redeploy the matching app/backend code, sign in as the administrator with Google and check **Users & AI limits**. The premium checkbox requires migration `005`.
+5. Open the new run and its **migrate** job. The runner applies the reviewed migrations listed in `backend/scripts/migrate.js` (currently `002`–`008`, including `007_examiner_hall` and `008_exam_upload_review`). It is additive and idempotent, not a database reset: already-applied migrations are skipped, and the job reports which files were applied/skipped and which expected tables are present.
+6. Deploy/redeploy the matching app/backend code, sign in as the administrator with Google and check **Users & AI limits**. The premium checkbox requires migration `005`. The Examiner Hall requires migrations `007` and `008` on the same Neon database the API serves.
 
 **Not included:** `001_student_profiles.sql` still needs separate review against the actual `app_users` schema, manual application and `STUDENT_PROFILES_ENABLED=true` before private profile/material routes can be enabled. Do not assume the AI migration workflow creates or enables those student profiles.
 
@@ -63,7 +63,7 @@ Open `/admin.html`, sign in with the Google account carrying the server-issued a
 - **Change limits** lets the admin grant/revoke Premium, pause AI and set per-account daily overrides. Signing in never grants premium or administrator rights automatically.
 - Use **Refresh** to reload the list. Signing out clears it; a delayed response cannot restore another session's account data.
 
-Live prerequisites: matching Firebase Admin credentials with user-list access, the correct Neon `DATABASE_URL`, and migrations `002`–`005`. Local browser/API tests use synthetic users and in-memory/stub data and do not establish that these production services are configured.
+Live prerequisites: matching Firebase Admin credentials with user-list access, the correct Neon `DATABASE_URL`, and the reviewed Neon migrations applied by `backend/scripts/migrate.js` (currently `002`–`008`; at minimum `002`–`005` for AI limits, and `007`–`008` for the Examiner Hall). Local browser/API tests use synthetic users and in-memory/stub data and do not establish that these production services are configured.
 
 ## 5. Groq/Tavily still show `false` after saving keys
 

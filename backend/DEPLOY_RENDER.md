@@ -21,6 +21,20 @@ Notes: Render Free sleeps after 15 minutes idle (first visit can take ~1
 minute). Student profiles stay off (`STUDENT_PROFILES_ENABLED=false`) until the
 migration is applied. Staging only — not for real student data yet.
 
+## Run Neon migrations (required for AI/Examiner features)
+
+The Render build/start does **not** run database migrations. After the service is
+connected to the correct Neon `DATABASE_URL`, run the reviewed migrations once
+(and again after new migration files land):
+
+- **GitHub Actions (recommended):** Actions → “Neon database migration (AI, website, uploads, examiner)” → Run workflow (uses the `DATABASE_URL` repo secret; confirm that secret points to the same Neon DB as this Render service).
+- **CLI:** `cd backend && npm run db:migrate` (with `DATABASE_URL` set to the target Neon connection string).
+
+The migrations are additive/idempotent. The Examiner Hall specifically needs
+`007_examiner_hall.sql` and `008_exam_upload_review.sql` (`002`–`008` are applied
+by `backend/scripts/migrate.js`). If the Examiner shows “database schema is out of
+date / tables are not installed”, the target DB is missing those migrations.
+
 ## Enable AI answers and reliable online retrieval
 
 This is not required to serve the static shell. On the **actual API service**,

@@ -66,6 +66,41 @@ test("uncertain uploaded handwriting withholds the score and requires human revi
   assert.equal(clear.score, 64);
 });
 
+test("schema errors return actionable migration guidance", async t => {
+  const makeApp = (code) => {
+    const app = express();
+    app.use(express.json());
+    const examRouter = createExamRouter({
+      poolProvider: () => ({ query: async () => { const err = new Error("missing"); err.code = code; throw err; } }),
+      configured: () => true,
+      verifyToken: (req, _res, next) => { req.user = { uid: UID, email: `${UID}@example.test`, emailVerified: true, admin: false }; next(); },
+      env: { DATABASE_URL: "test" }
+    });
+    app.use("/exams", examRouter);
+    const server = app.listen(0, "127.0.0.1");
+    return new Promise(resolve => server.once("listening", () => {
+      t.after(() => new Promise(r => server.close(r)));
+      resolve(`http://127.0.0.1:${server.address().port}/exams`);
+    }));
+  };
+
+  const missingTableBase = await makeApp("42P01");
+  const missingTable = await fetch(`${missingTableBase}/00000000-0000-4000-8000-000000000001`);
+  const missingTableBody = await missingTable.json();
+  assert.equal(missingTable.status, 503);
+  assert.equal(missingTableBody.code, "EXAM_SCHEMA_NOT_READY");
+  assert.match(missingTableBody.error, /tables are not installed/i);
+  assert.match(missingTableBody.error, /db:migrate/i);
+
+  const outdatedBase = await makeApp("42703");
+  const outdated = await fetch(`${outdatedBase}/00000000-0000-4000-8000-000000000001`);
+  const outdatedBody = await outdated.json();
+  assert.equal(outdated.status, 503);
+  assert.equal(outdatedBody.code, "EXAM_SCHEMA_OUTDATED");
+  assert.match(outdatedBody.error, /schema is out of date/i);
+  assert.match(outdatedBody.error, /008_exam_upload_review/i);
+});
+
 test("server creates an owned exam from a completed Question Setter paper and enforces Q1 + two others", async t => {
   const { call, raw, db } = await fixture(t);
   const created = await call("/from-ai-message", "POST", { message_id: "1" });
