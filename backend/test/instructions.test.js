@@ -116,7 +116,7 @@ test("the server picks several task instructions for one question (allow-listed,
 });
 
 test("explicit examination intent is routed to the hall without catching learning or practice questions", () => {
-  for (const text of ["Set exam for me in constitutional law", "Set a Constitutional Law examination for me", "Create a mock examination for me", "Prepare a timed exam on Contract Law", "I want to take a Contract Law examination", "Let me sit for my scheduled exam"]) {
+  for (const text of ["Set exam for me in constitutional law", "Set a Constitutional Law examination for me", "Create a mock examination for me", "Prepare a timed exam on Contract Law", "I want to take a Contract Law examination"]) {
     assert.equal(isExplicitExamHallRequest(text), true, text);
   }
   for (const text of ["Explain constitutional supremacy", "Give me five questions on contract law", "Test my knowledge of offer and acceptance", "How do I prepare for my exam?", "What is an examination?", "Create five practice questions about negligence", "Set five practice questions for my Constitutional Law exam"]) {

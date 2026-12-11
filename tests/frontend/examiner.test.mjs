@@ -123,7 +123,8 @@ test("Fire Counsel AI hands the paper to the Examiner", () => {
 test("explicit exam requests render a private launch card in chat and wait for the candidate's click", () => {
   const studio = read("ai-studio.mjs");
   const route = read("backend/src/routes/ai.js");
-  assert.match(route, /isExplicitExamHallRequest\(text\)/);
+  assert.match(route, /classifyPrompt\(text, \{ attachments \}\)/, "every chat prompt is classified first");
+  assert.match(route, /opensExaminerDraft\(routing\)/, "only a high-confidence creation opens the hall");
   assert.match(route, /examHallRequest \? "questions"/);
   assert.match(studio, /meta\.exam_hall === true/);
   assert.match(studio, /meta\.exam_card/);
