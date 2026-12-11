@@ -118,7 +118,9 @@ test("missing Firebase config degrades safely while the real proxy and authoriza
     return { healthStatus: health.status, health: await health.json(), gateStatus: gate.status, privateStatus: privateFile.status };
   });
   expect(state.healthStatus).toBe(503);
-  expect(state.health).toEqual({ ok: false, status: "degraded" });
+  // The public health body reports configured/not-configured states only. Assert the status, and that no secret-looking value is present.
+  expect(state.health).toMatchObject({ ok: false, status: "degraded" });
+  expect(JSON.stringify(state.health)).not.toMatch(/sk-[A-Za-z0-9_-]{8,}|tvly-|gsk_/);
   expect(state.gateStatus).toBe(401);
   expect(state.privateStatus).toBe(404);
 });
@@ -570,7 +572,7 @@ test("admin AI panel distinguishes key presence from health for all writer/searc
   await expect(status.locator(".fc-warn").filter({ hasText: "tvly-" })).toHaveCount(1);
   await expect(status.locator(".fc-warn").filter({ hasText: "sk-or-v1-" })).toContainText("not the TypeScript or REST code");
   await page.locator("#ai-test-button").click();
-  await expect(page.locator("#ai-test-result")).toContainText("Working: Groq (openai/gpt-oss-120b)");
+  await expect(page.locator("#ai-test-result")).toContainText("Diagnostic passed: Groq (openai/gpt-oss-120b)");
   await expect(page.locator("#ai-test-result")).toContainText("Web search works via Tavily (3 sources)");
   const rows = page.locator("#ai-test-models tbody tr");
   await expect(rows).toHaveCount(7);
