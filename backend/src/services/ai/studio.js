@@ -647,7 +647,8 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     }
     const [questions, library] = await Promise.all([
       course ? pastQuestions(course.id, 30) : [],
-      course ? libraryExcerpts(text, { courseId: course.id, limit: 4, maxChars: 8_000 }) : []
+      // Database first: search the library even when no course matched (courseId null searches all courses).
+      libraryExcerpts(text, { courseId: course?.id || null, limit: 4, maxChars: 8_000 })
     ]);
     const profile = formatProfile(questions);
     const format = await resolveExamFormat(db, course?.university || "");
