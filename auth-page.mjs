@@ -116,6 +116,12 @@ async function verifyServerAccess(user) {
       setMessage(`Signed in as ${userLabel}. Your student profile is ready.`, "ok");
           return { label: wantsAI ? "Open Fire Counsel AI" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl };
     }
+    if (response.status === 404 && body.code === "PROFILE_NOT_CREATED" && wantsExaminer) {
+      // The Examiner does not need a student profile. Going to profile setup
+      // here would drop the invitation link in the return address.
+      setMessage(`Signed in as ${userLabel}. Opening your examination.`, "ok");
+      return { label: "Open the Examiner", url: nextUrl };
+    }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
       setMessage(`Signed in as ${userLabel}. Confirm your prefilled student profile next. No course or payment is needed.`, "ok");
       return { label: "Set up my student profile", url: new URL("./study.html#profile", location.href) };

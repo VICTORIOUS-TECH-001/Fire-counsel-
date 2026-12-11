@@ -94,3 +94,11 @@ test("joining a scheduled exam is a waiting-room pointer, not a new paper", asyn
   const clarify = directReplyFor(classifyPrompt("Constitutional law exam"));
   assert.equal(clarify.routing.clarification, true);
 });
+
+test("an upload with no instruction gets one question and no model call", async () => {
+  const { directReplyFor } = await import("../src/routes/ai.js");
+  const reply = directReplyFor(classifyPrompt("", { attachments: [{ name: "notes.pdf" }] }));
+  assert.ok(reply, "a reply is produced");
+  assert.equal(reply.routing.clarification, true);
+  assert.match(reply.content, /attached/);
+});
