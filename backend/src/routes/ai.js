@@ -4,8 +4,23 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
-import { isExplicitExamHallRequest } from "../services/ai/instructions.js";
-import { FEATURES, MAX_JOB_DEADLINE_MS, STALE_JOB_MINUTES, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
+import { classifyPrompt, opensExaminerDraft } from "../services/intelligence/promptIntent.js";
+
+// Short, fixed replies for routing decisions the chat must not answer with a paper.
+export function directReplyFor(routing) {
+  const meta = { intent: routing.intent, destination: routing.destination, confidence: routing.confidenceBand };
+  if (routing.requiresClarification && routing.clarificationQuestion) {
+    return { content: routing.clarificationQuestion, routing: { ...meta, clarification: true } };
+  }
+  if (routing.destination === "EXAM_WAITING_ROOM") {
+    return {
+      content: "A scheduled examination opens from its invitation link or from the Examiner. Open the [Examiner](examiner.html) to join the waiting room. The timer starts only when the examination is started.",
+      routing: { ...meta, clarification: false }
+    };
+  }
+  return null;
+}
+import { FEATURES, MAX_JOB_DEADLINE_MS, STALE_JOB_MINUTES, assertAiEntitlement, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
 import { attachmentSummary, validateAttachments } from "../services/ai/attachments.js";
 import { buildDocx, buildPdf, documentFileName } from "../services/ai/documents.js";
 import { logAiIncident } from "../services/ai/incidents.js";
@@ -335,7 +350,11 @@ export function createAiRouter({
       // Free-chat requests like "set an exam for me" use the same protected
       // Question Setter + course RAG pipeline as the dedicated Questions tool.
       // Asking for a few practice questions does not satisfy this explicit intent.
-      const examHallRequest = mode === "questions" || (mode === "chat" && isExplicitExamHallRequest(text));
+      // Every chat prompt is classified first. Only a high-confidence exam
+      // creation or scheduling request opens the Examiner route; practice
+      // questions, explanations and ambiguous prompts stay in chat.
+      const routing = mode === "chat" ? classifyPrompt(text, { attachments }) : null;
+      const examHallRequest = mode === "questions" || (mode === "chat" && opensExaminerDraft(routing));
       const executionMode = examHallRequest ? "questions" : mode;
       if (!text && !attachments.length && !(mode === "case" && options.caseQuery)) throw new AiError(400, "Type a message or attach a file.", "VALIDATION_ERROR");
 
@@ -355,6 +374,9 @@ export function createAiRouter({
       // ---- Frequently asked question: reuse a fresh, already-checked answer. ----
       const faq = isCacheableQuestion({ mode, text, options, attachments }, env);
       if (faq && !examHallRequest) {
+        // A reused answer is still AI output: the paywall and pause rules apply
+        // to it exactly as to a fresh answer. Reuse does not spend a daily use.
+        await assertAiEntitlement(db, req.user.uid, { env, isAdmin: req.user.admin });
         const cached = await findCachedAnswer(db, { key: faq.key });
         if (cached) {
           const conversation = await conversationForCachedAnswer({
@@ -371,6 +393,26 @@ export function createAiRouter({
           lockedConversationId = null;
           return res.status(200).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(answer)], cached: true, request_id: requestId } });
         }
+      }
+
+      // ---- Direct replies: no model call and no daily use. ----
+      // A clarifying question when the intent is unclear, or a pointer to the
+      // Examiner for joining or starting an existing exam. Text-free uploads
+      // keep the normal path.
+      const directReply = routing && text ? directReplyFor(routing) : null;
+      if (directReply) {
+        const conversation = await conversationForCachedAnswer({
+          seed: text, mode, courseId: options.courseId,
+          conversationId: typeof req.body?.conversation_id === "string" ? req.body.conversation_id : null, uid: req.user.uid
+        });
+        const userMessage = (await db.query(
+          "INSERT INTO ai_messages (conversation_id, role, content, attachments, meta) VALUES ($1, 'user', $2, $3::jsonb, $4::jsonb) RETURNING *",
+          [conversation.id, text, JSON.stringify(attachmentSummary(attachments)), JSON.stringify({ options })])).rows[0];
+        const reply = (await db.query(
+          "INSERT INTO ai_messages (conversation_id, role, status, content, sources, meta) VALUES ($1, 'assistant', 'done', $2, '[]'::jsonb, $3::jsonb) RETURNING *",
+          [conversation.id, directReply.content, JSON.stringify({ routing: directReply.routing })])).rows[0];
+        await db.query("UPDATE ai_conversations SET updated_at = NOW() WHERE id = $1", [conversation.id]);
+        return res.status(200).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(reply)], routing: directReply.routing, request_id: requestId } });
       }
 
       let conversation;

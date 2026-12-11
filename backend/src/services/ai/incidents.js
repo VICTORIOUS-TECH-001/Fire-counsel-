@@ -146,48 +146,87 @@ async function sendWithResend(env, to, mail, fetchImpl) {
   return true;
 }
 
-// Minimal SMTP client over node:net / node:tls: EHLO + AUTH LOGIN + MAIL/RCPT/DATA.
+// Minimal SMTP client over node:net / node:tls: EHLO, STARTTLS, AUTH LOGIN,
+// MAIL/RCPT/DATA. When SMTP_USER or SMTP_PASS is set, credentials are sent only
+// over TLS: implicit TLS (SMTP_SECURE=true or port 465), or STARTTLS on the
+// plain port. The server certificate is always verified. A server that offers
+// no STARTTLS is refused before any credential is written.
 async function sendWithSmtp(env, to, mail) {
   const net = await import("node:net");
   const tls = await import("node:tls");
   const host = String(env.SMTP_HOST || "").trim();
   const port = Number(env.SMTP_PORT) || (String(env.SMTP_SECURE || "").toLowerCase() === "true" ? 465 : 587);
-  const secure = String(env.SMTP_SECURE || "").toLowerCase() === "true" || port === 465;
+  const implicitTls = String(env.SMTP_SECURE || "").toLowerCase() === "true" || port === 465;
   const user = String(env.SMTP_USER || "").trim();
   const pass = String(env.SMTP_PASS || "");
   const from = String(env.SMTP_FROM || user || "fire-counsel@localhost").trim();
-  const socket = secure ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
-  socket.setTimeout(15_000);
+  const requireTls = Boolean(user || pass);
+  const offersStartTls = (capabilities) => /^250[- ]STARTTLS\b/im.test(capabilities);
+  let socket = implicitTls ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
   let buffer = "";
   const queue = [];
   const waiters = [];
-  socket.on("data", (chunk) => {
-    buffer += chunk.toString("utf8");
-    let index;
-    while ((index = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, index).replace(/\r$/, "");
-      buffer = buffer.slice(index + 1);
-      if (/^\d{3} /.test(line)) {
+  let failure = null;
+  // Handlers ignore the socket that was replaced by STARTTLS.
+  const attach = (current) => {
+    current.setTimeout(15_000, () => current.destroy(new Error("SMTP connection timed out.")));
+    const fail = (error) => {
+      if (current !== socket) return;
+      failure ||= error;
+      for (const waiter of waiters.splice(0)) waiter.reject(failure);
+    };
+    current.on("data", (chunk) => {
+      if (current !== socket) return;
+      buffer += chunk.toString("utf8");
+      let index;
+      while ((index = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, index).replace(/\r$/, "");
+        buffer = buffer.slice(index + 1);
+        if (!/^\d{3}[ -]/.test(line)) continue;
         const waiter = waiters.shift();
-        if (waiter) waiter(line);
+        if (waiter) waiter.resolve(line);
         else queue.push(line);
       }
-    }
-  });
-  const read = () => (queue.length ? Promise.resolve(queue.shift()) : new Promise((resolve, reject) => {
-    waiters.push(resolve);
-    socket.once("error", reject);
-  }));
+    });
+    current.on("error", fail);
+    current.on("close", () => fail(new Error("SMTP connection closed.")));
+  };
+  const read = () => {
+    if (queue.length) return Promise.resolve(queue.shift());
+    if (failure) return Promise.reject(failure);
+    return new Promise((resolve, reject) => waiters.push({ resolve, reject }));
+  };
+  // Reads one complete reply (multi-line replies end with "NNN " on the last line).
   const expect = async (codes, command) => {
     if (command !== undefined) socket.write(`${command}\r\n`);
-    const line = await read();
-    const code = Number(line.slice(0, 3));
+    const lines = [];
+    for (;;) {
+      const line = await read();
+      lines.push(line);
+      if (line[3] === " ") break;
+    }
+    const code = Number(lines.at(-1).slice(0, 3));
     if (!codes.includes(code)) throw new Error(`SMTP ${command ? command.split(" ")[0] : "greeting"} failed (${code}).`);
-    return line;
+    return lines.join("\n");
   };
+  const upgradeToTls = () => new Promise((resolve, reject) => {
+    const secured = tls.connect({ socket, servername: host }, () => resolve(secured));
+    secured.once("error", reject);
+  });
+  const ehlo = `EHLO ${env.SMTP_EHLO_NAME || "fire-counsel.onrender.com"}`;
   try {
+    attach(socket);
     await expect([220]);
-    await expect([250], `EHLO ${env.SMTP_EHLO_NAME || "fire-counsel.onrender.com"}`);
+    let capabilities = await expect([250], ehlo);
+    let encrypted = implicitTls;
+    if (!encrypted && offersStartTls(capabilities)) {
+      await expect([220], "STARTTLS");
+      socket = await upgradeToTls();
+      attach(socket);
+      encrypted = true;
+      capabilities = await expect([250], ehlo);
+    }
+    if (requireTls && !encrypted) throw new Error("The SMTP server does not offer STARTTLS, so the mail password was not sent.");
     if (user) {
       await expect([334], "AUTH LOGIN");
       await expect([334], Buffer.from(user).toString("base64"));

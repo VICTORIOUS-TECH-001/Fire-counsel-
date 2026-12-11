@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { tmpdir } from "node:os";
 import test from "node:test";
 import { createApp } from "../src/app.js";
 
@@ -16,6 +17,18 @@ test("liveness is independent of Firebase and Neon configuration", async t => {
   assert.equal(response.status, 200);
   assert.equal((await response.json()).status, "ok");
   assert.equal(response.headers.get("x-powered-by"), null);
+});
+
+test("the exam results page is served from the repository, whatever the API working directory", async t => {
+  const base = await serve(t);
+  const original = process.cwd();
+  // Hosts start the API from different directories (repo root, backend/, or elsewhere).
+  process.chdir(tmpdir());
+  t.after(() => process.chdir(original));
+  const response = await fetch(`${base}/exam-results/attempt-1`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") || "", /text\/html/);
+  assert.match(await response.text(), /<!DOCTYPE html>/i);
 });
 
 const ADMIN_VERIFY = (req, res, next) => {

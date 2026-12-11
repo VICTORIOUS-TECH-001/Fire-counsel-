@@ -1,3 +1,4 @@
+import { classifyPrompt, opensExaminerDraft } from "../intelligence/promptIntent.js";
 // Background instructions for FIRE COUNSEL AI.
 //
 // The instruction TEXT is private: an administrator imports the "Master
@@ -108,18 +109,11 @@ const TASK_INTENTS = {
   mock: ["exam_generation"]
 };
 
-const EXPLICIT_EXAM_CREATION = /\b(?:set|create|make|build|generate|schedule|arrange|prepare)\b(?:(?![.!?]).){0,80}\b(?:(?:timed|mock|practice|formal|semester|final)\s+)?(?:exam|examination)\b/i;
-const EXPLICIT_MOCK_EXAM_GIVE = /\bgive\s+me\s+(?:a|an)\s+(?:timed|mock|practice)\s+(?:exam|examination)\b/i;
-const EXPLICIT_EXAM_START = /\b(?:can i|i want to|i(?:'d| would) like to|let me|i need to|i am ready to|i'm ready to)\s+(?:take|sit(?:\s+for)?|start|enter)\b.{0,80}\b(?:(?:scheduled|mock|timed)\s+)?(?:exam|examination)\b/i;
 
-/** True only when a user clearly requests creating or entering an examination. */
+/** True only when a user clearly requests creating or scheduling an examination. */
 export function isExplicitExamHallRequest(text = "") {
-  const sample = String(text || "").slice(0, 4000);
-  const creation = sample.match(EXPLICIT_EXAM_CREATION);
-  const explicitCreation = creation
-    && !/\bprepare\s+for\b/i.test(creation[0])
-    && !/\b(?:questions?|quizzes|tests)\b/i.test(creation[0]);
-  return Boolean(explicitCreation || EXPLICIT_MOCK_EXAM_GIVE.test(sample) || EXPLICIT_EXAM_START.test(sample));
+  // One source of truth: the intent classifier decides, not keyword regexes.
+  return opensExaminerDraft(classifyPrompt(String(text || "").slice(0, 4000)));
 }
 
 const RULES = [

@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -24,6 +26,9 @@ import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
 import { createAdminSiteRouter, createPublicSiteHandlers } from "./routes/siteContent.js";
 import { describeAdminProviders } from "./services/documents/adminProviders.js";
+
+// Repository root (this file is backend/src/app.js). Static pages live there.
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 // Emails allowed to give themselves the admin claim once (set ADMIN_EMAILS in
 // Render). The account must have a verified email. Nobody else can.
@@ -331,7 +336,13 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/exams", createExamRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/exam-results", createExamResultsRouter({ env, verifyToken, configured: databaseConfigured }));
   // Examination Marking Centre page (premium results dashboard)
-  app.get("/exam-results/:attemptId", (req, res) => res.sendFile("exam-results.html", { root: process.cwd() + "/.." }));
+  // Resolved from this file's location, never from process.cwd(): Render and
+  // other hosts start the API from different directories.
+  app.get("/exam-results/:attemptId", (_req, res) => res.sendFile("exam-results.html", { root: REPO_ROOT }, (error) => {
+    if (!error || res.headersSent) return;
+    const notFound = error.statusCode === 404 || error.status === 404;
+    res.status(notFound ? 404 : 500).json({ error: notFound ? "Exam results page not found." : "An unexpected server error occurred." });
+  }));
   app.get("/exam-results", (req, res) => res.redirect("/exam-results/dashboard"));
   app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));

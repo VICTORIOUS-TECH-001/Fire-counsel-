@@ -180,7 +180,11 @@ test("invitation codes are single-use and bound to the invited, verified Firebas
   assert.match(token, /^[A-Za-z0-9_-]{40,48}$/);
 
   setIdentity("wrong-user", "wrong@example.test");
-  assert.equal((await call("/invitations/accept", "POST", { token })).status, 404);
+  const mismatch = await call("/invitations/accept", "POST", { token });
+  assert.equal(mismatch.status, 403);
+  assert.equal(mismatch.body.code, "INVITATION_EMAIL_MISMATCH");
+  assert.match(mismatch.body.error, /c\*\*\*@example\.test/, "the invitee address is masked");
+  assert.doesNotMatch(mismatch.body.error, /candidate@example\.test/);
   setIdentity("candidate-uid", "candidate@example.test");
   const accepted = await call("/invitations/accept", "POST", { token });
   assert.equal(accepted.status, 200);

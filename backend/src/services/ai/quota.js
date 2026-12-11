@@ -68,6 +68,24 @@ export async function getAllowance(db, uid, { env = process.env, isAdmin = false
   return { paused: !isAdmin && override.paused === true, premium: isAdmin || override.premium === true, unlimited: isAdmin, timezone: timezone(env), features };
 }
 
+const PREMIUM_MESSAGE = "Fire Counsel AI is a premium feature. Ask the FIRE COUNSEL administrator to enable premium on this account.";
+const PAUSED_MESSAGE = "AI access is paused for this account. Contact the FIRE COUNSEL administrator.";
+
+// The single definition of the paywall and pause rules. Every path that gives a
+// student AI output (a fresh answer or a reused cached one) must pass through it.
+function entitlementFailure(allowance) {
+  if (!allowance.premium) return new AiError(403, PREMIUM_MESSAGE, "PREMIUM_REQUIRED");
+  if (allowance.paused) return new AiError(403, PAUSED_MESSAGE, "AI_PAUSED");
+  return null;
+}
+
+/** Throws unless the account may receive AI output. Does not reserve a use or count one. */
+export async function assertAiEntitlement(db, uid, { env = process.env, isAdmin = false } = {}) {
+  if (isAdmin) return;
+  const blocked = entitlementFailure(await getAllowance(db, uid, { env }));
+  if (blocked) throw blocked;
+}
+
 /** Atomically checks the allowance and records a started request. */
 export async function reserveUsage(pool, uid, feature, { env = process.env, isAdmin = false } = {}) {
   if (!FEATURES[feature] && feature !== "extract") throw new AiError(400, "Unknown AI feature.", "VALIDATION_ERROR");
@@ -84,8 +102,8 @@ export async function reserveUsage(pool, uid, feature, { env = process.env, isAd
       const allowance = await getAllowance(client, uid, { env });
       // The paywall: AI features need an admin-granted premium plan. The flag
       // lives server-side in Neon, so a student cannot enable it from a browser.
-      if (!allowance.premium) throw new AiError(403, "Fire Counsel AI is a premium feature. Ask the FIRE COUNSEL administrator to enable premium on this account.", "PREMIUM_REQUIRED");
-      if (allowance.paused) throw new AiError(403, "AI access is paused for this account. Contact the FIRE COUNSEL administrator.", "AI_PAUSED");
+      const blocked = entitlementFailure(allowance);
+      if (blocked) throw blocked;
       const state = allowance.features[feature];
       if (state.limit != null && state.used >= state.limit) {
         throw new AiError(429, `You have used all ${state.limit} ${state.label.toLowerCase()} for today. Your allowance resets at midnight (${allowance.timezone}).`, "LIMIT_REACHED");
