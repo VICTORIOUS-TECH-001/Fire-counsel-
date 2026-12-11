@@ -732,7 +732,8 @@ function initExaminer() {
       $("#ex-grade-result").hidden = true;
       $("#ex-retry-mark").hidden = true;
       $("#ex-close").hidden = true;
-      $("#ex-grade-status").textContent = "Your answers and any uploaded scans are safely submitted. Preparing the examiner's report…";
+      $("#ex-grade-status").textContent = "Your answers and any uploaded scans are safely submitted. Opening the Examination Marking Centre…";
+      setTimeout(() => { window.location.href = "/exam-results/" + (serverExam?.id || ""); }, 600);
       $("#ex-grade-progress").style.width = "66%";
       const latest = await examApi(`/${serverExam.id}`);
       updateServerClock(latest.server_time);

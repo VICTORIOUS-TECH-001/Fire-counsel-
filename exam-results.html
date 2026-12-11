@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fire Counsel — Examination Marking Centre</title>
+<link rel="stylesheet" href="examiner.css">
+<style>
+:root{--navy:#0a1128;--surface:#0f1836;--card:#121f3d;--border:#1b2d52;--text:#e8ecf3;--muted:#8a95b5;--accent:#e0b44c;--accent2:#4fc4d6;--red:#e65c5c;--amber:#e3b14a;--green:#5cb85c;}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--navy);color:var(--text);line-height:1.45;}
+header{position:sticky;top:0;z-index:50;background:rgba(10,17,40,.92);backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid var(--border);}
+.header-inner{max-width:1120px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;gap:14px;}
+.header-inner img{height:36px;width:auto;border-radius:8px;}
+.header-inner h1{font-size:16px;font-weight:700;letter-spacing:-.02em;margin:0;flex:1;}
+.header-inner a{color:var(--muted);font-size:13px;text-decoration:none;margin-left:auto;padding:6px 12px;border:1px solid var(--border);border-radius:8px;}
+.header-inner a:hover{color:var(--text);border-color:var(--accent);}
+main{max-width:1120px;margin:0 auto;padding:28px 22px 60px;}
+.top-row{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;align-items:start;}
+@media(max-width:900px){.top-row{grid-template-columns:1fr;}}
+.score-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:22px;}
+.score-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 16px;}
+.score-card h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);}
+.score-card .big{font-size:36px;font-weight:800;letter-spacing:-.03em;color:var(--accent2);font-variant-numeric:tabular-nums;line-height:1;}
+.score-card .label{font-size:12.5px;color:var(--muted);margin-top:6px;}
+.status-badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(92,184,92,.15);color:#5cb85c;border:1px solid rgba(92,184,92,.35);}
+.status-badge.pending{background:rgba(227,177,74,.15);color:#e3b14a;border-color:rgba(227,177,74,.35);}
+.status-badge.failed{background:rgba(230,92,92,.15);color:#e65c5c;border-color:rgba(230,92,92,.35);}
+.section{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 20px 24px;margin-bottom:20px;}
+.section h2{font-size:17px;font-weight:700;margin:0 0 12px;letter-spacing:-.01em;border-left:3px solid var(--accent);padding-left:10px;}
+.section h3{font-size:14px;font-weight:600;margin:14px 0 6px;color:var(--text);}
+.sub{color:var(--muted);font-size:12.5px;margin-bottom:10px;}
+.q-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px;}
+@media(max-width:800px){.q-row{grid-template-columns:1fr;}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 12px;}
+.panel h4{margin:0 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+.panel .answer-text{font-size:14px;color:var(--text);white-space:pre-wrap;}
+.panel img{max-width:100%;border-radius:8px;border:1px solid var(--border);margin-top:6px;}
+.ocr-tag{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600;background:rgba(79,196,214,.12);color:#4fc4d6;border:1px solid rgba(79,196,214,.4);margin-right:4px;}
+.ocr-tag.low{background:rgba(227,177,74,.15);color:#e3b14a;border-color:rgba(227,177,74,.35);}
+.rubric-row{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--surface);margin-top:6px;border:1px solid var(--border);}
+.rubric-row .marks{font-weight:800;color:var(--accent2);min-width:50px;}
+.rubric-row .crit{flex:1;font-size:13.5px;}
+.tag-green{color:#5cb85c;font-weight:600;}
+.tag-red{color:#e65c5c;font-weight:600;}
+.tag-amber{color:#e3b14a;font-weight:600;}
+.model-box{background:linear-gradient(135deg,#0f1836,#121f3d);border:1px solid var(--accent);border-radius:12px;padding:18px 18px 14px;}
+.model-box h3{margin:0 0 10px;font-size:15px;color:var(--accent);}
+.chart{display:flex;align-items:end;gap:8px;height:140px;padding:10px 4px 0;border-bottom:1px solid var(--border);}
+.bar{flex:1;background:linear-gradient(180deg,var(--accent2),#2a6e8a);border-radius:6px 6px 0 0;min-height:20px;position:relative;}
+.bar .val{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--accent);}
+.improvement{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;}
+.card-mini{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.card-mini h4{margin:0 0 6px;font-size:13px;color:var(--accent);}
+.card-mini p{font-size:13px;color:var(--text);margin:4px 0 0;}
+.chat-cta{display:inline-flex;align-items:center;gap:10px;padding:10px 18px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);text-decoration:none;font-weight:600;font-size:14px;background:rgba(224,180,76,.08);transition:.15s;}
+.chat-cta:hover{background:rgba(224,180,76,.18);}
+@media(max-width:640px){.top-row{grid-template-columns:1fr;}.score-cards{grid-template-columns:repeat(2,1fr);}.section{padding:16px;}}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <a href="examiner.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;">
+      <img src="logo.svg" alt="Fire Counsel" onerror="this.style.display='none'" style="height:36px;width:auto;border-radius:8px;">
+      <h1>Fire Counsel <span style="font-weight:400;color:var(--muted);">· Examination Marking Centre</span></h1>
+    </a>
+    <a href="/">Dashboard</a>
+  </div>
+</header>
+<main id="app">
+  <div style="text-align:center;padding:60px 20px;color:var(--muted);">
+    <h2 style="color:var(--text);margin-bottom:6px;">Preparing your examination report</h2>
+    <p>Loading results from the examiner's marking engine…</p>
+  </div>
+</main>
+<script type="module">
+const API = "/api/v1/exam-results";
+const attemptId = location.pathname.replace("/exam-results/", "").split("/")[0];
+
+async function init() {
+  const main = document.getElementById("app");
+  try {
+    const res = await fetch(`${API}/${encodeURIComponent(attemptId)}`, { credentials: "same-origin" });
+    if (!res.ok) { const j = await res.json().catch(()=>({})); throw new Error(j.error || "Failed to load report"); }
+    const { data } = await res.json();
+    render(main, data);
+  } catch (e) {
+    main.innerHTML = `<div class="section" style="text-align:center;padding:60px 20px;"><h2 style="color:var(--red)">Could not load report</h2><p style="color:var(--muted)">${e.message}</p><a href="examiner.html" class="chat-cta">Return to Examination</a></div>`;
+  }
+}
+
+function render(main, d) {
+  const score = Number(d.score) || 0;
+  const total = Number(d.total_marks) || 1;
+  const pct = Math.round((score/total)*100);
+  const statusClass = d.status === "marked" ? "" : d.status === "needs_review" ? "pending" : d.status === "failed" ? "failed" : "pending";
+  const statusLabel = d.status === "marked" ? "Published" : d.status === "needs_review" ? "Awaiting examiner review" : d.status === "processing" ? "Marking in progress" : d.status === "pending" ? "Submitted — awaiting marking" : d.status === "failed" ? "Failed — please retry" : d.status;
+
+  // Parse report for structured sections (best-effort from existing AI report text)
+  const reportText = (d.report_text || "").toString();
+  const corrections = extractCorrections(reportText);
+  const modelAnswer = extractModelAnswer(reportText);
+  const strengths = extractStrengths(reportText);
+  const improvements = extractImprovements(reportText);
+
+  main.innerHTML = `
+    <div style="margin-bottom:22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <h2 style="margin:0;font-size:22px;letter-spacing:-.03em;font-weight:800;">${escapeHtml(d.exam_title || "Examination Report")}</h2>
+      <span class="status-badge ${statusClass}">${escapeHtml(statusLabel)}</span>
+      <span style="color:var(--muted);font-size:12.5px;">${escapeHtml(d.course_name || "")} · ${d.submitted_at ? new Date(d.submitted_at).toLocaleString() : ""}</span>
+    </div>
+
+    <div class="top-row">
+      <div>
+        <div class="score-cards">
+          <div class="score-card"><h3>Score</h3><div class="big">${score}</div><div class="label">of ${total} marks</div></div>
+          <div class="score-card"><h3>Percentage</h3><div class="big">${pct}%</div><div class="label">Performance</div></div>
+          <div class="score-card"><h3>Result</h3><div class="big" style="color:${pct>=50?'#5cb85c':'#e65c5c'}">${pct>=60?'Passed':pct>=50?'Borderline':'Failed'}</div><div class="label">Classification</div></div>
+          <div class="score-card"><h3>Level</h3><div class="big">${pct>=80?'Excellent':pct>=60?'Good':pct>=40?'Average':'Needs Work'}</div><div class="label">Performance level</div></div>
+        </div>
+
+        <div class="section">
+          <h2>Examiner's Overall Assessment</h2>
+          <p class="sub">Marking status: ${escapeHtml(statusLabel)} · ${d.provider ? `Provider: ${escapeHtml(d.provider)}` : ""} · ${d.model ? `Model: ${escapeHtml(d.model)}` : ""}</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+            <div class="panel"><h4>Submission</h4><p style="font-size:13px;color:var(--text);margin:0;">Receipt <b>${escapeHtml(d.receipt_code || "—")}</b></p></div>
+            <div class="panel"><h4>Course</h4><p style="font-size:13px;color:var(--text);margin:0;">${escapeHtml(d.course_name || "—")}</p></div>
+            <div class="panel"><h4>Total Marks</h4><p style="font-size:13px;color:var(--text);margin:0;"><b>${total}</b></p></div>
+            <div class="panel"><h4>Marked At</h4><p style="font-size:13px;color:var(--text);margin:0;">${d.marked_at ? new Date(d.marked_at).toLocaleString() : "Pending"}</p></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>Recognized Student Answers</h2>
+          <p class="sub">Typed answers and OCR-transcribed scans are shown side by side. Uncertain OCR text is flagged.</p>
+          ${renderAnswers(d.answers, d.uploads)}
+        </div>
+
+        <div class="section">
+          <h2>AI Examiner's Marking <span style="font-weight:400;color:var(--muted);font-size:13px;">· Question by question</span></h2>
+          ${renderCorrections(corrections)}
+        </div>
+      </div>
+
+      <div>
+        <div class="section model-box">
+          <h3>Model Answer — Professional Structure</h3>
+          <div style="font-size:13.5px;color:#dde2f0;line-height:1.7;">${renderModelAnswer(modelAnswer)}</div>
+        </div>
+
+        <div class="section">
+          <h2>Correction Centre <span style="font-weight:400;color:var(--muted);font-size:13px;">· Side-by-side comparison</span></h2>
+          <p class="sub">Green = correct legal principles · Red = incorrect · Amber = missing or incomplete · Neutral = examiner explanation</p>
+          <div style="display:grid;gap:10px;">
+            ${renderCorrectionPanel(d.answers, d.uploads, corrections)}
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>Performance & Improvement</h2>
+          <div class="improvement">
+            <div class="card-mini"><h4>Strengths</h4><p>${escapeHtml(strengths.join(" · ") || "Review the report for strengths.")}</p></div>
+            <div class="card-mini"><h4>Areas to Improve</h4><p>${escapeHtml(improvements.join(" · ") || "Focus on the marked gaps.")}</p></div>
+            <div class="card-mini"><h4>Weak Topics</h4><p>${escapeHtml(extractWeakTopics(reportText) || "See examiner notes.")}</p></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>Exam History & Progress</h2>
+          <div style="display:flex;gap:12px;align-items:end;height:160px;padding:10px 4px 0;border-bottom:1px solid var(--border);">
+            ${renderHistoryChart(d.result_data?.history || [])}
+          </div>
+          <p class="sub">Historical examination performance for this student.</p>
+        </div>
+
+        <div style="margin-top:10px;text-align:center;">
+          <a class="chat-cta" href="/api/v1/ai/messages?context=exam-report&attempt=${encodeURIComponent(attemptId)}" onclick="event.preventDefault(); window.open(this.href, '_blank');return false;">Discuss My Results with Fire Counsel AI</a>
+        </div>
+        <p style="text-align:center;color:var(--muted);font-size:12px;margin:10px 0 0;">The conversation is contextual — it never replaces this report. Return here anytime.</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderAnswers(answers, uploads) {
+  if (!answers || !answers.length) return `<p style="color:var(--muted);font-size:13.5px;">No answers found.</p>`;
+  return `<div style="display:grid;gap:12px;">${answers.map((a, i) => `
+    <div class="panel">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+        <b style="font-size:14px;color:var(--accent2);">Q${a.question_number || i+1}</b>
+        <span style="font-size:11px;color:var(--muted);">${a.question_type || ""} · Max <b style="color:var(--text);">${a.max_marks || "?"}</b></span>
+      </div>
+      <div class="answer-text">${escapeHtml(a.answer_text || "(blank)")}</div>
+      <div style="margin-top:6px;">
+        ${uploads.filter(u => u.question_id === a.question_id).map(u => `
+          <div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:6px;background:var(--surface);">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Scan — page ${u.page_number || "?"} · <span class="ocr-tag ${Number(u.ocr_confidence) < 70 ? "low" : ""}">${escapeHtml(String(u.ocr_confidence || "—"))}%</span> · ${escapeHtml(u.ocr_status || "unknown")}</div>
+            <div style="font-size:12.5px;color:#dde2f0;white-space:pre-wrap;">${escapeHtml(u.ocr_text || "(No OCR text returned.)")}</div>
+            ${u.ocr_text ? `<div style="margin-top:4px;font-size:11px;color:var(--muted);">Compare with original image below (if available).</div>` : ""}
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `).join("")}</div>`;
+}
+
+function renderCorrections(corrections) {
+  if (!corrections || !corrections.length) return `<p style="color:var(--muted);font-size:13.5px;">No structured corrections found in report. Review the examiner's full report text.</p>`;
+  return `<div style="display:grid;gap:8px;">${corrections.map(c => `
+    <div class="rubric-row"><div class="marks">${escapeHtml(c.marks || "?")}</div><div class="crit"><b>Q${escapeHtml(c.q || "?")}</b>: ${escapeHtml(c.crit || "")}</div></div>
+  `).join("")}</div>`;
+}
+
+function renderCorrectionPanel(answers, uploads, corrections) {
+  if (!answers || !answers.length) return "";
+  return answers.map(a => `
+    <div class="panel">
+      <h4 style="margin:0 0 4px;color:var(--accent);">Q${a.question_number || "?"} — Answer vs Examiner</h4>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><b style="font-size:11px;color:var(--muted);">Submitted</b><div style="font-size:13px;color:#dde2f0;white-space:pre-wrap;">${escapeHtml(a.answer_text || "(blank)")}</div></div>
+        <div><b style="font-size:11px;color:var(--muted);">Examiner Note</b><div style="font-size:13px;color:#dde2f0;white-space:pre-wrap;">${escapeHtml(corrections.find(x=>String(x.q)===String(a.question_number))?.note || "See full report.")}</div></div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderModelAnswer(text) {
+  if (!text || !text.trim()) return `<p style="color:var(--muted);">No model answer extracted from report.</p>`;
+  // Best-effort split by headings
+  const sections = text.split(/\n(?=\w[\w\s]*:)/).filter(Boolean);
+  return sections.map(s => `<p style="margin:4px 0 0;">${escapeHtml(s.slice(0, 3000))}</p>`).join("");
+}
+
+function renderHistoryChart(history) {
+  if (!history || !history.length) return `<div style="color:var(--muted);font-size:13px;">No previous results yet.</div>`;
+  const max = Math.max(...history.map(h => Number(h.score) || 0), 1);
+  return history.slice(-5).map(h => `
+    <div class="bar" style="height:${Math.max(30, (Number(h.score)/max)*100)}%;" title="${h.exam || ""} — ${h.score}/${h.total}">
+      <div class="val">${h.score}/${h.total}</div>
+    </div>
+  `).join("");
+}
+
+function extractCorrections(text) {
+  const lines = String(text || "").split("\n");
+  const out = [];
+  let current = null;
+  for (const line of lines) {
+    const m = line.match(/Q(\d+)[\s:]*([\d.]+)\s*\/\s*([\d.]+)/);
+    if (m) { out.push({ q: m[1], marks: `${m[2]}/${m[3]}`, crit: line.slice(line.indexOf("/")+1).trim() }); current = out[out.length-1]; }
+    else if (current && line.trim() && !line.toLowerCase().includes("model") && !line.toLowerCase().includes("improvement")) current.crit += " " + line.trim();
+  }
+  return out.slice(0, 12);
+}
+function extractModelAnswer(text) {
+  const i = String(text).toLowerCase().indexOf("model answer");
+  return i >= 0 ? String(text).slice(i, i + 2400) : (String(text).slice(0, 1200) || "Review the full examiner report.");
+}
+function extractStrengths(text) {
+  const t = String(text).toLowerCase();
+  const r = String(text);
+  const parts = r.split(/\n/).filter(x => /strength|good|correct|well|clear/i.test(x) && x.length < 200);
+  return parts.slice(0, 3) || ["Review the examiner's notes."];
+}
+function extractImprovements(text) {
+  const r = String(text);
+  const parts = r.split(/\n/).filter(x => /improve|weak|missing|gap|needs|should|recommend/i.test(x) && x.length < 220);
+  return parts.slice(0, 4) || ["Review the marked gaps."];
+}
+function extractWeakTopics(text) { return (String(text).match(/(?:weak|needs improvement|gap)[:\s]+([^\.]{10,120})/g) || []).slice(0, 2).map(s=>s.replace(/(?:weak|needs improvement|gap)[:\s]+/i,"")); }
+function escapeHtml(s) { return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+
+init();
+</script>
+</body>
+</html>

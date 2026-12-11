@@ -398,5 +398,22 @@ export function createAdminAiRouter({
     }
   });
 
+  router.get("/exam-formats", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const r = await db.query("SELECT id, title, course_id, format_snapshot, created_at, updated_at FROM exam_formats ORDER BY title");
+      res.status(200).json({ data: r.rows, count: r.rows.length });
+    } catch (e) { console.error("Exam format admin error:", e); res.status(500).json({ error: "Failed to load exam formats.", code: "SERVER_ERROR" }); }
+  });
+  router.get("/exam-formats/:id", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const r = await db.query("SELECT * FROM exam_formats WHERE id = $1", [req.params.id]);
+      if (!r.rows[0]) return res.status(404).json({ error: "Format not found.", code: "NOT_FOUND" });
+      res.status(200).json({ data: r.rows[0] });
+    } catch (e) { res.status(500).json({ error: e.message, code: "SERVER_ERROR" }); }
+  });
+
   return router;
 }
+

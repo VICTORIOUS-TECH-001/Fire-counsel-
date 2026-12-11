@@ -15,6 +15,7 @@ import { trustedProxyNetworks } from "./config/trustedProxy.js";
 import { createWebsiteHandler, websiteHeaders } from "./website.js";
 import { createAiRouter } from "./routes/ai.js";
 import { createExamRouter } from "./routes/exams.js";
+import { createExamResultsRouter } from "./routes/examResults.js";
 import { createAdminAiRouter } from "./routes/adminAi.js";
 import { describeProviders } from "./services/ai/providers.js";
 import { createPresenceRouter } from "./routes/presence.js";
@@ -328,6 +329,10 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/presence", createPresenceRouter({ verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/ai", createAiRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/exams", createExamRouter({ env, verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/exam-results", createExamResultsRouter({ env, verifyToken, configured: databaseConfigured }));
+  // Examination Marking Centre page (premium results dashboard)
+  app.get("/exam-results/:attemptId", (req, res) => res.sendFile("exam-results.html", { root: process.cwd() + "/.." }));
+  app.get("/exam-results", (req, res) => res.redirect("/exam-results/dashboard"));
   app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/documents", adminDocumentsRouter);
