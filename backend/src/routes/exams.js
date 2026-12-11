@@ -194,6 +194,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       created_at: exam.created_at,
       expires_at: exam.expires_at,
       synchronized: Boolean(exam.synchronized),
+      is_host: exam.owner_uid === uid,
       schedule: exam.synchronized && exam.host_started_at ? { ...examPhase({ startedAt: exam.host_started_at, now: clock() }).schedule, phase: examPhase({ startedAt: exam.host_started_at, now: clock() }).phase } : null,
       session: exam.session_id ? {
         id: exam.session_id,
@@ -350,8 +351,8 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       try {
         await client.query("BEGIN");
         const inserted = await client.query(`INSERT INTO exams (owner_uid, source_ai_message_id, course_id, course_name, institution, title,
-                                                    examination_type, format_key, format_snapshot, instructions)
-                                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10)
+                                                    examination_type, format_key, format_snapshot, instructions, synchronized)
+                                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,true)
                                              ON CONFLICT (source_ai_message_id) DO NOTHING RETURNING id`, [
           req.user.uid, String(row.id), prepared.courseId, prepared.courseName, prepared.institution, prepared.title,
           prepared.questions.some(q => q.question_type === "mcq") ? "Mixed" : "Theory", prepared.format.format_key,
@@ -402,6 +403,26 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
                                       WHERE id = $1 AND student_uid = $2 AND status = 'instructions' RETURNING id`, [exam.session_id, req.user.uid]);
       if (!result.rowCount && !exam.instructions_acknowledged_at) throw httpError(409, "EXAM_STATE_CONFLICT", "This exam is no longer awaiting instruction acknowledgement.");
       await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) VALUES ($1,$2,$3,'instructions_acknowledged')", [exam.id, exam.session_id, req.user.uid]);
+      const updated = await findOwnedExam(exam.id, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(updated, req.user.uid, db) } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // Host edits the title and candidate instructions before the start. The saved paper (questions, marks, format) stays fixed.
+  router.put("/:examId/details", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      requireHost(exam, req.user.uid);
+      if (exam.host_started_at) throw httpError(409, "EXAM_ALREADY_STARTED", "The examination has started, so its details are locked.");
+      const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+      const instructions = typeof req.body?.instructions === "string" ? req.body.instructions.trim() : "";
+      if (title.length < 3 || title.length > 200) throw httpError(400, "VALIDATION_ERROR", "Give the examination a title of 3 to 200 characters.");
+      if (instructions.length > 4000) throw httpError(400, "VALIDATION_ERROR", "Instructions can be at most 4,000 characters.");
+      // The host_started_at guard is inside the UPDATE, so a start that lands at the same moment wins safely.
+      const saved = await db.query("UPDATE exams SET title = $3, instructions = $4 WHERE id = $1 AND owner_uid = $2 AND host_started_at IS NULL RETURNING id",
+        [exam.id, req.user.uid, title, instructions]);
+      if (!saved.rowCount) throw httpError(409, "EXAM_ALREADY_STARTED", "The examination has started, so its details are locked.");
       const updated = await findOwnedExam(exam.id, req.user.uid, db);
       return res.json({ data: { exam: await publicExam(updated, req.user.uid, db) } });
     } catch (error) { return sendError(res, error); }

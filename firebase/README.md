@@ -205,7 +205,7 @@ matching frontend and API before publishing these rules**; the legacy direct
 browser publisher will be denied. Keep the repository root in the API deployment
 (the backend imports the shared schema). The Admin SDK bypasses rules and needs
 matching service-account IAM access, an enabled Firestore API and an existing
-`(default)` database; `/api/health` checks credentials locally, not those live
+`(default)` database; `/api/v1/admin/health` checks credentials locally, not those live
 permissions. Published content is read without its server-owned metadata.
 Homepage and workspace share the same primary/Neon archive channels, but primary
 publishing does not require the archive. Unconfirmed replies never claim rollback

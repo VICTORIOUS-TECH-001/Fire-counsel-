@@ -118,7 +118,9 @@ test("missing Firebase config degrades safely while the real proxy and authoriza
     return { healthStatus: health.status, health: await health.json(), gateStatus: gate.status, privateStatus: privateFile.status };
   });
   expect(state.healthStatus).toBe(503);
-  expect(state.health).toEqual({ ok: false, status: "degraded" });
+  // The public health body reports configured/not-configured states only. Assert the status, and that no secret-looking value is present.
+  expect(state.health).toMatchObject({ ok: false, status: "degraded" });
+  expect(JSON.stringify(state.health)).not.toMatch(/sk-[A-Za-z0-9_-]{8,}|tvly-|gsk_/);
   expect(state.gateStatus).toBe(401);
   expect(state.privateStatus).toBe(404);
 });
@@ -270,7 +272,7 @@ test("mock exam: the chat only announces the paper — the hall holds every deta
   await expect(page.locator(".fc-exam-card details")).toHaveCount(0, "no paper or answer key in the chat");
   await expect(page.locator(".fc-exam-card .ai-markdown")).toHaveCount(0);
   await expect(page.locator(".fc-exam-bar")).toBeVisible();
-  await expect(page.locator(".fc-exam-bar [data-open-examiner=m2]")).toHaveText("🏫 Enter Examiner Hall");
+  await expect(page.locator(".fc-exam-bar [data-open-examiner=m2]")).toHaveText("🏫 Open Examiner setup");
 
   // Read aloud: toggle auto-read, then the next answer is spoken.
   await page.locator("#fc-open-functions-top").click();
@@ -342,7 +344,7 @@ test("free-chat exam intent stays in chat as a private launch card, then opens t
   await expect(page.locator(".fc-exam-card > h3")).toHaveText("CONSTITUTIONAL LAW", { timeout: 15_000 });
   await expect(page.locator(".fc-exam-detail")).toContainText(["University of Nigeria", "LAW 271 — Constitutional Law", "5 questions · answer 3", "120 minutes", "70", "Theory"]);
   await expect(page.locator(".fc-exam-card .fc-exam-card-note")).toContainText("Answer Question 1");
-  await expect(page.locator(".fc-exam-bar [data-open-examiner='3']")).toHaveText("🏫 Enter Examiner Hall");
+  await expect(page.locator(".fc-exam-bar [data-open-examiner='3']")).toHaveText("🏫 Open Examiner setup");
   await expect(page.locator(".ai-answer .ai-markdown")).toHaveCount(0, "the generated paper never renders as chat markdown");
   await expect(page.getByText(/Full Constitutional Law question/)).toHaveCount(0, "question and marking content remain server-side");
   await expect(page).toHaveURL(/ai\.html$/, "the student sees the launch card and chooses when to enter");
@@ -570,7 +572,7 @@ test("admin AI panel distinguishes key presence from health for all writer/searc
   await expect(status.locator(".fc-warn").filter({ hasText: "tvly-" })).toHaveCount(1);
   await expect(status.locator(".fc-warn").filter({ hasText: "sk-or-v1-" })).toContainText("not the TypeScript or REST code");
   await page.locator("#ai-test-button").click();
-  await expect(page.locator("#ai-test-result")).toContainText("Working: Groq (openai/gpt-oss-120b)");
+  await expect(page.locator("#ai-test-result")).toContainText("Diagnostic passed: Groq (openai/gpt-oss-120b)");
   await expect(page.locator("#ai-test-result")).toContainText("Web search works via Tavily (3 sources)");
   const rows = page.locator("#ai-test-models tbody tr");
   await expect(rows).toHaveCount(7);

@@ -59,10 +59,46 @@
     <div class="ex-wait-card">
       <img class="ex-wait-logo" src="./assets/images/fire-counsel-flame.png" alt="" width="84" height="100">
       <h1>No examination is selected</h1>
-      <p id="ex-waiting-note">Ask <b>Fire Counsel AI</b> to set an explicit exam, then use <b>Enter Examiner Hall</b> on its <b>EXAM READY</b> card. Opening this page directly does not select a paper. The hall loads the saved course, questions, marks and instructions; the timer starts only after you confirm and the server starts the session.</p>
+      <p id="ex-waiting-note">Ask <b>Fire Counsel AI</b> to set an explicit exam, then use <b>Open Examiner setup</b> on its <b>EXAM READY</b> card. Opening this page directly does not select a paper. The hall loads the saved course, questions, marks and instructions; the timer starts only after you confirm and the server starts the session.</p>
       <p id="ex-waiting-account" class="ex-footnote" hidden></p>
       <button id="ex-invite-switch" class="ex-btn ex-btn-go" type="button" hidden>Sign out and use the invited account</button>
       <a class="ex-btn ex-btn-go" href="./ai.html">Open Fire Counsel AI</a>
+    </div>
+  </section>
+
+  <!-- host: review the saved paper and settings before starting -->
+  <section class="ex-view" id="ex-setup" hidden>
+    <div class="ex-brief">
+      <div class="ex-brief-head"><span class="ex-eyebrow">EXAMINER SETUP</span><span class="ex-tag">Draft saved</span></div>
+      <h1>Review your examination</h1>
+      <div class="ex-facts" id="ex-setup-facts"></div>
+      <form id="ex-setup-form" class="ex-invite-form">
+        <label for="ex-setup-title">Examination title</label>
+        <input id="ex-setup-title" type="text" maxlength="200" required>
+        <label for="ex-setup-instructions">Instructions for candidates</label>
+        <textarea id="ex-setup-instructions" rows="4" maxlength="4000"></textarea>
+        <button class="ex-btn" type="submit">Save details</button>
+      </form>
+      <div class="ex-panel" style="margin-top:18px">
+        <header class="ex-panel-head"><span class="ex-panel-icon">📝</span><h2>Paper</h2></header>
+        <ol id="ex-setup-questions" class="ex-brief-questions"></ol>
+      </div>
+      <div class="ex-start-row">
+        <button class="ex-btn" id="ex-setup-invite" type="button">Invite candidates</button>
+        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-setup-start" type="button">Start examination now</button>
+      </div>
+      <p class="ex-footnote">Starting sets the official clock on the server: 100 minutes to write, then 20 minutes to upload, closing at 120 minutes. Questions and marks are fixed by the saved paper.</p>
+    </div>
+  </section>
+
+  <!-- synchronized exam not yet started by its host: no one can write until the host starts it -->
+  <section class="ex-view" id="ex-host-wait" hidden>
+    <div class="ex-wait-card">
+      <img class="ex-wait-logo" src="./assets/images/fire-counsel-flame.png" alt="" width="84" height="100">
+      <h1>Waiting for the host to start</h1>
+      <p id="ex-host-wait-note">The official clock starts when the host starts the examination.</p>
+      <button id="ex-host-start" class="ex-btn ex-btn-go" type="button" hidden>Start examination now</button>
+      <button id="ex-host-recheck" class="ex-btn ex-btn-go" type="button">Check again</button>
     </div>
   </section>
 
@@ -83,7 +119,7 @@
         <p class="ex-footnote">Links are single-use and only the matching verified Google account can accept.</p>
         <div id="ex-invite-links" class="ex-invite-links" hidden></div>
       </form>
-      <div class="ex-start-row"><button class="ex-btn ex-btn-go ex-btn-big" id="ex-review-instructions" type="button">Review examination instructions</button></div>
+      <div class="ex-start-row"><button class="ex-btn" id="ex-invite-back" type="button" hidden>Back to setup</button><button class="ex-btn ex-btn-go ex-btn-big" id="ex-review-instructions" type="button">Review examination instructions</button></div>
     </div>
   </section>
 

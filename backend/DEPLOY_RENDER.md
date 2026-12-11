@@ -45,7 +45,7 @@ a text writer alone does not enable online retrieval in this app. The Blueprint 
 Tavily → Brave → SerpAPI → Gemini retrieval. Unused providers may remain blank.
 
 Use **Save and deploy**, confirm the successful **Live** commit, then inspect
-`/api/health` diagnostic version **2**. Presence flags do not validate keys.
+`/api/v1/admin/health` diagnostic version **2** (administrator sign-in required). Presence flags do not validate keys.
 Sign in as the existing Google admin → **AI studio settings → Test AI
 connection**, with **also test web search** selected, to spend provider quota
 on writer and source-result checks. API access/model availability/pricing are

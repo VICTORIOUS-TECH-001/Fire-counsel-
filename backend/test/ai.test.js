@@ -820,6 +820,16 @@ test("chat reports when Fire Counsel library retrieval failed instead of implyin
   assert.equal(result.meta.library_passages, 0);
 });
 
+test("an exam paper searches the Fire Counsel library even when no course matches", async () => {
+  const sqls = [];
+  const studio = createStudio({
+    db: { query: async (sql) => { sqls.push(sql); return { rows: [] }; } },
+    generate: async () => ({ text: "{}", sources: [], provider: "victorious", model: "auto" })
+  });
+  await studio.run("questions", { text: "Set an exam on Carlill v Carbolic Smoke Ball Co", attachments: [] }).catch(() => {});
+  assert.ok(sqls.some(sql => /material_chunks/.test(sql)), "a paper with no matching course must still be grounded in the library");
+});
+
 test("library search also looks for the exact case names, sections and quotes in the question", () => {
   assert.deepEqual(libraryPhrases("Explain Carlill v. Carbolic Smoke Ball Co and section 36 of the Constitution."), ["Carlill Carbolic Smoke Ball", "section 36 Constitution"]);
   assert.deepEqual(libraryPhrases('What does "consideration must move from the promisee" mean?'), ["consideration must move from the promisee"]);
