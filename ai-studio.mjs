@@ -243,7 +243,7 @@ function initStudio() {
       if (String(message.content || "").trim()) {
         // Word-by-word: show the answer as it is being written. The server never
         // sends an exam paper's text here (messageRow withholds it), so no paper prints.
-        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><p class="fc-exam-card-note">Fire Counsel AI is setting the paper — it will arrive as an exam-ready card.</p><span class="fc-caret" aria-hidden="true"></span></div></div>`;
+        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><div class="ai-markdown">${renderMarkdown(message.content)}</div><span class="fc-caret" aria-hidden="true"></span></div></div>`;
       }
       const long = mode === "case" || mode === "notes";
       if (meta.queued === true && Number(meta.queue_position) > 0) {
