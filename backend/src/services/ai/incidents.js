@@ -88,6 +88,8 @@ export function incidentDetail(error, extra = {}) {
     detail.attempts = error.attempts.slice(0, 8).map((a) => ({ provider: a.provider, model: a.model, status: a.status, code: a.code }));
   }
   if (error?.http_status) detail.upstream_status = Number(error.http_status);
+  // Specific reasons a generated paper was rejected (no student text, no paper body).
+  if (Array.isArray(error?.reasons) && error.reasons.length) detail.reasons = error.reasons.slice(0, 8).map((r) => String(r).slice(0, 200));
   const message = String(error?.message || "");
   if (message) detail.message = message.slice(0, 600);
   return detail;
@@ -291,7 +293,7 @@ export async function logAiIncident(db, {
     code: classified.code || "AI_FAILED",
     provider: provider ? String(provider).slice(0, 40) : null,
     http_status: Number(httpStatus || error?.status) || null,
-    message: String(error?.message || detail.message || "AI request failed").slice(0, 600),
+    message: String(`${error?.message || detail.message || "AI request failed"}${Array.isArray(error?.reasons) && error.reasons.length ? ` Reasons: ${error.reasons.slice(0, 8).join("; ")}` : ""}`).slice(0, 600),
     detail: incidentDetail(error, detail)
   };
   const line = `[AI INCIDENT] source=${ORIGIN_LABELS[record.origin]} code=${record.code} mode=${record.mode || "-"} stage=${record.stage || "-"} request=${record.request_id || "-"} provider=${record.provider || "-"}`;

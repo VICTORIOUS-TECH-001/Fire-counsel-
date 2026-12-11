@@ -85,10 +85,12 @@ services:
         sync: false
       - key: DEEPSEEK_MODELS
         value: deepseek-flash
+      # One writer budget per AI request (8 min). Exam papers are long, and the
+      # old 4 min total / 60 s per provider cut slow generations off.
       - key: AI_TIMEOUT_MS
-        value: "240000"
+        value: "480000"
       - key: AI_WRITER_PROVIDER_TIMEOUT_MS
-        value: "60000"
+        value: "240000"
       - key: WEB_SEARCH_PROVIDER_ORDER
         value: tavily,brave,serpapi
       - key: WEB_SEARCH_TIMEOUT_MS

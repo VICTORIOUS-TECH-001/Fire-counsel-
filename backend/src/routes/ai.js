@@ -109,7 +109,11 @@ function cleanOptions(mode, raw = {}) {
 
 // Hard limits per request. Past this the student gets a clear "try again"
 // message instead of a reply that spins forever (and the use is not counted).
-const DEADLINE_MS = { chat: 4 * 60_000, case: 14 * 60_000, notes: 12 * 60_000, questions: 10 * 60_000 };
+// Chat with web search can take up to ~75 s of research plus a 180 s writer
+// call, so chat gets 7 minutes. An examination paper gets two generation
+// attempts (see studio.questionSet), each up to the 8-minute writer budget,
+// so questions get 20 minutes.
+const DEADLINE_MS = { chat: 7 * 60_000, case: 14 * 60_000, notes: 12 * 60_000, questions: 20 * 60_000 };
 export function jobDeadline(mode, env = process.env) {
   const custom = Number(env[`AI_${mode.toUpperCase()}_DEADLINE_MS`]);
   return Number.isFinite(custom) && custom >= 1_000 ? Math.min(custom, MAX_JOB_DEADLINE_MS) : DEADLINE_MS[mode] || 10 * 60_000;
@@ -185,6 +189,9 @@ export function studentFailureMessage(error, { stage = null } = {}) {
   if (code === "PROVIDER_SAFETY") return "Fire Counsel AI declined this request for safety reasons. Please rephrase the question.";
   if (code === "PROVIDER_TOO_LARGE" || code === "PROVIDER_UNSUPPORTED") {
     return `This request was too large or too complex for the AI engine. Try a shorter message or fewer pages.${notCounted}`;
+  }
+  if (code === "EXAM_PAPER_INVALID") {
+    return `Fire Counsel AI could not produce a complete examination paper this time. Nothing was saved. The problem has been recorded for the administrator. Please send the request again.${notCounted}`;
   }
   if (["PROVIDER_EMPTY", "PROVIDER_OUTPUT_LIMIT", "PROVIDER_INVALID_RESPONSE", "QUIZ_FAILED"].includes(code)) {
     return `Fire Counsel AI could not produce a complete answer this time. Please send it again.${notCounted}`;

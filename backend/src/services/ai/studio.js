@@ -92,7 +92,7 @@ export function normalizeQuiz(raw, { type = "mcq", minutes = null, count = 10 } 
     if (item?.type !== "essay" && options.length >= 2 && answer >= 0 && answer < options.length) {
       questions.push({ type: "mcq", question, options, answer, explanation: text(item.explanation, 1500), marks: clampInt(item.marks, 1, 10, 1) });
     } else if (item?.type === "essay" || type !== "mcq") {
-      questions.push({ type: "essay", question, marks: clampInt(item?.marks, 1, 50, 10), guide: text(item?.guide, 3000) });
+      questions.push({ type: "essay", question, marks: clampInt(item?.marks, 1, 50, 10), guide: text(item?.guide ?? item?.marking_guide ?? item?.answer_guide ?? item?.marking_points, 3000) });
     }
   }
   if (!questions.length) return null;
@@ -189,6 +189,39 @@ async function mapLimit(items, limit, fn) {
 // retrieval is the default; failures and attachment requests are never cached.
 const RESEARCH_CACHE = new Map();
 export function clearResearchCache() { RESEARCH_CACHE.clear(); }
+
+/**
+ * Why a generated examination paper cannot be used, as short reasons for the
+ * administrator record. An empty list means the paper is valid.
+ * Field names are read tolerantly (guide / marking_guide / answer_guide), but
+ * the question count, mandatory wording and marking guidance are strict.
+ */
+export function examPaperProblems(generated, format, answer = {}) {
+  const problems = [];
+  if (answer?.truncated) problems.push("the reply was cut off before the paper ended");
+  if (!generated || typeof generated !== "object") return [...problems, "the reply was not valid JSON"];
+  if (!Array.isArray(generated.questions)) return [...problems, "the reply had no questions array"];
+  if (generated.questions.length !== format.question_count) {
+    problems.push(`the reply had ${generated.questions.length} questions, expected ${format.question_count}`);
+  }
+  generated.questions.forEach((question, index) => {
+    const number = index + 1;
+    if (!question || typeof question.question !== "string" || !question.question.trim()) {
+      problems.push(`question ${number} has no wording`);
+      return;
+    }
+    if (question.type === "mcq") {
+      const ok = Array.isArray(question.options) && question.options.length === 4 && question.options.every(option => typeof option === "string" && option.trim())
+        && Number.isInteger(question.answer) && question.answer >= 0 && question.answer < 4
+        && typeof question.explanation === "string" && question.explanation.trim();
+      if (!ok) problems.push(`question ${number} (multiple choice) needs four options, an answer index and an explanation`);
+      return;
+    }
+    const guide = [question.guide, question.marking_guide, question.answer_guide, question.marking_points].find(value => typeof value === "string" && value.trim());
+    if (!guide) problems.push(`question ${number} has no marking guide`);
+  });
+  return problems;
+}
 
 export function createStudio({ db, env = process.env, generate = defaultGenerate, verify = defaultVerify, fetchImpl, signal = undefined, researchCache = generate === defaultGenerate, researchCacheScope = null, loadInstructions = defaultLoadInstructions } = {}) {
   // The owner's background instructions (Admin Studio → AI instructions).
@@ -682,23 +715,30 @@ Create exactly ${format.question_count} complete questions. Question ${format.re
     // Keep the Exam Hall output request within a conservative `auto` engine
     // budget. Larger output limits can be rejected by the provider gateway
     // before generation starts; truncated/nonconforming JSON is rejected below.
-    const answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 8192, temperature: 0.3 });
+    // Keep the Exam Hall output request within a conservative `auto` engine
+    // budget. Larger output limits can be rejected by the provider gateway
+    // before generation starts; truncated/nonconforming JSON is rejected below.
+    const messages = [...history.slice(-4), { role: "user", text: brief, attachments }];
+    let answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}`, messages, maxTokens: 8192, temperature: 0.3 });
+    let problems = examPaperProblems(parseJsonReply(answer.text), format, answer);
+    if (problems.length) {
+      // One corrective retry with the exact rejection reasons. The first reply
+      // is most often a formatting slip (wrong field names, a missing guide,
+      // one question too few), which a second pass fixes without new research.
+      onProgress("writing");
+      const note = `\n\nYOUR PREVIOUS REPLY WAS REJECTED: ${problems.join("; ")}. Return the complete paper again as valid JSON only, with exactly ${format.question_count} questions and every field filled.`;
+      answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}${note}`, messages, maxTokens: 8192, temperature: 0.3 });
+      problems = examPaperProblems(parseJsonReply(answer.text), format, answer);
+    }
+    if (problems.length) {
+      const error = new AiError(502, "Fire Counsel could not produce a complete examination paper this time. Nothing was saved and this request was not counted. The problem has been recorded for the administrator.", "EXAM_PAPER_INVALID");
+      error.reasons = problems.slice(0, 8);
+      throw error;
+    }
     const generated = parseJsonReply(answer.text);
-    const questionShapeValid = Array.isArray(generated?.questions)
-      && generated.questions.length === format.question_count
-      && generated.questions.every(question => {
-        if (!question || typeof question.question !== "string" || !question.question.trim()) return false;
-        if (question.type === "essay") return typeof question.guide === "string" && Boolean(question.guide.trim());
-        return question.type === "mcq"
-          && Array.isArray(question.options) && question.options.length === 4 && question.options.every(option => typeof option === "string" && option.trim())
-          && Number.isInteger(question.answer) && question.answer >= 0 && question.answer < question.options.length
-          && typeof question.explanation === "string" && Boolean(question.explanation.trim());
-      });
-    const parsed = questionShapeValid
-      ? normalizeQuiz(generated, { type: "mixed", count: format.question_count, minutes: Math.round(format.duration_seconds / 60) })
-      : null;
+    const parsed = normalizeQuiz(generated, { type: "mixed", count: format.question_count, minutes: Math.round(format.duration_seconds / 60) });
     if (!parsed || parsed.questions.length !== format.question_count) {
-      throw new AiError(502, "Fire Counsel could not validate a complete examination paper. Please try the request again; no paper was created.", "EXAM_PAPER_INVALID");
+      throw new AiError(502, "Fire Counsel could not produce a complete examination paper this time. Nothing was saved and this request was not counted. The problem has been recorded for the administrator.", "EXAM_PAPER_INVALID");
     }
     const questionsWithMarks = parsed.questions.map((question, index) => ({
       ...question,
