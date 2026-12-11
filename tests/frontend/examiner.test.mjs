@@ -238,3 +238,17 @@ test("ordinary answers never become an exam", () => {
   assert.equal(looksLikeExamPaper("Score: 7 / 10"), false);
   assert.ok(looksLikeExamPaper("TIME ALLOWED: 2 hours"));
 });
+
+test("invitation errors name the reason, set the heading, and offer a safe account switch", () => {
+  const page = read("examiner.html");
+  const script = read("examiner.mjs");
+  assert.match(script, /INVITATION_TITLES\[error\.code\]/, "each invitation error sets its own heading");
+  assert.match(script, /error\.message \|\| "This paper could not be opened/, "the server's reason is shown");
+  assert.match(script, /if \(goButton\) goButton\.hidden = invitationError;/, "the AI button is hidden for invitation errors");
+  assert.match(script, /switchInvitationAccount\(invitationToken\)/, "the invitation token is kept for the account switch");
+  assert.match(script, /auth\.signOut\(auth\.firebaseAuth\)/);
+  assert.match(page, /id="ex-invite-switch"/);
+  assert.match(page, /id="ex-waiting-account"/);
+  assert.match(script, /data-reinvite/, "the host can create a new link for an invitee");
+  assert.match(script, /A new link replaces the earlier link/, "the host is told that the old link stops working");
+});

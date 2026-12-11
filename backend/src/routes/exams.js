@@ -37,6 +37,11 @@ export function adjudicateExamMark(content, totalMarks, hasUploads = false, forc
 }
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
+// Shows the shape of an address (a***@domain) so a wrong-account message never reveals the full invitee address.
+function maskEmail(email) {
+  const [user = "", domain = ""] = String(email || "").split("@");
+  return `${user.slice(0, 1)}***@${domain}`;
+}
 function sendError(res, error) {
   if (error instanceof AiError || error?.status) return res.status(error.status).json({ error: error.message, code: error.code || "EXAM_REQUEST_FAILED" });
   if (error?.code === "42P01") {
@@ -252,8 +257,13 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
                                           FROM exam_invitations i JOIN exams e ON e.id=i.exam_id
                                          WHERE i.invite_code_hash=$1 FOR UPDATE OF i`, [digest]);
       const invite = found.rows[0];
-      if (!invite || invite.invitee_email.toLowerCase() !== String(req.user.email).toLowerCase() || new Date(invite.expires_at) <= clock() || new Date(invite.exam_expires_at) <= clock()) {
-        throw httpError(404, "INVITATION_NOT_FOUND", "This invitation is invalid, expired, or addressed to another account.");
+      // Each refusal has its own code so the candidate knows what to do next.
+      if (!invite) throw httpError(404, "INVITATION_NOT_FOUND", "This invitation link is not valid. Ask the examiner to send a new link.");
+      if (invite.invitee_email.toLowerCase() !== String(req.user.email).toLowerCase()) {
+        throw httpError(403, "INVITATION_EMAIL_MISMATCH", `This invitation was sent to ${maskEmail(invite.invitee_email)}. Sign out, then sign in with that account to open it.`);
+      }
+      if (new Date(invite.expires_at) <= clock() || new Date(invite.exam_expires_at) <= clock()) {
+        throw httpError(410, "INVITATION_EXPIRED", "This invitation has expired. Ask the examiner to send a new link.");
       }
       if (invite.status === "accepted" && invite.accepted_uid !== req.user.uid) throw httpError(409, "INVITATION_ALREADY_USED", "This single-use invitation has already been accepted.");
       if (invite.status !== "pending" && !(invite.status === "accepted" && invite.accepted_uid === req.user.uid)) throw httpError(409, "INVITATION_NOT_AVAILABLE", "This invitation is no longer available.");

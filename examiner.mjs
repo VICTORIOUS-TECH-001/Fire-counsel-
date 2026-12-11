@@ -658,6 +658,32 @@ function initExaminer() {
     location.replace(signIn.href);
   }
 
+  const INVITATION_TITLES = {
+    INVITATION_NOT_FOUND: "This invitation link is not valid",
+    INVITATION_EMAIL_MISMATCH: "This invitation is for another account",
+    INVITATION_EXPIRED: "This invitation has expired",
+    INVITATION_ALREADY_USED: "This invitation was already used"
+  };
+
+  // The signed-in Firebase email, read only for display on the invitation error screen.
+  async function signedInEmail() {
+    try {
+      const auth = await import("./firebase/auth-client.mjs");
+      return auth.firebaseAuth.currentUser?.email || "";
+    } catch { return ""; }
+  }
+
+  // Sign out of the wrong account, then return to this same invitation link after sign-in.
+  async function switchInvitationAccount(token) {
+    const auth = await import("./firebase/auth-client.mjs");
+    await auth.signOut(auth.firebaseAuth);
+    const next = new URL("./examiner.html", location.href);
+    if (token && /^[A-Za-z0-9_-]{40,48}$/.test(token)) next.searchParams.set("invite", token);
+    const signIn = new URL("./auth.html", location.href);
+    signIn.searchParams.set("next", `${next.pathname.split("/").filter(Boolean).at(-1)}${next.search}`);
+    location.replace(signIn.href);
+  }
+
   async function bootServerExam({ messageId = null, invitationToken = null, examId = null } = {}) {
     serverMode = true;
     try {
@@ -704,8 +730,23 @@ function initExaminer() {
       show("waiting");
       const heading = $("#ex-waiting h1");
       const schemaError = error?.code === "EXAM_SCHEMA_NOT_READY" || error?.code === "EXAM_SCHEMA_OUTDATED";
-      if (heading) heading.textContent = schemaError ? "Exam Hall setup needed" : "Examination could not be opened";
+      const invitationError = String(error?.code || "").startsWith("INVITATION_");
+      if (heading) heading.textContent = schemaError ? "Exam Hall setup needed" : invitationError ? (INVITATION_TITLES[error.code] || "Invitation could not be opened") : "Examination could not be opened";
       $("#ex-waiting-note").textContent = error.message || "This paper could not be opened. Return to Fire Counsel AI and try again.";
+      // An invitation problem is fixed on this page (switch account, ask for a new link), not in the AI chat.
+      const goButton = $("#ex-waiting .ex-btn-go");
+      if (goButton) goButton.hidden = invitationError;
+      const switchButton = $("#ex-invite-switch");
+      if (switchButton) {
+        switchButton.hidden = error?.code !== "INVITATION_EMAIL_MISMATCH";
+        switchButton.onclick = () => switchInvitationAccount(invitationToken);
+      }
+      const accountLine = $("#ex-waiting-account");
+      if (accountLine) {
+        const email = invitationError ? await signedInEmail() : "";
+        accountLine.hidden = !email;
+        accountLine.textContent = email ? `Signed in as ${email}.` : "";
+      }
     }
   }
 
@@ -872,13 +913,20 @@ function initExaminer() {
         const data = await examApi(`/${serverExam.id}/invitations`, "POST", { emails });
         const links = $("#ex-invite-links");
         links.hidden = false;
-        links.innerHTML = data.invitations.map(item => {
+        links.innerHTML = `<p class="ex-footnote">A new link replaces the earlier link for that email; the earlier link stops working.</p>` + data.invitations.map(item => {
           const href = new URL(item.invite_path, location.href).href;
-          return `<div class="ex-invite-link"><strong>${escapeHTML(item.invitee_email)}</strong><br><a href="${escapeHTML(href)}">${escapeHTML(href)}</a></div>`;
+          return `<div class="ex-invite-link"><strong>${escapeHTML(item.invitee_email)}</strong> <button class="ex-btn" type="button" data-reinvite="${escapeHTML(item.invitee_email)}">New link</button><br><a href="${escapeHTML(href)}">${escapeHTML(href)}</a></div>`;
         }).join("");
         toast("Single-use invitation links created. Share each link with the invited email account.");
       } catch (error) { toast(error.message); }
       finally { button.disabled = false; }
+    });
+
+    $("#ex-invite-links").addEventListener("click", event => {
+      const button = event.target.closest("[data-reinvite]");
+      if (!button) return;
+      $("#ex-invite-emails").value = button.dataset.reinvite || "";
+      $("#ex-invite-form").requestSubmit();
     });
 
     $("#ex-review-instructions").addEventListener("click", () => {
