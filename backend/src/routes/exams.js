@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { examPhase, scheduleFor, WRITING_MINUTES, TOTAL_MINUTES } from "../services/intelligence/examPhases.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { getPool } from "../config/database.js";
@@ -37,6 +38,21 @@ export function adjudicateExamMark(content, totalMarks, hasUploads = false, forc
 }
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
+
+// Phase rules for synchronized exams only. Legacy exams (synchronized = false) return null.
+export function synchronizedPhaseError(exam, want, now) {
+  if (!exam?.synchronized) return null;
+  const phase = examPhase({ startedAt: exam.host_started_at, now });
+  if (phase.phase === "not_started") return httpError(409, "EXAM_NOT_STARTED", "The host has not started this examination yet.");
+  if (phase.phase === "closed") return httpError(409, "EXAM_CLOSED", "This examination has closed.");
+  if (want === "writing" && !phase.writable) return httpError(409, "EXAM_WRITING_CLOSED", `Answer writing closed at minute ${WRITING_MINUTES}. Uploads are open until the examination closes at minute ${TOTAL_MINUTES}.`);
+  if (want === "upload" && !phase.uploadable) return httpError(409, "EXAM_UPLOAD_NOT_OPEN", `Uploads open at minute ${WRITING_MINUTES} of the examination.`);
+  return null;
+}
+
+function requireHost(exam, uid) {
+  if (exam.owner_uid !== uid) throw httpError(403, "EXAM_HOST_ONLY", "Only the examination host can do this.");
+}
 // Shows the shape of an address (a***@domain) so a wrong-account message never reveals the full invitee address.
 function maskEmail(email) {
   const [user = "", domain = ""] = String(email || "").split("@");
@@ -177,6 +193,8 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       format: examFormatView(format),
       created_at: exam.created_at,
       expires_at: exam.expires_at,
+      synchronized: Boolean(exam.synchronized),
+      schedule: exam.synchronized && exam.host_started_at ? { ...examPhase({ startedAt: exam.host_started_at, now: clock() }).schedule, phase: examPhase({ startedAt: exam.host_started_at, now: clock() }).phase } : null,
       session: exam.session_id ? {
         id: exam.session_id,
         status: exam.session_status,
@@ -389,18 +407,65 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     } catch (error) { return sendError(res, error); }
   });
 
+  // Host opt-in to the synchronized schedule. Allowed only before the host starts and before any participant has started.
+  router.post("/:examId/synchronize", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      requireHost(exam, req.user.uid);
+      if (exam.host_started_at) throw httpError(409, "EXAM_ALREADY_STARTED", "The host has already started this examination.");
+      const result = await db.query(`WITH upd AS (
+            UPDATE exams SET synchronized = true
+             WHERE id = $1 AND owner_uid = $2::text AND synchronized = false AND host_started_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM exam_sessions s WHERE s.exam_id = $1 AND s.started_at IS NOT NULL)
+            RETURNING id),
+          aud AS (
+            INSERT INTO exam_audit_log (exam_id, actor_uid, action, details)
+            SELECT id, $2::text, 'SYNCHRONIZED_ENABLED', '{}'::jsonb FROM upd RETURNING id)
+          SELECT id FROM upd`, [exam.id, req.user.uid]);
+      if (!result.rowCount && !exam.synchronized) throw httpError(409, "EXAM_HAS_PARTICIPANTS", "Participants have already started this examination, so its schedule cannot change.");
+      const updated = await findOwnedExam(exam.id, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(updated, req.user.uid, db) } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // Host start: one conditional update that sets the server-side schedule, with its audit row in the same statement.
+  router.post("/:examId/host-start", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      requireHost(exam, req.user.uid);
+      const schedule = scheduleFor(clock());
+      const result = await db.query(`WITH upd AS (
+            UPDATE exams SET host_started_at = $3::timestamptz, writing_ends_at = $4::timestamptz, closes_at = $5::timestamptz
+             WHERE id = $1 AND owner_uid = $2::text AND synchronized = true AND host_started_at IS NULL
+            RETURNING id, host_started_at, closes_at),
+          aud AS (
+            INSERT INTO exam_audit_log (exam_id, actor_uid, action, details)
+            SELECT id, $2::text, 'HOST_STARTED_EXAM', jsonb_build_object('host_started_at', host_started_at, 'closes_at', closes_at) FROM upd RETURNING id)
+          SELECT id FROM upd`, [exam.id, req.user.uid, schedule.startedAt, schedule.writingEndsAt, schedule.closesAt]);
+      if (!result.rowCount) {
+        if (!exam.synchronized) throw httpError(409, "EXAM_NOT_SYNCHRONIZED", "Turn on the synchronized schedule before starting the examination.");
+        throw httpError(409, "EXAM_ALREADY_STARTED", "This examination has already been started. Its original schedule is unchanged.");
+      }
+      const updated = await findOwnedExam(exam.id, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(updated, req.user.uid, db), schedule, server_time: clock().toISOString() } });
+    } catch (error) { return sendError(res, error); }
+  });
+
   router.post("/:examId/launch", async (req, res) => {
     try {
       const db = database();
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
       if (!exam.instructions_acknowledged_at) throw httpError(409, "INSTRUCTIONS_NOT_ACKNOWLEDGED", "Read and acknowledge the instructions before launch.");
+      if (exam.session_status === "instructions") { const phaseErr = synchronizedPhaseError(exam, "writing", clock()); if (phaseErr) throw phaseErr; }
       if (exam.session_status === "selecting" || exam.session_status === "in_progress" || exam.session_status === "submitted" || exam.session_status === "marking" || exam.session_status === "marked") {
         return res.json({ data: { exam: await publicExam(exam, req.user.uid, db), server_time: clock().toISOString() } });
       }
       const updated = await db.query(`UPDATE exam_sessions
-                                         SET started_at = NOW(), deadline_at = NOW() + (($2::int) * interval '1 second'), status = 'selecting', updated_at = NOW()
+                                         SET started_at = NOW(), deadline_at = COALESCE($4::timestamptz, NOW() + (($2::int) * interval '1 second')), status = 'selecting', updated_at = NOW()
                                        WHERE id = $1 AND student_uid = $3 AND status = 'instructions' AND instructions_acknowledged_at IS NOT NULL
-                                       RETURNING id`, [exam.session_id, Number(safeMeta(exam.format_snapshot).duration_seconds), req.user.uid]);
+                                       RETURNING id`, [exam.session_id, Number(safeMeta(exam.format_snapshot).duration_seconds), req.user.uid, exam.synchronized ? exam.closes_at : null]);
       if (!updated.rowCount) throw httpError(409, "EXAM_STATE_CONFLICT", "This examination cannot be launched now.");
       await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'session_started',jsonb_build_object('duration_seconds',$4::int))", [exam.id, exam.session_id, req.user.uid, Number(safeMeta(exam.format_snapshot).duration_seconds)]);
       const refreshed = await findOwnedExam(exam.id, req.user.uid, db);
@@ -428,6 +493,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         if (current.rows.length === ids.length && current.rows.every(row => ids.includes(row.question_id))) return res.json({ data: { exam: await publicExam(exam, req.user.uid, db) } });
         throw httpError(409, "SELECTION_LOCKED", "Your selection is locked after you confirm it.");
       }
+      { const phaseErr = synchronizedPhaseError(exam, "writing", clock()); if (phaseErr) throw phaseErr; }
       if (exam.session_status !== "selecting" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_SELECTING", "This exam is not accepting question selections.");
       const client = await db.connect();
       try {
@@ -454,6 +520,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const db = database();
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
       if (!UUID_RE.test(req.params.questionId)) throw httpError(404, "QUESTION_NOT_FOUND", "Question not found.");
+      { const phaseErr = synchronizedPhaseError(exam, "writing", clock()); if (phaseErr) throw phaseErr; }
       if (exam.session_status !== "in_progress" || !exam.selection_locked_at || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Answers can only be changed during an active examination.");
       const selected = await db.query("SELECT 1 FROM exam_selections WHERE session_id=$1 AND question_id=$2", [exam.session_id, req.params.questionId]);
       if (!selected.rowCount) throw httpError(403, "QUESTION_NOT_SELECTED", "You can only answer a selected question.");
@@ -479,6 +546,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     try {
       const db = database();
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      { const phaseErr = synchronizedPhaseError(exam, "upload", clock()); if (phaseErr) throw phaseErr; }
       if (exam.session_status !== "in_progress" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Uploads are only accepted during the active examination.");
       const mimeType = String(req.body?.mime_type || "").toLowerCase();
       const name = String(req.body?.file_name || "").replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(0, 200);
@@ -515,6 +583,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     try {
       const db = database();
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      { const phaseErr = synchronizedPhaseError(exam, "upload", clock()); if (phaseErr) throw phaseErr; }
       if (exam.session_status !== "in_progress" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Pages can only be reordered during the active examination.");
       const result = await db.query("SELECT id FROM exam_uploads WHERE exam_id=$1 AND session_id=$2 AND question_id=$3 AND expires_at>NOW() ORDER BY page_number,created_at", [exam.id, exam.session_id, questionId]);
       const actual = result.rows.map(row => String(row.id));
@@ -557,6 +626,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     try {
       const db = database();
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      { const phaseErr = synchronizedPhaseError(exam, "upload", clock()); if (phaseErr) throw phaseErr; }
       if (exam.session_status !== "in_progress" || !exam.deadline_at || new Date(exam.deadline_at) <= clock()) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Uploads can only be removed during the active examination.");
       if (!UUID_RE.test(req.params.uploadId)) throw httpError(404, "UPLOAD_NOT_FOUND", "Upload not found.");
       const removed = await db.query("DELETE FROM exam_uploads WHERE id=$1 AND exam_id=$2 AND session_id=$3 RETURNING question_id", [req.params.uploadId, exam.id, exam.session_id]);

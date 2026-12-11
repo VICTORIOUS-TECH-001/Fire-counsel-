@@ -41,7 +41,7 @@ test("migrate.js applies 002–006 idempotently, tracks schema_migrations, and d
     assert.equal(second.skipped.length, 0);
 
     const third = await runMigrations({ pool, files: APPLY.slice(5), expectedTables: EXPECTED_TABLES });
-    assert.deepEqual(third.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "009_ai_reliability.sql", "010_library_search_indexes.sql", "011_synchronized_exam_schedule.sql"]);
+    assert.deepEqual(third.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "009_ai_reliability.sql", "010_library_search_indexes.sql", "011_synchronized_exam_schedule.sql", "012_synchronized_exam_host_start.sql"]);
     assert.deepEqual(third.missing, []);
 
     const pending = await db.query("SELECT id, status FROM ai_messages WHERE conversation_id = $1 ORDER BY id", [convId]);
