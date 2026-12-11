@@ -66,7 +66,15 @@ CREATE INDEX IF NOT EXISTS uploaded_files_time ON uploaded_files (created_at DES
 CREATE INDEX IF NOT EXISTS uploaded_files_status ON uploaded_files (status) WHERE status IN ('uploaded', 'processing');
 
 -- Fast word search over the library text the AI reads.
-CREATE INDEX IF NOT EXISTS material_chunks_fts ON material_chunks USING gin (to_tsvector('english', content));
+-- Created only when material_chunks exists: a fresh database has no library
+-- tables yet, and this migration must still run there.
+DO $$
+BEGIN
+  IF to_regclass('public.material_chunks') IS NOT NULL THEN
+    CREATE INDEX IF NOT EXISTS material_chunks_fts ON material_chunks USING gin (to_tsvector('english', content));
+  END IF;
+END
+$$;
 
 INSERT INTO schema_migrations (name) VALUES ('003_site_and_documents') ON CONFLICT (name) DO NOTHING;
 
