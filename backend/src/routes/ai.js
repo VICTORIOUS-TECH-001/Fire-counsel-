@@ -396,10 +396,10 @@ export function createAiRouter({
       }
 
       // ---- Direct replies: no model call and no daily use. ----
-      // A clarifying question when the intent is unclear, or a pointer to the
-      // Examiner for joining or starting an existing exam. Text-free uploads
-      // keep the normal path.
-      const directReply = routing && text ? directReplyFor(routing) : null;
+      // A clarifying question when the intent is unclear (including an upload
+      // with no instruction), or a pointer to the Examiner for joining or
+      // starting an existing exam.
+      const directReply = routing && (text || attachments.length) ? directReplyFor(routing) : null;
       if (directReply) {
         const conversation = await conversationForCachedAnswer({
           seed: text, mode, courseId: options.courseId,

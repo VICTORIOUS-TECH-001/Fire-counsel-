@@ -146,7 +146,7 @@ export function classifyPrompt(text = "", { attachments = [] } = {}) {
   if (!normalized) {
     return decision(files.length ? "UNKNOWN" : "UNKNOWN", "low", {
       ...shared,
-      clarificationQuestion: files.length ? "What would you like me to do with this file: explain it, summarise it, make practice questions, or set an examination?" : "What would you like to do?",
+      clarificationQuestion: files.length ? "What would you like me to do with this file: explain it, summarise it, make practice questions from it, or set an examination? Send your instruction again with the file attached." : "What would you like to do?",
       reason: files.length ? "Upload without an instruction" : "Empty prompt"
     });
   }
@@ -191,8 +191,10 @@ export function classifyPrompt(text = "", { attachments = [] } = {}) {
     if (/\b(?:scheduled|invited|invitation|live)\b/.test(remaining)) return result("START_EXAM", "high", "Asks to sit an existing scheduled examination");
     return result("CREATE_EXAM", "high", "Asks to sit an examination (creates a draft to review first)");
   }
-  if (!questionForm && CREATE_VERB.test(remaining) && hasExamWord && !/\bprepare for\b/.test(remaining)) {
-    const verbAndExam = /\b(?:create|set|make|prepare|generate|draft|build|arrange|conduct|design|compose|write up|put together)\b[^.?!]{0,60}?\b(?:exams?|examinations?|mock|timed test|test paper)\b/.test(remaining);
+  // "Set a test on X" is an examination request; "test my knowledge" is not.
+  const testCreate = /\btests?\s+(?:on|for|about)\b/.test(remaining);
+  if (!questionForm && CREATE_VERB.test(remaining) && (hasExamWord || testCreate) && !/\bprepare for\b/.test(remaining)) {
+    const verbAndExam = /\b(?:create|set|make|prepare|generate|draft|build|arrange|conduct|design|compose|write up|put together)\b[^.?!]{0,60}?\b(?:exams?|examinations?|mock|timed test|test paper|tests?\s+(?:on|for|about))\b/.test(remaining);
     if (verbAndExam) {
       if (hasPractice && !hasHard) return result("PRACTICE_QUESTION", "high", "Practice questions, not a timed hall");
       return result("CREATE_EXAM", timedOrMock ? "high" : "high", timedOrMock ? "Explicit examination creation" : "Creates an examination draft to review in Examiner setup");

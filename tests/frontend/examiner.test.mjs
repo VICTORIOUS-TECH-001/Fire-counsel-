@@ -252,3 +252,9 @@ test("invitation errors name the reason, set the heading, and offer a safe accou
   assert.match(script, /data-reinvite/, "the host can create a new link for an invitee");
   assert.match(script, /A new link replaces the earlier link/, "the host is told that the old link stops working");
 });
+
+test("a new student opening an examination invitation is not sent to profile setup first", () => {
+  const auth = read("auth-page.mjs");
+  assert.match(auth, /PROFILE_NOT_CREATED" && wantsExaminer/, "the Examiner return address is kept");
+  assert.match(auth, /return \{ label: "Open the Examiner", url: nextUrl \};/);
+});
