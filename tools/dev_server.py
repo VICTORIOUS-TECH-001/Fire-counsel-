@@ -130,7 +130,7 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             if value:
                 headers[name] = value
         # Replace, never forward, a browser-supplied X-Forwarded-For value. This
-        # address may still be the Arena gateway, not the browser's public IP.
+        # address may still be the hosting or proxy gateway, not the browser's public IP.
         headers["X-Forwarded-For"] = self.client_address[0]
         connection = HTTPConnection("127.0.0.1", self.server.api_port, timeout=PROXY_TIMEOUT_SECONDS)
         try:
