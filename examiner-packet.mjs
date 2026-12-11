@@ -145,11 +145,6 @@ function minutesFrom(fragment) {
   return seen ? Math.round(minutes) : null;
 }
 
-/** Cheap gate: does this text look like a paper (used while it streams)? */
-export function looksLikeExamPaper(text) {
-  return /time\s*allowed|\btotal\s*(?:marks?|score)\b/i.test(String(text || ""));
-}
-
 const COURSE_CODE = /\b[A-Z][A-Z&.]{1,12}\s*[-–—]?\s*\d{3}[A-Z]?\b/;
 
 function splitInlineOptions(line) {

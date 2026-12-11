@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 import {
   EXAMINER_PACKET_KEY, EXAMINER_URL,
-  clearExaminerPacket, looksLikeExamPaper, normalizeExaminerPacket,
+  clearExaminerPacket, normalizeExaminerPacket,
   parseExamMarkdown, readExaminerPacket, saveExaminerPacket
 } from "../../examiner-packet.mjs";
 
@@ -123,8 +123,10 @@ test("Fire Counsel AI hands the paper to the Examiner", () => {
 test("explicit exam requests render a private launch card in chat and wait for the candidate's click", () => {
   const studio = read("ai-studio.mjs");
   const route = read("backend/src/routes/ai.js");
-  assert.match(route, /classifyPrompt\(text, \{ attachments \}\)/, "every chat prompt is classified first");
-  assert.match(route, /opensExaminerDraft\(routing\)/, "only a high-confidence creation opens the hall");
+  assert.match(route, /planRequest\(text, \{ attachments, courses:/, "every chat prompt is planned first");
+  assert.match(route, /plan\?\.action === ACTIONS\.EXAM_DRAFT/, "only a validated exam-draft plan opens the hall");
+  assert.match(route, /createDraftFromAiMessage\(db, req\.user\.uid/, "the draft is saved before the chat replies");
+  assert.match(route, /destination = "EXAMINER_SETUP"/);
   assert.match(route, /examHallRequest \? "questions"/);
   assert.match(studio, /meta\.exam_hall === true/);
   assert.match(studio, /meta\.exam_card/);
@@ -135,6 +137,9 @@ test("explicit exam requests render a private launch card in chat and wait for t
   assert.match(studio, /Saving exam…/);
   assert.match(studio, /data-prepare-exam=/, "a failed save can be retried");
   assert.match(studio, /!examPreparation\.has\(String\(message\.id\)\)/, "completed/history exam cards also enter the server-owned handoff flow");
+  assert.match(studio, /exam_draft_id/, "a saved draft is opened without a second save");
+  assert.match(studio, /exam_id=\$\{encodeURIComponent/, "the saved draft opens directly by exam id");
+  assert.doesNotMatch(studio, /looksLikeExamPaper/, "the chat never holds back or prints the paper by text heuristic");
   assert.match(studio, /meta\.task !== "mock" \? null : resolveQuiz\(message\)/, "ordinary practice questions stay rendered as chat answers");
   assert.doesNotMatch(studio, /autoLaunchExamId/);
   assert.match(studio, /function openExaminer\(id\)[\s\S]*?message_id=\$\{encodeURIComponent\(String\(message\.id\)\)\}/);
@@ -235,8 +240,6 @@ test("ordinary answers never become an exam", () => {
   assert.equal(parseExamMarkdown("**Score: 7 / 10**. Good use of Donoghue v Stevenson."), null);
   assert.equal(parseExamMarkdown("Explain negligence.\n\nNegligence is a failure to take care…"), null);
   assert.equal(parseExamMarkdown("1. First point (10 marks)\n2. Second point (10 marks)"), null, "numbered points without a paper header are not a paper");
-  assert.equal(looksLikeExamPaper("Score: 7 / 10"), false);
-  assert.ok(looksLikeExamPaper("TIME ALLOWED: 2 hours"));
 });
 
 test("invitation errors name the reason, set the heading, and offer a safe account switch", () => {

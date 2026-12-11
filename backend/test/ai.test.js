@@ -432,7 +432,10 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
   assert.equal(sent.messages[1].content, "", "the live paper is never streamed into the chat");
   const done = await waitForMessage(request, sent.conversation.id);
   assert.equal(done.status, "done");
-  assert.equal(done.content, "", "completed exam content is not returned as ordinary chat prose");
+  // This harness has no Examiner tables, so the draft cannot be saved. The chat
+  // says so in one line and the paper text is never part of the message.
+  assert.ok(done.meta.exam_draft_error, "an unsaved draft is reported, not hidden");
+  assert.doesNotMatch(done.content, /SECRET/, "the paper text never reaches the chat");
   assert.equal(done.meta.exam_hall, true);
   assert.equal(done.meta.exam_card.total_marks, 70);
   assert.equal(done.meta.course.label, "LAW 201 Constitutional Law");
@@ -443,8 +446,8 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
   assert.deepEqual(runs.map(run => run.mode), ["questions"]);
   assert.match(runs[0].input.text, /Set exam for me/);
   const stored = await pool.query("SELECT content, meta FROM ai_messages WHERE role='assistant' AND status='done'");
-  assert.match(stored.rows[0].content, /SECRET GENERATED PAPER BODY/);
-  assert.match(JSON.stringify(stored.rows[0].meta), /SECRET MARKING GUIDE/);
+  assert.doesNotMatch(stored.rows[0].content, /SECRET GENERATED PAPER BODY/, "chat content holds no paper body");
+  assert.match(JSON.stringify(stored.rows[0].meta), /SECRET MARKING GUIDE/, "the structured paper stays in server-side meta");
   assert.equal((await pool.query("SELECT feature FROM ai_usage")).rows[0].feature, "questions");
   const exported = await request(`/api/v1/ai/messages/${done.id}/export`);
   assert.equal(exported.status, 409, "exam paper exports are served only by the protected Examiner flow");

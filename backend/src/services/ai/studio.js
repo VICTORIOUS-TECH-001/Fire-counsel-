@@ -621,6 +621,11 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     };
   }
 
+  // "constitutional law" -> "Constitutional Law" for a course label.
+  function subjectLabel(subject) {
+    return String(subject || "").split(" ").filter(Boolean).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ").slice(0, 160);
+  }
+
   async function questionSet({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial }) {
     if (!attachments.length && String(text || "").trim().length < 20) {
       throw new AiError(400, "Paste your notes or a sample question, or upload your notes, so the AI knows what to set questions on.", "VALIDATION_ERROR");
@@ -628,10 +633,14 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const courses = await listCourses();
     let course = null;
     let detection = null;
+    // The routing layer resolves a named subject ("constitutional law …") and
+    // passes it here. A named subject is never refused for lack of a catalogue
+    // match: it becomes the course label and the paper uses the generic format.
+    const subject = typeof options.subject === "string" ? options.subject.replace(/\s+/g, " ").trim().slice(0, 160) : "";
     if (options.courseId && options.courseId !== "auto") {
       course = courses.find((c) => c.id === options.courseId) || null;
       if (!course) throw new AiError(400, "The selected course was not found.", "VALIDATION_ERROR");
-    } else if (courses.length) {
+    } else if (courses.length && !subject) {
       onProgress("detecting_course");
       detection = await detectCourse(text, attachments, courses);
       course = detection.course_id && detection.confidence >= 0.55 ? courses.find((c) => c.id === detection.course_id) : null;
@@ -648,7 +657,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const [questions, library] = await Promise.all([
       course ? pastQuestions(course.id, 30) : [],
       // Database first: search the library even when no course matched (courseId null searches all courses).
-      libraryExcerpts(text, { courseId: course?.id || null, limit: 4, maxChars: 8_000 })
+      libraryExcerpts(subject || text, { courseId: course?.id || null, limit: 4, maxChars: 8_000 })
     ]);
     const profile = formatProfile(questions);
     const format = await resolveExamFormat(db, course?.university || "");
@@ -656,7 +665,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const [custom, saved] = await Promise.all([loadPrompt(db, "question_setter"), instructions()]);
     const routing = detectIntents("", { mode: "questions", attachments });
     const brief = [
-      course ? `COURSE: ${courseLabel(course)}${detection ? ` (auto-detected, confidence ${Math.round(detection.confidence * 100)}%: ${detection.reason})` : " (chosen by the student)"}` : "COURSE: none in the database yet.",
+      course ? `COURSE: ${courseLabel(course)}${detection ? ` (auto-detected, confidence ${Math.round(detection.confidence * 100)}%: ${detection.reason})` : " (chosen by the student)"}` : subject ? `COURSE: not in the catalogue. The student named the subject "${subject}"; set the paper on that subject.` : "COURSE: none in the database yet.",
       profile
         ? `PAST-QUESTION FORMAT PROFILE for this course: ${profile.papers} paper(s) (${profile.years.join(", ")}); about ${profile.questionsPerPaper} question(s) per paper; marks used: ${profile.marks.join(", ") || "not recorded"}; paper duration: ${profile.durations.map((d) => `${d} min`).join(", ") || "not recorded"}.\nCopy this format exactly (rubric/instructions, numbering, marks, time, essay vs problem mix, style and length of facts).\n\nPAST QUESTIONS FOR THIS COURSE (verbatim):\n${profile.text}`
         : "PAST QUESTIONS: none are stored for this course yet. Say so at the top, then use a standard Nigerian university law examination format and label it as a generic format.",
@@ -698,7 +707,7 @@ Create exactly ${format.question_count} complete questions. Question ${format.re
     const view = examFormatView(format);
     const quiz = {
       title: parsed.title,
-      course: course ? courseLabel(course) : "General law examination",
+      course: course ? courseLabel(course) : subject ? subjectLabel(subject) : "General law examination",
       institution: format.institution_name,
       minutes: Math.round(format.duration_seconds / 60),
       total_marks: view.total_marks,
@@ -722,7 +731,7 @@ Create exactly ${format.question_count} complete questions. Question ${format.re
       content: "Your examination is ready. Open Examiner Hall to review the paper and instructions.",
       sources: [],
       provider: answer.provider, model: answer.model,
-      meta: { exam_hall: true, exam_card: examCard, quiz, instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : null, detection, past_questions: questions.length, library_passages: library.length, library_search: librarySearchStatus(), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { exam_hall: true, exam_card: examCard, quiz, instructions: Object.keys(saved).length ? routing.intents : [], course: course ? { id: course.id, label: courseLabel(course) } : subject ? { id: null, label: subjectLabel(subject) } : null, detection, past_questions: questions.length, library_passages: library.length, library_search: librarySearchStatus(), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 

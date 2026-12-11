@@ -200,7 +200,9 @@ export function classifyPrompt(text = "", { attachments = [] } = {}) {
       return result("CREATE_EXAM", timedOrMock ? "high" : "high", timedOrMock ? "Explicit examination creation" : "Creates an examination draft to review in Examiner setup");
     }
   }
-  if (/\b(?:create|set|prepare) (?:exam |examination )?questions? on\b/.test(remaining) && !hasPractice) {
+  // "Set a question for me in X" with no hall, timing or practice wording is
+  // ambiguous too; ask once instead of answering in chat.
+  if (/\b(?:create|set|prepare|make|generate|draft) (?:me |us )?(?:an? |some |the |\d+ |(?:one|two|three|four|five) )?(?:exam |examination )?questions?\b/.test(remaining) && !hasPractice && !hasHard && !timedOrMock && !requestedDurationMinutes(remaining)) {
     // Spec v2 lists "set questions on X" as creation, but it is ambiguous
     // between a timed paper and practice. Ask one question.
     return result("CREATE_EXAM", "medium", "Could be a timed examination or practice questions", {
