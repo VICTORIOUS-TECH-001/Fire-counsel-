@@ -9,6 +9,8 @@ import { BUILT_IN_PROMPTS, PROMPT_KINDS, clearPromptCache } from "../services/ai
 import { INSTRUCTION_KEYS, clearInstructionCache, ensureInstructionsTable, parseInstructionFile, validInstruction } from "../services/ai/instructions.js";
 import { FEATURES, STALE_JOB_MINUTES, getDefaultLimits, timezone, validateLimit } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
+import { ORIGIN_LABELS } from "../services/ai/incidents.js";
+import { clearAnswerCache } from "../services/ai/answerCache.js";
 import { publicAiError } from "./ai.js";
 import { adminExtractionEnv, generateAdmin } from "../services/documents/adminProviders.js";
 import { DocumentError, extractDocument, pagesToText } from "../services/documents/extract.js";
@@ -44,11 +46,16 @@ export function createAdminAiRouter({
                          count(*) FILTER (WHERE status = 'failed' OR (status = 'started' AND created_at < NOW() - ($2 * interval '1 minute')))::int AS failed
                     FROM ai_usage WHERE created_at >= (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1) GROUP BY feature`, [timezone(env), STALE_JOB_MINUTES])
       ]);
+      // ai_incidents arrives with 009_ai_reliability; report zero until then.
+      const incidents = await db.query("SELECT origin, count(*)::int AS total FROM ai_incidents WHERE created_at >= NOW() - interval '24 hours' GROUP BY origin")
+        .catch((error) => { if (error?.code === "42P01") return { rows: [] }; throw error; });
       const saved = new Map(prompts.rows.map((row) => [row.kind, row]));
       data.schema_ready = true;
       data.prompts = Object.entries(PROMPT_KINDS).map(([kind, label]) => ({ kind, label, custom: saved.has(kind), length: saved.get(kind)?.length || BUILT_IN_PROMPTS[kind].length, updated_at: saved.get(kind)?.updated_at || null }));
       data.limits = limits;
       data.today = Object.fromEntries(today.rows.map((row) => [row.feature, { used: row.used, failed: row.failed }]));
+      data.incidents_24h = Object.fromEntries(incidents.rows.map((row) => [row.origin, row.total]));
+      data.incident_origins = ORIGIN_LABELS;
       res.json({ data });
     } catch (error) {
       if (error?.code === "42P01") return res.json({ data });
@@ -80,6 +87,53 @@ export function createAdminAiRouter({
         search: searchResult ? (searchResult.ok ? { ok: true, provider: searchResult.provider, model: searchResult.model, sources: searchResult.sources } : { ok: false, provider: searchResult.provider, error: searchResult.error }) : null,
         models
       } });
+    } catch (error) { publicAiError(res, error); }
+  });
+
+  // Which layer failed: AI/search provider, this router, or the Neon database.
+  // The list is administrator-only and shows the request id a student can quote.
+  router.get("/incidents", async (req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    if (!configured()) return res.json({ data: { incidents: [], counts: {}, origins: ORIGIN_LABELS } });
+    try {
+      const db = poolProvider();
+      const [rows, counts] = await Promise.all([
+        db.query("SELECT id, request_id, mode, stage, origin, code, provider, http_status, message, notified, created_at FROM ai_incidents ORDER BY id DESC LIMIT $1", [limit]),
+        db.query(`SELECT origin, count(*)::int AS total FROM ai_incidents WHERE created_at >= NOW() - interval '24 hours' GROUP BY origin`)
+      ]);
+      res.json({ data: {
+        incidents: rows.rows.map((row) => ({ ...row, origin_label: ORIGIN_LABELS[row.origin] || row.origin })),
+        counts: Object.fromEntries(counts.rows.map((row) => [row.origin, row.total])),
+        origins: ORIGIN_LABELS
+      } });
+    } catch (error) {
+      if (error?.code === "42P01") return res.json({ data: { incidents: [], counts: {}, schema_ready: false, origins: ORIGIN_LABELS } });
+      publicAiError(res, error);
+    }
+  });
+
+  // Frequently asked questions: how many answers are cached and how often they
+  // were reused. Deleting the cache forces the next student's question to be
+  // answered fresh (useful after changing the prompts or instructions).
+  router.get("/cache", async (req, res) => {
+    if (!configured()) return res.json({ data: { enabled: false, total: 0 } });
+    try {
+      const result = await poolProvider().query(
+        `SELECT count(*)::int AS total, COALESCE(sum(hits), 0)::int AS hits,
+                count(*) FILTER (WHERE expires_at > NOW())::int AS live
+           FROM ai_answer_cache`);
+      res.json({ data: { enabled: true, ...result.rows[0] } });
+    } catch (error) {
+      if (error?.code === "42P01") return res.json({ data: { enabled: false, total: 0, schema_ready: false } });
+      publicAiError(res, error);
+    }
+  });
+
+  router.delete("/cache", async (req, res) => {
+    if (!configured()) return res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" });
+    try {
+      const removed = await clearAnswerCache(poolProvider());
+      res.json({ data: { removed } });
     } catch (error) { publicAiError(res, error); }
   });
 

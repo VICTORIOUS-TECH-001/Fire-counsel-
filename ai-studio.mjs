@@ -80,6 +80,17 @@ function initStudio() {
   // button. Existing history cards continue to use the idempotent handoff API.
   const examPreparation = new Map();
 
+  // Request ids are generated in the browser so a retry can be recognised by
+  // the server even after a dropped connection (iOS Safari is common here).
+  function newRequestId() {
+    const random = globalThis.crypto;
+    if (random?.randomUUID) return random.randomUUID();
+    const bytes = new Uint8Array(16);
+    if (random?.getRandomValues) random.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    return `req-${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+  }
+
   function setStatus(text, state = "") {
     status.textContent = text;
     status.dataset.state = state;
@@ -239,12 +250,19 @@ function initStudio() {
         return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><div class="ai-markdown">${renderMarkdown(message.content)}</div><span class="fc-caret" aria-hidden="true"></span></div></div>`;
       }
       const long = mode === "case" || mode === "notes";
+      if (meta.queued === true && Number(meta.queue_position) > 0) {
+        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">In the queue…</strong><span class="fc-wait-stage">${Number(meta.queue_position)} answer${Number(meta.queue_position) === 1 ? "" : "s"} ahead of yours. Your question will start automatically.</span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))} · you can leave this page; the answer is saved.</small></div></div></div>`;
+      }
       let stage = STAGES[meta.stage] || "Getting ready…";
       if (meta.stage_detail && (meta.stage === "researching_case" || meta.stage === "checking")) stage = meta.stage === "checking" ? `Opening and checking ${meta.stage_detail}…` : `Researching case ${meta.stage_detail}…`;
       return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">🔥 Fire is coming…</strong><span class="fc-wait-stage">${escapeHTML(stage)}</span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}${long ? " · this can take 1–4 minutes" : ""} · you can leave this page; the answer is saved.</small></div></div></div>`;
     }
     if (message.status === "failed") {
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-failed">${escapeHTML(message.content)}<div class="fc-wait-actions fc-retry"><button class="button soft" type="button" data-retry="${escapeHTML(message.id)}">↻ Try again</button></div></div></div>`;
+      // The server never puts provider names or stack traces in this text; it
+      // returns one friendly line plus a retry button, whatever layer failed.
+      const code = message.meta?.code ? String(message.meta.code) : "";
+      const canRetry = !["PREMIUM_REQUIRED", "AI_PAUSED", "LIMIT_REACHED", "ADMIN_ONLY"].includes(code);
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-failed">${escapeHTML(message.content || "Fire Counsel AI could not finish this answer. Please send it again.")}<div class="fc-wait-actions fc-retry">${canRetry ? `<button class="button soft" type="button" data-retry="${escapeHTML(message.id)}">↻ Try again</button>` : ""}</div></div></div>`;
     }
     const meta = message.meta || {};
     const notes = [];
@@ -513,9 +531,13 @@ function initStudio() {
     try {
       const attachments = [];
       for (const f of request.attachments) attachments.push({ name: f.name, mimeType: f.mimeType, data: await readAsBase64(f.blob) });
+      // A stable request id makes a retried POST idempotent: the server returns
+      // the existing job instead of reserving (and spending) another daily use.
+      const requestId = request.requestId || newRequestId();
+      lastRequest = { ...request, requestId };
       const { response, body } = await api("/api/v1/ai/messages", {
         method: "POST",
-        body: JSON.stringify({ mode: request.mode, text: request.text, attachments, options: request.options, conversation_id: request.conversationId || undefined })
+        body: JSON.stringify({ mode: request.mode, text: request.text, attachments, options: request.options, conversation_id: request.conversationId || undefined, request_id: requestId })
       });
       if (mySession !== session) return;
       if (!response.ok) {
@@ -524,7 +546,7 @@ function initStudio() {
         if (response.status === 429 || response.status === 403) loadMe(mySession).catch(() => {});
         return;
       }
-      lastRequest = request;
+      lastRequest = { ...request, requestId };
       stalled.clear();
       const newConversation = conversationId !== body.data.conversation.id;
       conversationId = body.data.conversation.id;
@@ -607,8 +629,11 @@ function initStudio() {
     if (retry) {
       const fresh = retry.dataset.fresh === "true";
       if (lastRequest) {
-        // A request still marked "pending" blocks its conversation, so a stuck one is resent in a new conversation.
-        send({ ...lastRequest, conversationId: fresh ? null : conversationId });
+        // A request still marked "pending" blocks its conversation, so a stuck
+        // one is resent in a new conversation. A plain retry of a FAILED job
+        // keeps the same request id, so a slow first attempt that actually
+        // succeeded is never charged twice.
+        send({ ...lastRequest, conversationId: fresh ? null : (lastRequest.conversationId ?? conversationId), requestId: fresh ? null : lastRequest.requestId });
       } else {
         const index = messages.findIndex((m) => String(m.id) === String(retry.dataset.retry));
         const question = [...messages.slice(0, index >= 0 ? index : messages.length)].reverse().find((m) => m.role === "user");

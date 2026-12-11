@@ -114,6 +114,14 @@ const orderedProviders = (value, defaults) => [...new Set([
 ])];
 const intSetting = (value, fallback, min, max) => Math.min(Math.max(Math.floor(Number(value)) || fallback, min), max);
 
+// The single knob an owner needs: how long one AI answer may take. Accepts the
+// friendly AI_RESPONSE_TIMEOUT_MS (30 s – 15 min) and keeps the old
+// AI_WRITER_PROVIDER_TIMEOUT_MS name working as a more specific override.
+function responseTimeout(env, fallback) {
+  const value = Number(env.AI_WRITER_PROVIDER_TIMEOUT_MS) || Number(env.AI_RESPONSE_TIMEOUT_MS) || fallback;
+  return Math.min(Math.max(Math.floor(value), 30_000), 900_000);
+}
+
 function compatibleApiBase(value) {
   try {
     const url = new URL(cleanValue(value || DEFAULT_AI_BASE_URL));
@@ -182,12 +190,16 @@ export function aiConfig(env = process.env) {
     writerOrder,
     // One total writer deadline, not a fresh timeout for every model. Each
     // provider gets at most this budget and a fair share of remaining time.
-    writerProviderTimeoutMs: intSetting(env.AI_WRITER_PROVIDER_TIMEOUT_MS, 60_000, 1_000, 600_000),
-    timeoutMs: intSetting(env.AI_TIMEOUT_MS, 240_000, 1_000, 600_000),
-    streamIdleMs: Math.min(Math.max(Number(env.AI_STREAM_IDLE_MS) || 60_000, 5_000), 300_000),
+    // Defaults are deliberately generous: a Nigerian mobile connection plus a
+    // busy free engine can take 30–90 s before the first word appears, and the
+    // old 60 s / 45 s pair made healthy answers fail with "did not respond in
+    // time". Both are configurable (AI_RESPONSE_TIMEOUT_MS is the friendly name).
+    writerProviderTimeoutMs: responseTimeout(env, 120_000),
+    timeoutMs: intSetting(env.AI_TIMEOUT_MS, 240_000, 1_000, 900_000),
+    streamIdleMs: Math.min(Math.max(Number(env.AI_STREAM_IDLE_MS) || 90_000, 5_000), 600_000),
     // A busy model that has not started answering within this time is left
     // for the next one, still within the total/per-provider deadline.
-    firstTokenMs: Math.min(Math.max(Number(env.AI_FIRST_TOKEN_MS) || 45_000, 1_000), 600_000),
+    firstTokenMs: Math.min(Math.max(Number(env.AI_FIRST_TOKEN_MS) || 120_000, 1_000), 900_000),
     configured: Boolean(victoriousKey && victoriousBaseUrl)
   };
 }

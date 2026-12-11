@@ -628,7 +628,7 @@ test("chat tasks shape the answer, and the studio reports progress stages", asyn
   const studio = createStudio({ db: pool, env: {}, generate: async (request) => { requests.push(request); return { text: "**FAT** mnemonic", sources: [], provider: "gemini", model: "m" }; }, verify: async () => [] });
   const result = await studio.run("chat", { text: "Elements of a valid contract", options: { webSearch: false, task: "mnemonics" }, onProgress: (stage) => stages.push(stage) });
   assert.match(requests.at(-1).system, /TASK — MNEMONICS/);
-  assert.equal(requests.at(-1).timeoutMs, 100_000, "chat uses a short writer time limit");
+  assert.equal(requests.at(-1).timeoutMs, 180_000, "chat gives the writer a generous, mobile-friendly time limit");
   assert.equal(result.meta.task, "mnemonics");
   assert.deepEqual(stages, ["library", "writing", "finishing"]);
 });
