@@ -12,7 +12,7 @@ test("the host-wait panel exists with a host-only start button and a re-check bu
 });
 
 test("an exam that is not yet started by its host never opens the writing steps", () => {
-  assert.match(js, /if \(serverExam\.synchronized && !serverExam\.schedule\) \{\s*renderHostWait\(\);\s*show\("hostWait"\);\s*return;/);
+  assert.match(js, /if \(serverExam\.synchronized && !serverExam\.schedule\) \{\s*if \(serverExam\.is_host\) \{\s*renderSetup\(\);\s*show\("setup"\);\s*\} else \{\s*renderHostWait\(\);\s*show\("hostWait"\);\s*\}\s*return;/);
   assert.match(js, /hostWait: \$\("#ex-host-wait"\)/);
 });
 

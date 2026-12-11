@@ -28,6 +28,7 @@ function initExaminer() {
   const views = {
     waiting: $("#ex-waiting"),
     hostWait: $("#ex-host-wait"),
+    setup: $("#ex-setup"),
     invitation: $("#ex-invitation"),
     briefing: $("#ex-briefing"),
     launch: $("#ex-launch"),
@@ -117,6 +118,10 @@ function initExaminer() {
     ].join("");
     $("#ex-invite-preview").textContent = format.instructions;
     $("#ex-invite-form").hidden = !serverExam.can_invite;
+    // Before the host starts, the host reviews here and goes back to setup; candidates cannot begin yet.
+    const beforeStart = Boolean(serverExam.synchronized && !serverExam.schedule && serverExam.is_host);
+    $("#ex-review-instructions").hidden = beforeStart;
+    $("#ex-invite-back").hidden = !beforeStart;
   }
 
   function renderLaunch() {
@@ -685,6 +690,23 @@ function initExaminer() {
     location.replace(signIn.href);
   }
 
+  // Host review screen before the start: saved paper, editable title and candidate instructions.
+  function renderSetup() {
+    const format = serverExam.format || {};
+    $("#ex-setup-title").value = serverExam.title || "";
+    $("#ex-setup-instructions").value = serverExam.instructions || "";
+    $("#ex-setup-facts").innerHTML = [
+      fact("Course", serverExam.course || "General law examination"),
+      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Questions", `${format.question_count} available · answer ${format.answer_count}`),
+      fact("Marks", `${format.total_marks} total`),
+      fact("Required", format.required_question_number ? `Question ${format.required_question_number}` : "None"),
+      fact("Schedule", "100 minutes writing, then 20 minutes upload")
+    ].join("");
+    $("#ex-setup-questions").innerHTML = (serverExam.questions || []).map(question => `
+      <li><span class="ex-qno">${question.number}</span><span>${escapeHTML(question.text)}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}${question.required ? " · required" : ""}</span></li>`).join("");
+  }
+
   function renderHostWait() {
     const host = Boolean(serverExam?.is_host);
     $("#ex-host-wait-note").textContent = host
@@ -712,8 +734,13 @@ function initExaminer() {
       renderBriefing();
       // A synchronized exam is not open until its host starts it; no one writes before that.
       if (serverExam.synchronized && !serverExam.schedule) {
-        renderHostWait();
-        show("hostWait");
+        if (serverExam.is_host) {
+          renderSetup();
+          show("setup");
+        } else {
+          renderHostWait();
+          show("hostWait");
+        }
         return;
       }
       if (serverExam.session.status === "instructions") {
@@ -950,15 +977,30 @@ function initExaminer() {
       announceBriefing();
     });
 
-    $("#ex-host-start").addEventListener("click", async () => {
-      const button = $("#ex-host-start");
+    async function startHostedExam(button) {
       button.disabled = true;
       try {
         await examApi(`/${serverExam.id}/host-start`, "POST", {});
         await bootServerExam({ examId: serverExam.id });
       } catch (error) { toast(error.message); }
       finally { button.disabled = false; }
+    }
+    $("#ex-host-start").addEventListener("click", event => startHostedExam(event.currentTarget));
+    $("#ex-setup-start").addEventListener("click", event => startHostedExam(event.currentTarget));
+    $("#ex-setup-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = $("#ex-setup-form button[type=submit]");
+      button.disabled = true;
+      try {
+        const saved = await examApi(`/${serverExam.id}/details`, "PUT", { title: $("#ex-setup-title").value, instructions: $("#ex-setup-instructions").value });
+        applyServerExam(saved.exam);
+        renderSetup();
+        toast("Details saved.");
+      } catch (error) { toast(error.message); }
+      finally { button.disabled = false; }
     });
+    $("#ex-setup-invite").addEventListener("click", () => { renderInvitation(); show("invitation"); });
+    $("#ex-invite-back").addEventListener("click", () => { renderSetup(); show("setup"); });
     $("#ex-host-recheck").addEventListener("click", () => { if (serverExam) bootServerExam({ examId: serverExam.id }); });
 
     $("#ex-start").addEventListener("click", async () => {

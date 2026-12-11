@@ -408,6 +408,26 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     } catch (error) { return sendError(res, error); }
   });
 
+  // Host edits the title and candidate instructions before the start. The saved paper (questions, marks, format) stays fixed.
+  router.put("/:examId/details", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      requireHost(exam, req.user.uid);
+      if (exam.host_started_at) throw httpError(409, "EXAM_ALREADY_STARTED", "The examination has started, so its details are locked.");
+      const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+      const instructions = typeof req.body?.instructions === "string" ? req.body.instructions.trim() : "";
+      if (title.length < 3 || title.length > 200) throw httpError(400, "VALIDATION_ERROR", "Give the examination a title of 3 to 200 characters.");
+      if (instructions.length > 4000) throw httpError(400, "VALIDATION_ERROR", "Instructions can be at most 4,000 characters.");
+      // The host_started_at guard is inside the UPDATE, so a start that lands at the same moment wins safely.
+      const saved = await db.query("UPDATE exams SET title = $3, instructions = $4 WHERE id = $1 AND owner_uid = $2 AND host_started_at IS NULL RETURNING id",
+        [exam.id, req.user.uid, title, instructions]);
+      if (!saved.rowCount) throw httpError(409, "EXAM_ALREADY_STARTED", "The examination has started, so its details are locked.");
+      const updated = await findOwnedExam(exam.id, req.user.uid, db);
+      return res.json({ data: { exam: await publicExam(updated, req.user.uid, db) } });
+    } catch (error) { return sendError(res, error); }
+  });
+
   // Host opt-in to the synchronized schedule. Allowed only before the host starts and before any participant has started.
   router.post("/:examId/synchronize", async (req, res) => {
     try {

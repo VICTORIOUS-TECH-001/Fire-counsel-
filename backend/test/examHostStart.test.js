@@ -167,3 +167,30 @@ test("upload window opens at minute 100 and the session closes at minute 120", a
   const closed = await f.call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "Too late." });
   assert.equal(closed.status, 409);
 });
+
+test("the host reviews and edits the title and instructions before the start only; the paper stays fixed", async t => {
+  const f = await fixture(t);
+  const exam = await createAndAcknowledge(f);
+  const questionsBefore = exam.questions.map(q => `${q.number}:${q.marks}:${q.text}`);
+
+  const blankTitle = await f.call(`/${exam.id}/details`, "PUT", { title: " ", instructions: "" });
+  assert.equal(blankTitle.status, 400);
+  assert.equal(blankTitle.body.code, "VALIDATION_ERROR");
+
+  f.asUser(STUDENT);
+  const intruder = await f.call(`/${exam.id}/details`, "PUT", { title: "Changed by a student", instructions: "" });
+  assert.notEqual(intruder.status, 200, "only the host can edit the examination");
+  f.asUser(HOST);
+
+  const saved = await f.call(`/${exam.id}/details`, "PUT", { title: "  Contract law mock  ", instructions: "Answer Question 1 first." });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.data.exam.title, "Contract law mock");
+  assert.equal(saved.body.data.exam.instructions, "Answer Question 1 first.");
+  assert.deepEqual(saved.body.data.exam.questions.map(q => `${q.number}:${q.marks}:${q.text}`), questionsBefore, "the saved paper does not change");
+  assert.equal(saved.body.data.exam.questions[0].answer_key, undefined, "answer keys are never returned");
+
+  assert.equal((await f.call(`/${exam.id}/host-start`, "POST", {})).status, 200);
+  const locked = await f.call(`/${exam.id}/details`, "PUT", { title: "Too late to change", instructions: "" });
+  assert.equal(locked.status, 409);
+  assert.equal(locked.body.code, "EXAM_ALREADY_STARTED");
+});
