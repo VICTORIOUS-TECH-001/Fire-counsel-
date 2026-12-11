@@ -19,6 +19,8 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
   `);
   await db.exec(await readFile(new URL("../migrations/007_examiner_hall.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/008_exam_upload_review.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../migrations/011_synchronized_exam_schedule.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../migrations/012_synchronized_exam_host_start.sql", import.meta.url), "utf8"));
   const conversationId = "00000000-0000-4000-8000-000000000010";
   await db.query("INSERT INTO ai_conversations (id,mode,course_id,firebase_uid) VALUES ($1,'questions',NULL,$2)", [conversationId, UID]);
   await db.query("INSERT INTO ai_messages (conversation_id,role,status,content,meta) VALUES ($1,'assistant','done','## Practice paper',$2::jsonb)", [conversationId, JSON.stringify({ quiz: { title: "Contract law paper", questions: QUESTIONS }, course: { label: "Contract Law" } })]);
@@ -102,7 +104,7 @@ test("schema errors return actionable migration guidance", async t => {
 });
 
 test("server creates an owned exam from a completed Question Setter paper and enforces Q1 + two others", async t => {
-  const { call, raw, db } = await fixture(t);
+  const { call, raw, db, setClock } = await fixture(t);
   const created = await call("/from-ai-message", "POST", { message_id: "1" });
   assert.equal(created.status, 201);
   const exam = created.body.data.exam;
@@ -113,6 +115,7 @@ test("server creates an owned exam from a completed Question Setter paper and en
   assert.equal(exam.session.status, "instructions");
 
   assert.equal((await call(`/${exam.id}/acknowledge`, "POST", {})).status, 200);
+  assert.equal((await call(`/${exam.id}/host-start`, "POST", {})).status, 200, "new exams wait for the host to start them");
   const launched = await call(`/${exam.id}/launch`, "POST", {});
   assert.equal(launched.status, 200, JSON.stringify(launched.body));
   assert.equal(launched.body.data.exam.session.status, "selecting");
@@ -127,6 +130,9 @@ test("server creates an owned exam from a completed Question Setter paper and en
 
   const saved = await call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "The student answer, saved on the server." });
   assert.equal(saved.status, 200);
+  assert.equal((await call(`/${exam.id}/answers/${ids[1]}`, "PUT", { answer_text: "not selected" })).body.code, "QUESTION_NOT_SELECTED");
+  // Uploads open at minute 100 of a synchronized exam (the host started it at the current time).
+  setClock(new Date(Date.now() + 105 * 60_000));
   const scan = Buffer.from("%PDF-1.4\\nexam script scan").toString("base64");
   const uploaded = await call(`/${exam.id}/uploads`, "POST", { file_name: "script.pdf", mime_type: "application/pdf", question_id: ids[0], data: scan });
   assert.equal(uploaded.status, 201);
@@ -144,7 +150,6 @@ test("server creates an owned exam from a completed Question Setter paper and en
   assert.equal(reordered.status, 200);
   const pageOrder = await db.query("SELECT id,page_number FROM exam_uploads WHERE session_id=$1 AND question_id=$2 ORDER BY page_number", [exam.session.id, ids[0]]);
   assert.deepEqual(pageOrder.rows.map(row => [row.id, row.page_number]), [[secondPage.body.data.upload.id, 1], [uploaded.body.data.upload.id, 2]]);
-  assert.equal((await call(`/${exam.id}/answers/${ids[1]}`, "PUT", { answer_text: "not selected" })).body.code, "QUESTION_NOT_SELECTED");
   assert.equal((await call(`/${exam.id}/submit`, "POST", {})).body.code, "INCOMPLETE_ANSWERS");
   const submitted = await call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true });
   assert.equal(submitted.status, 202);
@@ -199,6 +204,7 @@ test("the server finalizes saved answers at deadline and rejects late answer wri
   const { call, db, setClock } = await fixture(t);
   const exam = (await call("/from-ai-message", "POST", { message_id: "1" })).body.data.exam;
   await call(`/${exam.id}/acknowledge`, "POST", {});
+  await call(`/${exam.id}/host-start`, "POST", {});
   await call(`/${exam.id}/launch`, "POST", {});
   const ids = exam.questions.map(question => question.id);
   await call(`/${exam.id}/selection`, "PUT", { question_ids: [ids[0], ids[1], ids[2]] });

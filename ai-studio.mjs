@@ -291,12 +291,14 @@ function initStudio() {
     // A plain request for practice questions remains a chat answer. Only the
     // explicit server exam intent or the dedicated mock tool becomes a card.
     const quiz = examCard || meta.exam_hall === true || meta.task !== "mock" ? null : resolveQuiz(message);
-    if (examCard || quiz?.questions?.length) {
+    // An exam-hall answer is always shown as the exam card, never as its text,
+    // even when the server sent no separate exam_card.
+    if (examCard || meta.exam_hall === true || quiz?.questions?.length) {
       // The AI conversation announces the paper without exposing its questions
       // or marking guide. The server-owned Examiner Hall reveals the paper.
       const heading = examCard
         ? examCard.title || "Timed examination"
-        : quiz.course && quiz.title && quiz.course !== quiz.title ? `${quiz.course} — ${quiz.title}` : quiz.title || "Timed examination";
+        : quiz?.course && quiz.title && quiz.course !== quiz.title ? `${quiz.course} — ${quiz.title}` : quiz?.title || (meta.course?.label ? `${meta.course.label} examination` : "Your examination");
       const details = examCard ? [
         ["Institution", examCard.institution],
         ["Course", examCard.course],
@@ -313,7 +315,7 @@ function initStudio() {
         ? `<button class="button primary" type="button" disabled>Saving exam…</button>`
         : prepared?.status === "failed"
           ? `<button class="button primary" type="button" data-prepare-exam="${escapeHTML(message.id)}">↻ Save exam and try again</button>`
-          : `<button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Enter Examiner Hall</button>`;
+          : `<button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Open Examiner setup</button>`;
       return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3>${examCard ? `<div class="fc-exam-details">${details}</div><p class="fc-exam-card-note">${escapeHTML(examCard.instructions || "Review the full paper and instructions in Examiner Hall before you begin.")}</p>` : `<p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p>`}${preparationNote ? `<p class="fc-exam-card-note" role="status">${escapeHTML(preparationNote)}</p>` : ""}<div class="fc-exam-bar">${enterButton}</div></div></div>`;
     }
     return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates ? `<div class="ai-candidates">${candidates}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;

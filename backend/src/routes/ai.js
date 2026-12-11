@@ -43,7 +43,7 @@ export function publicAiError(res, error) {
 const PARTIAL_SAVE_MS = 3_500;
 const MAX_QUEUED_JOBS = 40;
 
-const messageRow = (row) => {
+export const messageRow = (row) => {
   const meta = row.meta || {};
   if (meta.exam_hall === true) {
     const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "needs_course", "candidates", "detection", "course", "past_questions", "library_passages", "library_search", "stage", "stage_detail", "queued" ]

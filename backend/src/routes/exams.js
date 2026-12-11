@@ -194,6 +194,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       created_at: exam.created_at,
       expires_at: exam.expires_at,
       synchronized: Boolean(exam.synchronized),
+      is_host: exam.owner_uid === uid,
       schedule: exam.synchronized && exam.host_started_at ? { ...examPhase({ startedAt: exam.host_started_at, now: clock() }).schedule, phase: examPhase({ startedAt: exam.host_started_at, now: clock() }).phase } : null,
       session: exam.session_id ? {
         id: exam.session_id,
@@ -350,8 +351,8 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       try {
         await client.query("BEGIN");
         const inserted = await client.query(`INSERT INTO exams (owner_uid, source_ai_message_id, course_id, course_name, institution, title,
-                                                    examination_type, format_key, format_snapshot, instructions)
-                                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10)
+                                                    examination_type, format_key, format_snapshot, instructions, synchronized)
+                                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,true)
                                              ON CONFLICT (source_ai_message_id) DO NOTHING RETURNING id`, [
           req.user.uid, String(row.id), prepared.courseId, prepared.courseName, prepared.institution, prepared.title,
           prepared.questions.some(q => q.question_type === "mcq") ? "Mixed" : "Theory", prepared.format.format_key,

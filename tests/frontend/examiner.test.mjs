@@ -128,7 +128,7 @@ test("explicit exam requests render a private launch card in chat and wait for t
   assert.match(route, /examHallRequest \? "questions"/);
   assert.match(studio, /meta\.exam_hall === true/);
   assert.match(studio, /meta\.exam_card/);
-  assert.match(studio, /Enter Examiner Hall/);
+  assert.match(studio, /Open Examiner setup/);
   assert.match(studio, /function prepareExam\(messageId\)/, "the server saves the completed paper before the hall launch is enabled");
   assert.match(studio, /\/api\/v1\/exams\/from-ai-message/);
   assert.match(studio, /method: "POST", body: JSON\.stringify\(\{ message_id: id \}\)/);

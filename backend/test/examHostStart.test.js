@@ -70,6 +70,8 @@ async function createAndAcknowledge(f) {
 test("legacy exams are not synchronized: host start is refused and the per-student timer is unchanged", async t => {
   const f = await fixture(t);
   const exam = await createAndAcknowledge(f);
+  // Exams created before this change keep their own timer.
+  await f.db.query("UPDATE exams SET synchronized = false WHERE id = $1", [exam.id]);
   const hostStart = await f.call(`/${exam.id}/host-start`, "POST", {});
   assert.equal(hostStart.status, 409);
   assert.equal(hostStart.body.code, "EXAM_NOT_SYNCHRONIZED");
@@ -108,8 +110,9 @@ test("only the host can opt in or start, and a second host start is refused with
   assert.equal(new Date(row.host_started_at).getTime(), START.getTime(), "the first host start is authoritative");
 
   const audit = await f.db.query("SELECT action, actor_uid FROM exam_audit_log WHERE exam_id=$1 ORDER BY id", [exam.id]);
-  assert.deepEqual(audit.rows.map(r => r.action), ["SYNCHRONIZED_ENABLED", "HOST_STARTED_EXAM"]);
-  assert.equal(audit.rows[1].actor_uid, HOST);
+  // New exams are synchronized from creation, so only the host start is audited here.
+  assert.deepEqual(audit.rows.map(r => r.action), ["HOST_STARTED_EXAM"]);
+  assert.equal(audit.rows[0].actor_uid, HOST);
 });
 
 test("launch waits for the host, late joiners share the server closing time, and writing stops at minute 100", async t => {

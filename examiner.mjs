@@ -27,6 +27,7 @@ if (document.querySelector("#ex-briefing")) initExaminer();
 function initExaminer() {
   const views = {
     waiting: $("#ex-waiting"),
+    hostWait: $("#ex-host-wait"),
     invitation: $("#ex-invitation"),
     briefing: $("#ex-briefing"),
     launch: $("#ex-launch"),
@@ -684,6 +685,14 @@ function initExaminer() {
     location.replace(signIn.href);
   }
 
+  function renderHostWait() {
+    const host = Boolean(serverExam?.is_host);
+    $("#ex-host-wait-note").textContent = host
+      ? "Students cannot enter until you start the examination. Starting it sets the official clock on the server: 100 minutes to write, then 20 minutes to upload, closing at 120 minutes."
+      : "The host has not started this examination yet. The official clock starts when the host starts it. Check again in a moment.";
+    $("#ex-host-start").hidden = !host;
+  }
+
   async function bootServerExam({ messageId = null, invitationToken = null, examId = null } = {}) {
     serverMode = true;
     try {
@@ -701,6 +710,12 @@ function initExaminer() {
       updateServerClock(data.server_time);
       applyServerExam(data.exam);
       renderBriefing();
+      // A synchronized exam is not open until its host starts it; no one writes before that.
+      if (serverExam.synchronized && !serverExam.schedule) {
+        renderHostWait();
+        show("hostWait");
+        return;
+      }
       if (serverExam.session.status === "instructions") {
         renderInvitation();
         show("invitation");
@@ -934,6 +949,17 @@ function initExaminer() {
       show("briefing");
       announceBriefing();
     });
+
+    $("#ex-host-start").addEventListener("click", async () => {
+      const button = $("#ex-host-start");
+      button.disabled = true;
+      try {
+        await examApi(`/${serverExam.id}/host-start`, "POST", {});
+        await bootServerExam({ examId: serverExam.id });
+      } catch (error) { toast(error.message); }
+      finally { button.disabled = false; }
+    });
+    $("#ex-host-recheck").addEventListener("click", () => { if (serverExam) bootServerExam({ examId: serverExam.id }); });
 
     $("#ex-start").addEventListener("click", async () => {
       if (!serverMode) return;
