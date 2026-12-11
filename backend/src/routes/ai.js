@@ -5,7 +5,7 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
 import { isExplicitExamHallRequest } from "../services/ai/instructions.js";
-import { FEATURES, MAX_JOB_DEADLINE_MS, STALE_JOB_MINUTES, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
+import { FEATURES, MAX_JOB_DEADLINE_MS, STALE_JOB_MINUTES, assertAiEntitlement, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
 import { attachmentSummary, validateAttachments } from "../services/ai/attachments.js";
 import { buildDocx, buildPdf, documentFileName } from "../services/ai/documents.js";
 import { logAiIncident } from "../services/ai/incidents.js";
@@ -355,6 +355,9 @@ export function createAiRouter({
       // ---- Frequently asked question: reuse a fresh, already-checked answer. ----
       const faq = isCacheableQuestion({ mode, text, options, attachments }, env);
       if (faq && !examHallRequest) {
+        // A reused answer is still AI output: the paywall and pause rules apply
+        // to it exactly as to a fresh answer. Reuse does not spend a daily use.
+        await assertAiEntitlement(db, req.user.uid, { env, isAdmin: req.user.admin });
         const cached = await findCachedAnswer(db, { key: faq.key });
         if (cached) {
           const conversation = await conversationForCachedAnswer({

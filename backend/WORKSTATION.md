@@ -57,7 +57,7 @@ Cloudflare processes **extracted text**, not raw PDF bytes in this adapter. A sc
 
 ### Optional admin Groq
 
-Set `ADMIN_GROQ_API_KEY` privately as a distinct Admin Studio credential. Optionally set `ADMIN_GROQ_MODELS` and the actual admin token allowance. Test each configured model under **Connections & setup** before using disposable extracted text with **Prefer Admin Groq**. The adapter calls only `https://api.groq.com/openai/v1/chat/completions`, refuses redirects and uses a header credential. It performs no model discovery or web search and cannot read raw scans/PDFs. New settings are included in `.env.example`, Render's template and the Oracle private-settings allowlist; nothing edits the running service automatically.
+Set `ADMIN_GROQ_API_KEY` privately as a distinct Admin Studio credential. Optionally set `ADMIN_GROQ_MODELS` and the actual admin token allowance. Test each configured model under **Connections & setup** before using disposable extracted text with **Prefer Admin Groq**. The adapter calls only `https://api.groq.com/openai/v1/chat/completions`, refuses redirects and uses a header credential. It performs no model discovery or web search and cannot read raw scans/PDFs. New settings are included in `.env.example` and Render's template; nothing edits the running service automatically.
 
 Student chat and Examiner now call only Victorious Tech AI, using `AI_API_KEY`/`VICTORIOUS_API_KEY`, `AI_BASE_URL` and `AI_DEFAULT_MODEL`. Student Gemini/Groq/DeepSeek/OpenRouter credentials and legacy writer-order settings cannot enable or be used as student writers. Admin Studio keeps its own separate Gemini, Cloudflare and optional Groq configuration; never point those settings at student credentials.
 

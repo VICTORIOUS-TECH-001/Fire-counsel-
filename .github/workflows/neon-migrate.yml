@@ -2,9 +2,12 @@ name: Neon database migration (AI, website, uploads, examiner)
 
 # Creates/updates the reviewed Fire Counsel Neon tables (additive and safe to re-run:
 # existing data is not replaced or deleted). The migration runner applies the files
-# listed in backend/scripts/migrate.js (currently 002–008, including 007/008 Exam Hall).
-# Run it from: Actions -> "Neon database migration..." -> Run workflow.
-# Uses the DATABASE_URL repository secret (must point to the same Neon DB the API serves).
+# listed in backend/scripts/migrate.js (currently 002–009, including 007/008 Exam Hall
+# and 009 AI reliability tables).
+# Run it from: Actions -> "Neon database migration..." -> Run workflow, on the main branch only.
+# Uses the DATABASE_URL secret from the "neon-production" environment, which should
+# require a reviewer (Settings -> Environments -> neon-production). Secrets from that
+# environment are not available to other branches or to runs without approval.
 on:
   workflow_dispatch:
 
@@ -17,6 +20,10 @@ concurrency:
 
 jobs:
   migrate:
+    # Only the default branch may change the production database, whatever branch
+    # someone selects in the "Run workflow" dialog.
+    if: github.ref == 'refs/heads/main'
+    environment: neon-production
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

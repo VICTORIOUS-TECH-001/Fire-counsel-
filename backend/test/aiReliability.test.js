@@ -258,6 +258,37 @@ test("a repeated question is answered from the cache, labelled, and still counte
   assert.equal(await clearAnswerCache(pool), 1);
 });
 
+test("a reused FAQ answer is withheld from accounts without premium or with AI paused", async (t) => {
+  await pool0();
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
+  let runs = 0;
+  const request = await aiRequest(t, {
+    env: { AI_API_KEY: "test-victorious-key", AI_FAQ_CACHE_MINUTES: "60" },
+    studioFactory: () => ({ run: async () => { runs += 1; return { content: "Acceptance is unqualified assent (Carlill v Carbolic).", sources: [], provider: "victorious", model: "auto", meta: {} }; } })
+  });
+  const body = { mode: "chat", text: "What is acceptance in contract law", options: { webSearch: false } };
+  const first = await (await request("/api/v1/ai/messages", { method: "POST", body })).json();
+  await waitFor(request, first.data.conversation.id);
+  // A cached answer exists now. An account with no premium grant must not receive it.
+  const free = await request("/api/v1/ai/messages", { method: "POST", body, token: "user-b" });
+  assert.equal(free.status, 403);
+  assert.equal((await free.json()).code, "PREMIUM_REQUIRED");
+  // A premium account that the administrator has paused must not receive it either.
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium, paused) VALUES ('user-b', true, true)");
+  const paused = await request("/api/v1/ai/messages", { method: "POST", body, token: "user-b" });
+  assert.equal(paused.status, 403);
+  assert.equal((await paused.json()).code, "AI_PAUSED");
+  assert.equal(runs, 1, "the engine was not called again");
+  const written = await pool.query("SELECT count(*)::int AS n FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id WHERE c.firebase_uid = 'user-b'");
+  assert.equal(written.rows[0].n, 0, "no answer or conversation was written for refused accounts");
+  // The administrator-granted premium account still receives the cached answer.
+  await pool.query("UPDATE ai_user_limits SET paused = false WHERE firebase_uid = 'user-b'");
+  const allowed = await request("/api/v1/ai/messages", { method: "POST", body, token: "user-b" });
+  assert.equal(allowed.status, 200);
+  assert.equal((await allowed.json()).data.cached, true);
+  assert.equal(await clearAnswerCache(pool), 1);
+});
+
 test("expired, empty or missing cache rows simply fall through to a fresh answer", async () => {
   await pool0();
   const key = "a".repeat(64);
