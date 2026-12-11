@@ -4,9 +4,21 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
-import { classifyPrompt, opensExaminerDraft } from "../services/intelligence/promptIntent.js";
+import { classifyPrompt } from "../services/intelligence/promptIntent.js";
+import { ACTIONS, EXAM_DRAFT_CARD_TEXT, PAPER_BLOCKED_TEXT, directReplyFor as planDirectReply, guardReply, looksLikeTimedPaper, planMeta, planRequest } from "../services/intelligence/orchestrator.js";
+import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
 
 // Short, fixed replies for routing decisions the chat must not answer with a paper.
+// Published course catalogue for the router. Unavailable catalogue means an
+// empty list: a named subject is still used, so the request is never refused.
+async function routingCourses(studioFactory, db, env) {
+  try {
+    return await studioFactory({ db, env }).listCourses();
+  } catch {
+    return [];
+  }
+}
+
 export function directReplyFor(routing) {
   const meta = { intent: routing.intent, destination: routing.destination, confidence: routing.confidenceBand };
   if (routing.requiresClarification && routing.clarificationQuestion) {
@@ -46,20 +58,24 @@ const MAX_QUEUED_JOBS = 40;
 export const messageRow = (row) => {
   const meta = row.meta || {};
   if (meta.exam_hall === true) {
-    const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "needs_course", "candidates", "detection", "course", "past_questions", "library_passages", "library_search", "stage", "stage_detail", "queued" ]
+    const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "needs_course", "candidates", "detection", "course", "past_questions", "library_passages", "library_search", "stage", "stage_detail", "queued", "exam_draft_id", "exam_draft_error", "destination", "routing", "guard" ]
       .filter(key => meta[key] !== undefined)
       .map(key => [key, meta[key]]));
     return {
       id: String(row.id), role: row.role, status: row.status,
       // The authoritative paper/answer guide stays server-side; chat gets a
       // compact launch card and opens the owned paper through the Exams API.
-      content: row.status === "failed" || meta.needs_course === true ? row.content : "",
+      content: row.status === "failed" || meta.needs_course === true || meta.exam_draft_error ? row.content
+        : (meta.exam_draft_id && row.content === EXAM_DRAFT_CARD_TEXT ? row.content : ""),
       sources: [], attachments: row.attachments || [], meta: publicMeta,
       provider: row.provider, model: row.model, created_at: row.created_at
     };
   }
+  // Rows written before the intelligence layer carry no routing metadata. A
+  // timed paper stored in one of them is withheld here as well.
+  const legacyPaper = !meta.routing && row.role === "assistant" && row.status === "done" && looksLikeTimedPaper(row.content, "strict");
   return {
-    id: String(row.id), role: row.role, status: row.status, content: row.content,
+    id: String(row.id), role: row.role, status: row.status, content: legacyPaper ? PAPER_BLOCKED_TEXT : row.content,
     sources: row.sources || [], attachments: row.attachments || [], meta,
     provider: row.provider, model: row.model, created_at: row.created_at
   };
@@ -353,8 +369,15 @@ export function createAiRouter({
       // Every chat prompt is classified first. Only a high-confidence exam
       // creation or scheduling request opens the Examiner route; practice
       // questions, explanations and ambiguous prompts stay in chat.
-      const routing = mode === "chat" ? classifyPrompt(text, { attachments }) : null;
-      const examHallRequest = mode === "questions" || (mode === "chat" && opensExaminerDraft(routing));
+      // Hold the prompt: plan it (classify + course resolution), validate the
+      // plan, and only then assign the function. Only a validated exam draft
+      // plan reaches the Examiner pipeline.
+      const plan = mode === "chat" ? planRequest(text, { attachments, courses: await routingCourses(studioFactory, db, env) }) : null;
+      const examHallRequest = mode === "questions" || (mode === "chat" && plan?.action === ACTIONS.EXAM_DRAFT);
+      if (plan?.action === ACTIONS.EXAM_DRAFT) {
+        if (plan.course?.id && !options.courseId) options.courseId = plan.course.id;
+        options.subject = plan.subject;
+      }
       const executionMode = examHallRequest ? "questions" : mode;
       if (!text && !attachments.length && !(mode === "case" && options.caseQuery)) throw new AiError(400, "Type a message or attach a file.", "VALIDATION_ERROR");
 
@@ -399,7 +422,7 @@ export function createAiRouter({
       // A clarifying question when the intent is unclear (including an upload
       // with no instruction), or a pointer to the Examiner for joining or
       // starting an existing exam.
-      const directReply = routing && (text || attachments.length) ? directReplyFor(routing) : null;
+      const directReply = plan && (text || attachments.length) ? planDirectReply(plan) : null;
       if (directReply) {
         const conversation = await conversationForCachedAnswer({
           seed: text, mode, courseId: options.courseId,
@@ -545,10 +568,34 @@ export function createAiRouter({
           if (settled) return;
           settled = true;
           stage = "saving";
-          const resultMeta = { ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}), ...(requestId ? { request_id: requestId } : {}) };
+          // Check the reply before delivery: a timed paper never reaches the chat.
+          const guard = plan ? guardReply(plan, result) : { content: result.content, blocked: false, reason: null };
+          let content = guard.content;
+          const resultMeta = {
+            ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}), ...(requestId ? { request_id: requestId } : {}),
+            ...(plan ? { routing: planMeta(plan), ...(guard.reason ? { guard: guard.reason } : {}) } : {})
+          };
+          // An examination is saved as an Examiner draft before the chat says so,
+          // so "open Examiner setup" always points at a saved draft.
+          if (examHallRequest && resultMeta.exam_hall === true && !result.needsCourse) {
+            try {
+              const draft = await createDraftFromAiMessage(db, req.user.uid, pending.id, {
+                row: { id: pending.id, role: "assistant", status: "done", content: "", meta: resultMeta, mode: "questions", course_id: resultMeta.course?.id || null }
+              });
+              resultMeta.exam_draft_id = String(draft.examId);
+              resultMeta.destination = "EXAMINER_SETUP";
+              content = EXAM_DRAFT_CARD_TEXT;
+            } catch (draftError) {
+              const known = Boolean(draftError?.status) && typeof draftError.message === "string";
+              resultMeta.exam_draft_error = String(draftError?.code || "EXAM_CREATE_FAILED");
+              content = known ? draftError.message : "The examination could not be saved as a draft. Please try again.";
+              await logAiIncident(db, { error: draftError, code: resultMeta.exam_draft_error, stage: "saving", mode, requestId, uid: req.user.uid, env,
+                detail: { draft: true, conversation_id: String(conversation.id) } }).catch(() => {});
+            }
+          }
           await db.query(
             "UPDATE ai_messages SET status = 'done', content = $2, sources = $3::jsonb, meta = $4::jsonb, provider = $5, model = $6, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, result.content, JSON.stringify(result.sources || []), JSON.stringify(resultMeta), result.provider, result.model]);
+            [pending.id, content, JSON.stringify(guard.blocked ? [] : (result.sources || [])), JSON.stringify(resultMeta), result.provider, result.model]);
           // Asking the student to choose a course is not counted as a use.
           await finishUsage(db, jobUsage, result.needsCourse ? "failed" : "completed", { provider: result.provider, model: result.model });
           // Only plain, general chat answers are reused for other students.

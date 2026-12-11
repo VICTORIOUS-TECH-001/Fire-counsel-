@@ -4,7 +4,7 @@
 // job runs the page shows "Fire is coming" with the live step from the server,
 // and it stops waiting (with a retry button) if a reply takes far too long.
 import { escapeHTML, renderMarkdown, safeHref } from "./ai-markdown.mjs";
-import { EXAMINER_URL, parseExamMarkdown, looksLikeExamPaper } from "./examiner-packet.mjs";
+import { EXAMINER_URL, parseExamMarkdown } from "./examiner-packet.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const workspace = $("#ai-workspace");
@@ -241,13 +241,9 @@ function initStudio() {
         return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending ai-exam-pending" role="status" aria-busy="true"><strong>Preparing your examination…</strong><p>Checking the course, approved Fire Counsel materials and question format.</p><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div></div>`;
       }
       if (String(message.content || "").trim()) {
-        // A paper must never stream itself into the chat — hold a compact
-        // placeholder until the finished message becomes an exam-ready card.
-        if (looksLikeExamPaper(message.content)) {
-          return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing your exam…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><p class="fc-exam-card-note">Fire Counsel AI is setting the paper — it will arrive as an exam-ready card.</p><span class="fc-caret" aria-hidden="true"></span></div></div>`;
-        }
-        // Word-by-word: show the answer as it is being written.
-        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><div class="ai-markdown">${renderMarkdown(message.content)}</div><span class="fc-caret" aria-hidden="true"></span></div></div>`;
+        // Word-by-word: show the answer as it is being written. The server never
+        // sends an exam paper's text here (messageRow withholds it), so no paper prints.
+        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><p class="fc-exam-card-note">Fire Counsel AI is setting the paper — it will arrive as an exam-ready card.</p><span class="fc-caret" aria-hidden="true"></span></div></div>`;
       }
       const long = mode === "case" || mode === "notes";
       if (meta.queued === true && Number(meta.queue_position) > 0) {
@@ -364,7 +360,10 @@ function initStudio() {
     const follow = !keepScroll || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160;
     for (const message of messages) {
       if (message.role === "assistant" && message.meta?.exam_hall === true && !examPreparation.has(String(message.id))) {
-        examPreparation.set(String(message.id), { status: "pending" });
+        // The server has already saved the draft and returned its id: no second save.
+        examPreparation.set(String(message.id), message.meta.exam_draft_id
+          ? { status: "ready", examId: String(message.meta.exam_draft_id) }
+          : { status: "pending" });
       }
     }
     thread.innerHTML = messages.map(messageHtml).join("");
@@ -946,9 +945,14 @@ function initStudio() {
       setStatus("This paper is no longer available. Ask Fire Counsel AI to set the exam again.", "error");
       return;
     }
-    // The server resolves the stored AI message into an owned examination and
-    // creates the authoritative session. Never pass answer keys or depend on a
-    // browser-only packet as the source of exam state.
+    // The server saved the draft before the chat replied, so open that exam
+    // directly. Otherwise the stored AI message is resolved into an owned exam.
+    // Never pass answer keys or depend on a browser-only packet.
+    const prepared = examPreparation.get(String(message.id));
+    if (prepared?.status === "ready" && prepared.examId) {
+      location.href = `${EXAMINER_URL}?exam_id=${encodeURIComponent(String(prepared.examId))}`;
+      return;
+    }
     location.href = `${EXAMINER_URL}?message_id=${encodeURIComponent(String(message.id))}`;
   }
 
