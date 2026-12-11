@@ -53,8 +53,7 @@ test("website mode keeps API routes, strict API headers and CORS for the service
   assert.equal(healthBody.ok, false);
   assert.equal(healthBody.status, "degraded");
   assert.equal(healthBody.database, "not_configured");
-  assert.equal(healthBody.environment.DATABASE_URL.state, "missing");
-  assert.equal(healthBody.config_diagnostics_version, 3);
+  assert.deepEqual(Object.keys(healthBody).sort(), ["database", "ok", "status"], "public health returns readiness only");
   assert.equal(health.headers.get("access-control-allow-origin"), origin);
   assert.equal(health.headers.get("cache-control"), "no-store");
   assert.equal(health.headers.get("cross-origin-opener-policy"), "same-origin");

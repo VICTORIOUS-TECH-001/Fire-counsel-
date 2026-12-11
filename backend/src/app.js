@@ -160,12 +160,21 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     return { database, databaseError, healthy: database === "connected" };
   }
 
-  // Public, rate-limited readiness and presence-only setup diagnostics. This
-  // intentionally reports an allowlist of environment setting states only:
-  // never values, fragments, URLs containing credentials, or arbitrary env
-  // names. Render's restart/liveness probe remains the cheap /healthz route.
+  // Public readiness: only whether the API is up and whether the database
+  // answers. Rate-limited like every API route; no configuration detail.
   app.get("/api/health", async (_req, res) => {
-    const { database, databaseError, healthy } = await runDatabaseProbe();
+    const { database, healthy } = await runDatabaseProbe();
+    return res.status(healthy ? 200 : 503).json({
+      ok: healthy,
+      status: healthy ? "ok" : "degraded",
+      database
+    });
+  });
+
+  // Presence-only configuration detail (allowlisted setting states, never
+  // values, fragments, or credential-bearing URLs). Served only to
+  // administrators through /api/v1/admin/health.
+  function providerReadiness(database) {
     const firebase = firebaseAdminStatus(env);
     const studentAi = describeProviders(env);
     const adminAi = describeAdminProviders(env);
@@ -194,27 +203,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
       ADMIN_EMAILS: { state: present(env.ADMIN_EMAILS) },
       SERVE_WEBSITE: { state: serveWebsite ? "enabled" : "disabled" }
     };
-    return res.status(healthy ? 200 : 503).json({
-      service: "FIRE COUNSEL API",
-      ok: healthy,
-      status: healthy ? "ok" : "degraded",
-      database,
-      ...(databaseError ? { database_error: databaseError } : {}),
-      setup: {
-        website: serveWebsite,
-        firebase_admin_key: firebase.ok,
-        ai_writer_key: studentAi.configured,
-        ai_writer_provider: studentAi.victorious.configured ? "victorious" : null,
-        web_search_key: studentAi.search.configured,
-        web_search_providers: studentAi.search.order,
-        admin_ai: adminAi.configured,
-        admin_gemini: adminAi.gemini.configured,
-        admin_groq: adminAi.groq.configured,
-        admin_cloudflare: adminAi.cloudflare.configured,
-        ocr_space_key: present(env.OCR_SPACE_API_KEY) === "present",
-        admin_emails: Boolean(String(env.ADMIN_EMAILS || "").trim())
-      },
-      config_diagnostics_version: 3,
+    return {
       environment,
       firebase_admin: { configured: firebase.ok, ...(firebase.ok ? {} : { reason: firebase.code }) },
       student_ai: {
@@ -225,15 +214,14 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
         writer_order: studentAi.writer_order,
         warning: studentAi.victorious.warning
       },
-      web_search: { configured: studentAi.search.configured, provider_order: studentAi.search.order },
       admin_ai: {
         configured: adminAi.configured,
         gemini: { configured: adminAi.gemini.configured, setting_state: adminAi.gemini.setting_state, model_count: adminAi.gemini.models.length },
         groq: { configured: adminAi.groq.configured, setting_state: adminAi.groq.setting_state, model_count: adminAi.groq.models.length },
         cloudflare: { configured: adminAi.cloudflare.configured, token_state: adminAi.cloudflare.token_state, account_state: adminAi.cloudflare.account_state, model_configured: Boolean(adminAi.cloudflare.model) }
       }
-    });
-  });
+    };
+  }
 
   // Administrator-only readiness & secret-free runtime diagnostics.
   app.get("/api/v1/admin/health", verifyToken, requireAdmin, adminRequestGate, async (_req, res) => {
@@ -254,6 +242,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
         firebase_admin_error: firebaseAdmin.code,
         firebase_admin_check: describePastedKey(env.FIREBASE_SERVICE_ACCOUNT_JSON)
       } : {}),
+      ...providerReadiness(database),
       setup: {
         website: serveWebsite,
         firebase_admin_key: firebaseAdmin.ok,

@@ -38,7 +38,7 @@ The website listens on `0.0.0.0:8080`; the API listens on `0.0.0.0:4000`. On you
 | Account access | `/auth.html` | Google-only sign-in; no email/password form or unsigned continuation |
 | My profile | `/study.html#profile` | Self-service name edits, Firebase email/password security and installation status; no courses/payments required |
 | Admin studio | `/admin.html` | Website draft → preview → publish, document uploads (PDF/Word/photos), Database data, AI settings — all server-protected |
-| API and environment health | `/api/health` | Secret-free allowlisted setting checks plus actual Neon connection status; admin-only deeper diagnostics at `/api/v1/admin/health` |
+| API and environment health | `/api/health` | Public readiness: `ok`, `status` and the Neon connection status. Allowlisted setting states (presence only) are admin-only at `/api/v1/admin/health` |
 
 An admin-first preview is available with `npm run dev:admin` on port 8093. Both preview servers use the same restricted file server and loopback-only API proxy. Optional port overrides:
 
@@ -53,7 +53,7 @@ python3 tools/dev_server.py --port 8082 --api-port 4002
 - **Student writer:** Victorious Tech AI only, shared by chat and Examiner. Configure `AI_API_KEY` (or `VICTORIOUS_API_KEY`), `AI_BASE_URL=https://new-engine.victorioustechaistudio.workers.dev/v1`, and `AI_DEFAULT_MODEL=auto` privately on the API service. Legacy Gemini/Groq/DeepSeek/OpenRouter writer settings cannot enable student fallbacks.
 - **Optional student retrieval:** Tavily → Brave Search → SerpAPI. Gemini grounding is not used by student requests. Retrieval credentials are separate from the Victorious writer key.
 - **Admin Studio:** separate admin Gemini, Cloudflare, optional admin Groq and OCR.space credentials. Student and admin keys are not reused; Admin Gemini remains available for document/OCR workflows.
-- `/api/health` reports an allowlisted set of environment-setting states and the actual database connection status. It never returns secret values or arbitrary environment names and does not make AI-provider calls. `/api/v1/admin/health` remains administrator-protected for detailed diagnostics.
+- `/api/health` reports only `ok`, `status` and the actual database connection status, and does not make AI-provider calls. The allowlisted environment-setting states (presence only, never values) are at `/api/v1/admin/health`, which stays administrator-protected.
 - Selected online search must produce source URLs; if all retrieval fails, the request fails clearly instead of silently writing from memory. Failed jobs do not count against the student's daily allowance. Students can explicitly turn off Web search for a non-web answer. Answers show retrieval provider/time and label optional reuse (off by default).
 - Automated tests use fixtures, not live provider keys or fetched legal materials. See [the connector and provider-separation notes](backend/AI_CONNECTORS.md) and [deployment guidance](backend/WORKSTATION.md).
 

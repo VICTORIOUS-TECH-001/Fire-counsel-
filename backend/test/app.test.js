@@ -47,10 +47,11 @@ test("public readiness reports database and allowlisted environment states witho
   assert.equal(publicBody.ok, false);
   assert.equal(publicBody.status, "degraded");
   assert.equal(publicBody.database, "not_configured");
-  assert.equal(publicBody.config_diagnostics_version, 3);
-  assert.equal(publicBody.environment.DATABASE_URL.state, "missing");
-  assert.equal(publicBody.environment.AI_API_KEY.state, "missing");
-  assert.equal(publicBody.environment.ADMIN_GEMINI_API_KEY.state, "missing");
+  // Configuration detail is served to administrators only.
+  const detail = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
+  assert.equal(detail.environment.DATABASE_URL.state, "missing");
+  assert.equal(detail.environment.AI_API_KEY.state, "missing");
+  assert.equal(detail.environment.ADMIN_GEMINI_API_KEY.state, "missing");
   assert.doesNotMatch(JSON.stringify(publicBody), /private_key|secret|postgresql:\/\//);
   assert.equal(pub.headers.get("cache-control"), "no-store");
   assert.equal((await fetch(`${base}/api/v1/admin/health`)).status, 401);
@@ -69,7 +70,7 @@ test("readiness reports success only when a configured database check succeeds",
   assert.equal(publicBody.ok, true);
   assert.equal(publicBody.status, "ok");
   assert.equal(publicBody.database, "connected");
-  assert.equal(publicBody.environment.DATABASE_URL.state, "connected");
+  assert.equal((await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json()).environment.DATABASE_URL.state, "connected");
   const adm = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
   assert.equal(adm.status, 200);
   assert.equal((await adm.json()).database, "connected");
@@ -88,8 +89,8 @@ test("public health lists required and optional setting states but never returns
     TAVILY_API_KEY: "synthetic-tavily-secret",
     OCR_SPACE_API_KEY: "synthetic-ocr-secret"
   };
-  const base = await serve(t, { env, databaseCheck: async () => true });
-  const response = await fetch(`${base}/api/health`);
+  const base = await serve(t, { env, databaseCheck: async () => true, verifyToken: ADMIN_VERIFY });
+  const response = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.database, "connected");
@@ -104,7 +105,7 @@ test("public health lists required and optional setting states but never returns
   assert.equal(body.environment.TAVILY_API_KEY.configured, true);
   assert.equal(body.environment.OCR_SPACE_API_KEY.state, "present");
   assert.equal(body.student_ai.provider, "victorious");
-  assert.equal(body.setup.admin_ai, true);
+  assert.equal(body.admin_ai.configured, true);
   assert.doesNotMatch(JSON.stringify(body), /secret-db-value|synthetic-(?:private-key|student-secret|admin-gemini-secret|admin-groq-secret|cloudflare-secret|tavily-secret|ocr-secret)/);
 });
 
@@ -120,12 +121,27 @@ for (const outcome of [false, new Error("synthetic database outage")]) {
     assert.equal(publicBody.ok, false);
     assert.equal(publicBody.status, "degraded");
     assert.equal(publicBody.database, "unavailable");
-    if (outcome instanceof Error) assert.equal(publicBody.database_error, "connection_failed");
+    assert.equal(publicBody.database_error, undefined, "database error reasons are admin-only");
     const adm = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
     assert.equal(adm.status, 503);
     assert.equal((await adm.json()).database, "unavailable");
   });
 }
+
+test("public health reports readiness only; configuration detail is administrator-only", async t => {
+  const base = await serve(t, { env: { DATABASE_URL: "synthetic-not-used", ADMIN_GEMINI_API_KEY: "synthetic-gemini-secret" }, databaseCheck: async () => true, verifyToken: ADMIN_VERIFY });
+  const pub = await fetch(`${base}/api/health`);
+  assert.equal(pub.status, 200);
+  const publicBody = await pub.json();
+  assert.deepEqual(Object.keys(publicBody).sort(), ["database", "ok", "status"]);
+  assert.equal(publicBody.database, "connected");
+  assert.doesNotMatch(JSON.stringify(publicBody), /synthetic-gemini-secret|GEMINI|admin_ai|environment|student_ai/);
+  assert.equal((await fetch(`${base}/api/v1/admin/health`)).status, 401, "anonymous readers get no configuration detail");
+  const admin = await (await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS })).json();
+  assert.equal(admin.environment.DATABASE_URL.state, "connected");
+  assert.equal(admin.admin_ai.gemini.configured, true);
+  assert.doesNotMatch(JSON.stringify(admin), /synthetic-gemini-secret/);
+});
 
 test("CORS uses exact approved origins, not wildcard or suffix matches", async t => {
   const base = await serve(t, { env: { CORS_ORIGINS: "https://study.example, https://admin.example" } });
@@ -227,14 +243,15 @@ test("pasted database URLs are cleaned and failures get a secret-free reason", a
   const pub = await (await fetch(`${base}/api/health`)).json();
   assert.equal(pub.ok, false);
   assert.equal(pub.database, "unavailable");
-  assert.equal(pub.database_error, "wrong_password_or_user");
-  assert.equal(pub.environment.FIREBASE_SERVICE_ACCOUNT_JSON.state, "web_config_not_admin_key");
+  assert.equal(pub.database_error, undefined);
+  assert.equal(pub.environment, undefined);
   assert.doesNotMatch(JSON.stringify(pub), /neondb_owner|secret-detail|AIza-hidden/);
   const response = await fetch(`${base}/api/v1/admin/health`, { headers: ADMIN_HEADERS });
   const body = await response.json();
   assert.equal(response.status, 503);
   assert.equal(body.database, "unavailable");
   assert.equal(body.database_error, "wrong_password_or_user");
+  assert.equal(body.environment.FIREBASE_SERVICE_ACCOUNT_JSON.state, "web_config_not_admin_key");
   assert.deepEqual(body.setup, { website: true, firebase_admin_key: false, gemini_key: true, openrouter_key: false, groq_key: false, deepseek_key: false, serpapi_key: false, tavily_key: false, brave_search_key: false, ai_writer_key: false, web_search_key: false, admin_emails: false });
   assert.equal(body.firebase_admin_error, "web_config_not_admin_key");
   assert.doesNotMatch(JSON.stringify(body), /neondb_owner|secret-detail|AIza-hidden/);
