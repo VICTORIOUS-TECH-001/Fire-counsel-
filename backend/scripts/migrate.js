@@ -16,7 +16,8 @@ export const APPLY = [
   "005_premium.sql",
   "006_indexes_and_constraints.sql",
   "007_examiner_hall.sql",
-  "008_exam_upload_review.sql"
+  "008_exam_upload_review.sql",
+  "009_ai_reliability.sql"
 ];
 
 export const EXPECTED_TABLES = [
@@ -24,7 +25,8 @@ export const EXPECTED_TABLES = [
   "user_presence", "ai_conversations", "ai_messages", "schema_migrations",
   "site_content", "site_content_versions", "site_images", "uploaded_files",
   "exam_formats", "exams", "exam_invitations", "exam_questions", "exam_sessions", "exam_selections",
-  "exam_answers", "exam_uploads", "exam_submissions", "exam_events", "exam_results"
+  "exam_answers", "exam_uploads", "exam_submissions", "exam_events", "exam_results",
+  "ai_incidents", "ai_answer_cache"
 ];
 
 /** Escapes special workflow command characters for GitHub Actions annotations. */

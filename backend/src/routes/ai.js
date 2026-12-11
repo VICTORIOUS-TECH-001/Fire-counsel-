@@ -8,6 +8,8 @@ import { isExplicitExamHallRequest } from "../services/ai/instructions.js";
 import { FEATURES, MAX_JOB_DEADLINE_MS, STALE_JOB_MINUTES, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
 import { attachmentSummary, validateAttachments } from "../services/ai/attachments.js";
 import { buildDocx, buildPdf, documentFileName } from "../services/ai/documents.js";
+import { logAiIncident } from "../services/ai/incidents.js";
+import { findCachedAnswer, isCacheableQuestion, saveCachedAnswer } from "../services/ai/answerCache.js";
 
 const DEFAULT_FORMAT = { case: "pdf", notes: "docx", questions: "docx", chat: "pdf" };
 
@@ -83,26 +85,83 @@ export function jobDeadline(mode, env = process.env) {
 }
 const STAGES = new Set(["reading", "library", "searching", "checking", "researching_case", "detecting_course", "writing", "finishing"]);
 
-/** Runs a limited number of AI jobs at once on this (small) server with a hard queue ceiling. */
+/**
+ * Runs a limited number of AI jobs at once on this (small) server with a hard
+ * queue ceiling. `push(job, onStart)` reports back when the job actually leaves
+ * the queue, so the page can show a real queue position instead of guessing.
+ */
 function createJobQueue(max, maxTotal = MAX_QUEUED_JOBS) {
   let running = 0;
   const waiting = [];
   const next = () => {
     if (running >= max || !waiting.length) return;
     running += 1;
-    const job = waiting.shift();
+    const { job, start } = waiting.shift();
+    try { start?.(); } catch { /* display only */ }
     Promise.resolve().then(job).catch(() => {}).finally(() => { running -= 1; next(); });
   };
   return {
-    push(job) {
+    push(job, onStart) {
       if (running + waiting.length >= maxTotal) return false;
-      waiting.push(job);
+      waiting.push({ job, start: onStart });
       next();
       return true;
     },
+    /** How many jobs are ahead of a newly accepted request. */
+    get position() { return waiting.length; },
     get full() { return running + waiting.length >= maxTotal; },
-    get size() { return running + waiting.length; }
+    get size() { return running + waiting.length; },
+    get running() { return running; },
+    get max() { return max; }
   };
+}
+
+// A browser-generated id lets the server recognise a resubmission (double tap,
+// retry after a dropped connection) instead of spending the allowance twice.
+const REQUEST_ID_RE = /^[A-Za-z0-9._:-]{8,80}$/;
+
+/**
+ * What the STUDENT is shown when a job fails. Provider names, upstream reasons,
+ * HTTP codes and stack traces are never included — they go to the administrator
+ * (server log + alert email). Every message states that the use was refunded,
+ * which the server guarantees by marking the reservation "failed".
+ */
+export function studentFailureMessage(error, { stage = null } = {}) {
+  const code = String(error?.code || "");
+  const notCounted = " This request was not counted.";
+  const searchFailed = "Online search failed, so no unverified answer was written. Send it again, or turn off \"Search the web & check links\" for an answer from the AI's own knowledge.";
+  // A provider outage during the retrieval step is explained as a search
+  // failure, because that is the step the student can actually change.
+  if (["searching", "researching_case", "checking"].includes(String(stage || ""))
+    && ["PROVIDER_UNAVAILABLE", "PROVIDER_TIMEOUT", "PROVIDERS_UNAVAILABLE"].includes(code)) {
+    return `${searchFailed}${notCounted}`;
+  }
+  if (["AI_DEADLINE", "PROVIDER_TIMEOUT", "TEST_TIMEOUT"].includes(code)) {
+    return `Fire Counsel AI took too long to finish this answer — the AI engine is busy or the connection was slow. Please send it again.${notCounted}`;
+  }
+  if (["PROVIDERS_UNAVAILABLE", "PROVIDER_UNAVAILABLE", "AI_UNAVAILABLE"].includes(code)) {
+    return `Fire Counsel AI could not reach its AI engine just now. The administrator has been alerted. Please send it again in a moment.${notCounted}`;
+  }
+  if (["PROVIDER_QUOTA", "PROVIDER_MONTHLY_QUOTA", "SEARCH_QUOTA"].includes(code)) {
+    return `The AI service has reached its usage limit for the moment. The administrator has been alerted.${notCounted}`;
+  }
+  if (code === "PROVIDER_AUTH" || code === "AI_NOT_CONFIGURED") {
+    return `The AI service is not set up correctly on the server right now. The administrator has been alerted.${notCounted}`;
+  }
+  if (["SEARCH_NOT_CONFIGURED", "SEARCH_UNAVAILABLE", "SEARCH_NO_RESULTS", "SEARCH_UNSUPPORTED"].includes(code)) {
+    return `${searchFailed}${notCounted}`;
+  }
+  if (code === "PROVIDER_SAFETY") return "Fire Counsel AI declined this request for safety reasons. Please rephrase the question.";
+  if (code === "PROVIDER_TOO_LARGE" || code === "PROVIDER_UNSUPPORTED") {
+    return `This request was too large or too complex for the AI engine. Try a shorter message or fewer pages.${notCounted}`;
+  }
+  if (["PROVIDER_EMPTY", "PROVIDER_OUTPUT_LIMIT", "PROVIDER_INVALID_RESPONSE", "QUIZ_FAILED"].includes(code)) {
+    return `Fire Counsel AI could not produce a complete answer this time. Please send it again.${notCounted}`;
+  }
+  if (["AI_SCHEMA_NOT_READY", "DATABASE_NOT_CONFIGURED"].includes(code)) {
+    return `Fire Counsel AI is not fully set up on the server right now. The administrator has been alerted.${notCounted}`;
+  }
+  return `Fire Counsel AI could not finish this answer. Please send it again.${notCounted}`;
 }
 
 export function createAiRouter({
@@ -114,7 +173,7 @@ export function createAiRouter({
 } = {}) {
   const router = express.Router();
   const queue = createJobQueue(
-    Math.min(Math.max(Number(env.AI_MAX_CONCURRENT_JOBS) || 3, 1), 10),
+    Math.min(Math.max(Number(env.AI_MAX_CONCURRENT_JOBS ?? 3) || 3, 1), 10),
     Math.min(Math.max(Number(env.AI_MAX_QUEUED_JOBS) || MAX_QUEUED_JOBS, 5), 200)
   );
   const activeConversations = new Set();
@@ -182,6 +241,50 @@ export function createAiRouter({
 
   // Download an answer as a document: case analyses default to the casebook
   // PDF, exam notes and question papers to Word. Either format can be chosen.
+  // The 009_ai_reliability migration adds ai_messages.request_id. Probing it
+  // once means the site keeps working (without real idempotency) on a database
+  // where the migration has not been run yet, instead of returning 503.
+  let requestIdColumnReady = null;
+  async function supportsRequestIds(db) {
+    if (requestIdColumnReady !== null) return requestIdColumnReady;
+    try {
+      const result = await db.query("SELECT 1 AS ok FROM information_schema.columns WHERE table_name = 'ai_messages' AND column_name = 'request_id' LIMIT 1");
+      requestIdColumnReady = Boolean(result.rows?.length);
+    } catch (error) {
+      if (error?.code !== "42P01") console.warn("[AI] could not check for ai_messages.request_id:", error?.code || error?.name);
+      requestIdColumnReady = false;
+    }
+    return requestIdColumnReady;
+  }
+
+  // Creates a conversation for an answer that did not need the AI engine
+  // (a cached frequently-asked answer). Recovery for a failed previous job
+  // continues in the SAME conversation; a brand-new chat starts a new one.
+  async function conversationForCachedAnswer({ seed, mode: conversationMode, courseId, conversationId, uid }) {
+    const db = poolProvider();
+    if (conversationId) {
+      const found = await db.query("SELECT id, mode, title, course_id, created_at, updated_at FROM ai_conversations WHERE id = $1 AND firebase_uid = $2", [conversationId, uid]);
+      if (found.rows[0]) return found.rows[0];
+    }
+    if (conversationMode === "chat") {
+      const recent = await db.query(
+        `SELECT c.id, c.mode, c.title, c.course_id, c.created_at, c.updated_at
+           FROM ai_conversations c
+           JOIN ai_messages m ON m.conversation_id = c.id AND m.role = 'assistant' AND m.status = 'failed'
+          WHERE c.firebase_uid = $1 AND c.mode = 'chat'
+          ORDER BY c.updated_at DESC LIMIT 1`, [uid]);
+      const candidate = recent.rows[0];
+      if (candidate) {
+        const pending = await db.query("SELECT 1 FROM ai_messages WHERE conversation_id = $1 AND status = 'pending' LIMIT 1", [candidate.id]);
+        if (!pending.rows.length) return candidate;
+      }
+    }
+    const created = await db.query(
+      "INSERT INTO ai_conversations (firebase_uid, mode, title, course_id) VALUES ($1, $2, $3, $4) RETURNING id, mode, title, course_id, created_at, updated_at",
+      [uid, conversationMode, String(seed || MODE_TITLES[conversationMode]).replace(/\s+/g, " ").trim().slice(0, 120) || MODE_TITLES[conversationMode], UUID_RE.test(courseId || "") ? courseId : null]);
+    return created.rows[0];
+  }
+
   router.get("/messages/:id/export", async (req, res) => {
     if (!/^\d{1,18}$/.test(req.params.id)) return res.status(404).json({ error: "Answer not found.", code: "NOT_FOUND" });
     try {
@@ -209,13 +312,21 @@ export function createAiRouter({
   router.post("/messages", async (req, res) => {
     const db = (() => { try { return poolProvider(); } catch (error) { return error; } })();
     if (db instanceof Error) return publicAiError(res, db);
+    // A browser-supplied id names this submission so a resend (double tap or a
+    // retry after a dropped connection) returns the SAME job instead of
+    // reserving another daily use.
+    const rawRequestId = req.body?.request_id;
+    const duplicateKey = typeof rawRequestId === "string" && REQUEST_ID_RE.test(rawRequestId) ? rawRequestId : null;
+    const requestId = duplicateKey && await supportsRequestIds(db) ? duplicateKey : null;
     let usageId = null;
     let lockedConversationId = null;
+    let mode = null;
+    let stage = "accepting";
     try {
       if (!aiConfig(env).configured) throw new AiError(503, "The AI key is not configured on the server yet.", "AI_NOT_CONFIGURED");
       if (!req.user.emailVerified) throw new AiError(403, "Verify your email address before using Fire Counsel AI (check your inbox, then sign in again).", "EMAIL_NOT_VERIFIED");
       if (queue.full) throw new AiError(503, "Fire Counsel AI is handling many requests right now. Please try again in a moment.", "AI_QUEUE_FULL");
-      const mode = req.body?.mode;
+      mode = req.body?.mode;
       if (!MODES.includes(mode)) throw new AiError(400, "Choose chat, case, notes or questions.", "VALIDATION_ERROR");
       const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
       if (text.length > 60_000) throw new AiError(400, "Message is too long (maximum 60,000 characters).", "VALIDATION_ERROR");
@@ -227,6 +338,40 @@ export function createAiRouter({
       const examHallRequest = mode === "questions" || (mode === "chat" && isExplicitExamHallRequest(text));
       const executionMode = examHallRequest ? "questions" : mode;
       if (!text && !attachments.length && !(mode === "case" && options.caseQuery)) throw new AiError(400, "Type a message or attach a file.", "VALIDATION_ERROR");
+
+      // ---- Duplicate submission: same request id => same job, no new use. ----
+      if (requestId) {
+        const existing = await db.query(
+          `SELECT m.id, m.status, c.id AS conversation_id
+             FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
+            WHERE m.request_id = $1 AND c.firebase_uid = $2 LIMIT 1`, [requestId, req.user.uid]);
+        const found = existing.rows[0];
+        if (found) {
+          const messages = await db.query("SELECT * FROM ai_messages WHERE conversation_id = $1 ORDER BY id LIMIT 200", [found.conversation_id]);
+          return res.status(200).json({ data: { conversation: { id: found.conversation_id, mode }, messages: messages.rows.map(messageRow), duplicate: true } });
+        }
+      }
+
+      // ---- Frequently asked question: reuse a fresh, already-checked answer. ----
+      const faq = isCacheableQuestion({ mode, text, options, attachments }, env);
+      if (faq && !examHallRequest) {
+        const cached = await findCachedAnswer(db, { key: faq.key });
+        if (cached) {
+          const conversation = await conversationForCachedAnswer({
+            seed: text || options.caseQuery || MODE_TITLES[mode], mode, courseId: options.courseId,
+            conversationId: typeof req.body?.conversation_id === "string" ? req.body.conversation_id : null, uid: req.user.uid
+          });
+          const userMessage = (await db.query(
+            "INSERT INTO ai_messages (conversation_id, role, content, attachments, meta) VALUES ($1, 'user', $2, $3::jsonb, $4::jsonb) RETURNING *",
+            [conversation.id, text || options.caseQuery || "", JSON.stringify(attachmentSummary(attachments)), JSON.stringify({ options })])).rows[0];
+          const answer = (await db.query(
+            "INSERT INTO ai_messages (conversation_id, role, status, content, sources, meta, provider, model) VALUES ($1, 'assistant', 'done', $2, $3::jsonb, $4::jsonb, $5, $6) RETURNING *",
+            [conversation.id, cached.content, JSON.stringify(cached.sources || []), JSON.stringify(cached.meta || {}), cached.provider, cached.model])).rows[0];
+          await db.query("UPDATE ai_conversations SET updated_at = NOW() WHERE id = $1", [conversation.id]);
+          lockedConversationId = null;
+          return res.status(200).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(answer)], cached: true, request_id: requestId } });
+        }
+      }
 
       let conversation;
       const conversationId = req.body?.conversation_id;
@@ -268,10 +413,14 @@ export function createAiRouter({
         "INSERT INTO ai_messages (conversation_id, role, content, attachments, meta) VALUES ($1, 'user', $2, $3::jsonb, $4::jsonb) RETURNING *",
         [conversation.id, text || options.caseQuery || "", JSON.stringify(attachmentSummary(attachments)), JSON.stringify({ options })])).rows[0];
       let pending;
+      const queueAhead = queue.position + (queue.running >= queue.max ? 1 : 0);
       try {
+        const pendingMeta = { queued: queueAhead > 0, queue_position: queueAhead || undefined, request_id: requestId || duplicateKey || undefined, ...(examHallRequest ? { exam_hall: true } : {}) };
         pending = (await db.query(
-          "INSERT INTO ai_messages (conversation_id, role, status, meta) VALUES ($1, 'assistant', 'pending', $2::jsonb) RETURNING *",
-          [conversation.id, JSON.stringify({ queued: queue.size > 0, ...(examHallRequest ? { exam_hall: true } : {}) })])).rows[0];
+          requestId
+            ? "INSERT INTO ai_messages (conversation_id, role, status, meta, request_id) VALUES ($1, 'assistant', 'pending', $2::jsonb, $3) RETURNING *"
+            : "INSERT INTO ai_messages (conversation_id, role, status, meta) VALUES ($1, 'assistant', 'pending', $2::jsonb) RETURNING *",
+          requestId ? [conversation.id, JSON.stringify(pendingMeta), requestId] : [conversation.id, JSON.stringify(pendingMeta)])).rows[0];
       } catch (insertError) {
         if (insertError?.code === "23505") {
           await db.query("DELETE FROM ai_messages WHERE id = $1", [userMessage.id]).catch(() => {});
@@ -283,19 +432,21 @@ export function createAiRouter({
 
       const jobUsage = usageId;
       const jobConversationId = lockedConversationId;
+      const jobStartedAt = pending.created_at || new Date();
       const accepted = queue.push(async () => {
         const controller = new AbortController();
         let settled = false;
         let timer;
         let lastStage = "";
         // Live progress for the "Fire is coming" screen; ignored once finished.
-        const onProgress = (stage, detail = "") => {
-          if (settled || !STAGES.has(stage)) return;
-          const key = `${stage}|${detail}`;
+        const onProgress = (target, detail = "") => {
+          if (settled || !STAGES.has(target)) return;
+          stage = target;
+          const key = `${target}|${detail}`;
           if (key === lastStage) return;
           lastStage = key;
           db.query("UPDATE ai_messages SET meta = COALESCE(meta, '{}'::jsonb) || $2::jsonb, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, JSON.stringify({ stage, stage_detail: String(detail).slice(0, 160), stage_at: new Date().toISOString() })]).catch(() => {});
+            [pending.id, JSON.stringify({ stage: target, stage_detail: String(detail).slice(0, 160), stage_at: new Date().toISOString() })]).catch(() => {});
         };
         // Word-by-word answers: the text written so far is saved periodically
         // while the job is pending, so the page can show it growing without WAL churn.
@@ -317,13 +468,21 @@ export function createAiRouter({
           if (partialTimer) return;
           partialTimer = setTimeout(savePartial, Math.max(0, PARTIAL_SAVE_MS - (Date.now() - partialAt)));
         };
-        const fail = async (message, code) => {
+        // The student sees ONE friendly line; the administrator gets the real
+        // reason (provider / router / database) by log and email.
+        const fail = async (error, message = studentFailureMessage(error, { stage }), code = null) => {
           if (settled) return;
           settled = true;
           controller.abort();
+          const failureCode = code || error?.code || "AI_FAILED";
           await db.query("UPDATE ai_messages SET status = 'failed', content = $2, meta = $3::jsonb, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, message, JSON.stringify({ code })]).catch(() => {});
+            [pending.id, message, JSON.stringify({ code: failureCode, request_id: requestId || undefined })]).catch(() => {});
           await finishUsage(db, jobUsage, "failed").catch(() => {});
+          await logAiIncident(db, {
+            error: error || Object.assign(new Error(message), { code: failureCode }),
+            code: failureCode, stage, mode, requestId, uid: req.user.uid, env,
+            detail: { conversation_id: String(conversation.id), tool: mode, elapsed_ms: Date.now() - new Date(jobStartedAt).getTime() }
+          });
         };
         const deadline = new Promise((resolve) => {
           timer = setTimeout(() => {
@@ -338,27 +497,34 @@ export function createAiRouter({
           const result = await Promise.race([work, deadline.then(() => null)]);
           if (!result) {
             work.catch(() => {});
-            await fail("Fire Counsel AI took too long to answer (the AI service is very busy). Please send it again in a minute — this was not counted.", "AI_DEADLINE");
+            await fail(new AiError(504, `Job exceeded its ${Math.round(jobDeadline(executionMode, env) / 1000)} s deadline.`, "AI_DEADLINE"));
             return;
           }
           if (settled) return;
           settled = true;
+          stage = "saving";
+          const resultMeta = { ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}), ...(requestId ? { request_id: requestId } : {}) };
           await db.query(
             "UPDATE ai_messages SET status = 'done', content = $2, sources = $3::jsonb, meta = $4::jsonb, provider = $5, model = $6, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, result.content, JSON.stringify(result.sources || []), JSON.stringify({ ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}) }), result.provider, result.model]);
+            [pending.id, result.content, JSON.stringify(result.sources || []), JSON.stringify(resultMeta), result.provider, result.model]);
           // Asking the student to choose a course is not counted as a use.
           await finishUsage(db, jobUsage, result.needsCourse ? "failed" : "completed", { provider: result.provider, model: result.model });
+          // Only plain, general chat answers are reused for other students.
+          if (faq && !examHallRequest && !result.needsCourse) {
+            await saveCachedAnswer(db, { key: faq.key, mode, question: faq.question, result: { ...result, meta: resultMeta }, ttlMs: faq.ttlMs }, env);
+          }
         } catch (error) {
-          const message = error instanceof AiError ? error.message : "Fire Counsel AI could not finish this request. Please try again — it was not counted.";
-          if (!(error instanceof AiError)) console.error("AI job failed:", error?.name, error?.message);
-          else console.warn("AI job failed:", error.code, error.message);
-          await fail(`${message}${error instanceof AiError ? " (This request was not counted.)" : ""}`, error?.code || "AI_FAILED");
+          await fail(error);
         } finally {
           clearTimeout(timer);
           clearTimeout(partialTimer);
           controller.abort();
           if (jobConversationId) activeConversations.delete(jobConversationId);
         }
+      }, () => {
+        // The job has left the queue and is now running: clear the position hint.
+        db.query("UPDATE ai_messages SET meta = COALESCE(meta, '{}'::jsonb) || $2::jsonb WHERE id = $1 AND status = 'pending'",
+          [pending.id, JSON.stringify({ queued: false, started: true })]).catch(() => {});
       });
       if (!accepted) {
         await db.query("UPDATE ai_messages SET status = 'failed', content = 'Fire Counsel AI is full right now. Please try again in a moment.', updated_at = NOW() WHERE id = $1", [pending.id]).catch(() => {});
@@ -367,10 +533,16 @@ export function createAiRouter({
       usageId = null;
       lockedConversationId = null;
 
-      res.status(202).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(pending)] } });
+      res.status(202).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(pending)], request_id: requestId, queue_position: queueAhead } });
     } catch (error) {
       if (lockedConversationId) activeConversations.delete(lockedConversationId);
       if (usageId) await finishUsage(db, usageId, "failed").catch(() => {});
+      // Administrative trail: which layer failed, with the request id that ties
+      // the student's screenshot to the server log and alert email.
+      if (!["VALIDATION_ERROR", "NOT_FOUND", "BUSY", "EMAIL_NOT_VERIFIED"].includes(String(error?.code || ""))) {
+        await logAiIncident(db, { error, code: error?.code || "AI_ROUTE_FAILED", stage, mode, requestId, uid: req.user?.uid, env,
+          detail: { rejected_before_queue: true } });
+      }
       publicAiError(res, error);
     }
   });

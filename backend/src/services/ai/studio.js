@@ -428,10 +428,13 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
 
   // ---------------- modes ----------------
 
-  // Chat must feel quick: web research and each writer model get short time
-  // limits (a slow model is skipped for the next student, see providers.js).
-  const CHAT_RESEARCH_MS = Math.min(Math.max(Number(env.AI_CHAT_RESEARCH_TIMEOUT_MS) || 60_000, 10_000), 240_000);
-  const CHAT_WRITER_MS = Math.min(Math.max(Number(env.AI_CHAT_WRITER_TIMEOUT_MS) || 100_000, 10_000), 300_000);
+  // Chat must feel quick, but not so quick that a healthy answer is killed.
+  // Research and the writer get independent budgets, both inside the 120–180 s
+  // window recommended for a mobile connection to a free AI engine. The writer
+  // budget is the one to raise if students still see timeouts:
+  // AI_CHAT_WRITER_TIMEOUT_MS (or AI_RESPONSE_TIMEOUT_MS) on the API service.
+  const CHAT_RESEARCH_MS = Math.min(Math.max(Number(env.AI_CHAT_RESEARCH_TIMEOUT_MS) || 75_000, 10_000), 240_000);
+  const CHAT_WRITER_MS = Math.min(Math.max(Number(env.AI_CHAT_WRITER_TIMEOUT_MS) || Number(env.AI_RESPONSE_TIMEOUT_MS) || 180_000, 10_000), 300_000);
 
   async function mockExam({ text, attachments = [], options = {}, onProgress = () => {} }) {
     const quiz = options.quiz || {};
