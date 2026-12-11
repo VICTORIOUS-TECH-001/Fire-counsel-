@@ -81,17 +81,13 @@ export function createResearchSearchRouter({
            FROM legal_cases case_record
            JOIN app_users account ON account.firebase_uid = $1 AND account.account_status = 'active'
            WHERE case_record.verification_status = 'verified'
-             AND to_tsvector('english', concat_ws(' ', case_record.case_name, case_record.citation,
-                 case_record.material_facts, case_record.legal_issues, case_record.decision,
-                 case_record.ratio_decidendi, case_record.obiter_dicta)) @@ websearch_to_tsquery('english', $2)
+             AND fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts, case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta) @@ websearch_to_tsquery('english', $2)
              AND (case_record.source_material_id IS NULL OR EXISTS (
                SELECT 1 FROM materials m WHERE m.id = case_record.source_material_id AND ${MATERIAL_ACCESS}
                  AND ($3::uuid IS NULL OR m.course_id = $3 OR m.course_id IS NULL)
                  AND ($4::uuid IS NULL OR m.university_id = $4 OR m.university_id IS NULL)
              ))
-           ORDER BY ts_rank_cd(to_tsvector('english', concat_ws(' ', case_record.case_name,
-               case_record.citation, case_record.material_facts, case_record.legal_issues,
-               case_record.ratio_decidendi)), websearch_to_tsquery('english', $2)) DESC
+           ORDER BY ts_rank_cd(fc_case_search_doc_short(case_record.case_name, case_record.citation, case_record.material_facts, case_record.legal_issues, case_record.ratio_decidendi), websearch_to_tsquery('english', $2)) DESC
            LIMIT 6`,
           params
         ),
