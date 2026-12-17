@@ -21,6 +21,7 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
   await db.exec(await readFile(new URL("../migrations/008_exam_upload_review.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/011_synchronized_exam_schedule.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/012_synchronized_exam_host_start.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../migrations/013_persistent_exam_marking_jobs.sql", import.meta.url), "utf8"));
   const conversationId = "00000000-0000-4000-8000-000000000010";
   await db.query("INSERT INTO ai_conversations (id,mode,course_id,firebase_uid) VALUES ($1,'questions',NULL,$2)", [conversationId, UID]);
   await db.query("INSERT INTO ai_messages (conversation_id,role,status,content,meta) VALUES ($1,'assistant','done','## Practice paper',$2::jsonb)", [conversationId, JSON.stringify({ quiz: { title: "Contract law paper", questions: QUESTIONS }, course: { label: "Contract Law" } })]);

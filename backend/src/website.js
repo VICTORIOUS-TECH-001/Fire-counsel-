@@ -72,7 +72,7 @@ export const websiteHeaders = helmet({
         "https://firestore.googleapis.com",
         R2_MEDIA_ORIGIN
       ],
-      frameSrc: ["'self'", "https://*.firebaseapp.com", "https://accounts.google.com"],
+      frameSrc: ["'self'", "blob:", "https://*.firebaseapp.com", "https://accounts.google.com"],
       workerSrc: ["'self'", "blob:"],
       fontSrc: ["'self'", "data:"],
       objectSrc: ["'none'"],

@@ -12,7 +12,7 @@ const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
 const requestedNext = new URLSearchParams(location.search).get("next") || "study.html#dashboard";
-const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html"]);
+const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html"]);
 let authClient;
 const sessionScope = createRequestScope();
 
@@ -29,12 +29,14 @@ const nextUrl = safeNextUrl(requestedNext);
 const wantsAdmin = nextUrl.pathname.endsWith("/admin.html");
 const wantsAI = nextUrl.pathname.endsWith("/ai.html");
 const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html");
+const wantsResults = nextUrl.pathname.endsWith("/exam-results.html");
 let continueUrl = nextUrl;
 $("#manage-profile-link").hidden = wantsAdmin;
 if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";
 
 if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel AI. Your existing account and student profile checks still apply.";
 if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Examiner and sit the theory examination set for you.";
+if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open your saved Fire Counsel examination results.";
 
 function setMessage(text, kind = "") {
   message.textContent = text;
@@ -82,6 +84,11 @@ function adminSetupProblem(status, body) {
 async function verifyServerAccess(user) {
   const isCurrent = sessionScope.capture();
   const userLabel = user.email || "your Firebase account";
+  if (wantsResults) {
+    setMessage(`Signed in as ${userLabel}. Opening your saved results.`, "ok");
+    return { label: "Open Results Centre", url: nextUrl };
+  }
+
   if (wantsAdmin) {
     try {
       const response = await authClient.apiRequest("/api/v1/admin/me");

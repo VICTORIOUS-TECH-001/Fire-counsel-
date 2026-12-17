@@ -9,7 +9,7 @@ import { createStudio } from "../services/ai/studio.js";
 import { reserveUsage, finishUsage } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
 import { resolveExamFormat, examFormatView, listExamFormats, validateExamFormat } from "../services/examFormat.js";
-import { ocrSpace } from "../services/documents/extract.js";
+import { ocrSpace, readPdfText } from "../services/documents/extract.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -617,6 +617,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         await client.query("UPDATE exam_answers SET submitted_at=NOW() WHERE session_id=$1", [exam.session_id]);
         await client.query("UPDATE exam_sessions SET status='marking', submitted_at=NOW(), updated_at=NOW() WHERE id=$1", [exam.session_id]);
         await client.query("INSERT INTO exam_results (exam_id, session_id, student_uid, total_marks, status) VALUES ($1,$2,$3,$4,'pending') ON CONFLICT (session_id) DO NOTHING", [exam.id, exam.session_id, req.user.uid, format.required_question_marks + format.other_question_marks * (format.answer_count - 1)]);
+        await client.query("UPDATE exam_results SET submission_id=$2, job_state='SUBMITTED', current_stage='Submission received', stage_updated_at=NOW() WHERE session_id=$1 AND student_uid=$3 AND status IN ('pending','failed')", [exam.session_id, submission.id, req.user.uid]);
         await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'submitted',jsonb_build_object('receipt',$4::text))", [exam.id, exam.session_id, req.user.uid, submission.receipt_code]);
         await client.query("COMMIT");
       } catch (error) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } throw error; }
@@ -681,6 +682,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       await client.query("UPDATE exam_answers SET submitted_at=NOW() WHERE session_id=$1", [sessionId]);
       await client.query("UPDATE exam_sessions SET status='marking', submitted_at=COALESCE(submitted_at,NOW()), updated_at=NOW() WHERE id=$1", [sessionId]);
       await client.query("INSERT INTO exam_results (exam_id, session_id, student_uid, total_marks, status) VALUES ($1,$2,$3,$4,'pending') ON CONFLICT (session_id) DO NOTHING", [examId, sessionId, uid, Number(format.required_question_marks) + Number(format.other_question_marks) * (Number(format.answer_count) - 1)]);
+      await client.query("UPDATE exam_results SET submission_id=$2, job_state='SUBMITTED', current_stage='Submission received', stage_updated_at=NOW() WHERE session_id=$1 AND student_uid=$3 AND status IN ('pending','failed')", [sessionId, submission.id, uid]);
       await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'submitted',jsonb_build_object('receipt',$4::text,'automatic',true))", [examId, sessionId, uid, submission.receipt_code]);
       await client.query("COMMIT");
       (scheduleMarking || queueMarking)(examId, sessionId, uid, db);
@@ -725,10 +727,24 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     markingJobs.add(key);
     void (async () => {
       let usageId = null;
+      let timeoutTimer = null;
+      let controller = null;
+      let attachments = [];
       try {
-        const claim = await db.query("UPDATE exam_results SET status='processing', processing_started_at=NOW() WHERE session_id=$1 AND student_uid=$2 AND (status IN ('pending','failed') OR (status='processing' AND processing_started_at < NOW()-interval '5 minutes')) RETURNING id", [sessionId, uid]);
+        const claim = await db.query(`UPDATE exam_results SET status='processing', processing_started_at=NOW(),
+              job_state='QUEUED', current_stage='Queued for Fire Counsel marking', attempt_count=attempt_count+1,
+              safe_error=NULL, stage_updated_at=NOW()
+            WHERE session_id=$1 AND student_uid=$2
+              AND (status IN ('pending','failed') OR (status='processing' AND processing_started_at < NOW()-interval '5 minutes'))
+            RETURNING id`, [sessionId, uid]);
         if (!claim.rowCount) return;
+        controller = new AbortController();
+        timeoutTimer = setTimeout(() => controller.abort(new Error("EXAM_MARKING_TIMEOUT")), MARKING_TIMEOUT_MS);
+        timeoutTimer.unref?.();
+        const setStage = (jobState, currentStage) => db.query(`UPDATE exam_results SET job_state=$3,current_stage=$4,stage_updated_at=NOW()
+          WHERE session_id=$1 AND student_uid=$2 AND status='processing'`, [sessionId, uid, jobState, currentStage]);
         usageId = await reserveUsage(db, uid, "chat", { env, isAdmin: false });
+        await setStage('EXTRACTING', 'Reading saved answers and uploaded pages');
         const [submission, uploads] = await Promise.all([
           db.query(`SELECT e.title, e.course_id, e.course_name, e.institution, e.instructions, e.format_snapshot, s.answers_snapshot
                       FROM exams e JOIN exam_submissions s ON s.exam_id=e.id WHERE e.id=$1 AND s.session_id=$2 AND s.student_uid=$3`, [examId, sessionId, uid]),
@@ -736,6 +752,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         ]);
         const paper = submission.rows[0];
         if (!paper) throw httpError(404, "SUBMISSION_NOT_FOUND", "The submitted script is no longer available.");
+        await setStage('RETRIEVING_MATERIALS', 'Matching the saved examination and marking guides');
         const answers = Array.isArray(paper.answers_snapshot) ? paper.answers_snapshot : [];
         const lines = ["Mark this submitted Fire Counsel theory examination. Mark selected questions only, using the stored question-specific guide and any relevant Fire Counsel course-library passages.",
           `EXAMINATION: ${paper.title}`, `COURSE: ${paper.course_name}`, `INSTITUTION: ${paper.institution || ""}`, `INSTRUCTIONS: ${paper.instructions}`,
@@ -750,12 +767,30 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             if (Number.isInteger(item.answer_key?.answer)) lines.push(`Official option ${String.fromCharCode(65 + item.answer_key.answer)}. ${item.answer_key.explanation || ""}`);
           } else lines.push(`STUDENT ANSWER:\n${String(item.answer_text || "").slice(0, 30_000) || "(blank)"}`);
         }
-        const attachments = validateAttachments(uploads.rows.map(row => ({ name: row.file_name, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") })));
+        attachments = validateAttachments(uploads.rows
+          .filter(row => String(row.mime_type).startsWith('image/'))
+          .map(row => ({ name: row.file_name, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") })));
         let ocrReviewReason = null;
         const ocrKey = String(env.OCR_SPACE_API_KEY || "").trim();
         for (const upload of uploads.rows) {
           const bytes = Buffer.from(upload.data);
           const questionNumber = answers.find(answer => answer.question_id === upload.question_id)?.number || "unknown";
+          if (upload.mime_type === 'application/pdf') {
+            try {
+              const pdfPages = await readPdfText(bytes, { maxPages: 6 });
+              if (pdfPages.length && pdfPages.every(page => String(page.text || '').replace(/\s/g, '').length >= 25)) {
+                const digitalText = pdfPages.map(page => `[PDF page ${page.page}]\n${page.text}`).join('\n\n').slice(0, 20_000);
+                await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=NULL,ocr_status='complete',ocr_provider='pdfjs' WHERE id=$1", [upload.id, digitalText]);
+                lines.push(`\nDIGITAL PDF TEXT — Question ${questionNumber}, pages ${pdfPages.length}. Extracted locally from the PDF text layer (not OCR); the original PDF is preserved.\n${digitalText}`);
+                continue;
+              }
+              ocrReviewReason ||= 'pdf_visual_check_unavailable';
+              lines.push(`\nPDF QUESTION ${questionNumber}: one or more pages do not contain enough selectable text. Scanned pages will be transcribed separately and require manual review because image verification is unavailable for this PDF in the configured AI route.`);
+            } catch {
+              ocrReviewReason ||= 'pdf_extraction_failed';
+              lines.push(`\nPDF QUESTION ${questionNumber}: local PDF text extraction failed. The original PDF is preserved; any OCR output below is separate and requires examiner review.`);
+            }
+          }
           if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
             const reason = !ocrKey ? "ocr_unavailable" : "ocr_file_too_large";
             ocrReviewReason ||= reason;
@@ -786,16 +821,31 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             lines.push(`\nSCAN QUESTION ${questionNumber} PAGE ${upload.page_number}: OCR.space transcription failed. The original upload is preserved; route this answer for human review.`);
           }
         }
-        const studio = studioFactory({ db, env });
+        if (attachments.length) await setStage('VISUAL_CHECK', 'Comparing uploaded image pages with their extracted text');
+        await setStage('MARKING', 'Marking answers against the saved question guides');
+        const studio = studioFactory({ db, env, signal: controller.signal });
         const maxMarks = Number(safeMeta(paper.format_snapshot).required_question_marks) + Number(safeMeta(paper.format_snapshot).other_question_marks) * (Number(safeMeta(paper.format_snapshot).answer_count) - 1);
-        const marked = await studio.run("chat", { text: `${lines.join("\n\n")}\n\nReturn the total exactly as **Score: X / ${maxMarks || 70}**. Give mark breakdown by selected question, legal authorities, strengths, gaps, and improvement advice. Do not claim authoritative grading certainty.`, attachments,
+        const requestText = `${lines.join("\n\n")}\n\n${attachments.length ? 'VISUAL VERIFICATION: Compare each attached original page with the separately labelled transcription above. Report only text plainly visible in the image; mark uncertain characters [unclear]. Identify omitted lines or question-number mismatches, but do not guess or silently correct the student. Incorporate discrepancies conservatively and require manual review if any material text remains uncertain. ' : ''}Return the total exactly as **Score: X / ${maxMarks || 70}**. Give a separate mark and explanation for each selected question, legal authorities, strengths, gaps, and improvement advice. Do not claim authoritative grading certainty.`;
+        const markingPromise = studio.run("chat", { text: requestText, attachments,
           options: { task: "marker", webSearch: false, courseId: paper.course_id || undefined } });
+        const timeoutPromise = new Promise((_, reject) => {
+          if (controller.signal.aborted) reject(new Error('EXAM_MARKING_TIMEOUT'));
+          else controller.signal.addEventListener('abort', () => reject(new Error('EXAM_MARKING_TIMEOUT')), { once: true });
+        });
+        const marked = await Promise.race([markingPromise, timeoutPromise]);
+        await setStage('VALIDATING', 'Checking score and report consistency');
         const max = Number(safeMeta(paper.format_snapshot).required_question_marks) + Number(safeMeta(paper.format_snapshot).other_question_marks) * (Number(safeMeta(paper.format_snapshot).answer_count) - 1);
         const adjudicated = adjudicateExamMark(marked.content, max, attachments.length > 0, ocrReviewReason);
-        const resultData = { writer_attempts: marked.meta?.writer_attempts || [], needs_review: adjudicated.status !== "marked", ...(adjudicated.reviewReason ? { review_reason: adjudicated.reviewReason } : {}) };
+        await setStage('SAVING', 'Saving the validated report');
+        const resultData = { writer_attempts: marked.meta?.writer_attempts || [], needs_review: adjudicated.status !== "marked",
+          visual_verification: attachments.length ? { status: 'included_in_configured_ai_request' } : { status: uploads.rows.length ? 'unavailable_for_uploaded_format' : 'not_required' },
+          ...(adjudicated.reviewReason ? { review_reason: adjudicated.reviewReason } : {}) };
+        const jobState = adjudicated.status === 'marked' ? 'COMPLETED' : 'NEEDS_MANUAL_REVIEW';
+        const currentStage = adjudicated.status === 'marked' ? 'Report completed' : 'Examiner review required';
         await db.query(`UPDATE exam_results SET score=$3, total_marks=$4, report=$5, result_data=$6::jsonb, status=$7, processing_started_at=NULL,
-                                                provider=$8, model=$9, marked_at=NOW(), expires_at=NOW()+interval '90 days'
-                         WHERE session_id=$1 AND student_uid=$2`, [sessionId, uid, adjudicated.score, adjudicated.total, adjudicated.report.slice(0, 60_000), JSON.stringify(resultData), adjudicated.status, marked.provider || null, marked.model || null]);
+                                                provider=$8, model=$9, job_state=$10, current_stage=$11, safe_error=NULL, stage_updated_at=NOW(),
+                                                marked_at=NOW(), expires_at=NOW()+interval '90 days'
+                         WHERE session_id=$1 AND student_uid=$2`, [sessionId, uid, adjudicated.score, adjudicated.total, adjudicated.report.slice(0, 60_000), JSON.stringify(resultData), adjudicated.status, marked.provider || null, marked.model || null, jobState, currentStage]);
         await db.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]);
         await db.query("UPDATE exams SET expires_at=GREATEST(expires_at,NOW()+interval '90 days'), updated_at=NOW() WHERE id=$1", [examId]);
         await db.query("UPDATE exam_submissions SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
@@ -804,10 +854,32 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         await finishUsage(db, usageId, "completed", { provider: marked.provider, model: marked.model });
         usageId = null;
       } catch (error) {
+        if (timeoutTimer) clearTimeout(timeoutTimer);
         if (usageId) await finishUsage(db, usageId, "failed").catch(() => {});
-        await db.query("UPDATE exam_results SET status='failed', processing_started_at=NULL, report=$2 WHERE session_id=$1 AND status='processing'", [sessionId, "AI marking could not be completed. Your submission is preserved; retry marking when the service is available."]).catch(() => {});
+        const visionUnsupported = attachments?.length && error?.code === 'PROVIDER_UNSUPPORTED';
+        if (visionUnsupported) {
+          const reviewMessage = "The configured AI route could not inspect an uploaded image. The original submission is preserved; no score was published and examiner review is required.";
+          await db.query(`UPDATE exam_results SET status='needs_review', score=NULL, processing_started_at=NULL, report=$2,
+              result_data=jsonb_build_object('needs_review',true,'review_reason','vision_unavailable'),
+              job_state='NEEDS_MANUAL_REVIEW', current_stage='Examiner review required', safe_error=$2,
+              stage_updated_at=NOW(), marked_at=NOW()
+            WHERE session_id=$1 AND status='processing'`, [sessionId, reviewMessage]).catch(() => {});
+          await db.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]).catch(() => {});
+          console.warn("Exam marking requires manual review:", error?.code || "vision_unavailable");
+          return;
+        }
+        const timedOut = error?.message === 'EXAM_MARKING_TIMEOUT';
+        const safeMessage = timedOut
+          ? "Automatic marking exceeded its time limit. Your submission is preserved; retry or request examiner review."
+          : "Automatic marking could not be completed. Your submission is preserved; retry or request examiner review.";
+        await db.query(`UPDATE exam_results SET status='failed', processing_started_at=NULL, report=$2,
+            job_state='FAILED', current_stage='Marking failed', safe_error=$2, stage_updated_at=NOW()
+          WHERE session_id=$1 AND status='processing'`, [sessionId, safeMessage]).catch(() => {});
         if (error?.code !== "AI_PAUSED" && error?.code !== "LIMIT_REACHED" && error?.code !== "PREMIUM_REQUIRED") console.warn("Exam marking failed:", error?.code || error?.name || "unknown");
-      } finally { markingJobs.delete(key); }
+      } finally {
+        if (timeoutTimer) clearTimeout(timeoutTimer);
+        markingJobs.delete(key);
+      }
     })();
   }
 

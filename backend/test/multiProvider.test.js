@@ -13,6 +13,26 @@ const engine = {
 beforeEach(() => ai.resetProviderHealth());
 afterEach(() => ai.resetProviderHealth());
 
+test("Victorious receives scanned answer images as OpenAI-compatible image_url input", async () => {
+  let requestBody;
+  const image = Buffer.from("synthetic-image-bytes").toString("base64");
+  await ai.generate({ messages: [{ role: "user", text: "Inspect the submitted answer page.", attachments: [{ name: "page.png", mimeType: "image/png", data: image }] }] }, {
+    env: engine,
+    fetchImpl: async (_url, init) => { requestBody = JSON.parse(init.body); return reply("The page contains an answer."); }
+  });
+  const userMessage = requestBody.messages.at(-1);
+  assert.equal(userMessage.content[0].text, "Inspect the submitted answer page.");
+  assert.deepEqual(userMessage.content[1], { type: "image_url", image_url: { url: `data:image/png;base64,${image}` } });
+});
+
+test("Victorious rejects unextracted PDF input explicitly instead of silently dropping it", async () => {
+  let called = false;
+  await assert.rejects(ai.generate({ messages: [{ role: "user", text: "Read this PDF.", attachments: [{ name: "paper.pdf", mimeType: "application/pdf", data: "cGRm" }] }] }, {
+    env: engine, fetchImpl: async () => { called = true; return reply(); }
+  }), error => error.code === "PROVIDER_UNSUPPORTED");
+  assert.equal(called, false);
+});
+
 test("student chat and Examiner use the configured Victorious OpenAI-compatible engine", async () => {
   const calls = [];
   const legacyOrder = {

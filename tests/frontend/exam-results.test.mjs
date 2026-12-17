@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import test from "node:test";
+
+const root = resolve(import.meta.dirname, "../..");
+const read = path => readFileSync(resolve(root, path), "utf8");
+
+test("Examiner hands off the session/attempt ID instead of the exam ID", () => {
+  const source = read("examiner.mjs");
+  assert.match(source, /const attemptId = serverExam\?\.session\?\.id/);
+  assert.match(source, /Results are keyed by the student's session\/attempt ID/);
+  assert.doesNotMatch(source, /location\.href = "\/exam-results\/" \+ \(serverExam\?\.id/);
+});
+
+test("Results Centre uses authenticated API requests and polls the existing saved job", () => {
+  const page = read("exam-results.html");
+  const source = read("exam-results.mjs");
+  assert.match(page, /<script type="module" src="\/exam-results\.mjs"><\/script>/);
+  assert.match(page, /href="\/examiner\.css"/);
+  assert.match(page, /src="\/assets\/images\/fire-counsel-flame\.png"/);
+  assert.match(source, /import\('\.\/firebase\/auth-client\.mjs'\)/);
+  assert.match(source, /apiRequest\(`\$\{apiBase\}/);
+  assert.match(source, /\/status`\)/);
+  assert.match(source, /will not start another run/);
+  assert.match(source, /\/uploads\/\$\{encodeURIComponent\(id\)\}/);
+  assert.match(source, /id="course-filter"/);
+  assert.match(source, /id="type-filter"/);
+  assert.match(source, /id="date-filter"/);
+  assert.match(source, /summary\?\.average_percentage/);
+  assert.match(source, /summary\?\.best_percentage/);
+  assert.match(source, /summary\?\.awaiting_review/);
+});
+
+test("Results Centre scripts are served as same-origin public assets for Helmet CSP", () => {
+  const manifest = JSON.parse(read("public-files.json"));
+  assert.ok(manifest.files.includes("exam-results.html"));
+  assert.ok(manifest.files.includes("exam-results.mjs"));
+  assert.match(read("_redirects"), /\/exam-results\/\* \/exam-results\.html\?attempt=:splat 200/);
+  assert.match(read("tools/dev_server.py"), /Preserve the browser URL/);
+});
+
+test("auth sign-in safely returns directly to results without requiring profile creation", () => {
+  const auth = read("auth-page.mjs");
+  assert.match(auth, /"exam-results\.html"/);
+  assert.match(auth, /const wantsResults = nextUrl\.pathname\.endsWith\("\/exam-results\.html"\)/);
+  assert.match(auth, /if \(wantsResults\)[\s\S]*?Open Results Centre/);
+});

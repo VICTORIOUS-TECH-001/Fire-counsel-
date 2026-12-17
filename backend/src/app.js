@@ -327,7 +327,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // Examination Marking Centre page (premium results dashboard)
   // Resolved from this file's location, never from process.cwd(): Render and
   // other hosts start the API from different directories.
-  app.get("/exam-results/:attemptId", (_req, res) => res.sendFile("exam-results.html", { root: REPO_ROOT }, (error) => {
+  app.get("/exam-results/:attemptId", websiteHeaders, (_req, res) => res.sendFile("exam-results.html", { root: REPO_ROOT }, (error) => {
     if (!error || res.headersSent) return;
     const notFound = error.statusCode === 404 || error.status === 404;
     res.status(notFound ? 404 : 500).json({ error: notFound ? "Exam results page not found." : "An unexpected server error occurred." });
