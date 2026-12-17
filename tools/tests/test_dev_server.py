@@ -78,13 +78,24 @@ class PreviewTests(unittest.TestCase):
             connection.close()
 
     def test_homepage_and_all_integration_assets_are_served(self):
-        for path in ["/", "/home-hero.css", "/home-learning.css", "/home-ai.css", "/home-ai.mjs", "/home-ai-access.mjs", "/home-hero.mjs", "/homepage-copy.mjs", "/admin-homepage.mjs", "/study.html", "/admin.html", "/auth.html", "/student.html", "/integrations.css", "/branding.css", "/request-scope.mjs", "/student-profile.mjs", "/student-page.mjs", "/student-page-view.mjs", "/installation.mjs", "/auth-gate.mjs", "/admin-database.mjs", "/admin-network.mjs", "/firebase/auth-client.mjs", "/firebase/auth-errors.mjs", "/firebase/client.mjs", "/firebase/firestore-client.mjs", "/firebase/content-schema.mjs", "/firebase/firebase-config.mjs"]:
+        for path in ["/", "/home-hero.css", "/home-learning.css", "/home-ai.css", "/home-ai.mjs", "/home-ai-access.mjs", "/home-hero.mjs", "/homepage-copy.mjs", "/admin-homepage.mjs", "/study.html", "/admin.html", "/auth.html", "/student.html", "/exam-results.html", "/exam-results.mjs", "/integrations.css", "/branding.css", "/request-scope.mjs", "/student-profile.mjs", "/student-page.mjs", "/student-page-view.mjs", "/installation.mjs", "/auth-gate.mjs", "/admin-database.mjs", "/admin-network.mjs", "/firebase/auth-client.mjs", "/firebase/auth-errors.mjs", "/firebase/client.mjs", "/firebase/firestore-client.mjs", "/firebase/content-schema.mjs", "/firebase/firebase-config.mjs"]:
             with self.subTest(path=path):
                 status, headers, body = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertTrue(body)
                 self.assertEqual(headers["Cache-Control"], "no-store")
                 self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+
+    def test_exam_results_attempt_and_dashboard_paths_serve_the_same_shell(self):
+        for path in ["/exam-results/00000000-0000-4000-8000-000000000001", "/exam-results/dashboard"]:
+            with self.subTest(path=path):
+                status, _headers, body = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertIn(b"Results Centre", body)
+                self.assertIn(b"exam-results.mjs", body)
+        status, headers, _body = self.request("/exam-results")
+        self.assertEqual(status, 301)
+        self.assertEqual(headers["Location"], "/exam-results/dashboard")
 
     def test_backend_git_tools_rules_test_files_and_package_metadata_are_private(self):
         for server in [self.main, self.admin]:

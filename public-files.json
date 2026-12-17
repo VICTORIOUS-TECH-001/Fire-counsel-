@@ -6,6 +6,8 @@
     "auth.html",
     "ai.html",
     "examiner.html",
+    "exam-results.html",
+    "exam-results.mjs",
     "student.html",
     "site.css",
     "home-hero.css",

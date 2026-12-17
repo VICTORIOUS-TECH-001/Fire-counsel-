@@ -543,10 +543,40 @@ export async function callDeepSeek(model, request, { key, fetchImpl = fetch, tim
 }
 
 /** Victorious AI engine: OpenAI-compatible chat completions, with existing
- * FIRE COUNSEL prompts, Neon-retrieved evidence, deadlines and failover. */
+ * FIRE COUNSEL prompts, Neon-retrieved evidence, deadlines and failover.
+ * Image inputs use the standard image_url data-URL shape; PDFs remain an
+ * explicit unsupported format and must be extracted before reaching this API. */
+function victoriousMessages(request) {
+  const messages = [];
+  if (request.system) messages.push({ role: "system", content: request.system });
+  for (const message of request.messages) {
+    const attachments = message.attachments || [];
+    if (attachments.some(file => file.mimeType === "application/pdf")) {
+      throw new AiError(422, "The configured FIRE COUNSEL AI text endpoint cannot inspect PDF files directly. Extract the document first or request examiner review.", "PROVIDER_UNSUPPORTED", { retryable: true });
+    }
+    if (!attachments.length) {
+      messages.push({ role: message.role === "assistant" ? "assistant" : "user", content: message.text || "(empty)" });
+      continue;
+    }
+    const content = [];
+    if (message.text) content.push({ type: "text", text: message.text });
+    for (const file of attachments) {
+      if (file.mimeType.startsWith("image/")) {
+        content.push({ type: "image_url", image_url: { url: `data:${file.mimeType};base64,${file.data}` } });
+      } else if (file.mimeType === "text/plain") {
+        content.push({ type: "text", text: `[${file.name || "file"}]\n${Buffer.from(file.data || "", "base64").toString("utf8")}` });
+      } else {
+        throw new AiError(422, "The configured FIRE COUNSEL AI endpoint cannot inspect this attachment type.", "PROVIDER_UNSUPPORTED", { retryable: true });
+      }
+    }
+    messages.push({ role: message.role === "assistant" ? "assistant" : "user", content });
+  }
+  return messages;
+}
+
 export async function callVictorious(model, request, { key, baseUrl, fetchImpl = fetch, timeoutMs = 60_000, signal }) {
   if (!baseUrl) throw new AiError(503, "The FIRE COUNSEL AI engine URL is not configured correctly.", "AI_NOT_CONFIGURED");
-  const body = { model, messages: textMessages(request, "FIRE COUNSEL AI"), max_tokens: request.maxTokens || 8192,
+  const body = { model, messages: victoriousMessages(request), max_tokens: request.maxTokens || 8192,
     temperature: request.temperature ?? 0.3 };
   // Victorious' `auto` gateway accepts standard chat-completion fields but its
   // request validator may reject the OpenAI `response_format` extension. JSON

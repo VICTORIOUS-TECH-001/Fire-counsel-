@@ -65,6 +65,16 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return BytesIO(b"")
+        if url_path == "/exam-results":
+            self.send_response(301)
+            self.send_header("Location", "/exam-results/dashboard")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return BytesIO(b"")
+        if re.fullmatch(r"/exam-results/(?:dashboard|[0-9a-fA-F-]{36})", url_path):
+            # Preserve the browser URL (so the module can read the attempt ID),
+            # but serve the single Results Centre shell through the public allowlist.
+            self.path = "/exam-results.html"
         vendor = pdfjs_file(url_path)
         if vendor is not None:
             data = vendor.read_bytes()

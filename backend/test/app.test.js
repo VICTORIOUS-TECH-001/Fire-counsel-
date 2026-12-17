@@ -28,7 +28,12 @@ test("the exam results page is served from the repository, whatever the API work
   const response = await fetch(`${base}/exam-results/attempt-1`);
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") || "", /text\/html/);
-  assert.match(await response.text(), /<!DOCTYPE html>/i);
+  const page = await response.text();
+  assert.match(page, /<!DOCTYPE html>/i);
+  assert.match(page, /<script type="module" src="\/exam-results\.mjs"><\/script>/);
+  assert.doesNotMatch(page, /<script type="module">/);
+  assert.match(response.headers.get("content-security-policy") || "", /script-src 'self'/);
+  assert.match(response.headers.get("content-security-policy") || "", /https:\/\/www\.gstatic\.com/);
 });
 
 const ADMIN_VERIFY = (req, res, next) => {
