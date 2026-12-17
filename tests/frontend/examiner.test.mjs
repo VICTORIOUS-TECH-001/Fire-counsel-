@@ -236,6 +236,13 @@ test("course-style Question Setter papers can be parsed for automatic Exam Hall 
   assert.deepEqual(quiz.questions.map(question => question.marks), [20, 20]);
 });
 
+test("selected question position stays within the selected-count badge and avoids duplicate paper numbering", () => {
+  const source = read("examiner.mjs");
+  assert.match(source, /`Question \$\{qi \+ 1\} of \$\{packet\.questions\.length\}`/);
+  assert.match(source, /const questionText = String\(question\.question \|\| ""\)\.replace\(new RegExp/);
+  assert.ok(source.includes('$("#ex-paper-no").textContent = `${questionNumber}.`;'));
+});
+
 test("ordinary answers never become an exam", () => {
   assert.equal(parseExamMarkdown("**Score: 7 / 10**. Good use of Donoghue v Stevenson."), null);
   assert.equal(parseExamMarkdown("Explain negligence.\n\nNegligence is a failure to take care…"), null);

@@ -20,7 +20,8 @@ export const APPLY = [
   "009_ai_reliability.sql",
   "010_library_search_indexes.sql",
   "011_synchronized_exam_schedule.sql",
-  "012_synchronized_exam_host_start.sql"
+  "012_synchronized_exam_host_start.sql",
+  "013_persistent_exam_marking_jobs.sql"
 ];
 
 export const EXPECTED_TABLES = [

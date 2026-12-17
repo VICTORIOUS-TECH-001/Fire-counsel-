@@ -204,9 +204,11 @@ function initExaminer() {
 
   function renderQuestion() {
     const question = packet.questions[qi];
-    $("#ex-badge").textContent = `Question ${question.number || qi + 1} of ${packet.questions.length}`;
-    $("#ex-paper-no").textContent = `${question.number || qi + 1}.`;
-    $("#ex-paper-title").textContent = question.question;
+    const questionNumber = Number(question.number) || qi + 1;
+    const questionText = String(question.question || "").replace(new RegExp(`^\\s*${questionNumber}\\s*[.)]\\s*`), "");
+    $("#ex-badge").textContent = `Question ${qi + 1} of ${packet.questions.length}`;
+    $("#ex-paper-no").textContent = `${questionNumber}.`;
+    $("#ex-paper-title").textContent = questionText;
     $("#ex-paper-marks").textContent = `(${question.marks} mark${question.marks === 1 ? "" : "s"})`;
     const options = $("#ex-paper-options");
     const pane = $("#ex-editor-pane");

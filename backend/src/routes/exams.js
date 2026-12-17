@@ -68,7 +68,7 @@ function sendError(res, error) {
   }
   if (error?.code === "42703") {
     return res.status(503).json({
-      error: "Exam Hall database schema is out of date. Run the latest Neon database migrations (npm --prefix backend run db:migrate), including 008_exam_upload_review.sql.",
+      error: "Exam Hall database schema is out of date. Run the latest Neon database migrations (npm --prefix backend run db:migrate), including 008_exam_upload_review.sql and 013_persistent_exam_marking_jobs.sql.",
       code: "EXAM_SCHEMA_OUTDATED"
     });
   }
