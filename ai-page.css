@@ -186,26 +186,7 @@ body[data-theme="light"] .fc-drawer{background:#fff;color:#121218}
 .fc-drawer-card{display:grid;gap:8px;padding:14px;border-radius:18px;background:rgba(255,255,255,.06)}
 body[data-theme="light"] .fc-drawer-card{background:#f3f3f8}
 .fc-drawer-label{color:var(--muted);font-size:12px;font-weight:650}
-.fc-history-card{flex:none;gap:10px;min-height:0}
-.fc-history-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.fc-history-mode{padding:4px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
-.fc-history-search{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);color:var(--muted)}
-.fc-history-search:focus-within{border-color:var(--accent2);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent2) 18%,transparent)}
-.fc-history-search svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.fc-history-search input{width:100%;min-width:0;padding:9px 0;border:0;outline:0;background:transparent;color:var(--text);font-size:14px}
-.fc-history-search input::placeholder{color:var(--muted)}
-.fc-history-search input::-webkit-search-cancel-button{cursor:pointer}
-.fc-history-list{display:grid;align-content:start;gap:5px;height:min(45vh,500px);max-height:min(48vh,520px);min-height:min(28vh,220px);overflow-y:auto;overscroll-behavior:contain;padding:2px 2px 4px;scrollbar-width:thin;scrollbar-color:rgba(160,160,180,.35) transparent;-webkit-overflow-scrolling:touch}
-.fc-history-list::-webkit-scrollbar{width:5px}.fc-history-list::-webkit-scrollbar-thumb{border-radius:9px;background:rgba(160,160,180,.35)}
-.fc-history-group{display:grid;gap:3px}
-.fc-history-group-title{margin:11px 9px 4px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-.fc-history-item{display:block;width:100%;padding:11px 12px;border:1px solid transparent;border-radius:13px;background:transparent;color:var(--text);text-align:left;transition:background .15s,border-color .15s}
-.fc-history-item:hover{background:var(--soft2)}
-.fc-history-item[aria-current="true"]{border-color:transparent;background:color-mix(in srgb,var(--text) 11%,var(--bg2))}
-.fc-history-item:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}
-.fc-history-title{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
-.fc-history-date{display:block;margin-top:4px;color:var(--muted);font-size:11px}
-.fc-history-state{margin:0;padding:18px 12px;border:1px dashed var(--line);border-radius:13px;color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
+.fc-drawer-card select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);color:inherit}
 .fc-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .fc-badge-pill{padding:3px 9px;border-radius:999px;background:rgba(255,122,26,.18);color:#ffb366;font-size:10px;font-weight:800;letter-spacing:.06em}
 .fc-ai .ai-allowance-list{margin:4px 0}
