@@ -127,9 +127,10 @@
     <button class="fc-round fc-small" id="fc-drawer-close" type="button" aria-label="Close menu">×</button>
   </div>
   <button class="fc-new" id="ai-new-conversation" type="button">＋ New conversation</button>
-  <section class="fc-drawer-card">
-    <label for="ai-history-select" class="fc-drawer-label">Saved conversations · <span id="fc-history-mode">Chat</span></label>
-    <select id="ai-history-select"><option value="">New conversation</option></select>
+  <section class="fc-drawer-card fc-history-card" aria-label="Conversation history">
+    <div class="fc-history-heading"><span class="fc-drawer-label">Your conversations</span><span class="fc-history-mode" id="fc-history-mode">Chat</span></div>
+    <label class="fc-history-search" for="ai-history-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="ai-history-search" type="search" placeholder="Search conversations" autocomplete="off"></label>
+    <div class="fc-history-list" id="ai-history-list" role="region" aria-label="Saved conversations"><p class="fc-history-state">Sign in to view your saved conversations.</p></div>
     <button class="fc-link-btn fc-danger" id="ai-delete-conversation" type="button" hidden>Delete this conversation</button>
   </section>
   <section class="fc-drawer-card" id="ai-allowance-card">

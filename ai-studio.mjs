@@ -17,8 +17,10 @@ function initStudio() {
   const sendButton = $("#ai-send");
   const fileInput = $("#ai-file-input");
   const filesHolder = $("#ai-files");
-  const historySelect = $("#ai-history-select");
+  const historyList = $("#ai-history-list");
+  const historySearch = $("#ai-history-search");
   const courseSelect = $("#ai-course-select");
+  let historyItems = [];
   const status = $("#ai-status");
   const MAX_FILES = 6;
   const MAX_FILE = 10 * 1024 * 1024;
@@ -163,14 +165,55 @@ function initStudio() {
     if ([...courseSelect.options].some((o) => o.value === selected)) courseSelect.value = selected;
   }
 
+  function historyGroup(item, now = new Date()) {
+    const timestamp = Date.parse(item.updated_at || item.created_at || "");
+    if (!Number.isFinite(timestamp)) return "Older";
+    const date = new Date(timestamp);
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const age = Math.floor((today - day) / 86_400_000);
+    if (age <= 0) return "Today";
+    if (age === 1) return "Yesterday";
+    if (age < 7) return "Previous 7 days";
+    return "Older";
+  }
+
+  function historyDate(item) {
+    const timestamp = Date.parse(item.updated_at || item.created_at || "");
+    if (!Number.isFinite(timestamp)) return "Saved conversation";
+    const date = new Date(timestamp);
+    const today = new Date();
+    if (date.toDateString() === today.toDateString()) return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return date.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+
+  function renderHistory() {
+    if (!historyList) return;
+    const query = historySearch?.value.trim().toLocaleLowerCase() || "";
+    const filtered = [...historyItems]
+      .filter(item => `${item.title || ""} ${item.mode || ""}`.toLocaleLowerCase().includes(query))
+      .sort((a, b) => (Date.parse(b.updated_at || b.created_at || "") || 0) - (Date.parse(a.updated_at || a.created_at || "") || 0));
+    if (!filtered.length) {
+      historyList.innerHTML = `<p class="fc-history-state">${query ? "No conversations match your search." : user ? "No saved conversations yet. Start a chat and it will appear here." : "Sign in to view your saved conversations."}</p>`;
+      return;
+    }
+    const groups = new Map();
+    for (const item of filtered) {
+      const label = historyGroup(item);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(item);
+    }
+    historyList.innerHTML = [...groups].map(([label, items]) => `<section class="fc-history-group" aria-label="${label}"><h3 class="fc-history-group-title">${label}</h3>${items.map(item => `<button class="fc-history-item" type="button" aria-current="${item.id === conversationId}" data-conversation-id="${escapeHTML(item.id)}"><span class="fc-history-title">${escapeHTML(item.title || "Untitled conversation")}</span><time class="fc-history-date" datetime="${escapeHTML(item.updated_at || item.created_at || "")}">${escapeHTML(historyDate(item))}</time></button>`).join("")}</section>`).join("");
+  }
+
   async function loadHistory(mySession = session) {
     const { response, body } = await api(`/api/v1/ai/conversations?mode=${encodeURIComponent(mode)}`);
     if (mySession !== session || !response.ok) return;
-    historySelect.innerHTML = `<option value="">New conversation</option>` + (body.data || []).map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.title)} · ${escapeHTML(new Date(c.updated_at).toLocaleDateString())}</option>`).join("");
-    if (conversationId && ![...historySelect.options].some((o) => o.value === conversationId)) {
-      historySelect.insertAdjacentHTML("beforeend", `<option value="${escapeHTML(conversationId)}">Current conversation</option>`);
+    historyItems = Array.isArray(body.data) ? body.data : [];
+    if (conversationId && !historyItems.some(item => item.id === conversationId)) {
+      historyItems.unshift({ id: conversationId, title: "Current conversation", updated_at: new Date().toISOString() });
     }
-    historySelect.value = conversationId || "";
+    renderHistory();
     $("#ai-delete-conversation").hidden = !conversationId;
   }
 
@@ -393,6 +436,7 @@ function initStudio() {
     const mySession = session;
     conversationId = id || null;
     $("#ai-delete-conversation").hidden = !conversationId;
+    renderHistory();
     if (!conversationId) { messages = []; renderThread(); return; }
     const { response, body } = await api(`/api/v1/ai/conversations/${encodeURIComponent(conversationId)}`);
     if (mySession !== session || conversationId !== id) return;
@@ -715,8 +759,16 @@ function initStudio() {
     }
   }
 
-  historySelect.addEventListener("change", () => { resetWaiting(); setBusy(false); openConversation(historySelect.value).catch(() => {}); closeDrawer(); });
-  $("#ai-new-conversation").addEventListener("click", () => { historySelect.value = ""; resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
+  historySearch?.addEventListener("input", renderHistory);
+  historyList?.addEventListener("click", event => {
+    const item = event.target.closest("[data-conversation-id]");
+    if (!item) return;
+    resetWaiting();
+    setBusy(false);
+    openConversation(item.dataset.conversationId).catch(() => {});
+    closeDrawer();
+  });
+  $("#ai-new-conversation").addEventListener("click", () => { resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
   $("#ai-delete-conversation").addEventListener("click", async () => {
     if (!conversationId || !window.confirm("Delete this conversation and its answers? This cannot be undone.")) return;
     try {
@@ -1114,7 +1166,8 @@ function initStudio() {
       renderThread();
       if (!user) {
         renderAllowance(null);
-        historySelect.innerHTML = `<option value="">New conversation</option>`;
+        historyItems = [];
+        renderHistory();
         setStatus("Sign in to use Fire Counsel AI.");
         renderThread();
         return;
