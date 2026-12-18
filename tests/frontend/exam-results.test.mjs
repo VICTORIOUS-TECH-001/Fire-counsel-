@@ -30,6 +30,9 @@ test("Results Centre uses authenticated API requests and polls the existing save
   assert.match(source, /summary\?\.average_percentage/);
   assert.match(source, /summary\?\.best_percentage/);
   assert.match(source, /summary\?\.awaiting_review/);
+  assert.match(source, /const signedIn=Boolean\(authUser\?\.currentUser\)/);
+  assert.match(source, /const signin=signedIn\?'':/);
+  assert.match(source, /no new account or student profile is needed/i);
 });
 
 test("Results Centre scripts are served as same-origin public assets for Helmet CSP", () => {

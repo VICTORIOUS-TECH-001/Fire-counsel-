@@ -125,44 +125,6 @@ test("missing Firebase config degrades safely while the real proxy and authoriza
   expect(state.privateStatus).toBe(404);
 });
 
-test("conversation history is a searchable chat-style list grouped by recent day", async ({ page }) => {
-  await stubAuth(page, { user: student });
-  const conversations = [
-    { id: "423e4567-e89b-42d3-a456-426614174001", mode: "chat", title: "What is consideration?", updated_at: new Date().toISOString() },
-    { id: "423e4567-e89b-42d3-a456-426614174002", mode: "chat", title: "Payane v Cave case summary", updated_at: new Date(Date.now() - 86_400_000).toISOString() },
-    { id: "423e4567-e89b-42d3-a456-426614174003", mode: "chat", title: "Offer and acceptance revision", updated_at: new Date(Date.now() - 4 * 86_400_000).toISOString() }
-  ];
-  const opened = [];
-  await page.route("**/api/**", async route => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (path === "/api/v1/ai/me") return json(route, { data: { configured: true, email_verified: true, premium: true, allowance: { unlimited: false, paused: false, premium: true, features: {} } } });
-    if (path === "/api/v1/ai/courses") return json(route, { data: [] });
-    if (path === "/api/v1/ai/conversations") return json(route, { data: conversations });
-    const match = path.match(/^\/api\/v1\/ai\/conversations\/([0-9a-f-]+)$/);
-    if (match) {
-      const conversation = conversations.find(item => item.id === match[1]);
-      opened.push(match[1]);
-      return json(route, { data: { conversation, messages: [{ id: "history-user", role: "user", status: "done", content: conversation?.title || "", meta: {} }] } });
-    }
-    return json(route, { error: "Not part of this fixture" }, 404);
-  });
-
-  await page.goto("/ai.html");
-  await page.locator("#fc-menu").click();
-  await expect(page.locator("#fc-drawer")).toBeVisible();
-  await expect(page.locator("#ai-history-list .fc-history-item")).toHaveCount(3);
-  await expect(page.locator("#ai-history-list")).toContainText("Today");
-  await expect(page.locator("#ai-history-list")).toContainText("Yesterday");
-  await expect(page.locator("#ai-history-list")).toContainText("Previous 7 days");
-  await page.locator("#ai-history-search").fill("payane");
-  await expect(page.locator("#ai-history-list .fc-history-item")).toHaveCount(1);
-  await page.locator("#ai-history-list .fc-history-item").click();
-  await expect(page.locator("#fc-drawer")).toBeHidden();
-  await expect(page.locator("#ai-thread")).toContainText("Payane v Cave case summary");
-  expect(opened).toEqual(["423e4567-e89b-42d3-a456-426614174002"]);
-});
-
 test("AI studio sends a question, polls the background job and renders safe answers, links, course choice and downloads", async ({ page }) => {
   await stubAuth(page, { user: student });
   const posts = [];

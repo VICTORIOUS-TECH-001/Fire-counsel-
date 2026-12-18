@@ -16,10 +16,11 @@ const reportRow = {
   course_id: null, format_snapshot: {}, submission_id: "submission-1", answers_snapshot: []
 };
 
-async function fixture(t) {
+async function fixture(t, { dbError = null } = {}) {
   const queries = [];
   const db = { async query(sql, params = []) {
     queries.push({ sql, params });
+    if (dbError) throw Object.assign(new Error("synthetic database failure"), { code: dbError });
     if (/COUNT\(\*\)/i.test(sql)) return { rows: [{ total: 1, completed: 0, average_percentage: null, best_percentage: null, awaiting_review: 1 }], rowCount: 1 };
     if (/SELECT r\.job_id/i.test(sql) && /FROM exam_results r\s+JOIN exam_sessions/i.test(sql)) return { rows: [{ attempt_id: SESSION, exam_id: reportRow.exam_id, exam_title: reportRow.exam_title, course_name: reportRow.course_name, status: "processing", job_state: "MARKING", current_stage: "Marking answers", score: null, total_marks: 70, marked_at: null, submitted_at: reportRow.submitted_at }], rowCount: 1 };
     if (/FROM exam_results WHERE session_id/i.test(sql) && /SELECT status, job_id/i.test(sql)) return { rows: params[1] === OWNER ? [{ status: "processing", job_id: "job-1", job_state: "MARKING", current_stage: "Marking answers", attempt_count: 1, safe_error: null, score: null, total_marks: 70, report: "", marked_at: null, stage_updated_at: reportRow.stage_updated_at }] : [], rowCount: 1 };
@@ -66,6 +67,16 @@ test("results status and list enforce authenticated student scope", async t => {
   assert.equal(outsider.status, 404);
   const unauthenticated = await fetch(`${base}/${SESSION}`);
   assert.equal(unauthenticated.status, 401);
+});
+
+test("missing results schema returns safe migration guidance without exposing database details", async t => {
+  const { base } = await fixture(t, { dbError: "42703" });
+  const response = await fetch(`${base}/${SESSION}`, { headers: { Authorization: `Bearer ${OWNER}` } });
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.equal(body.code, "EXAM_RESULTS_SCHEMA_OUTDATED");
+  assert.match(body.error, /Your submission is saved/);
+  assert.doesNotMatch(body.error, /synthetic|42703/);
 });
 
 test("original answer upload is streamed only for the owning student's attempt", async t => {
