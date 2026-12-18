@@ -98,7 +98,7 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
         SELECT r.id AS result_id, r.job_id, r.job_state, r.current_stage, r.attempt_count, r.safe_error,
                r.exam_id, r.session_id, r.student_uid, r.score, r.total_marks, r.status, r.report,
                r.result_data, r.marked_at, r.provider, r.model, r.stage_updated_at,
-               s.submitted_at, s.receipt_code, s.started_at, s.deadline_at,
+               s.submitted_at, sub.receipt_code, s.started_at, s.deadline_at,
                e.title AS exam_title, e.course_name, e.course_id, e.format_snapshot,
                sub.id AS submission_id, sub.answers_snapshot
         FROM exam_results r
