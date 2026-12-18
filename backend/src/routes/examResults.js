@@ -3,9 +3,16 @@ import { getPool } from "../config/database.js";
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
 function sendError(res, error) {
-  const status = Number(error?.status) || (error?.code === "22P02" ? 400 : 500);
-  if (status >= 500) console.error("Exam results request failed:", error?.code || error?.name || "unknown");
-  return res.status(status).json({ error: status >= 500 ? "Could not load examination results." : error.message, code: error?.code || "SERVER_ERROR" });
+  const sqlCode = error?.code;
+  const status = Number(error?.status) || (sqlCode === "22P02" ? 400 : 500);
+  if (status >= 500) console.error("Exam results request failed:", sqlCode || error?.name || "unknown");
+  const schemaMessage = sqlCode === "42P01"
+    ? "The results database is missing required tables. Your submission is saved; ask the administrator to apply the pending Neon migrations."
+    : sqlCode === "42703"
+      ? "The results database is missing required columns. Your submission is saved; ask the administrator to apply the pending Neon migrations."
+      : "Could not load examination results.";
+  const code = sqlCode === "42P01" || sqlCode === "42703" ? "EXAM_RESULTS_SCHEMA_OUTDATED" : error?.code || "SERVER_ERROR";
+  return res.status(status).json({ error: status >= 500 ? schemaMessage : error.message, code });
 }
 
 export function createExamResultsRouter({ poolProvider = getPool, verifyToken = () => {}, env = process.env, configured = () => Boolean(env.DATABASE_URL) } = {}) {
