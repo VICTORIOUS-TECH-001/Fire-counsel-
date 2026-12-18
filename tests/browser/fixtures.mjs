@@ -53,7 +53,7 @@ export async function stubAuth(page, { user = null } = {}) {
     contentType: "text/javascript",
     body: `
       import { browserInstallation, INSTALLATION_HEADER, needsStudentInstallation } from '/installation.mjs';
-      export const firebaseAuth = { currentUser: ${JSON.stringify(user)} };
+      export const firebaseAuth = { currentUser: ${JSON.stringify(user)}, async authStateReady() {} };
       window.__firebaseAuth = firebaseAuth;
       const listeners = new Set();
       window.__auth = {

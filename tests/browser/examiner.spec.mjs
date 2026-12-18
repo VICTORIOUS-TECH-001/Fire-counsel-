@@ -149,6 +149,35 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
     }
     return json(route, { error: `Unexpected Examiner request: ${method} ${path}` }, 404);
   });
+  await page.route("**/api/v1/exam-results/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" || path !== `/api/v1/exam-results/${sessionId}`) {
+      return json(route, { error: `Unexpected Results request: ${request.method()} ${path}` }, 404);
+    }
+    const answers = exam.session.selected_question_ids.map(questionId => {
+      const question = examQuestions.find(item => item.id === questionId);
+      const saved = [...answerSaves].reverse().find(item => item.questionId === questionId);
+      return { question_id: questionId, answer_text: saved?.answer_text || "", selected_option: null,
+        question_number: question.number, question_content: question.text, max_marks: question.marks,
+        question_type: question.type, options: question.options, marking_guide: "Apply the governing constitutional rule.",
+        answer_key: null, source_references: [] };
+    });
+    const uploads = exam.session.uploads.map(upload => ({ upload_id: upload.id, question_id: upload.question_id,
+      page_number: upload.page_number, file_name: upload.file_name, mime_type: upload.mime_type,
+      size_bytes: upload.size_bytes, ocr_text: upload.ocr_text, ocr_confidence: upload.ocr_confidence,
+      ocr_status: upload.ocr_status, ocr_provider: upload.ocr_provider }));
+    return json(route, { data: { attempt_id: sessionId, result_id: "ee3e4567-e89b-42d3-a456-426614174001",
+      job_id: "ff3e4567-e89b-42d3-a456-426614174001", job_state: "COMPLETED", current_stage: "Report completed",
+      attempt_count: 1, safe_error: null, exam_id: examId, submission_id: "dd3e4567-e89b-42d3-a456-426614174099",
+      exam_title: exam.title, course_name: exam.course, course_id: null, format_snapshot: exam.format,
+      submitted_at: exam.session.submitted_at, receipt_code: exam.session.receipt.receipt_code,
+      started_at: exam.session.started_at, deadline_at: exam.session.deadline_at, status: "marked",
+      score: exam.session.result.score, total_marks: exam.session.result.total_marks, percentage: 94.29,
+      marked_at: new Date().toISOString(), stage_updated_at: new Date().toISOString(),
+      report_text: exam.session.result.report, result_data: exam.session.result.result_data,
+      provider: "test-provider", model: "test-model", answers, uploads } });
+  });
 
   await page.goto(`/examiner.html?exam_id=${examId}`);
   await expect(page.locator("#ex-invitation")).toBeVisible();
@@ -202,19 +231,17 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
   await page.locator("#ex-review-submit").click();
   await expect(page.locator("#ex-confirm")).toBeVisible();
   await page.locator("#ex-confirm-go").click();
-  await expect(page.locator("#ex-result")).toBeVisible();
-  await expect(page.locator("#ex-score")).toHaveText("66 / 70");
-  await expect(page.locator("#ex-receipt")).toContainText("A1B2C3D4E5F60708");
-  await expect(page.locator("#ex-feedback")).toContainText("Clear legal analysis");
-  await expect(page.locator("#ex-scan-review")).toBeVisible();
-  await expect(page.locator("#ex-scan-review")).toContainText("96.50% word-average");
-  await expect(page.locator("#ex-scan-review")).toContainText("The Constitution is supreme");
+  await expect(page).toHaveURL(new RegExp(`/exam-results/${sessionId}$`));
+  await expect(page.getByRole("heading", { name: "Constitutional Law — Theory Examination" })).toBeVisible();
+  await expect(page.locator(".score").first()).toHaveText("66 / 70");
+  await expect(page.locator("body")).toContainText("A1B2C3D4E5F60708");
+  await expect(page.locator(".feedback").first()).toContainText("Clear legal analysis");
+  await expect(page.locator(".paperlist")).toContainText("handwritten-script-page-2.png");
+  await expect(page.getByRole("link", { name: "Exam Centre" })).toHaveAttribute("href", "/examiner.html");
   expect(callLog.some(call => call.path.endsWith("/acknowledge"))).toBe(true);
   expect(callLog.some(call => call.path.endsWith("/launch"))).toBe(true);
   expect(callLog.some(call => call.path.endsWith("/selection"))).toBe(true);
   expect(callLog.some(call => call.path.endsWith("/submit"))).toBe(true);
   expect(callLog.every(call => !call.path.includes("/api/v1/ai/messages"))).toBe(true);
 
-  await page.locator("#ex-close").click();
-  await expect(page).toHaveURL(/ai\.html$/);
 });

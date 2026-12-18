@@ -821,12 +821,8 @@ function initExaminer() {
       const attemptId = serverExam?.session?.id;
       if (!attemptId) throw new Error("The saved submission receipt is missing its examination session ID. Your answers remain safely stored; reopen this examination to continue.");
       // Results are keyed by the student's session/attempt ID, not the exam ID.
-      window.location.href = "/exam-results/" + encodeURIComponent(attemptId);
-      $("#ex-grade-progress").style.width = "66%";
-      const latest = await examApi(`/${serverExam.id}`);
-      updateServerClock(latest.server_time);
-      applyServerExam(latest.exam);
-      await enterServerResult();
+      window.location.assign("/exam-results/" + encodeURIComponent(attemptId));
+      return;
     } catch (error) {
       toast(error.message);
       show("exam");
