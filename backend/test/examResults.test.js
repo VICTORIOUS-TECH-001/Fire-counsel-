@@ -53,6 +53,9 @@ test("results page API reads the session attempt ID, returns saved stage, answer
   assert.equal(body.job_state, "MARKING");
   assert.equal(body.answers[0].marking_guide, "Saved guide");
   assert.ok(queries.some(q => /WHERE r\.session_id = \$1::uuid AND r\.student_uid = \$2/.test(q.sql) && q.params[0] === SESSION));
+  const reportQuery = queries.find(q => /SELECT r\.id AS result_id/.test(q.sql));
+  assert.match(reportQuery.sql, /sub\.receipt_code/);
+  assert.doesNotMatch(reportQuery.sql, /\bs\.receipt_code/);
 });
 
 test("results status and list enforce authenticated student scope", async t => {
