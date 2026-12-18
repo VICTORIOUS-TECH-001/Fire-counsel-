@@ -31,12 +31,12 @@ const wantsAI = nextUrl.pathname.endsWith("/ai.html");
 const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html");
 const wantsResults = nextUrl.pathname.endsWith("/exam-results.html");
 let continueUrl = nextUrl;
-$("#manage-profile-link").hidden = wantsAdmin;
+$("#manage-profile-link").hidden = wantsAdmin || wantsResults;
 if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";
 
 if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel AI. Your existing account and student profile checks still apply.";
 if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Examiner and sit the theory examination set for you.";
-if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open your saved Fire Counsel examination results.";
+if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open saved exam results for this account. No separate student profile or Fire Counsel registration is required.";
 
 function setMessage(text, kind = "") {
   message.textContent = text;

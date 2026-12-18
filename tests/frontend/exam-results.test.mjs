@@ -40,9 +40,11 @@ test("Results Centre scripts are served as same-origin public assets for Helmet 
   assert.match(read("tools/dev_server.py"), /Preserve the browser URL/);
 });
 
-test("auth sign-in safely returns directly to results without requiring profile creation", () => {
+test("results sign-in skips student-profile signup and returns to the private Results Centre", () => {
   const auth = read("auth-page.mjs");
   assert.match(auth, /"exam-results\.html"/);
   assert.match(auth, /const wantsResults = nextUrl\.pathname\.endsWith\("\/exam-results\.html"\)/);
+  assert.match(auth, /\$\("#manage-profile-link"\)\.hidden = wantsAdmin \|\| wantsResults/);
+  assert.match(auth, /No separate student profile or Fire Counsel registration is required/);
   assert.match(auth, /if \(wantsResults\)[\s\S]*?Open Results Centre/);
 });
