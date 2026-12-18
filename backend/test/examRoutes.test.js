@@ -102,6 +102,7 @@ test("schema errors return actionable migration guidance", async t => {
   assert.equal(outdatedBody.code, "EXAM_SCHEMA_OUTDATED");
   assert.match(outdatedBody.error, /schema is out of date/i);
   assert.match(outdatedBody.error, /008_exam_upload_review/i);
+  assert.match(outdatedBody.error, /013_persistent_exam_marking_jobs/i);
 });
 
 test("server creates an owned exam from a completed Question Setter paper and enforces Q1 + two others", async t => {
