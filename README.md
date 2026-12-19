@@ -78,7 +78,7 @@ npm --prefix backend audit
 npm --prefix firebase audit
 ```
 
-The Firebase development toolchain still has known moderate advisories and inherited `glob` lockfile/range inconsistencies; see [STATUS.md](STATUS.md). Do not force an untested major dependency update just to hide audit warnings.
+The Firebase development toolchain requires Node.js 22.17+ and still has known moderate `glob`/`minimatch`/archiver advisories; see [STATUS.md](STATUS.md). Do not force an untested dependency downgrade or override just to hide audit warnings.
 
 ## What is implemented
 

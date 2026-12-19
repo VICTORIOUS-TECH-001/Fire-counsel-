@@ -468,9 +468,9 @@ The current protected API publishing architecture at the top replaces this earli
 
 - **Root browser/test tooling:** `npm audit` reports **0 vulnerabilities**.
 - **Backend (including the pinned PGlite test dependency):** `npm audit` reports **0 vulnerabilities**.
-- **Firebase development tooling:** `npm audit` reports **10 moderate**, **0 high**, **0 critical** advisories. Affected paths involve the CLI's OpenTelemetry, glob/minimatch, archiver and gaxios/uuid dependencies. These are test/development tools, not a newly enabled production feature.
-- `npm ls` also identifies **three inherited `glob@14.0.6` resolutions outside their dependants' declared ranges** in the Firebase lockfile (`firebase-tools`, `exegesis`, `rimraf`). `npm ci` succeeds, but that does not establish compatibility.
-- Those Firebase dependency issues are **not resolved** in this pass. No forced major-version downgrade/override was applied. The Java-enabled emulator pass establishes the tested scenarios, not dependency remediation. Review the upstream graph, choose supported patched versions, then rerun all gates before trusting the toolchain for deployment. The workflow reports moderate audit warnings and fails on high/critical audit findings; it is not an assertion of a clean Firebase audit.
+- **Firebase development tooling:** after the Firebase Tools **16.0.1** upgrade, `npm audit` reports **7 moderate**, **0 high**, **0 critical** advisories. Affected paths involve the CLI's `glob`/`minimatch` and archiver dependencies. These are test/development tools, not a newly enabled production feature.
+- A clean `npm ci` and `npm ls firebase-tools tar glob --all` validate the lockfile with `tar@8.1.10`; the stale nested `glob` resolutions outside their dependants' declared ranges were removed. The previous high-severity `tar` advisory is resolved.
+- The remaining moderate Firebase dependency advisories are **not resolved**. No forced downgrade or dependency override was applied. The Java-enabled emulator job must validate the major CLI upgrade before merge; the workflow reports moderate audit warnings and fails on high/critical audit findings, so it is not an assertion of a clean Firebase audit.
 
 ## Reproduce
 
@@ -488,7 +488,7 @@ Start the local API with `npm --prefix backend start` and the restricted website
 
 ## Next release gates
 
-1. Resolve Firebase toolchain dependency warnings and rerun all gates after dependency changes. Both CI jobs now pass; action-runtime deprecation/runner-image warnings remain maintenance work, not live-project approval.
+1. Validate Firebase Tools 16.0.1 with both CI jobs and resolve the remaining moderate development-tool advisories before further dependency changes. Action-runtime deprecation/runner-image warnings remain maintenance work, not live-project approval.
 2. Review the existing Firebase project settings, current deployed rules/App Check, authorized domains/providers and intended administrator UID/claim. Review the real Neon schema before connecting it.
 3. Supply credentials **privately** in ignored local/backend configuration or a trusted staging secret store. Never paste keys, service-account JSON or database URLs into chat.
 4. Review and manually apply the proposed student-installation migration only to disposable staging, then enable profiles there. Test real registration/Google, profile creation/editing, email verification/change/reset, password changes, first binding and second-installation denial, suspended/revoked users, admin denial, Neon CRUD/rollback, content access and search. Review ingress/IP provenance and lockout/recovery behavior. Confirm personal browser study data remains unchanged.
