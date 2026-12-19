@@ -10,6 +10,7 @@ import { reserveUsage, finishUsage } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
 import { resolveExamFormat, examFormatView, listExamFormats, validateExamFormat } from "../services/examFormat.js";
 import { ocrSpace, readPdfText } from "../services/documents/extract.js";
+import { renderPdfPages } from "../services/documents/renderPdfPages.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,7 +21,7 @@ const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
 const MARKING_TIMEOUT_MS = 240_000;
 const OCR_REVIEW_THRESHOLD = 80;
 const OCR_SPACE_MAX_BYTES = 1024 * 1024;
-const UNCERTAIN_SCAN_TEXT = /\[\s*(?:unclear|illegible)\s*\]|(?:unclear|illegible)\s+(?:handwriting|text|word|writing)|(?:could not|cannot|can't)\s+(?:read|decipher)\s+(?:the\s+)?(?:handwriting|text|word|answer)/i;
+const UNCERTAIN_SCAN_TEXT = /\[\s*(?:unclear|illegible)\s*\]|(?:unclear|illegible|unreadable)\s+(?:handwriting|text|word|writing)|(?:could not|cannot|can't|unable to)\s+(?:reliably\s+)?(?:read|decipher)\s+(?:the\s+)?(?:handwriting|text|word|answer)|(?:handwriting|text|answer|words?)\s+(?:is|are|was|were)?\s*(?:not|partly|partially)\s+(?:fully\s+)?legible/i;
 
 export function adjudicateExamMark(content, totalMarks, hasUploads = false, forcedReviewReason = null) {
   const text = String(content || "");
@@ -103,7 +104,7 @@ export function validateQuestionSelection(format, ids, questionRows) {
   return { ok: true, ids: unique };
 }
 
-export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, clock = () => new Date(), scheduleMarking = null } = {}) {
+export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, clock = () => new Date(), scheduleMarking = null } = {}) {
   const router = express.Router();
   const markingJobs = new Set();
   let lastExpirySweep = 0;
@@ -778,35 +779,77 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             if (Number.isInteger(item.answer_key?.answer)) lines.push(`Official option ${String.fromCharCode(65 + item.answer_key.answer)}. ${item.answer_key.explanation || ""}`);
           } else lines.push(`STUDENT ANSWER:\n${String(item.answer_text || "").slice(0, 30_000) || "(blank)"}`);
         }
-        attachments = validateAttachments(uploads.rows
+        const questionNumbers = new Map(answers.map(answer => [answer.question_id, answer.number]));
+        const orderedUploads = [...uploads.rows].sort((a, b) =>
+          (Number(questionNumbers.get(a.question_id)) || Number.MAX_SAFE_INTEGER) - (Number(questionNumbers.get(b.question_id)) || Number.MAX_SAFE_INTEGER)
+          || (Number(a.page_number) || 1) - (Number(b.page_number) || 1));
+        const visualInputs = orderedUploads
           .filter(row => String(row.mime_type).startsWith('image/'))
-          .map(row => ({ name: row.file_name, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") })));
+          .map(row => ({ name: `Question ${questionNumbers.get(row.question_id) || "?"} — ${row.file_name} — page ${row.page_number || 1}`, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") }));
         let ocrReviewReason = null;
+        let visualCoverageComplete = true;
+        let renderedPdfPageCount = 0;
         const ocrKey = String(env.OCR_SPACE_API_KEY || "").trim();
-        for (const upload of uploads.rows) {
+        for (const upload of orderedUploads) {
           const bytes = Buffer.from(upload.data);
           const questionNumber = answers.find(answer => answer.question_id === upload.question_id)?.number || "unknown";
+          let pdfHasCompleteText = false;
           if (upload.mime_type === 'application/pdf') {
             try {
-              const pdfPages = await readPdfText(bytes, { maxPages: 6 });
-              if (pdfPages.length && pdfPages.every(page => String(page.text || '').replace(/\s/g, '').length >= 25)) {
-                const digitalText = pdfPages.map(page => `[PDF page ${page.page}]\n${page.text}`).join('\n\n').slice(0, 20_000);
-                await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=NULL,ocr_status='complete',ocr_provider='pdfjs' WHERE id=$1", [upload.id, digitalText]);
-                lines.push(`\nDIGITAL PDF TEXT — Question ${questionNumber}, pages ${pdfPages.length}. Extracted locally from the PDF text layer (not OCR); the original PDF is preserved.\n${digitalText}`);
-                continue;
+              const rendered = await pdfRenderer(bytes, { maxPages: 6 });
+              let pdfPages = [];
+              try {
+                pdfPages = await readPdfText(bytes, { maxPages: 6 });
+              } catch (error) {
+                // Keep the safely capped first pages available for visual
+                // review even when the complete PDF is over the text limit.
+                if (!rendered.truncated) throw error;
+                visualCoverageComplete = false;
+                ocrReviewReason ||= "pdf_page_limit_exceeded";
               }
-              ocrReviewReason ||= 'pdf_visual_check_unavailable';
-              lines.push(`\nPDF QUESTION ${questionNumber}: one or more pages do not contain enough selectable text. Scanned pages will be transcribed separately and require manual review because image verification is unavailable for this PDF in the configured AI route.`);
+              const renderedForFile = rendered.pages || [];
+              renderedPdfPageCount += renderedForFile.length;
+              visualInputs.push(...renderedForFile.map(page => ({
+                name: `Question ${questionNumber} — ${upload.file_name} — page ${page.page}`,
+                mimeType: page.mimeType || "image/jpeg",
+                data: page.data
+              })));
+              if (rendered.truncated) {
+                visualCoverageComplete = false;
+                ocrReviewReason ||= "pdf_page_limit_exceeded";
+                lines.push(`\nPDF QUESTION ${questionNumber}: the document has ${rendered.pageCount} pages; only the first ${renderedForFile.length} were rendered for the configured visual-marking limit. The complete original is preserved and this attempt requires examiner review.`);
+              }
+              const textPages = pdfPages.filter(page => String(page.text || '').replace(/\s/g, '').length >= 25);
+              pdfHasCompleteText = pdfPages.length > 0 && textPages.length === pdfPages.length;
+              if (textPages.length) {
+                const digitalText = textPages.map(page => `[PDF page ${page.page}]\n${page.text}`).join('\n\n').slice(0, 20_000);
+                await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=NULL,ocr_status='complete',ocr_provider='pdfjs' WHERE id=$1", [upload.id, digitalText]);
+                lines.push(`\nPDF TEXT — Question ${questionNumber}. Selectable text extracted locally with PDF.js (not OCR); ${textPages.length} of ${pdfPages.length} pages contained readable text. The original page images are also sent to visual verification and remain unchanged.\n${digitalText}`);
+              }
+              if (renderedForFile.length < pdfPages.length || !renderedForFile.length) {
+                visualCoverageComplete = false;
+                ocrReviewReason ||= "pdf_visual_render_failed";
+                lines.push(`\nPDF QUESTION ${questionNumber}: one or more original pages could not be rendered for visual verification. Any extracted/OCR text is only a separate transcription; the original is preserved and human review is required.`);
+              }
+              if (textPages.length < pdfPages.length) {
+                lines.push(`\nPDF QUESTION ${questionNumber}: scanned or low-text page(s) are attached as page images. Read the handwriting directly from those original page images; do not guess unclear words.`);
+              }
             } catch {
-              ocrReviewReason ||= 'pdf_extraction_failed';
-              lines.push(`\nPDF QUESTION ${questionNumber}: local PDF text extraction failed. The original PDF is preserved; any OCR output below is separate and requires examiner review.`);
+              visualCoverageComplete = false;
+              ocrReviewReason ||= "pdf_render_or_extraction_failed";
+              lines.push(`\nPDF QUESTION ${questionNumber}: local PDF text extraction or page rendering failed. The original PDF is preserved; any OCR output below is separate and requires examiner review.`);
             }
-          }
-          if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
-            const reason = !ocrKey ? "ocr_unavailable" : "ocr_file_too_large";
-            ocrReviewReason ||= reason;
+            // A PDF with a complete selectable text layer is already extracted;
+            // its rendered originals are still included for visual checking.
+            if (pdfHasCompleteText) continue;
+            if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
+              await db.query("UPDATE exam_uploads SET ocr_status='unavailable',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
+              lines.push(`\nOCR.space supplemental transcription unavailable${!ocrKey ? " (OCR_SPACE_API_KEY is not configured)" : " (the file exceeds OCR.space's 1 MB request limit)"}. The preserved PDF page images are sent separately for direct visual assessment.`);
+              continue;
+            }
+          } else if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
             await db.query("UPDATE exam_uploads SET ocr_status='unavailable',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
-            lines.push(`\nSCAN QUESTION ${questionNumber} PAGE ${upload.page_number}: OCR.space unavailable${!ocrKey ? " (server OCR_SPACE_API_KEY is not configured)" : " (file exceeds OCR.space's 1 MB request limit)"}. The original upload is preserved; route this answer for human review.`);
+            lines.push(`\nOCR.space supplemental transcription unavailable${!ocrKey ? " (OCR_SPACE_API_KEY is not configured)" : " (the file exceeds OCR.space's 1 MB request limit)"}. The preserved image is sent separately for direct visual assessment.`);
             continue;
           }
           try {
@@ -823,20 +866,25 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             const hasUnclear = /\[\s*(?:illegible|unclear)\s*\]/i.test(text);
             const needsReview = !text || confidence == null || confidence < OCR_REVIEW_THRESHOLD || hasUnclear || truncated;
             const ocrStatus = needsReview ? "needs_review" : "complete";
-            if (needsReview) ocrReviewReason ||= "ocr_low_confidence";
             await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=$3,ocr_status=$4,ocr_provider='ocr_space' WHERE id=$1", [upload.id, storedText || null, confidence, ocrStatus]);
-            lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: OCR.space. Word-average confidence: ${confidence == null ? "not returned" : `${confidence}%`}${truncated ? ". Transcript truncated at 20,000 characters" : ""}. Status: ${ocrStatus}. Treat this as a separate transcription, not a replacement for the preserved original image.\n${storedText || "(No readable text returned.)"}`);
+            lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: OCR.space. Word-average confidence: ${confidence == null ? "not returned" : `${confidence}%`}${truncated ? ". Transcript truncated at 20,000 characters" : ""}. Status: ${ocrStatus}. This is a separate, fallible transcription, not a replacement for the original image. Compare it with the attached original before marking; do not infer unclear handwriting.`);
           } catch {
-            ocrReviewReason ||= "ocr_failed";
             await db.query("UPDATE exam_uploads SET ocr_status='failed',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
-            lines.push(`\nSCAN QUESTION ${questionNumber} PAGE ${upload.page_number}: OCR.space transcription failed. The original upload is preserved; route this answer for human review.`);
+            lines.push(`\nOCR.space supplemental transcription failed for Question ${questionNumber}, page ${upload.page_number}. The original is preserved and is sent separately for direct visual assessment.`);
           }
         }
-        if (attachments.length) await setStage('VISUAL_CHECK', 'Comparing uploaded image pages with their extracted text');
+        if (visualInputs.length > 6) {
+          visualCoverageComplete = false;
+          ocrReviewReason ||= "visual_page_limit_exceeded";
+          lines.push(`\nVISUAL COVERAGE LIMIT: ${visualInputs.length} original image/page images were submitted, but the configured AI request accepts at most 6. The first 6 in paper order are sent; omitted pages require examiner review and no confirmed score will be published.`);
+        }
+        attachments = validateAttachments(visualInputs.slice(0, 6));
+        if (attachments.length && !visualCoverageComplete) lines.push("VISUAL CHECK INCOMPLETE: at least one original page could not be sent; do not award or confirm a score for unseen content.");
+        if (attachments.length) await setStage('VISUAL_CHECK', 'Comparing original uploaded pages with extracted text');
         await setStage('MARKING', 'Marking answers against the saved question guides');
         const studio = studioFactory({ db, env, signal: controller.signal });
         const maxMarks = Number(safeMeta(paper.format_snapshot).required_question_marks) + Number(safeMeta(paper.format_snapshot).other_question_marks) * (Number(safeMeta(paper.format_snapshot).answer_count) - 1);
-        const requestText = `${lines.join("\n\n")}\n\n${attachments.length ? 'VISUAL VERIFICATION: Compare each attached original page with the separately labelled transcription above. Report only text plainly visible in the image; mark uncertain characters [unclear]. Identify omitted lines or question-number mismatches, but do not guess or silently correct the student. Incorporate discrepancies conservatively and require manual review if any material text remains uncertain. ' : ''}Return the total exactly as **Score: X / ${maxMarks || 70}**. Give a separate mark and explanation for each selected question, legal authorities, strengths, gaps, and improvement advice. Do not claim authoritative grading certainty.`;
+        const requestText = `${lines.join("\n\n")}\n\n${attachments.length ? 'VISUAL VERIFICATION: Read the attached original image/PDF page(s) directly. If a transcription is supplied, compare it with the original; do not treat OCR as ground truth. Report only writing plainly visible in the image; mark uncertain characters [unclear]. Identify omitted lines or question-number mismatches, and never guess or silently correct the student. Require manual review if any material answer text remains uncertain or a submitted page cannot be read. ' : ''}Return the total exactly as **Score: X / ${maxMarks || 70}**. Give a separate mark and explanation for every selected question, legal authorities, strengths, gaps, and improvement advice. Do not claim authoritative grading certainty.`;
         const markingPromise = studio.run("chat", { text: requestText, attachments,
           options: { task: "marker", webSearch: false, courseId: paper.course_id || undefined } });
         const timeoutPromise = new Promise((_, reject) => {
@@ -849,7 +897,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         const adjudicated = adjudicateExamMark(marked.content, max, attachments.length > 0, ocrReviewReason);
         await setStage('SAVING', 'Saving the validated report');
         const resultData = { writer_attempts: marked.meta?.writer_attempts || [], needs_review: adjudicated.status !== "marked",
-          visual_verification: attachments.length ? { status: 'included_in_configured_ai_request' } : { status: uploads.rows.length ? 'unavailable_for_uploaded_format' : 'not_required' },
+          visual_verification: attachments.length ? { status: visualCoverageComplete ? 'submitted_to_configured_ai' : 'partial_requires_review', image_count: attachments.length, rendered_pdf_pages: renderedPdfPageCount } : { status: uploads.rows.length ? 'unavailable_for_uploaded_format' : 'not_required' },
           ...(adjudicated.reviewReason ? { review_reason: adjudicated.reviewReason } : {}) };
         const jobState = adjudicated.status === 'marked' ? 'COMPLETED' : 'NEEDS_MANUAL_REVIEW';
         const currentStage = adjudicated.status === 'marked' ? 'Report completed' : 'Examiner review required';
