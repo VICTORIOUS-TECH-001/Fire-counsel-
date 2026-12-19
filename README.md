@@ -62,7 +62,7 @@ python3 tools/dev_server.py --port 8082 --api-port 4002
 ```bash
 npm test                    # syntax + frontend/SW + proxy + backend + study compatibility
 npm run test:browser         # headless Chromium UI/offline regression tests
-npm run test:rules           # Firestore + Storage emulators, requires Java 21+
+npm run test:rules           # Firestore + Storage emulators, requires Java 25+
 npm run test:all             # all of the above; fails if any gate cannot run
 ```
 

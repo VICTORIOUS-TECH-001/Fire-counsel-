@@ -488,7 +488,7 @@ Start the local API with `npm --prefix backend start` and the restricted website
 
 ## Next release gates
 
-1. Validate Firebase Tools 16.0.1 with both CI jobs and resolve the remaining moderate development-tool advisories before further dependency changes. Action-runtime deprecation/runner-image warnings remain maintenance work, not live-project approval.
+1. Validate Firebase Tools 16.0.1 with the Java 25 emulator job and the remaining local/browser/audit job, then resolve the moderate development-tool advisories before further dependency changes. Action-runtime deprecation/runner-image warnings remain maintenance work, not live-project approval.
 2. Review the existing Firebase project settings, current deployed rules/App Check, authorized domains/providers and intended administrator UID/claim. Review the real Neon schema before connecting it.
 3. Supply credentials **privately** in ignored local/backend configuration or a trusted staging secret store. Never paste keys, service-account JSON or database URLs into chat.
 4. Review and manually apply the proposed student-installation migration only to disposable staging, then enable profiles there. Test real registration/Google, profile creation/editing, email verification/change/reset, password changes, first binding and second-installation denial, suspended/revoked users, admin denial, Neon CRUD/rollback, content access and search. Review ingress/IP provenance and lockout/recovery behavior. Confirm personal browser study data remains unchanged.
