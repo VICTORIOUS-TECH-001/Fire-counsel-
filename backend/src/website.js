@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import helmet from "helmet";
+
+// Repository root (backend/src -> backend -> repo). The website files live there.
+export const DEFAULT_WEBSITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+// Single shared allowlist loaded from public-files.json (also used by
+// tools/dev_server.py and .github/workflows/pages.yml). Backend code, .env
+// files, Git metadata, package files, tests, rules and public-files.json itself
+// are never served.
+const MANIFEST = JSON.parse(readFileSync(path.join(DEFAULT_WEBSITE_ROOT, "public-files.json"), "utf8"));
+export const PUBLIC_FILES = new Set(MANIFEST.files);
+// Friendly sign-in addresses (mirrors the Netlify _redirects file).
+export const REDIRECTS = new Map(Object.entries(MANIFEST.redirects));
+const ASSET_EXTENSIONS = new Set(MANIFEST.assetExtensions);
+
+// pdf.js (the PDF reader) is served from the backend's own pdfjs-dist package
+// at /vendor/pdfjs/… — only these folders and file types.
+const PDFJS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "pdfjs-dist");
+const PDFJS_FILES = new Map(Object.entries(MANIFEST.pdfjsFiles).map(([dir, pattern]) => [dir, new RegExp(pattern)]));
+
+/** Returns the path inside pdfjs-dist for /vendor/pdfjs/<folder>/<file>, or null. */
+export function resolvePdfjsFile(urlPath) {
+  const match = /^\/vendor\/pdfjs\/([a-z_]+)\/([^/]+)$/.exec(urlPath);
+  if (!match || !PDFJS_FILES.get(match[1])?.test(match[2])) return null;
+  return match[1] === "build" ? `legacy/build/${match[2]}` : `${match[1]}/${match[2]}`;
+}
+
+export function resolvePublicFile(urlPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes("\0") || decoded.includes("\\")) return null;
+  const relative = path.posix.normalize(decoded).replace(/^\/+/, "");
+  if (relative === "" || relative === ".") return "index.html";
+  const parts = relative.split("/");
+  if (parts.some((part) => part === ".." || part.startsWith("."))) return null;
+  if (PUBLIC_FILES.has(relative)) return relative;
+  if (parts.length > 1 && parts[0] === "assets" && ASSET_EXTENSIONS.has(path.posix.extname(relative).toLowerCase())) {
+    return relative;
+  }
+  return null;
+}
+
+const R2_MEDIA_ORIGIN = "https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev";
+
+// Strict CSP tailored to the six HTML pages (zero inline scripts or event
+// handlers). Allows the pinned Firebase gstatic SDK, Google Sign-In popup,
+// Firebase Storage images, pdf.js WASM/worker and the homepage R2 video host.
+export const websiteHeaders = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'wasm-unsafe-eval'", "https://www.gstatic.com", "https://apis.google.com"],
+      scriptSrcAttr: ["'none'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com"],
+      mediaSrc: ["'self'", "blob:", R2_MEDIA_ORIGIN],
+      connectSrc: [
+        "'self'",
+        "https://www.gstatic.com",
+        "https://*.googleapis.com",
+        "https://*.firebaseio.com",
+        "https://*.firebaseapp.com",
+        "https://securetoken.googleapis.com",
+        "https://identitytoolkit.googleapis.com",
+        "https://firestore.googleapis.com",
+        R2_MEDIA_ORIGIN
+      ],
+      frameSrc: ["'self'", "blob:", "https://*.firebaseapp.com", "https://accounts.google.com"],
+      workerSrc: ["'self'", "blob:"],
+      fontSrc: ["'self'", "data:"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'self'"],
+      upgradeInsecureRequests: null
+    }
+  },
+  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+  crossOriginResourcePolicy: { policy: "same-origin" },
+  referrerPolicy: { policy: "same-origin" }
+});
+
+export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT } = {}) {
+  return function serveWebsite(req, res, next) {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    if (req.path === "/api" || req.path.startsWith("/api/") || req.path === "/healthz") return next();
+    const redirect = REDIRECTS.get(req.path);
+    if (redirect) return res.redirect(301, redirect);
+    const pdfjs = resolvePdfjsFile(req.path);
+    if (pdfjs) {
+      return websiteHeaders(req, res, () => {
+        res.set("Cache-Control", "public, max-age=604800");
+        res.sendFile(pdfjs, { root: PDFJS_ROOT, dotfiles: "deny" }, (error) => {
+          if (error && !res.headersSent) next();
+        });
+      });
+    }
+    const file = resolvePublicFile(req.path);
+    if (!file) return next();
+    websiteHeaders(req, res, () => {
+      // Always revalidate so a new deploy is picked up; the service worker
+      // handles offline caching of the study shell.
+      res.set("Cache-Control", "no-cache");
+      if (file === "sw.js") res.set("Service-Worker-Allowed", "/");
+      res.sendFile(file, { root, dotfiles: "deny" }, (error) => {
+        if (error && !res.headersSent) next();
+      });
+    });
+  };
+}

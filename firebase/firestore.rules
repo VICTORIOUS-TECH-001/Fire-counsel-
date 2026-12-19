@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      // Check this session, not linked identities, including for admins.
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isBoundedText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    // Public homepage/workspace content. All client writes are denied, even
+    // with an admin claim. The Google/admin-protected API validates the full
+    // schema and owns updatedAt/updatedBy before writing via the Admin SDK.
+    // This avoids the 1000-expression rule limit at 12 slides / 8 links.
+    // Admin SDK access is controlled by IAM, not these browser rules.
+    match /siteContent/{documentId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    function validPageLink(value) {
+      return value is string
+        && value.size() >= 1 && value.size() <= 300
+        && value.matches('^https://[^\\s"<>/@]+(/.*)?$');
+    }
+
+    function validFocusArea(value) {
+      return value is string && value.size() >= 1 && value.size() <= 40 && value.matches('.*\\S.*');
+    }
+
+    function validStudentPage() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(["displayName", "headline", "bio", "links", "focusAreas", "published", "createdAt", "updatedAt"])
+        && data.keys().hasAll(["displayName", "headline", "bio", "links", "focusAreas", "published", "createdAt", "updatedAt"])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.displayName.matches('.*\\S.*')
+        && isBoundedText(data.headline, 160)
+        && isBoundedText(data.bio, 2000)
+        && data.published is bool
+        && data.links is list && data.links.size() <= 5
+        && (data.links.size() < 1 || validPageLink(data.links[0]))
+        && (data.links.size() < 2 || validPageLink(data.links[1]))
+        && (data.links.size() < 3 || validPageLink(data.links[2]))
+        && (data.links.size() < 4 || validPageLink(data.links[3]))
+        && (data.links.size() < 5 || validPageLink(data.links[4]))
+        && data.focusAreas is list && data.focusAreas.size() <= 8
+        && (data.focusAreas.size() < 1 || validFocusArea(data.focusAreas[0]))
+        && (data.focusAreas.size() < 2 || validFocusArea(data.focusAreas[1]))
+        && (data.focusAreas.size() < 3 || validFocusArea(data.focusAreas[2]))
+        && (data.focusAreas.size() < 4 || validFocusArea(data.focusAreas[3]))
+        && (data.focusAreas.size() < 5 || validFocusArea(data.focusAreas[4]))
+        && (data.focusAreas.size() < 6 || validFocusArea(data.focusAreas[5]))
+        && (data.focusAreas.size() < 7 || validFocusArea(data.focusAreas[6]))
+        && (data.focusAreas.size() < 8 || validFocusArea(data.focusAreas[7]))
+        && data.updatedAt == request.time
+        && (request.method == "create"
+          ? data.createdAt == request.time
+          : data.createdAt == resource.data.createdAt);
+    }
+
+    // Students edit only their own public page; Google admins may moderate.
+    // Only a published page is publicly fetchable. Collection listing is
+    // admin-only. Private account profiles remain behind the Neon API.
+    match /studentPages/{uid} {
+      allow get: if isAdmin()
+        || isOwner(uid)
+        || resource.data.published == true;
+      allow list: if isAdmin();
+      allow create, update: if (isAdmin() || isOwner(uid)) && validStudentPage();
+      allow delete: if isAdmin() || isOwner(uid);
+    }
+
+    // Account, quota, entitlement and usage changes are server-only.
+    match /accounts/{uid} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /aiQuotaPolicies/{policyId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /aiEntitlements/{uid} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /aiUsage/{usageId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /adminAudit/{eventId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Provider API keys are never public Firestore documents.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

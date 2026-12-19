@@ -1,22 +1,112 @@
+# FIRE COUNSEL — website + API on one Render Free web service (staging).
+# The website calls the API on its own address (/api/...), so both are served
+# by the same Express process. Secrets marked `sync: false` are typed into the
+# Render dashboard when the Blueprint is created; they are never stored in Git.
 services:
   - type: web
-    name: fire-counsel-api
-    runtime: python
+    name: fire-counsel
+    runtime: node
     plan: free
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /health
+    region: ohio            # same AWS region as the Neon database (us-east-2)
+    # Repo root (not backend/) so the public website files are available.
+    buildCommand: npm --prefix backend ci --omit=dev
+    # Apply reviewed additive migrations before accepting API traffic on main.
+    # Preview branches must not change a shared production database; use the
+    # main-only Neon workflow for an explicit reviewed migration instead.
+    startCommand: 'set -e; if [ "$RENDER_GIT_BRANCH" = "main" ]; then npm --prefix backend run db:migrate; fi; npm --prefix backend start'
+    # Process liveness only: this GET/HEAD route precedes API rate limits.
+    # Keep an existing dashboard service's Health Check Path set to /healthz;
+    # /api/health is rate-limited Neon/setup diagnostics, not the restart probe.
+    healthCheckPath: /healthz
+    autoDeploy: true
     envVars:
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+      - key: NODE_ENV
+        value: staging
+      - key: SERVE_WEBSITE
+        value: "true"
       - key: FIREBASE_PROJECT_ID
         value: fire-counsel
-      - key: FIREBASE_SERVICE_ACCOUNT_JSON
-        sync: false
+      - key: STUDENT_PROFILES_ENABLED
+        value: "false"
+      # Extra allowed origins (the service's own onrender.com URL is added
+      # automatically from RENDER_EXTERNAL_URL).
+      - key: CORS_ORIGINS
+        value: http://localhost:8080
+      # Paste the full Neon pooled connection string.
       - key: DATABASE_URL
         sync: false
-      - key: CORS_ORIGINS
+      # Paste the Firebase Admin service-account JSON (one line). Needed for
+      # sign-in-protected API routes such as the admin panel.
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
+      # --- Fire Counsel AI (keys never go in Git) ---
+      # Victorious AI engine; set AI_API_KEY directly, or provide the alias
+      # and set AI_API_KEY=$VICTORIOUS_API_KEY in the API service environment.
+      - key: AI_API_KEY
+        sync: false
+      - key: VICTORIOUS_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://new-engine.victorioustechaistudio.workers.dev/v1
+      - key: AI_DEFAULT_MODEL
+        value: auto
+      # Separate ADMIN document resources (no fallback to the student key).
+      # Use a different Google project when you need independent Gemini quota.
+      - key: ADMIN_GEMINI_API_KEY
+        sync: false
+      # Ordered admin models; verify every entry with this admin project.
+      # Explicit lists override a legacy ADMIN_GEMINI_MODEL setting.
+      - key: ADMIN_GEMINI_MODELS
+        value: gemini-3.5-flash-lite,gemini-4-hydrogen
+      - key: ADMIN_CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: ADMIN_CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: ADMIN_CLOUDFLARE_MODEL
+        value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+      # Optional admin-only TEXT backup. Never reuse the student Groq key.
+      - key: ADMIN_GROQ_API_KEY
+        sync: false
+      - key: ADMIN_GROQ_MODELS
+        value: openai/gpt-oss-20b
+      - key: ADMIN_GROQ_TOKENS_PER_MINUTE
+        value: "8000"
+      # One total budget, including every question batch in a past-paper import.
+      - key: ADMIN_AI_TIMEOUT_MS
+        value: "90000"
+      # Independent student web retrieval: Tavily -> Brave -> SerpAPI.
+      # Configure at least one search key; multiple keys enable independent failover.
+      # API access and quota are separate from the writer/hosting plan.
+      - key: TAVILY_API_KEY
+        sync: false
+      # Brave Search API key (not the Brave browser):
+      # https://api-dashboard.search.brave.com
+      - key: BRAVE_SEARCH_API_KEY
+        sync: false
+      # Optional SerpAPI: https://serpapi.com/manage-api-key
+      - key: SERPAPI_API_KEY
+        sync: false
+      - key: DEEPSEEK_MODELS
+        value: deepseek-flash
+      - key: AI_TIMEOUT_MS
+        value: "240000"
+      - key: AI_WRITER_PROVIDER_TIMEOUT_MS
+        value: "60000"
+      - key: WEB_SEARCH_PROVIDER_ORDER
+        value: tavily,brave,serpapi
+      - key: WEB_SEARCH_TIMEOUT_MS
+        value: "45000"
+      - key: WEB_SEARCH_PROVIDER_TIMEOUT_MS
+        value: "12000"
+      - key: AI_RESEARCH_CACHE_MINUTES
+        value: "0"
+      # Comma-separated emails that may press "Make me admin" once in the
+      # Admin Studio (the email must be verified). Example: you@gmail.com
+      - key: ADMIN_EMAILS
+        sync: false
+      # Daily allowances reset at midnight in this time zone.
+      - key: AI_TIMEZONE
+        value: Africa/Lagos
+      # Optional overrides are documented in backend/.env.example.
+      # Student chat and Examiner use only Victorious Tech AI; Admin Studio
+      # has independently configured Gemini, Cloudflare and optional Groq.

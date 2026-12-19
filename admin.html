@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121b"><meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="FIRE COUNSEL admin studio: website publishing, document uploads, Neon content and AI settings with server-verified administrator access.">
+  <title>FIRE COUNSEL · Admin Studio</title>
+  <link rel="stylesheet" href="./preloader.css">
+  <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
+  <link rel="stylesheet" href="./admin.css">
+  <link rel="stylesheet" href="./admin-workstation.css">
+  <link rel="stylesheet" href="./integrations.css">
+  <link rel="stylesheet" href="./ai-studio.css">
+  <link rel="stylesheet" href="./branding.css">
+</head>
+<body>
+<div class="fc-preloader" id="fc-preloader" role="status" aria-label="FIRE COUNSEL is loading">
+<div class="fc-pre-core" aria-hidden="true"><div class="fc-pre-ring"></div><div class="fc-pre-hex"><div class="fc-pre-fire"><i class="fl fl1"></i><i class="fl fl2"></i><i class="fl fl3"></i><i class="fl fl4"></i><i class="em em1"></i><i class="em em2"></i><i class="em em3"></i><i class="em em4"></i><i class="em em5"></i></div></div></div>
+<div class="fc-pre-name">FIRE <span>COUNSEL</span></div>
+<div class="fc-pre-tag">Ignite your legal intelligence</div>
+<div class="fc-pre-bar" aria-hidden="true"><i></i></div>
+<div class="fc-pre-status">Loading the admin studio…</div>
+</div>
+<script src="./preloader.js"></script>
+  <header class="admin-topbar">
+    <a class="admin-brand fc-brand-lockup" href="./index.html"><img class="fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"><span class="fc-brand-copy"><strong>FIRE COUNSEL</strong><small>ADMIN STUDIO</small></span></a>
+    <div class="admin-top-actions"><span class="preview-chip"><i></i> ADMIN STUDIO</span><a class="preview-site" id="preview-site-top" href="./index.html?preview=1" target="fire-counsel-preview">Preview website changes ↗</a></div>
+  </header>
+  <main class="admin-layout">
+    <aside class="admin-sidebar" aria-label="Admin studio sections">
+      <div class="sidebar-label">ADMINISTRATION</div>
+      <button class="admin-tab is-active" type="button" data-panel="overview"><span>⌂</span>Overview</button>
+      <button class="admin-tab" type="button" data-panel="database"><span>▦</span>Database data</button>
+      <button class="admin-tab" type="button" data-panel="courses"><span>§</span>Courses</button>
+      <button class="admin-tab" type="button" data-panel="workspace"><span>▣</span>Student workspace</button>
+      <button class="admin-tab" type="button" data-panel="uploads"><span>⇪</span>Upload documents</button>
+      <button class="admin-tab" type="button" data-panel="content"><span>▤</span>Pages & JSON</button>
+      <button class="admin-tab" type="button" data-panel="media"><span>▧</span>Slides & images</button>
+      <button class="admin-tab" type="button" data-panel="ai"><span>✦</span>AI studio &amp; prompts</button>
+      <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
+      <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL</a></div>
+    </aside>
+    <section class="admin-main">
+      <div class="security-warning"><span class="warning-icon">!</span><div><strong>Staging admin studio.</strong><p>Live website changes are published to Firestore; drafts, version archives, uploaded documents, database data, AI settings, prompts and user limits are saved in Neon. These writes require your verified administrator account. Never paste API keys here: they belong in Render&rsquo;s Environment settings.</p></div></div>
+
+      <section class="integration-card admin-auth-card" id="admin-auth-status" data-state="checking" aria-labelledby="admin-auth-title">
+        <div><span class="eyebrow">FIREBASE · SERVER AUTHORIZATION</span><h2 id="admin-auth-title">Checking administrator setup…</h2><p id="admin-auth-message" role="status" aria-live="polite">Sign in with the administrator account to make changes.</p></div>
+        <div class="integration-actions"><a class="button button-light" id="admin-auth-link" href="./auth.html?next=admin.html">Sign in as administrator</a><button class="button button-primary" id="admin-claim" type="button" hidden>Make this account the administrator</button><button class="button button-light" id="admin-signout" type="button" hidden>Sign out</button></div>
+      </section>
+
+      <section class="admin-panel is-visible" id="panel-overview" aria-labelledby="admin-title">
+        <div class="admin-heading"><div><span class="eyebrow">FIRE COUNSEL · ADMIN STUDIO</span><h1 id="admin-title">Your study platform, in one place.</h1><p>Upload course materials, cases and past questions, edit and publish the website, and manage AI settings and student limits.</p></div><button class="button button-primary" type="button" data-switch="uploads">Upload documents →</button></div>
+        <div class="admin-stat-grid"><article class="admin-stat"><span>01</span><strong>Website content</strong><small>Draft · preview · publish</small></article><article class="admin-stat"><span>02</span><strong>Documents</strong><small>PDF, Word & photos into Neon</small></article><article class="admin-stat"><span>03</span><strong>AI studio</strong><small>Key status · private prompts</small></article><article class="admin-stat"><span>04</span><strong>Users &amp; limits</strong><small>Active badges · daily allowances</small></article></div>
+        <div class="admin-card next-card"><div><span class="eyebrow">ADMIN WORKSPACE</span><h2>Set the rules. Give each student the right access.</h2><p>Set the default daily AI limits, see who is active right now, and give any account more or less. Changes apply to students immediately.</p><button class="button button-primary" type="button" data-switch="plans">Open users &amp; AI limits →</button></div><div class="step-stack"><span><b>1</b> Add courses in the Courses tab, then upload materials, cases and past papers in Upload documents</span><span><b>2</b> Import your AI instructions file and private prompts in AI studio</span><span><b>3</b> Adjust any account&rsquo;s daily limits</span></div></div>
+      </section>
+
+      <section class="admin-panel" id="panel-database" aria-labelledby="database-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">NEON · APPROVED ACADEMIC CONTENT</span><h1 id="database-title">Database data.</h1><p>Manage only allowlisted academic and legal records through the protected API. These are real writes when configured; use disposable staging content only.</p></div><button class="button button-light" id="database-refresh" type="button">Check connection</button></div>
+        <div class="integration-state-grid"><p class="integration-state" id="database-firebase-state" data-state="checking" role="status">Checking Firebase setup…</p><p class="integration-state" id="database-neon-state" data-state="checking" role="status">Checking Neon readiness…</p></div>
+        <div class="integration-card">
+          <div class="database-toolbar"><label>Content table<select id="database-resource" disabled><option>Sign in to load the catalog</option></select></label><label>Find a record<input id="database-search" type="search" maxlength="150" placeholder="Search this content table" disabled></label><button class="button button-primary" id="database-new" type="button" disabled>New record</button></div>
+          <p class="integration-status" id="database-status" role="status" aria-live="polite">Database controls stay locked until the server verifies access and Neon is ready.</p>
+          <div class="database-table-wrap"><table class="database-table" aria-label="Academic content records"><thead id="database-table-head"></thead><tbody id="database-table-body"></tbody></table></div>
+          <div class="database-pagination"><span id="database-page-status">No records loaded</span><div class="integration-actions"><button class="button button-light" id="database-prev" type="button" disabled>Previous</button><button class="button button-light" id="database-next" type="button" disabled>Next</button></div></div>
+        </div>
+        <form class="integration-card database-record-form" id="database-record-form" hidden>
+          <div class="database-form-heading"><div><span class="eyebrow" id="database-form-eyebrow">NEON RECORD</span><h2 id="database-form-title">Content record</h2><p id="database-form-description"></p></div><button class="button button-light" id="database-form-close" type="button">Close</button></div>
+          <div class="database-fields" id="database-fields"></div>
+          <p class="integration-status" id="database-form-status" role="status" aria-live="polite"></p>
+          <div class="integration-actions"><button class="button button-light" id="database-delete" type="button" disabled hidden>Delete record</button><button class="button button-light" id="database-form-cancel" type="button">Cancel</button><button class="button button-primary" id="database-save" type="submit" disabled>Save to Neon</button></div>
+        </form>
+        <section class="integration-card" id="database-version-panel" aria-labelledby="database-version-title" hidden>
+          <h2 id="database-version-title">Material text versions</h2><p>Paste text to create a new version and searchable parts. To add a PDF, Word file or photo instead, use <b>Upload documents → New version of a material</b>.</p>
+          <div class="database-version-list" id="database-version-list"></div>
+          <form id="database-version-form"><label class="database-field" for="database-version-text">New material text<textarea id="database-version-text" rows="10" maxlength="700000" placeholder="Paste reviewed staging material text" disabled></textarea></label><p class="integration-status" id="database-version-status" role="status" aria-live="polite"></p><button class="button button-primary" type="submit" disabled>Save new text version</button></form>
+        </section>
+        <div class="info-card"><span class="info-mark">i</span><p>No account tables, passwords, personal study files, embeddings or raw SQL are exposed here. Deletions require confirmation; applicable records are deactivated or unpublished instead.</p></div>
+      </section>
+
+      <section class="admin-panel" id="panel-courses" aria-labelledby="courses-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">SAVED IN NEON · SHOWN TO EVERY STUDENT</span><h1 id="courses-title">Courses.</h1><p>Add a new course or edit an existing one. Courses marked <b>Show to all students</b> appear on every student&rsquo;s <b>My courses</b> page and in the AI studio course list.</p></div><span class="panel-status" id="courses-panel-status">SIGN IN AS ADMIN</span></div>
+        <section class="fc-admin-card" aria-labelledby="course-list-title">
+          <span class="eyebrow">ALL COURSES</span><h2 id="course-list-title">Your courses</h2>
+          <div class="fc-row"><button class="button button-primary" id="course-add" type="button" disabled>＋ Add a course</button><label class="sr-only" for="course-search">Search courses</label><input id="course-search" type="search" placeholder="Search code or title" disabled><button class="button button-light" id="course-refresh" type="button" disabled>Refresh</button></div>
+          <p class="fc-status" id="course-list-status" role="status" aria-live="polite">Sign in as an administrator to load courses.</p>
+          <div class="fc-users-wrap"><table class="fc-users"><thead><tr><th scope="col">Code</th><th scope="col">Course</th><th scope="col">Students</th><th scope="col">Action</th></tr></thead><tbody id="course-rows"><tr><td colspan="4">No courses loaded.</td></tr></tbody></table></div>
+        </section>
+        <form class="fc-admin-card fc-course-form" id="course-form" hidden style="margin-top:16px" aria-labelledby="course-form-title">
+          <span class="eyebrow">COURSE DETAILS</span><h2 id="course-form-title">Add a new course</h2>
+          <div class="fc-course-grid">
+            <label>University<select id="course-university"></select></label>
+            <label id="course-new-university-field" hidden>New university name<input id="course-new-university" maxlength="200" placeholder="e.g. University of Nigeria, Nsukka"></label>
+            <label>Course code<input id="course-code" maxlength="40" placeholder="e.g. LAW 241"></label>
+            <label>Course title *<input id="course-title" maxlength="300" required placeholder="e.g. Law of Contract I"></label>
+            <label>Level<input id="course-level" maxlength="40" placeholder="e.g. 200 level"></label>
+            <label>Semester<input id="course-semester" maxlength="40" placeholder="e.g. First semester"></label>
+            <label>Academic session<input id="course-session" maxlength="40" placeholder="e.g. 2026/2027"></label>
+          </div>
+          <label class="fc-course-wide">Description (optional — the topics this course covers; the AI uses it to recognise the course)<textarea id="course-description" maxlength="12000" rows="4" placeholder="e.g. Formation of contract, offer and acceptance, consideration, intention to create legal relations…"></textarea></label>
+          <label class="fc-check"><input id="course-published" type="checkbox" checked> Show to all students</label>
+          <div class="fc-row"><button class="button button-primary" id="course-save" type="submit" disabled>Save course</button><button class="button button-light" id="course-cancel" type="button">Close</button><span class="fc-status" id="course-form-status" role="status" aria-live="polite"></span></div>
+          <p><small>To remove a course from students, untick <b>Show to all students</b> and save. Its materials and past questions stay in the database.</small></p>
+        </form>
+      </section>
+
+      <section class="admin-panel" id="panel-workspace" aria-labelledby="workspace-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">STUDENT DASHBOARD · SHOWN TO EVERY STUDENT</span><h1 id="workspace-title">Student workspace.</h1><p>Edit everything on the students&rsquo; dashboard: the welcome banner, the menu, the tool tiles, the AI box, the quote card, progress goals, class deadlines and notices. Press <b>Preview</b> to see your changes, then <b>Publish to all students</b>.</p></div><span class="panel-status" id="ws-admin-state">SIGN IN AS ADMIN</span></div>
+        <p class="fc-status" id="ws-admin-status" role="status" aria-live="polite">Sign in as the administrator to edit the student workspace.</p>
+        <div class="fc-ws-actions"><button class="button button-light" id="ws-admin-preview" type="button" disabled>Preview</button><button class="button button-light" id="ws-admin-reset" type="button" disabled>Start again from the original design</button><button class="button button-primary" id="ws-admin-publish" type="button" disabled>Publish to all students</button></div>
+        <div class="fc-ws-editor" id="ws-admin-editor"></div>
+        <datalist id="ws-destinations"></datalist>
+        <div class="fc-ws-actions fc-ws-actions-bottom"><button class="button button-light" id="ws-admin-preview-2" type="button" disabled>Preview</button><button class="button button-primary" id="ws-admin-publish-2" type="button" disabled>Publish to all students</button></div>
+      </section>
+
+      <section class="admin-panel" id="panel-uploads" aria-labelledby="uploads-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">PDF · WORD · PHOTOS → NEON LIBRARY</span><h1 id="uploads-title">Upload documents.</h1><p>Work on a PDF with your own instructions, refine the text with admin-only AI, then review and approve what reaches Neon. Your original uploader is still here in Classic upload.</p></div><span class="panel-status" id="uploads-panel-status">SIGN IN AS ADMIN</span></div>
+        <div class="upload-mode-tabs" role="tablist" aria-label="Document workspace">
+          <button id="station-mode" type="button" role="tab" aria-selected="true" aria-controls="station-panel" data-upload-mode="station">✦ Counsel Working Station <span>NEW</span></button>
+          <button id="classic-upload-mode" type="button" role="tab" aria-selected="false" aria-controls="classic-upload-panel" tabindex="-1" data-upload-mode="classic">⇪ Classic upload</button>
+        </div>
+        <section class="station-surface" id="station-panel" role="tabpanel" aria-labelledby="station-mode">
+          <header class="station-header">
+            <div class="station-brand"><span class="station-mark" aria-hidden="true">✦</span><div><strong>Counsel Working Station</strong><small>YOUR PRIVATE DOCUMENT DESK</small></div></div>
+            <button id="station-new" class="station-icon-button" type="button" title="Start a new document" aria-label="Start a new document" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="station-new-label">New work</span></button>
+          </header>
+          <div class="station-body">
+            <div class="station-resource-line"><span><i aria-hidden="true"></i> Admin-only AI resources</span><span>Read → refine → review → save</span></div>
+            <div class="station-empty" id="station-empty">
+              <span class="station-spark" aria-hidden="true">✧</span>
+              <p class="station-eyebrow">LESS PAPERWORK. MORE PRECISION.</p>
+              <h2>What are we working on?</h2>
+              <p>Give your document a clearer voice.<br>Attach a PDF, tell Counsel what to do, and review every word before it reaches your library.</p>
+              <div class="station-suggestions" aria-label="Quick document tools">
+                <button type="button" data-station-tool="extract" disabled><span aria-hidden="true">▤</span><strong>Extract the text</strong><small>Keep the original words</small></button>
+                <button type="button" data-station-tool="correct" disabled><span aria-hidden="true">✎</span><strong>Clean &amp; correct</strong><small>Fix OCR and spacing</small></button>
+                <button type="button" data-station-tool="format" disabled><span aria-hidden="true">≡</span><strong>Bring some order</strong><small>Headings and paragraphs</small></button>
+              </div>
+            </div>
+            <div class="station-chat" id="station-chat" role="log" aria-label="Document conversation" aria-live="polite" hidden></div>
+            <form class="station-composer" id="station-form">
+              <div class="station-file" id="station-file" hidden><span aria-hidden="true">▤</span><span id="station-file-name"></span><button id="station-remove-file" type="button" aria-label="Remove attached file">×</button></div>
+              <label class="sr-only" for="station-input">Tell Counsel how to process the document</label>
+              <textarea id="station-input" rows="3" maxlength="6000" placeholder="Tell Counsel what to do with your document…" disabled></textarea>
+              <div class="station-composer-bar">
+                <input id="station-file-input" type="file" accept="application/pdf,.pdf,text/plain,.txt,image/jpeg,image/png,image/webp" hidden disabled>
+                <button class="station-icon-button" id="station-attach" type="button" title="Attach a PDF, TXT or image (up to 8 MB)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 11-8 8a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9"/></svg><span>Attach</span></button>
+                <label class="station-select"><span class="sr-only">Document tool</span><select id="station-tool" disabled><option value="correct">✦ Clean &amp; correct</option><option value="extract">▤ Extract only</option><option value="format">≡ Format document</option><option value="custom">✎ My instructions</option></select></label>
+                <label class="station-select station-provider"><span class="sr-only">Preferred admin AI provider — automatic fallback enabled</span><select id="station-provider" disabled><option value="auto">Auto · failover on</option><option value="gemini">Prefer Admin Gemini</option><option value="cloudflare">Prefer Cloudflare</option><option value="groq">Prefer Admin Groq</option></select></label>
+                <button class="station-send" id="station-submit" type="submit" disabled><span>Process</span><span aria-hidden="true">↗</span></button>
+              </div>
+            </form>
+            <details class="station-paste"><summary>Or paste source text</summary><label class="sr-only" for="station-paste">Source text to process instead of a file</label><textarea id="station-paste" rows="5" maxlength="180000" placeholder="Paste your document text here. Leave empty when a file is attached." disabled></textarea></details>
+            <div class="station-progress-line"><progress id="station-progress" aria-label="Processing the document" hidden></progress><p id="station-status" role="status" aria-live="polite">Sign in as an administrator to start working.</p></div>
+            <details class="station-connection">
+              <summary>Connections &amp; setup <span id="station-connection-summary">Checking admin access</span></summary>
+              <p id="station-providers">Admin provider status is available after sign-in.</p><p id="station-neon">Neon is checked separately from document processing.</p>
+              <div class="station-test-actions"><button class="station-secondary" id="station-refresh-connections" type="button" disabled>Refresh status</button><button class="station-secondary" type="button" data-station-test="gemini" disabled>Test Admin Gemini</button><button class="station-secondary" type="button" data-station-test="cloudflare" disabled>Test Cloudflare</button><button class="station-secondary" type="button" data-station-test="groq" disabled>Test Admin Groq</button></div>
+              <div class="station-test-actions" id="station-model-tests" aria-label="Additional configured admin model tests"></div>
+              <p id="station-test-status" role="status" aria-live="polite">Provider tests run only when you press a test button; they use the selected admin service quota.</p>
+              <p>Set <code>ADMIN_GEMINI_API_KEY</code> for admin Gemini and scan OCR. Set <code>ADMIN_GEMINI_MODELS</code> to an ordered, comma-separated list of models available to that admin project; each model has its own explicit test. The older <code>ADMIN_GEMINI_MODEL</code> remains a first preference when no list is supplied. Shared/student tests do not prove admin-project access.</p>
+              <p>For Cloudflare text processing, set <code>ADMIN_CLOUDFLARE_ACCOUNT_ID</code> and <code>ADMIN_CLOUDFLARE_API_TOKEN</code>, with optional <code>ADMIN_CLOUDFLARE_MODEL</code>. Optional text-only Groq needs a separate <code>ADMIN_GROQ_API_KEY</code>; model/budget settings are <code>ADMIN_GROQ_MODELS</code> and <code>ADMIN_GROQ_TOKENS_PER_MINUTE</code>. These are private server settings—never paste keys into this chat. Student keys/models/allowances are not borrowed. Use a different Gemini key from a separate Google project for independent quota; two keys in one project can share limits. Groq quota likewise belongs to its account, not just a key.</p>
+              <p>Auto tries configured Gemini models → Cloudflare → optional Groq. Provider choice changes the first writer, not a lock; failures try the next compatible admin model/provider with the same source and report the switch. Tests stay pinned. Cloudflare/Groq cannot OCR raw scans; use admin Gemini or eligible OCR.space first. Digital PDF/TXT extraction needs no AI key.</p>
+              <p>Classic past-question imports now use smaller complete-question batches, check the returned facts/subparts against the source and save only after every batch passes. Ambiguous numbering or oversized questions require your review, never silent truncation. If all writers fail, keep the source and deliberately retry; no upload or library save is replayed automatically.</p>
+            </details>
+          </div>
+          <section class="station-review" id="station-review" aria-labelledby="station-review-title" hidden>
+            <div class="station-review-heading"><div><p class="station-eyebrow">YOUR REVIEW COMES FIRST</p><h3 id="station-review-title">A draft, not a database write.</h3><p id="station-result-meta"></p></div><button class="station-secondary" id="station-download" type="button" disabled>↓ Download .txt</button></div>
+            <ul class="station-warnings" id="station-warnings" hidden></ul>
+            <label class="station-editor-label" for="station-output">Processed text <span>Editable · keep [Page N] markers for citations</span></label>
+            <textarea class="station-text-editor" id="station-output" rows="18" maxlength="360000" spellcheck="false" disabled></textarea>
+            <details class="station-source"><summary>Compare with the source text for this turn</summary><pre id="station-source"></pre></details>
+            <form id="station-save-form" class="station-save-form">
+              <div class="station-save-heading"><span aria-hidden="true">▦</span><div><h3>Send the reviewed text to Neon</h3><p>Only this text is saved as a TXT, with searchable library parts. Your PDF and chat are not uploaded to Neon by this station. Classic upload is still available for original files and structured case/past-question imports.</p></div></div>
+              <div class="station-save-grid">
+                <label>Document title<input id="station-title" maxlength="250" required disabled></label>
+                <label>Save as<select id="station-purpose" disabled><option value="material">New library material</option><option value="material_version">New version of a material</option></select></label>
+                <label id="station-course-field">Course<select id="station-course" disabled><option value="">No specific course</option></select></label>
+                <label id="station-material-field" hidden>Material to update<select id="station-material" disabled><option value="">Choose an existing material</option></select></label>
+                <label id="station-type-field">Material type<select id="station-type" disabled><option value="lecture_note">Lecture note</option><option value="textbook">Textbook</option><option value="handout">Handout</option><option value="case_material">Case judgment text</option><option value="statute">Statute</option><option value="past_question">Past-question text</option><option value="course_outline">Course outline</option><option value="marking_scheme">Marking scheme</option><option value="model_answer">Model answer</option><option value="other">Other</option></select></label>
+              </div>
+              <label class="station-check" id="station-publish-field"><input id="station-publish" type="checkbox" disabled><span>Publish this new material for student AI use. Leave unticked to save a draft.</span></label>
+              <p class="station-version-note" id="station-version-note" hidden>A new version keeps every earlier version. Visibility follows the existing material, so students may immediately use the new text if that material is published.</p>
+              <label class="station-check station-approval"><input id="station-approval" type="checkbox" required disabled><span>I have reviewed the text and approve saving this version to the library.</span></label>
+              <label class="station-check station-incomplete" id="station-incomplete-field" hidden><input id="station-incomplete" type="checkbox" disabled><span>I understand that some text may be missing or cut short, and explicitly approve saving this incomplete result.</span></label>
+              <div class="station-save-actions"><button class="station-send" id="station-save" type="submit" disabled>Approve &amp; save to Neon <span aria-hidden="true">↗</span></button><p id="station-save-status" role="status" aria-live="polite">No document is saved automatically.</p></div>
+            </form>
+          </section>
+          <footer class="station-footer"><span aria-hidden="true">⌑</span><p>Only submit documents you are authorised to process. Files and instructions go to the selected admin AI providers. Drafts stay in temporary server memory for one hour and are lost on restart; download important work. Student chat allowances are not used.</p></footer>
+        </section>
+        <section id="classic-upload-panel" role="tabpanel" aria-labelledby="classic-upload-mode" hidden>
+        <form class="integration-card fc-upload-form" id="upload-form">
+          <div class="database-fields">
+            <label class="database-field">What are you uploading?<select id="upload-purpose"><option value="material">Course material (notes, textbook, handout, statute)</option><option value="case">Case judgment / law report</option><option value="past_questions">Past-question paper</option><option value="material_version">New version of an existing material</option></select></label>
+            <label class="database-field" id="upload-course-field">Course<select id="upload-course"><option value="">No specific course (all students)</option></select></label>
+            <label class="database-field" id="upload-material-field" hidden>Material to update<select id="upload-material"><option value="">Choose the material…</option></select></label>
+            <label class="database-field" id="upload-case-field" hidden>Attach to a case<select id="upload-case"><option value="">Create a new case record</option></select></label>
+            <label class="database-field" id="upload-type-field">Type<select id="upload-type"><option value="lecture_note">Lecture note</option><option value="textbook">Textbook</option><option value="handout">Handout</option><option value="statute">Statute</option><option value="course_outline">Course outline</option><option value="marking_scheme">Marking scheme</option><option value="model_answer">Model answer</option><option value="case_material">Case material</option><option value="other">Other</option></select></label>
+            <label class="database-field" id="upload-title-field">Title (optional — the file name is used otherwise)<input id="upload-title" type="text" maxlength="250"></label>
+            <div class="database-field" id="upload-paper-fields" hidden><label>Exam year<input id="upload-year" type="number" min="1950" max="2100" step="1" placeholder="e.g. 2023"></label><label>Semester<input id="upload-semester" type="text" maxlength="50" placeholder="e.g. First"></label></div>
+          </div>
+          <p class="fc-status" id="upload-help"></p>
+          <div class="fc-row"><label><input id="upload-publish" type="checkbox" checked> Students&rsquo; AI can use it straight away</label><label><input id="upload-review" type="checkbox"> Let me check the text before saving</label></div>
+          <div class="fc-row"><label class="sr-only" for="upload-files">Files</label><input id="upload-files" type="file" multiple accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp,image/heic,.txt,text/plain" disabled><button class="button button-primary" id="upload-submit" type="submit" disabled>Upload</button></div>
+          <p class="fc-status" id="upload-status" role="status" aria-live="polite"></p>
+          <p class="fc-status" id="upload-usage"></p>
+        </form>
+        <section class="integration-card" aria-labelledby="upload-list-title" style="margin-top:16px">
+          <div class="fc-row"><h2 id="upload-list-title" style="margin:0;flex:1">Recent uploads</h2><button class="button button-light" id="upload-refresh" type="button" disabled>Refresh</button></div>
+          <div class="fc-users-wrap"><table class="fc-users fc-uploads"><thead><tr><th scope="col">File</th><th scope="col">Status</th><th scope="col">Result</th><th scope="col">Actions</th></tr></thead><tbody id="upload-rows"><tr><td colspan="4">Sign in as the administrator to see uploads.</td></tr></tbody></table></div>
+        </section>
+        <section class="integration-card" id="upload-viewer" aria-labelledby="upload-viewer-title" hidden style="margin-top:16px">
+          <div class="fc-row"><h2 id="upload-viewer-title" style="margin:0;flex:1">Text</h2><button class="button button-light" id="upload-copy-text" type="button">Copy</button><button class="button button-light" id="upload-viewer-close" type="button">Close</button></div>
+          <label class="sr-only" for="upload-text">Text read from the file</label>
+          <textarea id="upload-text" class="json-editor" spellcheck="false" readonly></textarea>
+          <div class="fc-row"><button class="button button-primary" id="upload-save-text" type="button" hidden>Save to library</button><button class="button button-light" id="upload-save-source" type="button" hidden>Save source as material (no question rows)</button><span class="fc-status" id="upload-viewer-status" role="status" aria-live="polite"></span></div>
+        </section>
+        <div class="info-card"><span class="info-mark">i</span><p><strong>Classic upload:</strong> digital PDFs and Word files are read directly without AI. Case and past-question text processing automatically tries the next configured admin AI if one fails. Scanned pages and photos use the separate <code>ADMIN_GEMINI_API_KEY</code>, falling back to configured OCR.space for eligible small scans—never the student Gemini key. Long scans run in the background. Cases remain “unverified” and past questions “pending” until you check them in Database data. This uploader keeps original files in Neon; Working Station saves only the reviewed TXT.</p></div>
+        </section>
+      </section>
+
+      <section class="admin-panel" id="panel-content" aria-labelledby="content-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">PAGES · SECTIONS · FOOTER</span><h1 id="content-title">Edit site content.</h1><p>Edit the homepage text below. <b>Save draft</b> keeps your work (only admins see it), <b>Preview</b> opens the site with your changes, and <b>Publish</b> writes them live to Firebase for everyone.</p></div><span class="panel-status" id="site-publish-state">SIGN IN AS ADMIN TO PUBLISH</span></div>
+        <section class="editor-card homepage-copy-editor" aria-labelledby="homepage-copy-title">
+          <span class="eyebrow">HOMEPAGE WORDS</span><h2 id="homepage-copy-title">Introduction, learning &amp; AI</h2>
+          <p>Edit the words here without touching JSON. Changes update this editor only: use <b>Save draft</b>, <b>Preview</b> and <b>Publish</b> below when you are ready.</p>
+          <fieldset id="homepage-copy-fields" disabled>
+            <legend class="sr-only">Homepage copy</legend>
+            <h3>Front page</h3>
+            <div class="homepage-copy-grid">
+              <label>Page title<input id="home-copy-title" data-homepage-path="hero.copy.title" maxlength="120"></label>
+              <label>Tagline<input id="home-copy-tagline" data-homepage-path="hero.copy.tagline" maxlength="120"></label>
+              <label class="homepage-copy-wide">Small introduction paragraph<textarea id="home-copy-introduction" data-homepage-path="hero.copy.introduction" rows="4" maxlength="600"></textarea></label>
+            </div>
+            <p class="homepage-copy-note">The flame logo is not changed here. Sign up stays linked to the Google-only account page; editing words does not restore the old slideshow or pictures.</p>
+            <h3>Learning section</h3>
+            <div class="homepage-copy-grid">
+              <label>Small heading<input data-homepage-path="learning.eyebrow" maxlength="120"></label>
+              <label>Section title<input data-homepage-path="learning.title" maxlength="120"></label>
+              <label>Title, second line<input data-homepage-path="learning.accent" maxlength="120"></label>
+              <label>Preview caption<input data-homepage-path="learning.previewLabel" maxlength="120"></label>
+              <label class="homepage-copy-wide">Section introduction<textarea data-homepage-path="learning.intro" rows="3" maxlength="600"></textarea></label>
+            </div>
+            <div class="homepage-copy-tools" id="homepage-tool-fields"></div>
+            <h3>Fire Counsel AI section</h3>
+            <div class="homepage-copy-grid">
+              <label>AI section title<input data-homepage-path="aiSpotlight.title" maxlength="120"></label>
+              <label>AI button wording<input data-homepage-path="aiSpotlight.buttonLabel" maxlength="60"></label>
+              <label class="homepage-copy-wide">AI introduction<textarea data-homepage-path="aiSpotlight.intro" rows="4" maxlength="600"></textarea></label>
+              <label class="homepage-copy-wide">AI closing paragraph<textarea data-homepage-path="aiSpotlight.closing" rows="3" maxlength="600"></textarea></label>
+              <label>Orbit label 1<input data-homepage-path="aiSpotlight.chips.0" maxlength="36"></label>
+              <label>Orbit label 2<input data-homepage-path="aiSpotlight.chips.1" maxlength="36"></label>
+              <label>Orbit label 3<input data-homepage-path="aiSpotlight.chips.2" maxlength="36"></label>
+              <label>Orbit label 4<input data-homepage-path="aiSpotlight.chips.3" maxlength="36"></label>
+              <label>Orbit label 5<input data-homepage-path="aiSpotlight.chips.4" maxlength="36"></label>
+              <label>Orbit label 6<input data-homepage-path="aiSpotlight.chips.5" maxlength="36"></label>
+            </div>
+            <p class="homepage-copy-note">The flame, orbit labels and AI button all open ai.html after the Google sign-in check. These fields change words only, not access rules or destinations.</p>
+            <h3>Case-library video</h3>
+            <div class="homepage-copy-grid">
+              <label class="homepage-copy-wide">Public R2 video URL<input data-homepage-path="caseNotes.videoUrl" type="url" maxlength="2000" spellcheck="false" autocomplete="off" aria-describedby="case-video-help"></label>
+            </div>
+            <p class="homepage-copy-note" id="case-video-help">Paste a public MP4/WebM link from your configured R2 bucket. Leave blank to show only the original photo. Playback loops silently; reduced motion, data saving or a video error keeps the still image. This changes the same draft, not the live site.</p>
+          </fieldset>
+          <p class="homepage-copy-status" id="homepage-copy-status" role="status" aria-live="polite">Sign in as an administrator to edit these words.</p>
+        </section>
+        <div class="editor-card"><div class="editor-toolbar"><div><strong>Website content JSON</strong><small>Homepage · learning tools · navigation · articles · case notes · legal links · footer</small></div><div class="editor-actions"><label class="button button-light file-button" for="json-import">Import JSON</label><input id="json-import" type="file" accept="application/json,.json" hidden><button class="button button-light" id="export-json" type="button">Download backup</button></div></div>
+          <label class="sr-only" for="json-editor">Edit the FIRE COUNSEL website content JSON</label><textarea class="json-editor" id="json-editor" spellcheck="false" aria-describedby="json-hint" placeholder="Loading site content…"></textarea>
+          <div class="editor-footer"><span id="json-hint">Text is escaped before display. Do not paste passwords, provider API keys or student content.</span><span class="editor-status" id="editor-status" role="status" aria-live="polite">Loading…</span></div>
+          <div class="editor-actions bottom-actions"><button class="button button-light button-disabled" id="save-draft" type="button" disabled aria-disabled="true">1 · Save draft</button><button class="button button-light" id="preview-site" type="button">2 · Preview ↗</button><label class="sr-only" for="publish-note">What changed (optional)</label><input id="publish-note" type="text" maxlength="200" placeholder="What changed? (optional)" disabled><button class="button button-primary button-disabled" id="publish-site" type="button" disabled aria-disabled="true">3 · Publish to live site</button><button class="button button-light button-disabled" id="clear-draft" type="button" disabled aria-disabled="true">Discard changes</button></div>
+        </div>
+        <section class="integration-card" aria-labelledby="site-versions-title" style="margin-top:16px">
+          <span class="eyebrow">PUBLISH HISTORY</span><h2 id="site-versions-title">Published versions</h2>
+          <p>Made a mistake? Restore an earlier version and it goes live again immediately.</p>
+          <div id="site-versions"><p>Sign in as the administrator to see the history.</p></div>
+        </section>
+        <div class="info-card"><span class="info-mark">i</span><p><strong>Nothing is live until you press Publish.</strong> Preview opens a new tab showing your unsaved changes to you only. The protected server validates your changes and publishes live content to Firestore for your verified Google administrator session. Direct browser homepage writes are blocked. Drafts, version archives and photos are stored in Neon; this photo-upload flow does not use Firebase Storage.</p></div>
+      </section>
+
+      <section class="admin-panel" id="panel-media" aria-labelledby="media-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">LEGACY HOMEPAGE SLIDESHOW · ARCHIVED PHOTOGRAPHS</span><h1 id="media-title">Shape the slideshow.</h1><p><strong>Legacy compatibility tool (retired on the live hero):</strong> the public homepage now uses the fixed architectural hero, while <code>hero.slides</code> JSON (up to 12 slides) is kept for backward compatibility and archives. Upload or remove slides here, then Preview and Publish in <b>Pages &amp; JSON</b>.</p></div><span class="panel-status">LEGACY · MAX 12 SLIDES</span></div>
+        <div class="media-layout admin-media-layout">
+          <div class="media-card media-add-card"><label class="upload-box" for="slide-files"><span class="upload-icon">＋</span><strong>Choose one or more photos</strong><small>JPG, PNG or WebP · large phone photos are shrunk automatically · no SVG</small><input class="sr-only" id="slide-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="media-toolbar"><span id="slide-selection-count">No photos selected</span><button class="button button-primary button-disabled" id="add-slide-files" type="button" disabled aria-disabled="true">Upload &amp; add as slides</button></div><span id="slide-status" class="slide-status" role="status" aria-live="polite">Sign in as the administrator to upload photos.</span><p class="media-small-note">Each photo becomes a new slide copying the last slide&rsquo;s text: change its words in Pages &amp; JSON (look for &ldquo;New slide&rdquo;).</p></div>
+          <aside class="media-note"><span class="info-mark">i</span><div><strong>How slides go live</strong><p>1. Upload photos here. 2. Edit the new slide text in <b>Pages &amp; JSON</b>. 3. Tap <b>Preview</b> to check, then <b>Publish</b>.</p><p>Photos are kept in the Neon database and served from this website, so no Firebase Storage (paid Blaze plan) is needed. Publishing writes the content document to Firebase Firestore — the homepage reads it live from there — and archives each version in Neon.</p></div></aside>
+        </div>
+        <div class="slide-library-heading"><div><span class="eyebrow">HOMEPAGE SLIDES</span><h2>Current website draft</h2></div><span class="panel-status" id="slide-count-label">Loading slides…</span></div>
+        <div class="slide-library" id="slide-library" aria-live="polite"><div class="slide-empty">Loading the current site slides…</div></div>
+        <div class="info-card"><span class="info-mark">i</span><p>Removing a slide changes the editor only. It disappears from the live website after you press <strong>Publish</strong>. At least one homepage slide is required.</p></div>
+      </section>
+
+      <section class="admin-panel" id="panel-ai" aria-labelledby="ai-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">INDEPENDENT WRITERS · TAVILY &amp; BRAVE ONLINE SEARCH</span><h1 id="ai-title">AI studio settings.</h1><p>See which AI keys the server has, test the connection, and upload your private prompts. Keys are never typed here: they live in Render&rsquo;s Environment settings.</p></div><span class="panel-status" id="ai-panel-status">SIGN IN AS ADMIN</span></div>
+        <div class="fc-admin-grid">
+          <section class="fc-admin-card" aria-labelledby="ai-providers-title">
+            <span class="eyebrow">AI PROVIDERS</span><h2 id="ai-providers-title">Student AI connection status</h2>
+            <p>Student chat and Examiner writing use Victorious Tech AI only. The test below probes configured providers for diagnostics and consumes a small amount of their quota; a healthy Gemini or other provider does not create student fallback. Admin document processing uses separate keys in <b>Upload documents → Counsel Working Station</b>.</p>
+            <div id="ai-provider-status"><p>Sign in as an administrator to load the status.</p></div>
+            <div class="fc-row"><button class="button button-primary" id="ai-test-button" type="button" disabled>Test AI connection</button><label><input id="ai-test-search" type="checkbox" checked> also test web search (uses provider quota)</label></div>
+            <p class="fc-status" id="ai-test-result" role="status" aria-live="polite"></p>
+            <div id="ai-test-models" class="fc-health-wrap"></div>
+            <p><strong>Victorious Tech AI student key:</strong> in <a href="https://dashboard.render.com" target="_blank" rel="noopener">dashboard.render.com</a> → this web service (<b id="ai-render-service">fire-counsel-2</b>) → <b>Environment</b>, set <code>AI_API_KEY</code> to the raw, active key issued for the Victorious Tech AI engine. The legacy alias <code>VICTORIOUS_API_KEY</code> is also accepted when <code>AI_API_KEY</code> is blank or unset. Keep the default base URL <code>https://new-engine.victorioustechaistudio.workers.dev/v1</code> and model <code>auto</code> unless Victorious Tech instructs otherwise. Other keys displayed above are Admin Studio diagnostics or search services; they do not replace the student engine. Save and deploy this exact Render service, ensure it is Live, then run the test again. If AUTH persists, confirm with Victorious Tech that this key is active and authorized for this engine endpoint; presence in Render proves only that a value is configured, not that the upstream accepts it. Do not paste the secret into Admin Studio or chat. Check environment-group linkage and remove stale/blank service-level overrides.</p>
+          </section>
+          <section class="fc-admin-card" aria-labelledby="ai-today-title">
+            <span class="eyebrow">TODAY</span><h2 id="ai-today-title">AI use across all students</h2>
+            <div id="ai-today"><p>—</p></div>
+            <p>Failed requests are shown separately and never count against a student&rsquo;s allowance.</p>
+          </section>
+        </div>
+        <section class="fc-admin-card" aria-labelledby="ai-prompts-title">
+          <span class="eyebrow">PRIVATE PROMPTS · STORED IN NEON, NOT IN GITHUB</span><h2 id="ai-prompts-title">Your AI instructions</h2>
+          <p>Paste the full text of your prompt (for example the Master Case Research prompt for <b>Case research &amp; analysis</b>, and the Exam-Ready Legal Note prompt for <b>Exam-ready notes</b>), then press Save. Until you save one, a short built-in version is used. A <code>.txt</code> file can be loaded directly; for a PDF, open it, copy all the text and paste it here.</p>
+          <div class="fc-row"><label for="ai-prompt-kind"><b>Prompt</b></label><select id="ai-prompt-kind"><option value="case_research">Case research &amp; analysis</option><option value="exam_note">Exam-ready notes</option><option value="question_setter">Question setter</option><option value="chat">Fire Counsel AI chat</option></select><span class="fc-state" id="ai-prompt-state">—</span><label class="button button-light">Load .txt file<input id="ai-prompt-file" type="file" accept=".txt,.md,text/plain" hidden></label></div>
+          <label class="sr-only" for="ai-prompt-text">Prompt text</label>
+          <textarea id="ai-prompt-text" maxlength="200000" placeholder="Sign in as an administrator to load the prompt." disabled></textarea>
+          <div class="fc-row"><button class="button button-primary" id="ai-prompt-save" type="button" disabled>Save prompt</button><button class="button button-light" id="ai-prompt-reset" type="button" disabled>Go back to the built-in prompt</button><span class="fc-status" id="ai-prompt-status" role="status" aria-live="polite"></span></div>
+        </section>
+        <section class="fc-admin-card" aria-labelledby="ai-instructions-title" style="margin-top:16px">
+          <span class="eyebrow">BACKGROUND INSTRUCTIONS · PRIVATE · STORED IN NEON, NOT IN GITHUB</span><h2 id="ai-instructions-title">How the AI must behave</h2>
+          <p>These rules are sent to the AI in the background every time a student asks a question. The <b>always used</b> rules go with every answer; the server adds the right <b>task</b> instructions for each question (for example <i>Case analysis</i> + <i>Legal research</i>). Your prompts above still decide the exact output format of each feature.</p>
+          <p><b>Fastest way:</b> press <b>Import my instructions file</b> and choose <code>Fire_Counsel_Master_Prompts_and_Guides.txt</code>. Every instruction in it is saved at once. You can then open and edit any one below.</p>
+          <div class="fc-row"><label class="button button-primary" id="ai-instr-import-label">Import my instructions file<input id="ai-instr-import" type="file" accept=".txt,.md,text/plain" hidden disabled></label><span class="fc-status" id="ai-instr-import-status" role="status" aria-live="polite"></span></div>
+          <div id="ai-instr-list" class="fc-instr-list"><p>Sign in as an administrator to load the instructions.</p></div>
+          <div class="fc-row"><label for="ai-instr-key"><b>Edit</b></label><select id="ai-instr-key" disabled></select><span class="fc-state" id="ai-instr-state">—</span></div>
+          <label class="sr-only" for="ai-instr-text">Instruction text</label>
+          <textarea id="ai-instr-text" maxlength="50000" placeholder="Sign in as an administrator to load the instruction." disabled></textarea>
+          <div class="fc-row"><button class="button button-primary" id="ai-instr-save" type="button" disabled>Save instruction</button><button class="button button-light" id="ai-instr-delete" type="button" disabled>Remove this instruction</button><span class="fc-status" id="ai-instr-status" role="status" aria-live="polite"></span></div>
+        </section>
+        <section class="fc-admin-card" aria-labelledby="ai-extract-title" style="margin-top:16px">
+          <span class="eyebrow">COURSE MATERIAL HELPER</span><h2 id="ai-extract-title">Turn a PDF or photo into text</h2>
+          <p>Use this when adding course materials, statutes or past questions in <b>Database data</b>: upload a page, check the text, then copy it into the record. Scan OCR uses <code>ADMIN_GEMINI_API_KEY</code>, never the student Gemini key. For corrections and follow-up instructions, use <b>Upload documents → Counsel Working Station</b>.</p>
+          <div class="fc-row"><input id="ai-extract-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf,text/plain"><button class="button button-primary" id="ai-extract-button" type="button" disabled>Extract text</button><span class="fc-status" id="ai-extract-status" role="status" aria-live="polite"></span></div>
+          <label class="sr-only" for="ai-extract-output">Extracted text</label>
+          <textarea id="ai-extract-output" readonly placeholder="The extracted text will appear here."></textarea>
+        </section>
+      </section>
+
+      <section class="admin-panel" id="panel-plans" aria-labelledby="plans-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">DAILY LIMITS · STUDENT ACCOUNTS</span><h1 id="plans-title">Users and AI allowances.</h1><p>Every account gets the default daily limits. Give any account more or fewer, or pause it. Limits reset at midnight, Lagos time.</p></div><span class="panel-status" id="plans-panel-status">SIGN IN AS ADMIN</span></div>
+        <section class="fc-admin-card" aria-labelledby="policy-heading">
+          <span class="eyebrow">DEFAULT DAILY LIMITS (EVERY ACCOUNT)</span><h2 id="policy-heading">Default limits</h2>
+          <form id="default-limits-form">
+            <div class="fc-limits">
+              <label>AI chat messages<input id="limit-chat" type="number" min="0" max="100000" step="1" required></label>
+              <label>Case analyses<input id="limit-case" type="number" min="0" max="100000" step="1" required></label>
+              <label>Exam-ready notes<input id="limit-notes" type="number" min="0" max="100000" step="1" required></label>
+              <label>Question sets<input id="limit-questions" type="number" min="0" max="100000" step="1" required></label>
+            </div>
+            <div class="fc-row"><button class="button button-primary" id="save-default-limits" type="submit" disabled>Save default limits</button><span class="fc-status" id="default-limits-status" role="status" aria-live="polite">Use 0 to switch a feature off for everyone.</span></div>
+          </form>
+        </section>
+        <section class="fc-admin-card" aria-labelledby="accounts-heading" style="margin-top:16px">
+          <span class="eyebrow">ALL ACCOUNTS</span><h2 id="accounts-heading">Users</h2>
+          <div class="fc-row"><label class="sr-only" for="account-search">Search accounts</label><input id="account-search" type="search" placeholder="Search name or email"><button class="button button-light" id="refresh-accounts" type="button" disabled>Refresh</button><span class="fc-status" id="accounts-summary" role="status" aria-live="polite">Sign in as an administrator to load accounts.</span></div>
+          <div class="fc-users-wrap"><table class="fc-users"><thead><tr><th scope="col">Account</th><th scope="col">Status</th><th scope="col">Used today</th><th scope="col">Limits</th><th scope="col">Action</th></tr></thead><tbody id="student-account-rows"><tr><td colspan="5">No accounts loaded.</td></tr></tbody></table></div>
+          <form class="fc-adjust" id="account-adjustment-form" hidden>
+            <span class="eyebrow">CHANGE THIS ACCOUNT</span><h3 id="adjustment-account-pill">—</h3>
+            <p>Leave a box empty to use the default. Type a bigger number to give more, a smaller one to give less, or 0 to block that feature.</p>
+            <input id="quota-account-id" type="hidden">
+            <div class="fc-limits">
+              <label>AI chats / day<input id="user-limit-chat" type="number" min="0" max="100000" step="1"></label>
+              <label>Case analyses / day<input id="user-limit-case" type="number" min="0" max="100000" step="1"></label>
+              <label>Exam notes / day<input id="user-limit-notes" type="number" min="0" max="100000" step="1"></label>
+              <label>Question sets / day<input id="user-limit-questions" type="number" min="0" max="100000" step="1"></label>
+            </div>
+            <div class="fc-row"><label><input id="user-premium" type="checkbox"> Premium — unlock the AI paywall for this account</label></div>
+            <div class="fc-row"><label><input id="user-paused" type="checkbox"> Pause all AI for this account</label></div>
+            <div class="fc-row"><label for="user-note">Note</label><input id="user-note" type="text" maxlength="280" placeholder="Optional, e.g. exam week extra" style="flex:1"></div>
+            <div class="fc-row"><button class="button button-primary" id="save-account-adjustment" type="submit">Save for this account</button><button class="button button-light" id="cancel-account-adjustment" type="button">Close</button><span class="fc-status" id="account-adjustment-status" role="status" aria-live="polite"></span></div>
+          </form>
+        </section>
+      </section>
+
+      <footer class="admin-footer"><span>FIRE COUNSEL · admin studio</span><span>Server-verified admin · Neon content · AI settings</span></footer>
+    </section>
+  </main>
+  <script src="./admin.js" defer></script>
+  <script type="module" src="./admin-auth.mjs"></script>
+  <script type="module" src="./admin-database.mjs"></script>
+  <script type="module" src="./admin-ai.mjs"></script>
+  <script type="module" src="./admin-courses.mjs"></script>
+  <script type="module" src="./admin-workspace.mjs"></script>
+  <script type="module" src="./admin-site.mjs"></script>
+  <script type="module" src="./admin-homepage.mjs"></script>
+  <script type="module" src="./admin-uploads.mjs"></script>
+  <script type="module" src="./admin-workstation.mjs"></script>
+  <script type="module" src="./presence.mjs"></script>
+</body>
+</html>
