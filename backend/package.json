@@ -1,0 +1,37 @@
+{
+  "name": "fire-counsel-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node.js API foundation for FIRE COUNSEL",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "check": "node scripts/check.js",
+    "test": "node --test",
+    "db:tables": "node scripts/list-tables.js",
+    "db:migrate": "node scripts/migrate.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "docx": "^9.15.4",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "firebase-admin": "^14.5.1",
+    "helmet": "^8.1.0",
+    "mammoth": "^1.13.0",
+    "marked": "^18.2.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "pdfkit": "^0.20.2",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.16"
+  }
+}

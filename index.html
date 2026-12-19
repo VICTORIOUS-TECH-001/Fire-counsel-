@@ -3,177 +3,163 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1020">
-  <meta name="description" content="FIRE COUNSEL — an offline-first law-student learning and examination platform.">
+  <meta name="theme-color" content="#10121b">
+  <meta name="description" content="FIRE COUNSEL — a modern, local-first legal learning and study space.">
   <title>FIRE COUNSEL — Ignite Your Legal Intelligence</title>
+  <link rel="stylesheet" href="./preloader.css">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
+  <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./home-hero.css">
+  <link rel="stylesheet" href="./home-learning.css">
+  <link rel="stylesheet" href="./home-ai.css">
+  <link rel="stylesheet" href="./home-case-video.css">
+  <link rel="stylesheet" href="./home-ending.css">
+  <link rel="stylesheet" href="./branding.css">
 </head>
-<body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#dashboard" aria-label="FIRE COUNSEL home">
-        <span class="brand-mark">F<span>§</span></span>
-        <span class="brand-copy"><strong>FIRE COUNSEL</strong><small>LEGAL LEARNING</small></span>
-      </a>
-      <div class="workspace-label">WORKSPACE</div>
-      <nav class="main-nav" aria-label="Main navigation">
-        <a class="nav-link active" href="#dashboard" data-page="dashboard"><span class="nav-icon">⌂</span> Dashboard</a>
-        <a class="nav-link" href="#subjects" data-page="subjects"><span class="nav-icon">▤</span> My subjects</a>
-        <a class="nav-link" href="#library" data-page="library"><span class="nav-icon">▣</span> Study library</a>
-        <a class="nav-link" href="#memory" data-page="memory"><span class="nav-icon">✳</span> Memory laboratory</a>
-        <a class="nav-link" href="#exams" data-page="exams"><span class="nav-icon">◷</span> Exam practice</a>
-        <a class="nav-link" href="#ai" data-page="ai"><span class="nav-icon">⚖</span> Legal AI assistant</a>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="offline-card">
-          <span class="status-dot"></span>
-          <div><strong id="connection-label">Ready to study</strong><small id="connection-detail">Checking connection…</small></div>
-        </div>
-        <button class="profile-button" id="profile-button" type="button">
-          <span class="avatar">LS</span><span><strong>Law Student</strong><small>Personal workspace</small></span><span class="more">···</span>
-        </button>
+<body class="home-streams">
+<div class="fc-preloader" id="fc-preloader" role="status" aria-label="FIRE COUNSEL is loading">
+<div class="fc-pre-core" aria-hidden="true"><div class="fc-pre-ring"></div><div class="fc-pre-hex"><div class="fc-pre-fire"><i class="fl fl1"></i><i class="fl fl2"></i><i class="fl fl3"></i><i class="fl fl4"></i><i class="em em1"></i><i class="em em2"></i><i class="em em3"></i><i class="em em4"></i><i class="em em5"></i></div></div></div>
+<div class="fc-pre-name">FIRE <span>COUNSEL</span></div>
+<div class="fc-pre-tag">Ignite your legal intelligence</div>
+<div class="fc-pre-bar" aria-hidden="true"><i></i></div>
+<div class="fc-pre-status">Loading FIRE COUNSEL…</div>
+</div>
+<script src="./preloader.js"></script>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <a class="site-brand fc-brand-lockup" id="brand-link" href="#home" aria-label="FIRE COUNSEL home">
+      <span class="brand-image-wrap fc-brand-emblem"><img id="brand-image" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+      <span class="brand-copy fc-brand-copy"><strong id="brand-name">FIRE COUNSEL</strong><small id="brand-tagline">Ignite your legal intelligence</small></span>
+    </a>
+    <button class="menu-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation"><span></span><span></span><span></span></button>
+    <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+      <div class="nav-links" id="main-nav-links">
+        <a class="active" href="#home">Home</a><a href="#learning">Learning</a><a href="#cases">Case notes</a><a href="./auth.html">Sign in</a>
       </div>
-    </aside>
+      <a class="nav-cta" href="./study.html#dashboard">Student workspace <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
 
-    <main class="main-content">
-      <header class="topbar">
-        <button class="icon-button mobile-menu" id="menu-toggle" aria-label="Open navigation">☰</button>
-        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="page-breadcrumb">Dashboard</strong></div>
-        <div class="top-actions">
-          <span class="local-chip"><span class="status-dot"></span> Local mode</span>
-          <button class="icon-button" id="install-button" type="button" hidden aria-label="Install app" title="Install app">↓</button>
-          <button class="secondary-button" id="auth-signout" type="button" hidden>Sign out</button>
-          <button class="help-button" id="help-button" type="button">Help & guide <span>↗</span></button>
+  <main id="main-content">
+    <section class="hero-section" id="home" aria-label="FIRE COUNSEL introduction">
+      <div class="hero-frame">
+        <canvas class="hero-streams" id="hero-streams" aria-hidden="true"></canvas>
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-copy">
+          <h1><span class="hero-word" style="--word:0">Fire</span> <span class="hero-word" style="--word:1">Counsel</span></h1>
+          <p class="hero-tagline">Ignite your legal intelligence</p>
+          <p class="hero-introduction">Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.</p>
+          <div class="hero-actions"><a class="button button-light hero-signup" href="./auth.html">Sign up</a></div>
         </div>
-      </header>
+        <div class="hero-trace" aria-hidden="true"><i></i></div>
+      </div>
+    </section>
 
-      <section class="page active-page" id="dashboard-page">
-        <div class="welcome-row">
-          <div>
-            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR LEGAL LEARNING SPACE</div>
-            <h1>Make every study session <em>count.</em></h1>
-            <p class="lead">A focused workspace for understanding law, mastering authorities and preparing with confidence.</p>
+    <section class="section learning-section home-learning" id="learning" aria-labelledby="learning-title">
+      <video class="learning-background-video" id="learning-background-video" autoplay muted loop playsinline inert disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" tabindex="-1"></video>
+      <div class="learning-video-shade" aria-hidden="true"></div>
+      <div class="learning-inner">
+        <div class="section-heading"><div><span class="eyebrow">YOUR STUDY, BETTER ORGANISED</span><h2 id="learning-title">Tools for the work<br><em>behind the law.</em></h2></div><p id="learning-intro">Everything has a place: course choice, personal notes, active recall and deliberate exam practice.</p></div>
+        <div class="learning-split">
+          <div class="learning-tools" id="learning-cards">
+            <a class="learning-tool learning-tool-link is-active" href="./study.html#subjects" aria-label="Course study"><span class="learning-tool-heading"><span class="learning-tool-title">Course study</span><span class="learning-tool-number" aria-hidden="true">01</span></span><span class="learning-tool-body"><span>Keep subjects and your selected course in one clear study space.</span></span></a>
+            <a class="learning-tool learning-tool-link" href="./study.html#library" aria-label="Personal library"><span class="learning-tool-heading"><span class="learning-tool-title">Personal library</span><span class="learning-tool-number" aria-hidden="true">02</span></span><span class="learning-tool-body"><span>Save PDFs and notes locally on this device. Nothing is uploaded in this preview.</span></span></a>
+            <a class="learning-tool learning-tool-link" href="./study.html#memory" aria-label="Case recall"><span class="learning-tool-heading"><span class="learning-tool-title">Case recall</span><span class="learning-tool-number" aria-hidden="true">03</span></span><span class="learning-tool-body"><span>Build your own question-and-answer cards for active recall.</span></span></a>
+            <a class="learning-tool learning-tool-link" href="./study.html#exams" aria-label="Exam practice"><span class="learning-tool-heading"><span class="learning-tool-title">Exam practice</span><span class="learning-tool-number" aria-hidden="true">04</span></span><span class="learning-tool-body"><span>Use a focus timer and work through your revision at a steady pace.</span></span></a>
           </div>
-          <div class="date-pill"><span>✦</span><span id="today-label">Your study day</span></div>
+          <div class="learning-visual" id="learning-visual" hidden></div>
         </div>
+      </div>
+    </section>
 
-        <div class="hero-panel">
-          <div class="hero-content">
-            <div class="hero-kicker">THE FIRE COUNSEL METHOD</div>
-            <h2>Understand the law.<br><span>Remember the details.</span></h2>
-            <p>Build knowledge through active recall, deliberate practice and clear legal reasoning.</p>
-            <button class="primary-button" type="button" data-go="subjects">Explore your subjects <span>→</span></button>
+    <section class="home-ai" id="home-ai" aria-labelledby="home-ai-title">
+      <div class="home-ai-heading">
+        <h2 id="home-ai-title">Study Smart with Fire Counsel AI</h2>
+        <p id="home-ai-intro">Your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.</p>
+        <p class="home-ai-closing" id="home-ai-closing">Let Fire Counsel AI turn the way you study law into the way you master it.</p>
+      </div>
+      <div class="home-ai-scene" id="home-ai-scene" data-motion="paused">
+        <canvas class="home-ai-stars" aria-hidden="true"></canvas>
+        <div class="home-ai-wrap">
+          <div class="home-ai-track" aria-hidden="true"></div>
+          <div class="home-ai-track home-ai-track-outer" aria-hidden="true"></div>
+          <div class="home-ai-orb">
+            <div class="home-ai-halo" aria-hidden="true"></div>
+            <div class="home-ai-ring" aria-hidden="true"></div>
+            <canvas class="home-ai-matrix" width="480" height="480" aria-hidden="true"></canvas>
+            <div class="home-ai-shade" aria-hidden="true"></div>
+            <a class="home-ai-core-link" href="./ai.html" data-ai-entry aria-label="Open Fire Counsel AI">
+              <span class="home-ai-flame" aria-hidden="true">
+                <svg viewBox="0 0 64 80" fill="none" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="home-ai-fire-outer" x1="32" y1="2" x2="32" y2="78" gradientUnits="userSpaceOnUse"><stop stop-color="#ff9d19"/><stop offset=".48" stop-color="#ff6b08"/><stop offset="1" stop-color="#ff3d00"/></linearGradient>
+                    <linearGradient id="home-ai-fire-mid" x1="30" y1="18" x2="35" y2="75" gradientUnits="userSpaceOnUse"><stop stop-color="#ffbb38"/><stop offset="1" stop-color="#ffdf70"/></linearGradient>
+                    <linearGradient id="home-ai-fire-core" x1="34" y1="42" x2="34" y2="74" gradientUnits="userSpaceOnUse"><stop stop-color="#ffe58b"/><stop offset="1" stop-color="#fff4c2"/></linearGradient>
+                  </defs>
+                  <path d="M32 2C26 14 7 24 6 44C3 62 15 77 32 77C50 77 62 64 59 47C57 34 45 19 32 2Z" fill="url(#home-ai-fire-outer)"/>
+                  <path d="M31 18C25 30 14 37 14 51C14 65 22 73 33 73C47 73 52 61 48 50C45 39 37 29 31 18Z" fill="url(#home-ai-fire-mid)"/>
+                  <path class="home-ai-flame-inner" d="M34 42C31 49 23 52 23 62C23 70 28 75 34 74C47 72 47 56 34 42Z" fill="url(#home-ai-fire-core)"/>
+                </svg>
+                <i class="home-ai-ember"></i><i class="home-ai-ember"></i><i class="home-ai-ember"></i>
+              </span>
+            </a>
           </div>
-          <div class="hero-art" aria-hidden="true">
-            <div class="orb orb-one"></div><div class="orb orb-two"></div>
-            <div class="law-seal"><span>§</span><small>LEX<br>VERITAS</small></div>
-            <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
-            <div class="floating-tag tag-one">CASE LAW <b>01</b></div>
-            <div class="floating-tag tag-two">RATIO DECIDENDI</div>
+          <nav class="home-ai-orbit" aria-label="Explore Fire Counsel AI">
+            <span class="home-ai-slot" style="--start-angle:200deg;--chip-index:0"><a class="home-ai-chip" href="./ai.html" data-ai-entry aria-label="Open Fire Counsel AI: Hacks"><span class="home-ai-chip-text">Hacks</span></a></span>
+            <span class="home-ai-slot" style="--start-angle:-25deg;--chip-index:1"><a class="home-ai-chip" href="./ai.html" data-ai-entry aria-label="Open Fire Counsel AI: Clarity"><span class="home-ai-chip-text">Clarity</span></a></span>
+            <span class="home-ai-slot" style="--start-angle:10deg;--chip-index:2"><a class="home-ai-chip" href="./ai.html" data-ai-entry aria-label="Open Fire Counsel AI: Legislation"><span class="home-ai-chip-text">Legislation</span></a></span>
+            <span class="home-ai-slot" style="--start-angle:40deg;--chip-index:3"><a class="home-ai-chip" href="./ai.html" data-ai-entry aria-label="Open Fire Counsel AI: Statues"><span class="home-ai-chip-text">Statues</span></a></span>
+            <span class="home-ai-slot" style="--start-angle:150deg;--chip-index:4"><a class="home-ai-chip" href="./ai.html" data-ai-entry aria-label="Open Fire Counsel AI: Exam"><span class="home-ai-chip-text">Exam</span></a></span>
+            <span class="home-ai-slot" style="--start-angle:255deg;--chip-index:5"><a class="home-ai-chip" href="./ai.html" data-ai-entry aria-label="Open Fire Counsel AI: Cases"><span class="home-ai-chip-text">Cases</span></a></span>
+          </nav>
+        </div>
+      </div>
+      <a class="home-ai-open" href="./ai.html" data-ai-entry><span id="home-ai-button-label">Open Fire Counsel AI</span><i aria-hidden="true">↗</i></a>
+      <p class="sr-only" id="home-ai-entry-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="case-section" id="cases" aria-label="Case desk">
+      <div class="case-image"><img id="case-image" src="./assets/images/pexels-law-judge.jpg" alt="Judge working in a law library" width="933" height="1400" loading="lazy"><video class="case-video" id="case-video" autoplay muted loop playsinline inert disablepictureinpicture disableremoteplayback preload="none" poster="./assets/images/pexels-law-judge.jpg" aria-label="Silent looping case-library video" aria-hidden="true" tabindex="-1"></video><span class="case-stamp" id="case-status">CASE LIBRARY PREVIEW</span></div>
+      <a class="button button-dark" id="case-cta" href="./ai.html?mode=case">Open case desk <span aria-hidden="true">↗</span></a>
+    </section>
+
+    <section class="final-cta home-ending" id="exam-ready" aria-labelledby="exam-ready-title" data-motion="paused">
+      <div class="ending-frame">
+        <div class="ending-inner">
+          <div class="ending-brand"><img src="./assets/images/fire-counsel-flame.png" alt="" width="28" height="34" loading="lazy"><span>FIRE COUNSEL</span></div>
+          <div class="ending-body">
+            <span class="eyebrow">IGNITE YOUR LEGAL INTELLIGENCE</span>
+            <h2 id="exam-ready-title"><span class="ending-word">Make</span> <span class="ending-word">You</span> <span class="ending-word">Exam</span> <span class="ending-word">Ready</span> <span class="ending-word">Note</span></h2>
+            <p id="exam-ready-intro">Open your local-first study space and start with one subject, one case or one focused session.</p>
+            <a class="button button-light ending-action" href="./study.html#dashboard">Open student workspace <span aria-hidden="true">↗</span></a>
           </div>
         </div>
+      </div>
+      <canvas class="ending-streams" id="exam-ready-streams" aria-hidden="true"></canvas>
+      <div class="ending-glow" aria-hidden="true"></div>
+    </section>
+  </main>
 
-        <div class="section-heading">
-          <div><span class="section-overline">YOUR OVERVIEW</span><h2>Study at a glance</h2></div>
-          <span class="muted-note">Saved on this device</span>
-        </div>
-        <div class="stats-grid">
-          <article class="stat-card"><div class="stat-icon violet">▤</div><div><span>Subjects</span><strong id="stat-subjects">6</strong><small>Ready to explore</small></div></article>
-          <article class="stat-card"><div class="stat-icon cyan">▣</div><div><span>Study materials</span><strong id="stat-materials">0</strong><small>Saved locally</small></div></article>
-          <article class="stat-card"><div class="stat-icon amber">✳</div><div><span>Recall cards</span><strong id="stat-cards">0</strong><small>In your memory bank</small></div></article>
-          <article class="stat-card"><div class="stat-icon green">◷</div><div><span>Study sessions</span><strong id="stat-sessions">0</strong><small>Tracked on this device</small></div></article>
-        </div>
+  <footer class="site-footer home-ending-footer" id="site-footer" data-motion="paused">
+    <div class="ending-footer-card">
+    <div class="footer-main" id="footer-main">
+      <div class="footer-brand"><a class="site-brand footer-mark fc-brand-lockup" href="#home"><span class="brand-image-wrap fc-brand-emblem"><img src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72" loading="lazy"></span><span class="brand-copy fc-brand-copy"><strong>FIRE COUNSEL</strong><small>Ignite your legal intelligence</small></span></a><p>A focused legal-learning space for clearer study, stronger recall and confident practice.</p></div>
+      <div class="footer-column"><h3>Explore</h3><a href="#learning">Learning tools</a><a href="#cases">Case notes</a></div>
+      <div class="footer-column"><h3>Study space</h3><a href="./study.html#dashboard">Student workspace</a><a href="./study.html#library">Personal library</a><a href="./study.html#exams">Exam practice</a></div>
+      <div class="footer-column"><h3>Information</h3><a href="./auth.html">Sign in</a></div>
+    </div>
+    <div class="footer-disclaimer" id="footer-disclaimer">FIRE COUNSEL is a study aid, not a law firm or a substitute for legal advice. Verify legal materials against authoritative sources.</div>
+    <div class="footer-bottom"><span id="copyright-text">© 2026 FIRE COUNSEL. <br>  powered by <br> Victorious Tech Institute <br> All rights reserved.</span><a href="#home">Back to top ↑</a></div>
+    </div>
+  </footer>
 
-        <div class="content-grid">
-          <section class="panel subjects-panel">
-            <div class="panel-heading"><div><span class="section-overline">YOUR CURRICULUM</span><h2>Explore subjects</h2></div><a href="#subjects" class="text-link">View all <span>→</span></a></div>
-            <div class="subject-grid" id="dashboard-subjects"></div>
-          </section>
-          <aside class="panel quick-panel">
-            <div class="panel-heading"><div><span class="section-overline">QUICK ACCESS</span><h2>Study tools</h2></div></div>
-            <button class="tool-row" data-go="library"><span class="tool-icon blue">▣</span><span><strong>Document library</strong><small>Keep your materials together</small></span><b>→</b></button>
-            <button class="tool-row" data-go="memory"><span class="tool-icon pink">✳</span><span><strong>Memory laboratory</strong><small>Practise active recall</small></span><b>→</b></button>
-            <button class="tool-row" data-go="exams"><span class="tool-icon gold">◷</span><span><strong>Exam practice</strong><small>Prepare under timed conditions</small></span><b>→</b></button>
-            <div class="tip-box"><span>✦</span><div><strong>Study tip</strong><p>Try recalling a rule before looking at your notes. Retrieval practice strengthens long-term learning.</p></div></div>
-          </aside>
-        </div>
-        <footer class="page-footer"><span>FIRE COUNSEL <b>•</b> Stage 2 foundation</span><span>Built for curious legal minds.</span></footer>
-      </section>
-
-      <section class="page" id="subjects-page">
-        <div class="page-title-row"><div><div class="eyebrow">YOUR CURRICULUM</div><h1>My subjects</h1><p class="lead">Organise your legal studies across jurisdictions and areas of law.</p></div><button class="primary-button" id="add-subject-button">＋ Add subject</button></div>
-        <div class="subject-grid all-subjects" id="all-subjects"></div>
-      </section>
-
-      <section class="page" id="library-page">
-        <div class="page-title-row"><div><div class="eyebrow">YOUR MATERIALS</div><h1>Study library</h1><p class="lead">A local-first home for lecture notes, textbooks and revision documents.</p></div><label class="primary-button upload-button">＋ Add document<input id="file-input" type="file" accept=".pdf,.txt,.md" multiple hidden></label></div>
-        <div class="notice"><span>ⓘ</span><div><strong>Stage 1 library</strong><p>Files are listed and stored in this browser's local database. PDF text extraction, OCR and AI document chat arrive in Stage 3. Large files may use significant device storage.</p></div></div>
-        <div class="panel library-panel"><div class="library-toolbar"><strong>Your documents</strong><span id="library-count">0 files</span></div><div id="document-list" class="document-list"><div class="empty-state"><span>▤</span><strong>Your library is ready</strong><p>Add a PDF, text file or Markdown note to start building your personal collection.</p></div></div></div>
-      </section>
-
-      <section class="page" id="memory-page">
-        <div class="eyebrow">ACTIVE RECALL</div><h1>Memory laboratory</h1><p class="lead">Create simple recall cards now. Advanced AI-generated case cards and spaced repetition are planned for a later stage.</p>
-        <div class="memory-layout">
-          <div class="panel create-card-panel"><div class="panel-heading"><div><span class="section-overline">BUILD YOUR MEMORY BANK</span><h2>Create a recall card</h2></div></div>
-            <form id="memory-form" class="stack-form"><label>Question or prompt<input id="card-front" required maxlength="240" placeholder="e.g. What is the rule in Carlill v Carbolic Smoke Ball Co?"></label><label>Answer or explanation<textarea id="card-back" required rows="5" maxlength="2000" placeholder="Write the principle, rule or explanation…"></textarea></label><label>Subject<select id="card-subject"></select></label><button class="primary-button" type="submit">Save recall card <span>→</span></button></form>
-          </div>
-          <div class="panel recall-panel"><div class="panel-heading"><div><span class="section-overline">TEST YOURSELF</span><h2>Recall practice</h2></div><span class="count-pill" id="memory-count">0 cards</span></div><div id="recall-area" class="recall-area"><div class="empty-state"><span>✳</span><strong>Your memory bank is empty</strong><p>Create a card to begin practising active recall.</p></div></div></div>
-        </div>
-      </section>
-
-      <section class="page" id="exams-page">
-        <div class="eyebrow">DELIBERATE PRACTICE</div><h1>Exam practice</h1><p class="lead">A quiet place to plan timed practice. The AI examiner and automatic marking arrive in Stage 5.</p>
-        <div class="exam-grid"><div class="panel exam-start"><div class="exam-symbol">◷</div><span class="section-overline">PRACTICE SESSION</span><h2>Train under exam conditions.</h2><p>Set a study timer, choose a subject and work through a question from your own materials.</p><label>Session length<select id="timer-duration"><option value="15">15 minutes</option><option value="25" selected>25 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label><button class="primary-button" id="timer-start">Start focus session <span>→</span></button></div>
-          <div class="panel timer-panel"><span class="section-overline">FOCUS CLOCK</span><div class="timer-display" id="timer-display">25:00</div><p id="timer-status">Ready when you are.</p><div class="timer-actions"><button class="secondary-button" id="timer-pause" disabled>Pause</button><button class="quiet-button" id="timer-reset">Reset</button></div></div></div>
-      </section>
-
-      <section class="page" id="ai-page">
-        <div class="page-title-row">
-          <div><div class="eyebrow">LEGAL RESEARCH & LEARNING</div><h1>FIRE COUNSEL AI</h1><p class="lead">Ask a legal question. Receive a structured explanation, relevant authorities, IRAC case analysis and examination guidance.</p></div>
-          <span class="count-pill">Nigerian law · Adaptive research</span>
-        </div>
-        <div class="panel auth-panel" id="ai-auth-gate">
-          <div class="panel-heading"><div><span class="section-overline">STUDENT ACCOUNT</span><h2>Sign in to use Legal AI</h2></div></div>
-          <p class="lead">Use your FIRE COUNSEL student account. Your existing local study library and recall cards remain available without signing in.</p>
-          <form id="ai-auth-form" class="stack-form auth-form">
-            <label>Email address<input id="ai-email" type="email" autocomplete="email" required maxlength="254" placeholder="student@example.com"></label>
-            <label>Password<input id="ai-password" type="password" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="At least 6 characters"></label>
-            <div class="auth-actions">
-              <button class="primary-button" type="submit" data-auth-action="signin">Sign in</button>
-              <button class="secondary-button" type="submit" data-auth-action="signup">Create student account</button>
-            </div>
-          </form>
-          <p class="auth-status" id="ai-auth-status" role="status">Sign in with the email and password registered for FIRE COUNSEL.</p>
-        </div>
-        <div id="ai-chat-workspace" hidden>
-          <div class="panel ai-question-panel">
-            <div class="ai-user-line"><span class="section-overline">SIGNED IN AS</span><strong id="ai-user-label">Student</strong></div>
-            <form id="ai-question-form" class="stack-form">
-              <label>Legal question<textarea id="ai-question" rows="5" maxlength="6000" required placeholder="Example: Explain the distinction between an offer and an invitation to treat under Nigerian contract law. Include relevant authorities and an examination problem."></textarea></label>
-              <div class="ai-input-grid">
-                <label>Jurisdiction<select id="ai-jurisdiction"><option value="Nigeria" selected>Nigeria</option><option value="England and Wales">England and Wales</option><option value="Ghana">Ghana</option><option value="Other common-law jurisdiction">Other common-law jurisdiction</option></select></label>
-                <label>Course<select id="ai-course"><option value="">General legal research</option></select></label>
-                <label>Topic (optional)<input id="ai-topic" maxlength="200" placeholder="e.g. Offer and acceptance"></label>
-              </div>
-              <div class="ai-submit-row"><span class="auth-status">Detailed answers · Automatic research · IRAC · Lecturer-style practice questions</span><button class="primary-button" id="ai-ask-button" type="submit">Research and answer <span>→</span></button></div>
-            </form>
-          </div>
-          <div class="ai-response-wrap" id="ai-response-wrap" hidden>
-            <div class="section-heading"><div><span class="section-overline">YOUR LEGAL RESEARCH</span><h2 id="ai-response-title">Answer</h2></div><span class="muted-note" id="ai-response-jurisdiction"></span></div>
-            <div class="panel ai-response" id="ai-response" aria-live="polite"></div>
-          </div>
-          <div class="notice ai-config-notice" id="ai-api-notice"><span>ⓘ</span><div><strong>Backend connection</strong><p>The secure AI service must be deployed and its URL set in <code>config.js</code> before questions can be submitted.</p></div></div>
-        </div>
-      </section>
-
-      <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    </main>
-  </div>
-  <div class="modal-backdrop" id="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" id="modal-close" aria-label="Close">×</button><span class="section-overline">FIRE COUNSEL</span><h2 id="modal-title">A little more detail</h2><div id="modal-body"></div><div class="modal-actions"><button class="secondary-button" id="modal-cancel">Cancel</button><button class="primary-button" id="modal-confirm">Continue</button></div></div></div>
-  <script src="./config.js" defer></script>
-  <script src="./motion.js" defer></script>
-  <script src="./app.js" defer></script>
+  <div class="toast" id="site-toast" role="status" aria-live="polite"></div>
+  <script src="./site.js" defer></script>
+  <script type="module" src="./home-hero.mjs"></script>
+  <script type="module" src="./home-learning-video.mjs"></script>
+  <script type="module" src="./home-ai.mjs"></script>
+  <script type="module" src="./home-ai-access.mjs"></script>
+  <script type="module" src="./home-ending.mjs"></script>
 </body>
 </html>
