@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v51";
+const CACHE_NAME = "fire-counsel-shell-v52";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 const APP_SHELL = [
   "./", "./index.html", "./study.html", "./ai.html", "./examiner.html",
@@ -38,8 +38,17 @@ self.addEventListener("fetch", event => {
   // arbitrary same-origin responses. Only the explicit public/study shell is cached.
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/") || request.headers.has("authorization") || request.cache === "no-store" || !(SHELL_PATHS.has(url.pathname) || RUNTIME_PATHS.has(url.pathname))) return;
 
+  // HTML, JSON, and shell scripts revalidate online. In particular, an old
+  // examiner.mjs must not keep redirecting submissions with the exam ID instead
+  // of the session/attempt ID required by Results Centre. Offline requests still
+  // use the cached copy; the PDF runtime remains cache-first.
+  const networkFirst = request.mode === "navigate"
+    || url.pathname.endsWith(".html")
+    || url.pathname.endsWith(".json")
+    || (SHELL_PATHS.has(url.pathname) && /\.(?:js|mjs)$/.test(url.pathname));
+
   async function updateFromNetwork() {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: networkFirst ? "no-store" : "default" });
     if (response && response.status === 200 && response.type === "basic") {
       const cache = await caches.open(CACHE_NAME);
       // Query strings must not grow the app cache without bound.
@@ -50,9 +59,6 @@ self.addEventListener("fetch", event => {
 
   event.respondWith((async () => {
     const cached = await caches.match(url.pathname);
-    // HTML and homepage content get fresh edits online. Offline requests fall
-    // back to their own cached document, never HTML masquerading as JavaScript.
-    const networkFirst = request.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith(".json");
     if (cached && !networkFirst) return cached;
     try {
       return await updateFromNetwork();
