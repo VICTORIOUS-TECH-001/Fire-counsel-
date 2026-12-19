@@ -76,6 +76,17 @@ function sendError(res, error) {
   return res.status(503).json({ error: "Exam Hall is temporarily unavailable.", code: "EXAM_UNAVAILABLE" });
 }
 
+// The Results Centre is keyed by the student's session (attempt), not by the
+// exam ID. Return that ID with every submit outcome so the browser does not
+// have to reconstruct it from a potentially stale pre-submit page object.
+function examSubmissionData(exam, submission, extra = {}) {
+  return {
+    ...extra,
+    submission: submission ? { ...submission, session_id: exam.session_id } : null,
+    attempt_id: exam.session_id
+  };
+}
+
 const numericId = value => ID_RE.test(String(value ?? ""));
 const safeMeta = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 
@@ -579,12 +590,12 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
       if (exam.session_status === "submitted" || exam.session_status === "marking" || exam.session_status === "marked") {
         const saved = await db.query("SELECT id, receipt_code, submitted_at FROM exam_submissions WHERE session_id=$1", [exam.session_id]);
-        return res.json({ data: { submission: saved.rows[0] || null, exam_status: exam.session_status, duplicate: true } });
+        return res.json({ data: examSubmissionData(exam, saved.rows[0], { exam_status: exam.session_status, duplicate: true }) });
       }
       if (exam.session_status !== "in_progress" || !exam.selection_locked_at) throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Complete the question selection before submitting.");
       if (!exam.deadline_at || new Date(exam.deadline_at) <= clock()) {
         const finalized = await finalizeExpiredSession(exam.id, exam.session_id, req.user.uid, db);
-        if (finalized.submission) return res.status(202).json({ data: { submission: finalized.submission, exam_status: "marking", duplicate: false, automatic: true } });
+        if (finalized.submission) return res.status(202).json({ data: examSubmissionData(exam, finalized.submission, { exam_status: "marking", duplicate: false, automatic: true }) });
         throw httpError(409, "EXAM_DEADLINE_PASSED", "The server deadline has passed. Fire Counsel is finalizing answers already saved.");
       }
       const format = safeMeta(exam.format_snapshot);
@@ -623,7 +634,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       } catch (error) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } throw error; }
       finally { client.release(); }
       (scheduleMarking || queueMarking)(exam.id, exam.session_id, req.user.uid, db);
-      return res.status(202).json({ data: { submission, exam_status: "marking", duplicate: false } });
+      return res.status(202).json({ data: examSubmissionData(exam, submission, { exam_status: "marking", duplicate: false }) });
     } catch (error) { return sendError(res, error); }
   });
 

@@ -8,7 +8,8 @@ const read = path => readFileSync(resolve(root, path), "utf8");
 
 test("Examiner hands off the session/attempt ID instead of the exam ID", () => {
   const source = read("examiner.mjs");
-  assert.match(source, /const attemptId = serverExam\?\.session\?\.id/);
+  assert.match(source, /response\.attempt_id \|\| submission\?\.session_id/);
+  assert.match(source, /UUID_RE\.test\(String\(attemptId/);
   assert.match(source, /Results are keyed by the student's session\/attempt ID/);
   assert.doesNotMatch(source, /location\.href = "\/exam-results\/" \+ \(serverExam\?\.id/);
 });

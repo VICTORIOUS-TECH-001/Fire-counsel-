@@ -19,6 +19,7 @@ import {
 
 const $ = selector => document.querySelector(selector);
 const LETTERS = "ABCDEFGH";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FILES = 6;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
@@ -818,9 +819,9 @@ function initExaminer() {
       $("#ex-retry-mark").hidden = true;
       $("#ex-close").hidden = true;
       $("#ex-grade-status").textContent = "Your answers and any uploaded scans are safely submitted. Opening the Examination Marking Centre…";
-      const attemptId = serverExam?.session?.id;
-      if (!attemptId) throw new Error("The saved submission receipt is missing its examination session ID. Your answers remain safely stored; reopen this examination to continue.");
-      // Results are keyed by the student's session/attempt ID, not the exam ID.
+      const attemptId = response.attempt_id || submission?.session_id || serverExam?.session?.id;
+      if (!UUID_RE.test(String(attemptId || ""))) throw new Error("The saved submission receipt is missing a valid examination session ID. Your answers remain safely stored; reopen this examination to continue.");
+      // Results are keyed by the student's session/attempt ID, never the exam ID.
       window.location.assign("/exam-results/" + encodeURIComponent(attemptId));
       return;
     } catch (error) {

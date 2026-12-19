@@ -62,7 +62,7 @@ python3 tools/dev_server.py --port 8082 --api-port 4002
 ```bash
 npm test                    # syntax + frontend/SW + proxy + backend + study compatibility
 npm run test:browser         # headless Chromium UI/offline regression tests
-npm run test:rules           # Firestore + Storage emulators, requires Java 21+
+npm run test:rules           # Firestore + Storage emulators, requires Java 25+
 npm run test:all             # all of the above; fails if any gate cannot run
 ```
 
@@ -78,7 +78,7 @@ npm --prefix backend audit
 npm --prefix firebase audit
 ```
 
-The Firebase development toolchain still has known moderate advisories and inherited `glob` lockfile/range inconsistencies; see [STATUS.md](STATUS.md). Do not force an untested major dependency update just to hide audit warnings.
+The Firebase development toolchain requires Node.js 22.17+ and still has known moderate `glob`/`minimatch`/archiver advisories; see [STATUS.md](STATUS.md). Do not force an untested dependency downgrade or override just to hide audit warnings.
 
 ## What is implemented
 

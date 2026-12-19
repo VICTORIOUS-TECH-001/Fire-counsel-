@@ -190,10 +190,10 @@ flows. Browser stubs do not test live Firebase sign-in, real provider linking or
 verification/reset/change-email delivery. The profile SQL tests use in-memory
 PGlite, not Neon; no tests automatically run the migration against a live database.
 
-The security-rule scenarios run in the **Java 21 GitHub Actions job** against
+The security-rule scenarios run in the **Java 25 GitHub Actions job** against
 demo-project emulators, including optional workspace content and denied homepage
 writes from **every** browser session, including Google administrators. The command also reruns the local schema and
-study-compatibility tests. Java 21+ is absent from this sandbox, so current rule
+study-compatibility tests. Java 25+ is absent from this sandbox, so current rule
 gate results must be read from CI (see [STATUS.md](../STATUS.md)); they do not
 verify or deploy the active Firebase project.
 

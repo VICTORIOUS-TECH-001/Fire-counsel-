@@ -23,17 +23,31 @@ migration is applied. Staging only — not for real student data yet.
 
 ## Run Neon migrations (required for AI/Examiner features)
 
-The Render build/start does **not** run database migrations. After the service is
-connected to the correct Neon `DATABASE_URL`, run the reviewed migrations once
-(and again after new migration files land):
+On the reviewed `main` branch, the supplied Render `startCommand` runs
+`npm --prefix backend run db:migrate` before `npm --prefix backend start`, using
+the same private `DATABASE_URL` as the API. Preview branches skip this step so a
+feature deploy cannot change a shared production database. The runner applies
+pending additive migrations and checks the actual exam tables and columns: if
+a migration name was recorded but its schema is incomplete, it safely re-runs
+the affected idempotent exam migration, including the `007` base migration when
+a dependent table is absent. A PostgreSQL advisory lock and one transaction
+keep inspection, repair and migration records consistent across concurrent runs.
 
-- **GitHub Actions (recommended):** Actions → “Neon database migration (AI, website, uploads, examiner)” → Run workflow (uses the `DATABASE_URL` repo secret; confirm that secret points to the same Neon DB as this Render service).
+For a dashboard-managed service that does not use `render.yaml`, either use the
+same start command or run this before starting the API:
+
 - **CLI:** `cd backend && npm run db:migrate` (with `DATABASE_URL` set to the target Neon connection string).
+- **GitHub Actions (reviewed main-only production change):** Actions → “Neon database migration (AI, website, uploads, examiner)” → Run workflow. Confirm its `DATABASE_URL` secret points to the same Neon DB as the Render service.
 
-The migrations are additive/idempotent. The Examiner Hall specifically needs
-`007_examiner_hall.sql` and `008_exam_upload_review.sql` (`002`–`008` are applied
-by `backend/scripts/migrate.js`). If the Examiner shows “database schema is out of
-date / tables are not installed”, the target DB is missing those migrations.
+The migrations are additive/idempotent and do not reset saved exam data. The
+Examiner Hall needs `007_examiner_hall.sql`, `008_exam_upload_review.sql`,
+`011_synchronized_exam_schedule.sql`, `012_synchronized_exam_host_start.sql`, and
+`013_persistent_exam_marking_jobs.sql` (all are in `backend/scripts/migrate.js`).
+If a migration fails, the Render start command stops rather than serving exam
+routes against a known-incomplete schema; inspect the migration log and target
+the correct database/branch. If the Examiner shows “database schema is out of
+date / tables are not installed”, check that the service actually started with
+this migration step and that its `DATABASE_URL` is the intended database.
 
 ## Enable AI answers and reliable online retrieval
 

@@ -63,6 +63,7 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
   await seedVoice(page);
   const examId = "aa3e4567-e89b-42d3-a456-426614174000";
   const sessionId = "cc3e4567-e89b-42d3-a456-426614174000";
+  const submittedAttemptId = "ee3e4567-e89b-42d3-a456-426614174000";
   const examQuestions = Array.from({ length: 5 }, (_, index) => ({
     id: `bb3e4567-e89b-42d3-a456-42661417400${index + 1}`,
     number: index + 1,
@@ -145,14 +146,17 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
       exam.session.uploads = exam.session.uploads.map(upload => ({ ...upload, ocr_text: "The Constitution is supreme and binds every authority.", ocr_confidence: 96.5, ocr_status: "complete", ocr_provider: "ocr_space" }));
       exam.session.result = { score: 66, total_marks: 70, report: "**Score: 66 / 70**\n\n### What you did well\nClear legal analysis.", status: "marked", result_data: { needs_review: false } };
       exam.status = "marking";
-      return json(route, { data: { submission: exam.session.receipt, exam_status: "marking", duplicate: false } }, 202);
+      return json(route, { data: {
+        submission: { ...exam.session.receipt, session_id: submittedAttemptId },
+        attempt_id: submittedAttemptId, exam_status: "marking", duplicate: false
+      } }, 202);
     }
     return json(route, { error: `Unexpected Examiner request: ${method} ${path}` }, 404);
   });
   await page.route("**/api/v1/exam-results/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (request.method() !== "GET" || path !== `/api/v1/exam-results/${sessionId}`) {
+    if (request.method() !== "GET" || path !== `/api/v1/exam-results/${submittedAttemptId}`) {
       return json(route, { error: `Unexpected Results request: ${request.method()} ${path}` }, 404);
     }
     const answers = exam.session.selected_question_ids.map(questionId => {
@@ -167,7 +171,7 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
       page_number: upload.page_number, file_name: upload.file_name, mime_type: upload.mime_type,
       size_bytes: upload.size_bytes, ocr_text: upload.ocr_text, ocr_confidence: upload.ocr_confidence,
       ocr_status: upload.ocr_status, ocr_provider: upload.ocr_provider }));
-    return json(route, { data: { attempt_id: sessionId, result_id: "ee3e4567-e89b-42d3-a456-426614174001",
+    return json(route, { data: { attempt_id: submittedAttemptId, result_id: "ee3e4567-e89b-42d3-a456-426614174001",
       job_id: "ff3e4567-e89b-42d3-a456-426614174001", job_state: "COMPLETED", current_stage: "Report completed",
       attempt_count: 1, safe_error: null, exam_id: examId, submission_id: "dd3e4567-e89b-42d3-a456-426614174099",
       exam_title: exam.title, course_name: exam.course, course_id: null, format_snapshot: exam.format,
@@ -231,7 +235,7 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
   await page.locator("#ex-review-submit").click();
   await expect(page.locator("#ex-confirm")).toBeVisible();
   await page.locator("#ex-confirm-go").click();
-  await expect(page).toHaveURL(new RegExp(`/exam-results/${sessionId}$`));
+  await expect(page).toHaveURL(new RegExp(`/exam-results/${submittedAttemptId}$`));
   await expect(page.getByRole("heading", { name: "Constitutional Law — Theory Examination" })).toBeVisible();
   await expect(page.locator(".score").first()).toHaveText("66 / 70");
   await expect(page.locator("body")).toContainText("A1B2C3D4E5F60708");

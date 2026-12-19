@@ -5,11 +5,13 @@ import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 
 import { adjudicateExamMark, createExamRouter } from "../src/routes/exams.js";
+import { createExamResultsRouter } from "../src/routes/examResults.js";
+import { runMigrations } from "../scripts/migrate.js";
 
 const UID = "student-1";
 const QUESTIONS = [1, 2, 3, 4, 5].map(number => ({ type: "essay", question: `Explain legal principle ${number} with authority and application.`, marks: number === 1 ? 24 : 23, guide: "Apply the governing Nigerian law." }));
 
-async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`) {
+async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`, { applyMarkingMigration = true, includeResults = false, autoMarking = false } = {}) {
   let activeIdentity = { uid: currentUid, email: currentEmail };
   let activeClock = () => new Date();
   const db = new PGlite();
@@ -21,7 +23,19 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
   await db.exec(await readFile(new URL("../migrations/008_exam_upload_review.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/011_synchronized_exam_schedule.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/012_synchronized_exam_host_start.sql", import.meta.url), "utf8"));
-  await db.exec(await readFile(new URL("../migrations/013_persistent_exam_marking_jobs.sql", import.meta.url), "utf8"));
+  if (applyMarkingMigration) await db.exec(await readFile(new URL("../migrations/013_persistent_exam_marking_jobs.sql", import.meta.url), "utf8"));
+  if (autoMarking) {
+    await db.exec(`
+      CREATE TABLE ai_settings (key text PRIMARY KEY, value jsonb NOT NULL);
+      CREATE TABLE ai_user_limits (firebase_uid text PRIMARY KEY, premium boolean NOT NULL DEFAULT false, paused boolean NOT NULL DEFAULT false);
+      CREATE TABLE ai_usage (
+        id bigserial PRIMARY KEY, firebase_uid text NOT NULL, feature text NOT NULL,
+        status text NOT NULL DEFAULT 'started', provider text, model text,
+        created_at timestamptz NOT NULL DEFAULT NOW(), finished_at timestamptz
+      );
+    `);
+    await db.query("INSERT INTO ai_user_limits (firebase_uid,premium) VALUES ($1,true)", [currentUid]);
+  }
   const conversationId = "00000000-0000-4000-8000-000000000010";
   await db.query("INSERT INTO ai_conversations (id,mode,course_id,firebase_uid) VALUES ($1,'questions',NULL,$2)", [conversationId, UID]);
   await db.query("INSERT INTO ai_messages (conversation_id,role,status,content,meta) VALUES ($1,'assistant','done','## Practice paper',$2::jsonb)", [conversationId, JSON.stringify({ quiz: { title: "Contract law paper", questions: QUESTIONS }, course: { label: "Contract Law" } })]);
@@ -29,28 +43,45 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
     query: (sql, params = []) => db.query(sql, params),
     connect: async () => ({ query: (sql, params = []) => db.query(sql, params), release() {} })
   });
+  const migrationPool = {
+    connect: async () => ({
+      query: (sql, params = []) => params.length
+        ? db.query(sql, params)
+        : db.exec(sql).then(results => results.at(-1) || { rows: [] }),
+      release() {}
+    })
+  };
   const app = express();
   app.use(express.json({ limit: "26mb" }));
+  const verifyToken = (req, _res, next) => { req.user = { ...activeIdentity, emailVerified: true, admin: false }; next(); };
   const examRouter = createExamRouter({
     poolProvider,
     configured: () => true,
-    verifyToken: (req, _res, next) => { req.user = { ...activeIdentity, emailVerified: true, admin: false }; next(); },
+    verifyToken,
     env: { DATABASE_URL: "test" },
-    studioFactory: () => ({ run: async () => { throw new Error("AI marking disabled in route test"); } }),
-    scheduleMarking: () => {},
+    studioFactory: () => autoMarking
+      ? { run: async () => ({ content: "Score: 70 / 70\n\nThe saved answer applies the governing rule.", provider: "test-provider", model: "test-model", meta: {} }) }
+      : { run: async () => { throw new Error("AI marking disabled in route test"); } },
+    scheduleMarking: autoMarking ? null : () => {},
     clock: () => activeClock()
   });
   app.use("/exams", examRouter);
+  if (includeResults) app.use("/results", createExamResultsRouter({ poolProvider, env: { DATABASE_URL: "test" }, verifyToken }));
   const server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
   t.after(async () => { examRouter.onClose?.(); await new Promise(resolve => server.close(resolve)); await db.close(); });
   const base = `http://127.0.0.1:${server.address().port}/exams`;
+  const resultsBase = `http://127.0.0.1:${server.address().port}/results`;
   const call = async (path, method = "GET", body) => {
     const response = await fetch(`${base}${path}`, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: response.status, body: await response.json() };
   };
+  const callResults = async path => {
+    const response = await fetch(`${resultsBase}${path}`);
+    return { status: response.status, body: await response.json() };
+  };
   return {
-    db, call,
+    db, call, callResults, pool: migrationPool,
     raw: async path => fetch(`${base}${path}`),
     setIdentity: (uid, email = `${uid}@example.test`) => { activeIdentity = { uid, email }; },
     setClock: value => { activeClock = () => value; }
@@ -103,6 +134,71 @@ test("schema errors return actionable migration guidance", async t => {
   assert.match(outdatedBody.error, /schema is out of date/i);
   assert.match(outdatedBody.error, /008_exam_upload_review/i);
   assert.match(outdatedBody.error, /013_persistent_exam_marking_jobs/i);
+});
+
+test("a recorded but incomplete exam schema is repaired without losing the rolled-back submission", async t => {
+  const f = await fixture(t, UID, `${UID}@example.test`, { applyMarkingMigration: false, includeResults: true, autoMarking: true });
+  // Simulate a Neon database whose migration name was recorded before all of
+  // 013's additive columns arrived. The runner must inspect the real schema.
+  await f.db.query("INSERT INTO schema_migrations (name) VALUES ('013_persistent_exam_marking_jobs')");
+  const created = await f.call("/from-ai-message", "POST", { message_id: "1" });
+  assert.equal(created.status, 201);
+  const exam = created.body.data.exam;
+  await f.call(`/${exam.id}/acknowledge`, "POST", {});
+  await f.call(`/${exam.id}/host-start`, "POST", {});
+  await f.call(`/${exam.id}/launch`, "POST", {});
+  const ids = exam.questions.map(question => question.id);
+  await f.call(`/${exam.id}/selection`, "PUT", { question_ids: ids.slice(0, 3) });
+  await f.call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "Saved before the schema repair." });
+
+  const failed = await f.call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true });
+  assert.equal(failed.status, 503);
+  assert.equal(failed.body.code, "EXAM_SCHEMA_OUTDATED");
+  const rolledBack = await f.db.query(`SELECT
+    (SELECT COUNT(*)::int FROM exam_submissions WHERE session_id=$1) AS submissions,
+    (SELECT COUNT(*)::int FROM exam_results WHERE session_id=$1) AS results,
+    (SELECT status FROM exam_sessions WHERE id=$1) AS session_status`, [exam.session.id]);
+  assert.deepEqual(rolledBack.rows[0], { submissions: 0, results: 0, session_status: "in_progress" });
+
+  const repaired = await runMigrations({ pool: f.pool, files: ["013_persistent_exam_marking_jobs.sql"], expectedTables: [] });
+  assert.deepEqual(repaired.repaired, ["013_persistent_exam_marking_jobs.sql"]);
+  const submitted = await f.call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true });
+  assert.equal(submitted.status, 202, JSON.stringify(submitted.body));
+  assert.equal(submitted.body.data.attempt_id, exam.session.id);
+  assert.equal(submitted.body.data.submission.session_id, exam.session.id);
+  assert.match(submitted.body.data.submission.receipt_code, /^[A-F0-9]{16}$/);
+
+  const duplicate = await f.call(`/${exam.id}/submit`, "POST", {});
+  assert.equal(duplicate.status, 200);
+  assert.equal(duplicate.body.data.duplicate, true);
+  assert.equal(duplicate.body.data.attempt_id, exam.session.id);
+
+  let marked;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    marked = await f.db.query("SELECT status,score,job_state,current_stage,attempt_count FROM exam_results WHERE session_id=$1", [exam.session.id]);
+    if (marked.rows[0]?.status === "marked") break;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(marked.rows[0]?.status, "marked", JSON.stringify(marked.rows[0]));
+  assert.equal(Number(marked.rows[0].score), 70);
+  assert.equal(marked.rows[0].job_state, "COMPLETED");
+  assert.equal(marked.rows[0].attempt_count, 1);
+
+  const list = await f.callResults("/?limit=20");
+  assert.equal(list.status, 200, JSON.stringify(list.body));
+  assert.equal(list.body.data.results[0].attempt_id, exam.session.id);
+  const status = await f.callResults(`/${exam.session.id}/status`);
+  assert.equal(status.status, 200, JSON.stringify(status.body));
+  assert.equal(status.body.data.current_stage, "Report completed");
+  assert.equal(status.body.data.job_state, "COMPLETED");
+  const detail = await f.callResults(`/${exam.session.id}`);
+  assert.equal(detail.status, 200, JSON.stringify(detail.body));
+  assert.equal(detail.body.data.receipt_code, submitted.body.data.submission.receipt_code);
+  assert.equal(detail.body.data.answers[0].answer_text, "Saved before the schema repair.");
+
+  f.setIdentity("another-student");
+  const outsider = await f.callResults(`/${exam.session.id}`);
+  assert.equal(outsider.status, 404, "the repair must not weaken authenticated-student result access");
 });
 
 test("server creates an owned exam from a completed Question Setter paper and enforces Q1 + two others", async t => {
@@ -217,6 +313,8 @@ test("the server finalizes saved answers at deadline and rejects late answer wri
   const automatic = await call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true });
   assert.equal(automatic.status, 202);
   assert.equal(automatic.body.data.automatic, true);
+  assert.equal(automatic.body.data.attempt_id, exam.session.id);
+  assert.equal(automatic.body.data.submission.session_id, exam.session.id);
   const saved = await db.query("SELECT answers_snapshot FROM exam_submissions WHERE session_id=$1", [exam.session.id]);
   assert.equal(saved.rows[0].answers_snapshot[0].answer_text, "Saved before deadline.");
 });
