@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
@@ -60,6 +61,68 @@ test("migrate.js applies 002–006 idempotently, tracks schema_migrations, and d
   } finally {
     await db.close();
   }
+});
+
+test("recorded exam migrations repair missing base tables in dependency order", async () => {
+  const db = new PGlite();
+  const files = [
+    "007_examiner_hall.sql", "008_exam_upload_review.sql",
+    "011_synchronized_exam_schedule.sql", "012_synchronized_exam_host_start.sql",
+    "013_persistent_exam_marking_jobs.sql"
+  ];
+  try {
+    await db.exec(`
+      CREATE TABLE ai_conversations (id uuid PRIMARY KEY, mode text, course_id uuid, firebase_uid text);
+      CREATE TABLE ai_messages (id bigserial PRIMARY KEY, conversation_id uuid, role text, status text, content text, meta jsonb);
+    `);
+    for (const file of files) await db.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    // Simulate records left behind by an incomplete manual Neon setup. The
+    // runner must recreate base tables before applying dependent columns.
+    await db.query("DROP TABLE exam_results");
+    await db.query("DROP TABLE exam_uploads");
+    await db.query("DROP TABLE exam_audit_log");
+    await db.query(`INSERT INTO schema_migrations (name) VALUES
+      ('011_synchronized_exam_schedule'), ('012_synchronized_exam_host_start')
+      ON CONFLICT (name) DO NOTHING`);
+    const pool = {
+      async connect() {
+        return {
+          query: (sql, params = []) => params.length
+            ? db.query(sql, params)
+            : db.exec(sql).then(results => results.at(-1) || { rows: [] }),
+          release() {}
+        };
+      }
+    };
+    const repaired = await runMigrations({ pool, files, expectedTables: [] });
+    assert.deepEqual(repaired.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "012_synchronized_exam_host_start.sql", "013_persistent_exam_marking_jobs.sql"]);
+    assert.deepEqual(repaired.repaired, repaired.applied);
+    const columns = await db.query(`SELECT table_name, column_name FROM information_schema.columns
+      WHERE table_schema='public' AND ((table_name='exam_results' AND column_name IN ('processing_started_at','job_state','submission_id'))
+      OR (table_name='exam_uploads' AND column_name IN ('page_number','ocr_text','ocr_status')))`);
+    assert.equal(columns.rows.length, 6);
+    assert.equal((await db.query("SELECT to_regclass('public.exam_audit_log') AS table_name")).rows[0].table_name, "exam_audit_log");
+    const second = await runMigrations({ pool, files, expectedTables: [] });
+    assert.deepEqual(second.applied, []);
+    assert.equal(second.skipped.length, files.length);
+
+    // A dependent-only caller also gets the required base repair automatically.
+    await db.query("DROP TABLE exam_results");
+    const focused = await runMigrations({ pool, files: ["013_persistent_exam_marking_jobs.sql"], expectedTables: [] });
+    assert.deepEqual(focused.applied, ["007_examiner_hall.sql", "013_persistent_exam_marking_jobs.sql"]);
+    assert.deepEqual(focused.repaired, focused.applied);
+    assert.equal((await db.query("SELECT to_regclass('public.exam_results') AS table_name")).rows[0].table_name, "exam_results");
+  } finally {
+    await db.close();
+  }
+});
+
+test("Render migrates before main starts but preview deploys keep the database unchanged", async () => {
+  const blueprint = await readFile(new URL("../../render.yaml", import.meta.url), "utf8");
+  assert.match(blueprint, /set -e/);
+  assert.match(blueprint, /\$RENDER_GIT_BRANCH" = "main"/);
+  assert.match(blueprint, /npm --prefix backend run db:migrate/);
+  assert.match(blueprint, /npm --prefix backend start/);
 });
 
 test("validateAttachments enforces magic bytes and rejects huge/malformed base64 without stack overflow", () => {

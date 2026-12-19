@@ -10,7 +10,10 @@ services:
     region: ohio            # same AWS region as the Neon database (us-east-2)
     # Repo root (not backend/) so the public website files are available.
     buildCommand: npm --prefix backend ci --omit=dev
-    startCommand: npm --prefix backend start
+    # Apply reviewed additive migrations before accepting API traffic on main.
+    # Preview branches must not change a shared production database; use the
+    # main-only Neon workflow for an explicit reviewed migration instead.
+    startCommand: 'set -e; if [ "$RENDER_GIT_BRANCH" = "main" ]; then npm --prefix backend run db:migrate; fi; npm --prefix backend start'
     # Process liveness only: this GET/HEAD route precedes API rate limits.
     # Keep an existing dashboard service's Health Check Path set to /healthz;
     # /api/health is rate-limited Neon/setup diagnostics, not the restart probe.
