@@ -297,6 +297,26 @@ function validExamHallReply(title = "Contract Law Examination") {
   };
 }
 
+test("Exam Hall regenerates a valid schema once when the first JSON paper misses required questions", async () => {
+  const incomplete = JSON.parse(validExamHallReply().text);
+  incomplete.questions.pop();
+  const generateRetry = scriptedGenerate([
+    request => ({ text: JSON.stringify(incomplete), provider: "victorious", model: "auto" }),
+    request => {
+      assert.match(request.system, /SCHEMA CORRECTION/);
+      assert.match(request.system, /exactly 5 numbered questions/);
+      return validExamHallReply();
+    }
+  ]);
+  const result = await createStudio({ db: pool, generate: generateRetry, verify: async () => [] }).run("questions", {
+    text: "Set an examination on auction contract law and remedies for breach.",
+    options: { subject: "auction contract law" }
+  });
+  assert.equal(generateRetry.requests.length, 2);
+  assert.equal(result.meta.quiz.questions.length, 5);
+  assert.equal(result.meta.exam_hall, true);
+});
+
 test("question setter detects the course, uses only verified past questions for that course, and asks when unsure", async () => {
   await seedCourses();
   await pool.query(`INSERT INTO past_questions (course_id, examination_year, semester, question_number, question_text, marks, examination_duration_minutes, verification_status) VALUES
@@ -788,12 +808,15 @@ function sseResponse(events, { hangAfter = false, signal } = {}) {
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 }
 
-test("Victorious handles student text and JSON replies without unsupported response_format extensions", async () => {
+test("Victorious retries a non-JSON reply once without unsupported response_format extensions", async () => {
   const bodies = [];
   const fetchImpl = async (_url, init) => {
     const body = JSON.parse(init.body);
     bodies.push(body);
-    const content = bodies.length === 1 ? "Estoppel stops a party going back on its word." : JSON.stringify({ ok: true });
+    const content = bodies.length === 1
+      ? "Estoppel stops a party going back on its word."
+      : bodies.length === 2 ? "Here is the answer: {not valid JSON}"
+        : JSON.stringify({ ok: true });
     return jsonResponse(200, { choices: [{ message: { content, reasoning_content: "private reasoning must not be exposed" }, finish_reason: "stop" }] });
   };
   const result = await generate({ messages: [{ role: "user", text: "Q" }] }, { env: { AI_API_KEY: "synthetic-victorious" }, fetchImpl });
@@ -801,7 +824,10 @@ test("Victorious handles student text and JSON replies without unsupported respo
   assert.equal(result.provider, "victorious");
   const jsonResult = await generate({ json: true, messages: [{ role: "user", text: "Q" }] }, { env: { AI_API_KEY: "synthetic-victorious" }, fetchImpl });
   assert.equal(jsonResult.text, JSON.stringify({ ok: true }));
-  assert.deepEqual(bodies.map(body => Boolean(body.response_format)), [false, false]);
+  assert.equal(jsonResult.attempts[0].status, "invalid_json");
+  assert.equal(jsonResult.attempts.at(-1).json_retries, 1);
+  assert.match(bodies[2].messages[0].content, /STRICT JSON RETRY/);
+  assert.deepEqual(bodies.map(body => Boolean(body.response_format)), [false, false, false]);
   assert.doesNotMatch(JSON.stringify(result), /private reasoning/);
 });
 

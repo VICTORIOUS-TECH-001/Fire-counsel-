@@ -860,23 +860,44 @@ export async function generate(request, { env = process.env, fetchImpl = fetch, 
       const available = Math.min(deadline, providerDeadline) - Date.now();
       if (available <= 0) break;
       const timeoutMs = Math.max(1, Math.floor(available / (candidates.length - modelIndex)));
+      const outputDeadline = Date.now() + timeoutMs;
       const label = { provider, model };
       try {
-        // Replace (do not append to) a failed attempt's partial output.
-        try { request.onText?.(""); } catch { /* display only */ }
-        const result = await boundedProviderCall(signal => WRITER_CONNECTORS[provider](model, {
-          ...request,
-          onText: typeof request.onText === "function" ? text => {
-            if (!signal.aborted) { try { request.onText(text); } catch { /* display only */ } }
-          } : undefined
-        }, { ...settings, fetchImpl, timeoutMs, idleMs: config.streamIdleMs, firstTokenMs: Math.min(config.firstTokenMs, timeoutMs), signal }),
-        { provider: PROVIDER_LABELS[provider], timeoutMs, signal: parentSignal });
-        if (request.json) {
+        let result;
+        let jsonRetry = 0;
+        for (;;) {
+          const remainingMs = outputDeadline - Date.now();
+          if (remainingMs <= 0) throw new AiError(504, `${PROVIDER_LABELS[provider]} did not respond in time.`, "PROVIDER_TIMEOUT", { retryable: true });
+          // For structured output, reserve the remaining part of the same model
+          // budget for one corrective retry if the gateway ignores the JSON
+          // prompt. Successful first attempts keep the full normal deadline.
+          const callTimeoutMs = request.json && jsonRetry === 0
+            ? Math.max(1, Math.floor(remainingMs * 0.8))
+            : remainingMs;
+          const callRequest = jsonRetry === 0 ? request : {
+            ...request,
+            system: `${request.system || ""}\n\nSTRICT JSON RETRY: Your previous reply was not a parseable JSON object. Regenerate the answer from the original instructions. Return exactly one complete JSON object only—no markdown fence, preface, explanation, or trailing text. Do not shorten or omit required fields.`
+          };
+          // Replace (do not append to) a failed attempt's partial output.
+          try { request.onText?.(""); } catch { /* display only */ }
+          result = await boundedProviderCall(signal => WRITER_CONNECTORS[provider](model, {
+            ...callRequest,
+            onText: typeof request.onText === "function" ? text => {
+              if (!signal.aborted) { try { request.onText(text); } catch { /* display only */ } }
+            } : undefined
+          }, { ...settings, fetchImpl, timeoutMs: callTimeoutMs, idleMs: config.streamIdleMs, firstTokenMs: Math.min(config.firstTokenMs, callTimeoutMs), signal }),
+          { provider: PROVIDER_LABELS[provider], timeoutMs: callTimeoutMs, signal: parentSignal });
+          if (!request.json) break;
           const parsed = parseJsonReply(result.text);
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new AiError(502, `${PROVIDER_LABELS[provider]} did not return the requested JSON object.`, "PROVIDER_INVALID_RESPONSE", { retryable: true });
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) break;
+          attempts.push({ ...label, status: "invalid_json", code: "PROVIDER_INVALID_RESPONSE", retry: jsonRetry + 1 });
+          if (jsonRetry > 0 || outputDeadline - Date.now() < 1_000) {
+            throw new AiError(502, `${PROVIDER_LABELS[provider]} did not return a parseable JSON object after one correction attempt.`, "PROVIDER_INVALID_RESPONSE", { retryable: true });
+          }
+          jsonRetry += 1;
         }
         unhealthy.delete(id);
-        attempts.push({ ...label, status: "completed" });
+        attempts.push({ ...label, status: "completed", ...(jsonRetry ? { json_retries: jsonRetry } : {}) });
         return { ...result, fallback: providerIndex > 0 || model !== settings.models[0], attempts };
       } catch (error) {
         attempts.push({ ...label, status: "failed", code: error.code });

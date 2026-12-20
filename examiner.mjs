@@ -150,7 +150,7 @@ function initExaminer() {
     ].join("");
     $("#ex-brief-instructions").textContent = packet.instructions;
     $("#ex-brief-questions").innerHTML = packet.questions.map((question, index) => `
-      <li><span class="ex-qno">${index + 1}</span><span>${escapeHTML(truncate(question.question, 130))}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}</span></li>`).join("");
+      <li><span class="ex-qno">${index + 1}</span><span>${escapeHTML(question.question)}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}</span></li>`).join("");
   }
 
   function fact(label, value) {

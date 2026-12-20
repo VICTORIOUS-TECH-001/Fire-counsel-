@@ -675,3 +675,321 @@ body.fc-examiner{
  .ex-bottom{margin-right:-11px;margin-left:-11px;padding-right:9px;padding-left:9px}
 }
 @media(prefers-reduced-motion:reduce){.ex-view,.ex-btn,.ex-brand-emblem::after{animation:none;transition:none}}
+
+/* -------------------------------------------------------------------------
+   Examination Hall visual refresh
+   Scoped to examiner.html: preserves the existing examination states,
+   validation, timer, invitations, uploads, autosave and submission handlers.
+   ------------------------------------------------------------------------- */
+body.fc-examiner {
+  --bg: #050505;
+  --text: #f5f5f5;
+  --muted: #a1a1aa;
+  --soft: rgba(255,255,255,.045);
+  --soft2: #151518;
+  --line: rgba(255,255,255,.09);
+  --accent: #ff8a00;
+  --accent2: #ffb02e;
+  --good: #22c55e;
+  --warn: #ef4444;
+  --ink: #e7e7e7;
+  background: #050505;
+}
+body.fc-examiner .ex-top {
+  min-height: 78px;
+  gap: 14px;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, calc((100vw - 1160px)/2)) 10px;
+  background: rgba(8,8,9,.96);
+  border-bottom-color: rgba(255,138,0,.28);
+  box-shadow: 0 5px 22px rgba(0,0,0,.24);
+}
+body.fc-examiner .ex-round { background:#151518; border-color:var(--line); }
+body.fc-examiner .ex-brand { flex:0 1 auto; gap:10px; }
+body.fc-examiner .ex-brand-emblem { width:42px; height:48px; }
+body.fc-examiner .ex-brand-copy strong { color:#f5f5f5; font-size:14px; letter-spacing:.12em; }
+body.fc-examiner .ex-brand-copy small { color:#ff9b18; font-size:10px; letter-spacing:.2em; }
+body.fc-examiner .ex-top-title { color:#a1a1aa; font-size:12px; }
+body.fc-examiner .ex-main {
+  width:min(100%, 960px);
+  max-width:960px;
+  padding:16px 18px calc(32px + env(safe-area-inset-bottom));
+}
+body.fc-examiner .ex-brief,
+body.fc-examiner .ex-selection-wrap,
+body.fc-examiner .ex-review-wrap { width:100%; max-width:900px; }
+body.fc-examiner .ex-brief h1,
+body.fc-examiner .ex-wait-card h1,
+body.fc-examiner .ex-launch-card h1 { font-size:clamp(25px,4vw,30px); line-height:1.22; }
+body.fc-examiner .ex-eyebrow { color:#ffb02e; font-size:11px; letter-spacing:.14em; }
+body.fc-examiner .ex-tag { padding:6px 11px; background:rgba(255,138,0,.09); border-color:rgba(255,138,0,.3); color:#ffb02e; }
+body.fc-examiner .ex-facts {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin:14px 0 16px;
+}
+body.fc-examiner .ex-fact {
+  min-width:0;
+  padding:11px 13px;
+  gap:4px;
+  border-radius:12px;
+  background:#101012;
+  border-color:var(--line);
+}
+body.fc-examiner .ex-fact span { font-size:10px; letter-spacing:.08em; }
+body.fc-examiner .ex-fact b { font-size:15px; line-height:1.35; overflow-wrap:anywhere; }
+body.fc-examiner .ex-brief-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+body.fc-examiner .ex-panel,
+body.fc-examiner .ex-wait-card,
+body.fc-examiner .ex-result-card {
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:#101012;
+  box-shadow:0 12px 32px rgba(0,0,0,.26);
+}
+body.fc-examiner .ex-panel-head {
+  min-height:48px;
+  padding:11px 14px;
+  background:#0b0b0d;
+  border-bottom-color:var(--line);
+}
+body.fc-examiner .ex-panel-head h2 { font-size:16px; }
+body.fc-examiner .ex-panel-icon { color:#ff9800; }
+body.fc-examiner .ex-brief-text,
+body.fc-examiner .ex-acc-body,
+body.fc-examiner #ex-paper-instructions {
+  color:#d1d1d6;
+  font-size:15px;
+  line-height:1.8;
+  text-align:justify;
+  text-justify:inter-word;
+  overflow-wrap:anywhere;
+}
+body.fc-examiner .ex-brief-questions { width:100%; max-width:100%; }
+body.fc-examiner .ex-brief-questions li {
+  display:grid;
+  grid-template-columns:30px minmax(0,1fr);
+  align-items:start;
+  gap:7px 10px;
+  width:100%;
+  padding:13px 0;
+  border-bottom-color:var(--line);
+  color:#e7e7e7;
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:17px;
+  line-height:1.8;
+  text-align:justify;
+  text-justify:inter-word;
+  overflow-wrap:anywhere;
+}
+body.fc-examiner .ex-brief-questions .ex-qno { grid-row:1 / span 2; width:26px; height:26px; background:rgba(255,138,0,.12); color:#ffb02e; }
+body.fc-examiner .ex-brief-questions li > span:nth-child(2) { min-width:0; width:100%; }
+body.fc-examiner .ex-brief-questions .ex-qmarks {
+  grid-column:2;
+  margin:0;
+  color:#ffb02e;
+  font:700 12px/1.4 Inter,"Segoe UI",sans-serif;
+  text-align:left;
+  white-space:normal;
+}
+body.fc-examiner .ex-start-row { margin-top:18px; }
+body.fc-examiner .ex-start-row p { color:#a1a1aa; }
+body.fc-examiner .ex-btn { min-height:44px; border-radius:13px; background:#151518; border-color:rgba(255,255,255,.12); }
+body.fc-examiner .ex-btn-go,
+body.fc-examiner .ex-btn-danger {
+  color:#fff;
+  background:linear-gradient(110deg,#ff9d00 0%,#ff7900 48%,#f04a00 100%);
+  border-color:rgba(255,176,46,.42);
+  box-shadow:0 7px 18px rgba(241,90,0,.2);
+}
+body.fc-examiner .ex-btn-big { min-height:52px; padding:14px 24px; border-radius:15px; font-size:16px; }
+body.fc-examiner .ex-brief .ex-start-row .ex-btn-big,
+body.fc-examiner .ex-launch-card > .ex-btn-big { min-width:min(100%,320px); }
+body.fc-examiner .ex-status {
+  position:sticky;
+  top:78px;
+  z-index:18;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  gap:8px 12px;
+  padding:10px 12px;
+  margin:0 0 12px;
+  border-radius:14px;
+  background:rgba(11,11,13,.97);
+  box-shadow:0 8px 20px rgba(0,0,0,.28);
+  backdrop-filter:blur(12px);
+}
+body.fc-examiner .ex-stat { min-width:0; }
+body.fc-examiner .ex-stat span { font-size:9px; letter-spacing:.08em; }
+body.fc-examiner .ex-stat b { max-width:100%; font-size:12px; }
+body.fc-examiner .ex-sep { display:none; }
+body.fc-examiner .ex-clock { grid-column:3; grid-row:1 / span 2; margin:0; padding:7px 12px; gap:8px; border-radius:12px; }
+body.fc-examiner .ex-clock::before { font-size:15px; }
+body.fc-examiner .ex-clock span { font-size:20px; }
+body.fc-examiner .ex-clock small { font-size:9px; }
+body.fc-examiner .ex-autosave { grid-column:1 / -1; justify-self:start; padding:5px 9px; font-size:11px; }
+body.fc-examiner .ex-layout { grid-template-columns:minmax(0,1fr); gap:12px; }
+body.fc-examiner #ex-exam > .ex-layout > .ex-panel:first-child { order:0; }
+body.fc-examiner #ex-exam > .ex-layout > .ex-panel:last-child { order:1; }
+body.fc-examiner .ex-paper {
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+  margin:0;
+  padding:16px;
+  border:0;
+  border-radius:0;
+  color:#e7e7e7;
+  background:#101012;
+  box-shadow:none;
+}
+body.fc-examiner .ex-paper-q,
+body.fc-examiner .ex-paper-q span,
+body.fc-examiner .ex-paper-sub,
+body.fc-examiner .ex-selection-card p {
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+  color:#e7e7e7;
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:17px;
+  font-weight:400;
+  line-height:1.8;
+  text-align:justify;
+  text-justify:inter-word;
+  overflow-wrap:break-word;
+  word-break:normal;
+  padding:0;
+  margin-left:0;
+  margin-right:0;
+}
+body.fc-examiner .ex-paper-q { margin-top:0; margin-bottom:8px; }
+body.fc-examiner .ex-paper-q b { color:#ff9d00; }
+body.fc-examiner .ex-paper-sub { margin-top:4px; margin-bottom:12px; color:#a1a1aa; font:13px/1.55 Inter,"Segoe UI",sans-serif; text-align:left; }
+body.fc-examiner .ex-marks { margin:12px 0 0; color:#ffb02e; font:700 14px/1.5 Inter,"Segoe UI",sans-serif; text-align:left; }
+body.fc-examiner .ex-acc { margin:0 12px 10px; background:#0b0b0d; }
+body.fc-examiner .ex-acc-body { padding-top:0; }
+body.fc-examiner .ex-editor-pane { border-top:1px solid var(--line); }
+body.fc-examiner .ex-toolbar {
+  gap:3px;
+  padding:7px 9px;
+  color:#e7e7e7;
+  background:#101012;
+  border-bottom-color:var(--line);
+  overflow-x:auto;
+  flex-wrap:nowrap;
+  scrollbar-width:thin;
+}
+body.fc-examiner .ex-toolbar button { flex:none; min-width:36px; min-height:36px; padding:6px 9px; color:#e7e7e7; border-radius:8px; }
+body.fc-examiner .ex-toolbar button:hover { background:#252529; }
+body.fc-examiner .ex-editor {
+  min-height:42vh;
+  max-height:none;
+  padding:16px;
+  color:#f5f5f5;
+  caret-color:#ff9d00;
+  font:16px/1.8 Inter,"Segoe UI",Roboto,system-ui,sans-serif;
+  background:repeating-linear-gradient(to bottom,#101012 0,#101012 31px,rgba(255,255,255,.06) 32px,#101012 33px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  -webkit-user-select:text;
+  user-select:text;
+}
+body.fc-examiner .ex-editor:empty::before { color:#777780; font-style:italic; }
+body.fc-examiner .ex-upload-bar { gap:8px; padding:10px 12px; }
+body.fc-examiner .ex-upload-opt {
+  min-width:0;
+  padding:11px 12px;
+  border:1px solid rgba(255,138,0,.24);
+  border-radius:12px;
+  background:#151518;
+}
+body.fc-examiner .ex-upload-opt strong { font-size:13px; }
+body.fc-examiner .ex-upload-opt small { font-size:11px; }
+body.fc-examiner .ex-upload-note { line-height:1.55; }
+body.fc-examiner .ex-selection-card {
+  grid-template-columns:26px minmax(0,1fr);
+  gap:8px 11px;
+  padding:14px;
+  border-radius:13px;
+  background:#101012;
+}
+body.fc-examiner .ex-selection-card > span:nth-of-type(1) { min-width:0; }
+body.fc-examiner .ex-selection-card em { grid-column:2; margin:0; color:#ffb02e; white-space:normal; }
+body.fc-examiner .ex-selection-card strong { color:#f5f5f5; font-size:14px; }
+body.fc-examiner .ex-selection-card p { margin-top:4px; font-size:16px; }
+body.fc-examiner .ex-selection-card:has(input:checked) { border-color:rgba(255,138,0,.55); background:#15110c; }
+body.fc-examiner .ex-selection-footer { position:sticky; bottom:0; z-index:12; padding:12px; border:1px solid var(--line); border-radius:14px; background:rgba(8,8,9,.96); }
+body.fc-examiner .ex-selection-footer .ex-btn { min-height:48px; }
+body.fc-examiner .ex-bottom {
+  gap:8px;
+  padding-top:10px;
+  background:rgba(8,8,9,.97);
+  border-top-color:rgba(255,138,0,.2);
+}
+body.fc-examiner .ex-bottom .ex-btn { min-height:44px; }
+body.fc-examiner .ex-bottom #ex-submit { order:4; }
+body.fc-examiner .ex-bottom .ex-progress { order:5; }
+body.fc-examiner .ex-bottom #ex-prev,
+body.fc-examiner .ex-bottom #ex-next,
+body.fc-examiner .ex-bottom #ex-save { flex:1 1 auto; }
+body.fc-examiner .ex-modal { background:#101012; border-color:var(--line); border-radius:16px; }
+body.fc-examiner .ex-modal h2 { font-size:19px; }
+body.fc-examiner .ex-modal-bg { padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+body.fc-examiner .ex-toast { bottom:calc(82px + env(safe-area-inset-bottom)); }
+body.fc-examiner :is(.ex-paper,.ex-paper-q,.ex-paper-q span,.ex-paper-sub,.ex-brief-questions,.ex-brief-questions li,.ex-selection-card,.ex-selection-card p,.ex-brief-text,.ex-acc-body) { min-width:0; }
+@media (min-width:760px) {
+  body.fc-examiner .ex-main { padding-left:24px; padding-right:24px; }
+  body.fc-examiner .ex-layout { grid-template-columns:minmax(0,1fr); }
+  body.fc-examiner .ex-paper { padding:20px 24px; }
+  body.fc-examiner .ex-editor { min-height:48vh; }
+  body.fc-examiner .ex-brief-grid { grid-template-columns:minmax(0,1fr); }
+  body.fc-examiner .ex-brief-questions li { padding:16px 0; }
+}
+@media (max-width:759px) {
+  body.fc-examiner .ex-top { min-height:72px; padding-left:12px; padding-right:12px; gap:8px; }
+  body.fc-examiner .ex-brand { flex:1 1 auto; gap:7px; }
+  body.fc-examiner .ex-brand-emblem { width:34px; height:40px; }
+  body.fc-examiner .ex-brand-copy strong { font-size:12px; letter-spacing:.1em; }
+  body.fc-examiner .ex-brand-copy small { font-size:9px; letter-spacing:.16em; }
+  body.fc-examiner .ex-top-title { display:none; }
+  body.fc-examiner .ex-voice-controls { gap:6px; }
+  body.fc-examiner .ex-round { width:40px; height:40px; }
+  body.fc-examiner .ex-main { padding:12px 12px calc(22px + env(safe-area-inset-bottom)); }
+  body.fc-examiner .ex-facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:12px 0; }
+  body.fc-examiner .ex-fact { padding:9px 10px; }
+  body.fc-examiner .ex-fact span { font-size:9px; }
+  body.fc-examiner .ex-fact b { font-size:13px; }
+  body.fc-examiner .ex-brief h1 { font-size:25px; }
+  body.fc-examiner .ex-paper { padding:15px 13px; }
+  body.fc-examiner .ex-paper-q,
+  body.fc-examiner .ex-paper-q span,
+  body.fc-examiner .ex-selection-card p,
+  body.fc-examiner .ex-brief-questions li { font-size:17px; line-height:1.8; }
+  body.fc-examiner .ex-status { top:72px; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+  body.fc-examiner .ex-clock { padding:6px 8px; }
+  body.fc-examiner .ex-clock span { font-size:17px; }
+  body.fc-examiner .ex-autosave { grid-column:1/-1; }
+  body.fc-examiner .ex-editor { min-height:38vh; padding:13px; font-size:16px; }
+  body.fc-examiner .ex-upload-bar { flex-wrap:nowrap; }
+  body.fc-examiner .ex-upload-opt { flex:1 1 0; gap:8px; padding:10px; }
+  body.fc-examiner .ex-upload-opt span { font-size:17px; }
+  body.fc-examiner .ex-bottom { margin-left:-12px; margin-right:-12px; margin-bottom:calc(-22px - env(safe-area-inset-bottom)); padding:9px 12px calc(9px + env(safe-area-inset-bottom)); }
+  body.fc-examiner .ex-bottom #ex-submit { flex:1 1 100%; }
+  body.fc-examiner .ex-selection-footer { flex-direction:column; align-items:stretch; }
+  body.fc-examiner .ex-selection-footer .ex-btn { width:100%; }
+  body.fc-examiner .ex-wait-card { margin-top:2vh; padding:28px 18px; }
+  body.fc-examiner .ex-wait-logo { width:58px; height:68px; }
+}
+@media (max-width:390px) {
+  body.fc-examiner .ex-main { padding-left:12px; padding-right:12px; }
+  body.fc-examiner .ex-brand-copy strong { font-size:11px; }
+  body.fc-examiner .ex-brand-emblem { width:30px; height:36px; }
+  body.fc-examiner .ex-voice-btn { width:36px; height:36px; }
+  body.fc-examiner .ex-clock::before { display:none; }
+  body.fc-examiner .ex-stat b { font-size:11px; }
+  body.fc-examiner .ex-upload-opt small { font-size:10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.fc-examiner .ex-view { animation:none; }
+}

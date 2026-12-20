@@ -626,6 +626,28 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     return String(subject || "").split(" ").filter(Boolean).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ").slice(0, 160);
   }
 
+  function examQuestionShapeIssues(generated, requiredCount) {
+    if (!generated || typeof generated !== "object" || Array.isArray(generated)) return ["reply must be one JSON object"];
+    if (!Array.isArray(generated.questions)) return ["questions must be an array"];
+    const issues = [];
+    if (generated.questions.length !== requiredCount) issues.push(`exactly ${requiredCount} questions are required`);
+    generated.questions.forEach((question, index) => {
+      const number = index + 1;
+      if (!question || typeof question.question !== "string" || !question.question.trim()) {
+        issues.push(`Question ${number} needs non-empty question wording`);
+        return;
+      }
+      if (question.type === "essay") {
+        if (typeof question.guide !== "string" || !question.guide.trim()) issues.push(`Question ${number} needs an essay marking guide`);
+      } else if (question.type === "mcq") {
+        if (!Array.isArray(question.options) || question.options.length !== 4 || !question.options.every(option => typeof option === "string" && option.trim())) issues.push(`Question ${number} needs exactly four non-empty MCQ options`);
+        if (!Number.isInteger(question.answer) || question.answer < 0 || question.answer > 3) issues.push(`Question ${number} needs a zero-based answer index from 0 to 3`);
+        if (typeof question.explanation !== "string" || !question.explanation.trim()) issues.push(`Question ${number} needs an MCQ explanation`);
+      } else issues.push(`Question ${number} type must be essay or mcq`);
+    });
+    return issues.slice(0, 8);
+  }
+
   async function questionSet({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial }) {
     if (!attachments.length && String(text || "").trim().length < 20) {
       throw new AiError(400, "Paste your notes or a sample question, or upload your notes, so the AI knows what to set questions on.", "VALIDATION_ERROR");
@@ -680,25 +702,27 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
 {"title":"short paper title","instructions":"candidate instructions","questions":[{"type":"essay","question":"complete question wording","marks":${format.required_question_marks},"guide":"marking points and authorities"}]}
 Create exactly ${format.question_count} complete questions. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Candidates answer exactly ${format.answer_count} questions. Do not add/remove/subdivide numbered questions. Use essay/problem questions unless the course format clearly calls for MCQs; for each MCQ provide exactly four options, a zero-based answer index, and a brief explanation. Include a useful marking guide for essay questions. Never invent a past-question source or case citation. The application enforces the marks, duration, institution and instructions; do not improvise these values.`;
     // Keep the Exam Hall output request within a conservative `auto` engine
-    // budget. Larger output limits can be rejected by the provider gateway
-    // before generation starts; truncated/nonconforming JSON is rejected below.
-    const answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 8192, temperature: 0.3 });
-    const generated = parseJsonReply(answer.text);
-    const questionShapeValid = Array.isArray(generated?.questions)
-      && generated.questions.length === format.question_count
-      && generated.questions.every(question => {
-        if (!question || typeof question.question !== "string" || !question.question.trim()) return false;
-        if (question.type === "essay") return typeof question.guide === "string" && Boolean(question.guide.trim());
-        return question.type === "mcq"
-          && Array.isArray(question.options) && question.options.length === 4 && question.options.every(option => typeof option === "string" && option.trim())
-          && Number.isInteger(question.answer) && question.answer >= 0 && question.answer < question.options.length
-          && typeof question.explanation === "string" && Boolean(question.explanation.trim());
-      });
-    const parsed = questionShapeValid
-      ? normalizeQuiz(generated, { type: "mixed", count: format.question_count, minutes: Math.round(format.duration_seconds / 60) })
-      : null;
+    // budget. The provider adapter retries malformed JSON once; this second
+    // pass repairs parseable JSON that violates the Exam Hall question schema.
+    let answer;
+    let parsed = null;
+    let validationIssues = [];
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const correction = attempt
+        ? `\n\nSCHEMA CORRECTION: The previous JSON object failed validation: ${validationIssues.join("; ")}. Regenerate the complete paper from the original brief. Return exactly ${format.question_count} numbered questions. Every question needs non-empty wording; every essay needs a non-empty guide; every MCQ needs exactly four non-empty options, a zero-based answer index from 0 to 3, and a non-empty explanation. Return one complete JSON object only.`
+        : "";
+      answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}${correction}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 8192, temperature: attempt ? 0.1 : 0.3 });
+      const generated = parseJsonReply(answer.text);
+      validationIssues = examQuestionShapeIssues(generated, format.question_count);
+      if (!validationIssues.length) {
+        parsed = normalizeQuiz(generated, { type: "mixed", count: format.question_count, minutes: Math.round(format.duration_seconds / 60) });
+        if (parsed?.questions.length === format.question_count) break;
+        parsed = null;
+        validationIssues = ["the normalized output did not contain the required number of questions"];
+      }
+    }
     if (!parsed || parsed.questions.length !== format.question_count) {
-      throw new AiError(502, "Fire Counsel could not validate a complete examination paper. Please try the request again; no paper was created.", "EXAM_PAPER_INVALID");
+      throw new AiError(502, `Fire Counsel could not validate a complete examination paper after one schema correction attempt (${validationIssues.join("; ")}). Please try the request again; no paper was created.`, "EXAM_PAPER_INVALID");
     }
     const questionsWithMarks = parsed.questions.map((question, index) => ({
       ...question,
