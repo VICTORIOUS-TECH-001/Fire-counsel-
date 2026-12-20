@@ -1,6 +1,6 @@
 # Fire Counsel Learning Intelligence Engine
 
-**Status:** implemented on `arena/9741b29a-fire-counsel`, additive to the existing Gemini/Victorious router, exam generation/marking, auth and AI-memory APIs. Migration **016** must be applied before the routes are useful.
+**Status:** implemented on `arena/9741b29a-fire-counsel`, additive to the existing Gemini/Victorious router, exam generation/marking, auth and AI-memory APIs. Migrations **016** and **017** must be applied before the routes and AI catch queue are useful.
 
 The engine turns work the student already does — marked exams, quizzes, tutor answers, flashcards and revision — into private, evidence-based learning context. It does not create a second AI pipeline and it does not train a model on student answers.
 
@@ -76,6 +76,7 @@ Private, owner-scoped tables:
 - `review_items`, `review_schedule` — FSRS state (`stability`, `difficulty`, `reps`, `lapses`, `due_at`) and a history of every rating.
 - `learning_recommendations` — stable recommendation keys and completion state.
 - `learning_audit_log` — content-free actions (authority decisions, erasure). It never stores an answer, question, score or note.
+- `legal_authority_candidates` from an AI answer are labelled `source_type = 'ai'` (migration 017) with `provenance.source = 'ai_answer'`. The label is visible in the admin queue; it does not imply verification.
 - `ai_learner_memory` — extended, not duplicated: stable `memory_id`, `verification_status`, `expires_at`, `review_at`.
 
 Shared tables:
@@ -169,9 +170,9 @@ Recommendation priorities: due review 95, active misconception 90, weak-topic pr
 
 A student submission is **never** published automatically. The same pipeline applies whether the case name came from a manual form or the extraction endpoint:
 
-1. **Intake** — authenticated student submits a case name, optional citation and attributed principle.
+1. **Intake** — an authenticated student submits a case name, or the tutor answer mentions one and the server captures it automatically as an **AI catch**. Both enter the same queue; neither is trusted.
 2. **Extract** — regex helpers find case names, citations and statutes in pasted text (`POST /authorities/extract` is read-only).
-3. **Normalise** — case name, citation and canonical key are lower-cased, punctuation-stripped and bounded.
+3. **Normalise** — case name, citation and canonical key are lower-cased, punctuation-stripped and bounded. Known approved authorities are skipped; AI catches retain a bounded answer context and message id.
 4. **Duplicate lookup** — an existing pending/conflicting candidate is returned instead of creating a second queue item; an existing approved authority is noted.
 5. **Classify** — `pending`, `verified_match` (name matched), or `conflict` (name matched but the stored principle does not overlap).
 6. **Principle check** — deterministic word-overlap comparison; it is a *flag*, not legal proof.
@@ -179,7 +180,7 @@ A student submission is **never** published automatically. The same pipeline app
 8. **Queue** — `legal_authority_candidates` + `knowledge_approval_queue` + `authority_verification_history`.
 9. **Source confirmation** — an administrator must supply or confirm at least one source (`case_report`, `statute`, textbook, court record, official website or other).
 10. **Decision** — `PUT /api/v1/admin/intelligence/candidates/:id` with `approve` or `reject`; approve requires a source, otherwise `400 AUTHORITY_SOURCE_REQUIRED`.
-11. **Publish + audit** — an approved authority becomes readable in `legal_authorities` and a content-free audit row records the decision. The contributor UID is never exposed by a public endpoint.
+11. **Publish + audit** — an approved authority is inserted into `legal_authorities`, its sources are stored, the candidate is marked approved and a content-free audit row records the decision. The contributor UID is never exposed by a public endpoint.
 
 Seven verification statuses: `verified`, `verified_with_corrections`, `partially_verified`, `conflicting`, `unverified`, `rejected`, `requires_review`.
 
@@ -209,7 +210,7 @@ All routes require `Authorization: Bearer <Firebase ID token>`. The server resol
 | GET | `/sessions` | Conversation/learning sessions. |
 | POST | `/consolidate` | Idempotent summary + mastery rebuild for the caller. |
 | GET | `/authorities` | Verified shared authorities (`q`, `limit`). |
-| GET | `/authorities/candidates` | The caller's own submissions; provider UID is never included. |
+| GET | `/authorities/candidates` | The caller's own submissions, including AI catches, without any contributor UID. |
 | POST | `/authorities/extract` | `{ "text": "..." }` → detected case/citation/statute mentions; **no write**. |
 | POST | `/authorities/candidates` | Queue a candidate: `202` new, `200` duplicate. Never publishes. |
 | DELETE | `/data` | `{ "confirm": "DELETE" }` erases this student's learning evidence, mastery, misconceptions, cards, recommendations and candidate submissions; leaves exam results, AI conversations and `ai_wisdom` unchanged; writes one content-free audit row. |
@@ -220,7 +221,7 @@ Requires the existing Firebase token, `requireAdmin`, the admin request gate and
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/candidates` | Authority queue (`status`, `limit`). |
+| GET | `/candidates` | Authority queue (`status`, `source=ai|student`, `limit`). |
 | PUT | `/candidates/:id` | Approve/reject; approve requires a confirmed source. |
 | GET | `/authorities` | Verified authority search. |
 | GET | `/insights` | Aggregate-only shared insights. |
@@ -228,7 +229,7 @@ Requires the existing Firebase token, `requireAdmin`, the admin request gate and
 | GET | `/audit?uid=` | Content-free audit trail for one learner. |
 | POST | `/retention` | Bounded sweep: `session_days` (365), `event_days` (730), `audit_days` (1095). |
 
-The student router is rate-limited to 240 requests / 15 minutes per UID and accepts at most 64 KB JSON. Admin requests are capped at 128 KB.
+The student router is rate-limited to 240 requests / 15 minutes per UID and accepts at most 64 KB JSON. Admin requests are capped at 128 KB. Admin Studio adds an **Authority review** panel that lists AI catches separately, lets an administrator edit the case/citation/principle and requires an explicitly checked source before **Approve and publish**.
 
 ---
 
@@ -254,13 +255,13 @@ No new environment variables. The feature uses the existing `DATABASE_URL`, Fire
 
 ### Deploy
 
-1. Apply migration **016** with the reviewed main-only workflow or:
+1. Apply migrations **016** and **017** with the reviewed main-only workflow or:
 
    ```bash
    npm --prefix backend run db:migrate
    ```
 
-   The migration is additive and idempotent. It creates 16 tables, extends the existing personal-memory table and appends `016_learning_intelligence.sql` to `schema_migrations`.
+   Both migrations are additive and idempotent. They create 16 tables, extend the existing personal-memory table, add the AI catch source label to the authority queue and record both migration names in `schema_migrations`.
 2. Deploy the matching API and frontend. The API mounts `/api/v1/intelligence` and `/api/v1/admin/intelligence`; without a configured database these return `503 INTELLIGENCE_NOT_CONFIGURED`.
 3. Verify readiness:
 
@@ -284,7 +285,10 @@ DROP TABLE IF EXISTS learning_audit_log, shared_learning_insights, knowledge_app
   learning_events, learning_sessions CASCADE;
 ALTER TABLE ai_learner_memory DROP COLUMN IF EXISTS memory_id, DROP COLUMN IF EXISTS verification_status,
   DROP COLUMN IF EXISTS expires_at, DROP COLUMN IF EXISTS review_at;
-DELETE FROM schema_migrations WHERE name = '016_learning_intelligence';
+ALTER TABLE legal_authority_candidates DROP CONSTRAINT IF EXISTS legal_authority_candidates_source_type_check;
+ALTER TABLE legal_authority_candidates ADD CONSTRAINT legal_authority_candidates_source_type_check
+  CHECK (source_type IN ('student', 'admin', 'import'));
+DELETE FROM schema_migrations WHERE name IN ('016_learning_intelligence', '017_ai_authority_candidates');
 COMMIT;
 ```
 
@@ -310,7 +314,7 @@ Do **not** run that on production without a backup and an explicit decision: it 
 - review ownership, due cards, completion history;
 - recommendation/awareness bounds and a second learner's data not leaking;
 - marked-exam import, including idempotency and a review card for a weak mark;
-- authority extraction, candidate → pending queue → source-required rejection → approved shared authority → conflict flag;
+- authority extraction, AI catch → pending queue → source-required rejection → approved shared authority → conflict flag, and own-submission privacy;
 - aggregate insights requiring ≥2 distinct learners and containing no identity;
 - authenticated route scoping, invalid UUID rejection, admin gate enforcement;
 - erasure counts, content-free audit row and retention sweep.

@@ -6,6 +6,7 @@ import { AiError, aiConfig } from "../services/ai/providers.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
 import { classifyPrompt } from "../services/intelligence/promptIntent.js";
 import { assembleAwareness } from "../services/learning/awareness.js";
+import { captureAuthorityMentions } from "../services/learning/authorities.js";
 import { recordTutorExchange } from "../services/learning/events.js";
 import { ACTIONS, EXAM_DRAFT_CARD_TEXT, PAPER_BLOCKED_TEXT, directReplyFor as planDirectReply, guardReply, looksLikeTimedPaper, planMeta, planRequest } from "../services/intelligence/orchestrator.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
@@ -758,6 +759,15 @@ export function createAiRouter({
           await db.query(
             "UPDATE ai_messages SET status = 'done', content = $2, sources = $3::jsonb, meta = $4::jsonb, provider = $5, model = $6, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
             [pending.id, content, JSON.stringify(guard.blocked ? [] : (result.sources || [])), JSON.stringify(resultMeta), result.provider, result.model]);
+          // Any authority the tutor mentioned is queued for administrator
+          // review. It is never published from the AI answer itself.
+          if (mode === "chat" && !examHallRequest && !result.needsCourse && !guard?.blocked) {
+            captureAuthorityMentions(db, req.user.uid, {
+              text: content,
+              messageId: pending.id,
+              conversationId: conversation.id
+            }).catch(() => {});
+          }
           // Continuous conversational memory: the exchange is stored as
           // unassessed evidence and summarised into its learning session. It
           // never blocks or fails the answer.

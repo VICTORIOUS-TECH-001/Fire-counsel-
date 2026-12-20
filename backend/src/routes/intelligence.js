@@ -224,7 +224,15 @@ export function createIntelligenceRouter({
     try {
       const uid = uidOf(req);
       if (!uid) return res.status(401).json({ error: "Not authenticated.", code: "UNAUTHORIZED" });
-      const result = await submitAuthorityCandidate(poolProvider(), uid, req.body || {});
+      // A student submission is always labelled as such. Only the server-side
+      // AI capture may set source_type 'ai' or attach answer provenance.
+      const input = req.body || {};
+      const result = await submitAuthorityCandidate(poolProvider(), uid, {
+        case_name: input.case_name,
+        citation: input.citation,
+        principle: input.principle,
+        source_type: "student"
+      });
       return res.status(result.duplicate ? 200 : 202).json({ data: result });
     } catch (error) {
       if (error instanceof AuthorityError) return fail(res, error);
@@ -248,7 +256,8 @@ export function createAdminIntelligenceRouter({
   router.get("/candidates", async (req, res) => {
     try {
       return res.json({ data: { candidates: await listCandidates(poolProvider(), {
-        status: req.query.status, limit: req.query.limit
+        status: req.query.status, limit: req.query.limit,
+        sourceType: req.query.source || null
       }) } });
     } catch (error) { return fail(res, error, "Authority queue could not be loaded."); }
   });

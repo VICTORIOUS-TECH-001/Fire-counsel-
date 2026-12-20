@@ -24,7 +24,8 @@ export const APPLY = [
   "013_persistent_exam_marking_jobs.sql",
   "014_learner_memory_and_wisdom.sql",
   "015_student_feedback.sql",
-  "016_learning_intelligence.sql"
+  "016_learning_intelligence.sql",
+  "017_ai_authority_candidates.sql"
 ];
 
 export const EXPECTED_TABLES = [

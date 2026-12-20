@@ -60,6 +60,7 @@
     "examiner-packet.mjs",
     "admin-ai.mjs",
     "admin-feedback.mjs",
+    "admin-authorities.mjs",
     "admin-courses.mjs",
     "presence.mjs",
     "admin-site.mjs",
