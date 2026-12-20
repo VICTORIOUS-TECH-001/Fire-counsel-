@@ -209,6 +209,27 @@ test("daily allowance: 20 chats and 3 case analyses by default, failures not cou
   assert.ok(await reserveUsage(pool, "admin", "case", { isAdmin: true }));
 });
 
+test("quota reads run sequentially on a checked-out PostgreSQL client", async () => {
+  let activeQueries = 0;
+  let overlappingQueries = 0;
+  const client = {
+    async query(sql) {
+      activeQueries += 1;
+      if (activeQueries > 1) overlappingQueries += 1;
+      await new Promise(resolve => setTimeout(resolve, 1));
+      activeQueries -= 1;
+      if (/SELECT value FROM ai_settings/.test(sql)) return { rows: [] };
+      if (/SELECT \* FROM ai_user_limits/.test(sql)) return { rows: [] };
+      if (/FROM ai_usage/.test(sql)) return { rows: [] };
+      throw new Error(`Unexpected allowance query: ${sql}`);
+    }
+  };
+  const allowance = await getAllowance(client, "transaction-client-user");
+  assert.equal(allowance.premium, false);
+  assert.equal(allowance.features.chat.limit, 20);
+  assert.equal(overlappingQueries, 0);
+});
+
 test("paywall: AI features need an admin-granted premium plan", async () => {
   // Free plan (no row, or premium = false): every feature is refused.
   await assert.rejects(reserveUsage(pool, "user-a", "chat"), { code: "PREMIUM_REQUIRED", status: 403 });

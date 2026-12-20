@@ -7,9 +7,11 @@
 
 The exam flow is already integrated with the student Victorious AI writer and the authenticated Results Centre. Submission persistence, marking-job recovery, database-backed result retrieval and ownership checks are implemented. The important gap found was scanned PDFs: the server extracted selectable text, but did not give the PDF page images to the vision-capable AI route. Scanned PDF work therefore went to manual review even when a vision model could have read it.
 
-That gap is now addressed in code. PDF.js extracts available text and renders up to six original pages as bounded JPEGs; those images are included with the question, answer, guide and extracted/OCR text in the same Victorious marking request. The original upload remains unchanged in Neon. Page omissions, render failures, unsupported vision input and uncertainty still withhold a confirmed mark and require examiner review.
+That gap is addressed in code. PDF.js extracts available text and renders up to six original pages as bounded JPEGs; those images are included with the question, answer, guide and extracted/OCR text in the same Victorious marking request. The original upload remains unchanged in Neon. Page omissions, render failures, unsupported vision input and uncertainty still withhold a confirmed mark and require examiner review.
 
-This is not a claim that the live Victorious deployment or handwriting accuracy has been verified. There are no live AI or Neon credentials in this checkout, and outbound access to the Victorious host is unavailable here.
+This follow-up also traced the Render `client.query()` deprecation warning to `getAllowance()` issuing parallel queries on the checked-out transaction client used by `reserveUsage()`. Those allowance reads now execute sequentially. Failure persistence now records a stable failure code and a safe, actionable student-facing explanation; a route-level regression test verifies a Premium entitlement failure persists instead of leaving the result queued. Provider diagnostics in the supplied screenshot show Victorious healthy; Gemini outages should not block the student marking route because it is pinned to Victorious.
+
+This is not a claim that the live Victorious deployment, live Neon schema, or handwriting accuracy has been verified. There are no live AI or Neon credentials in this checkout, and outbound access to the Victorious host is unavailable here.
 
 ## What is working in code
 
@@ -27,6 +29,9 @@ This is not a claim that the live Victorious deployment or handwriting accuracy 
 - Added question/page labels, a six-image request cap, and explicit manual-review reasons when coverage is incomplete or a document cannot be rendered.
 - Broadened uncertainty detection so common “not fully legible” responses withhold the score.
 - Added unit and PGlite route coverage proving a scanned PDF is rendered, sent as an image attachment to the marker, and its result is persisted.
+- Sequentialized quota reads that run inside the usage-reservation transaction, removing concurrent `client.query()` calls on one PostgreSQL client.
+- Made marking failures identify common entitlement, provider, timeout, connection and schema causes without exposing upstream messages or secrets; record a stable failure code for diagnosis.
+- Added a PGlite route regression test for the denied-entitlement path. This also verified the failure-state SQL and explicit text cast for the JSONB failure code.
 
 **Why not PyMuPDF:** this production service is Node-only, and the project already uses PDF.js for text extraction. PyMuPDF is useful for PDF inspection/rendering but is not, by itself, a handwriting recognizer; adding a Python runtime would duplicate the PDF stack. The integrated PDF.js render path gives the existing multimodal writer the actual page image. No local OCR model is represented as handwriting-accurate.
 
@@ -41,7 +46,8 @@ This is not a claim that the live Victorious deployment or handwriting accuracy 
 
 ## Verification
 
-- `npm test`: **passed** — syntax checks, frontend unit tests, protected preview/proxy tests, backend tests (**389 passed**) and Firebase local compatibility tests (**13 passed**).
+- `npm test`: **passed** — syntax checks, frontend unit tests, protected preview/proxy tests, backend tests (**392 passed**) and Firebase local compatibility tests (**13 passed**).
+- Focused AI quota, exam-route and PDF-render tests: **70 passed**, including sequential PostgreSQL client queries, scanned-PDF marking persistence and entitlement-failure persistence.
 - Focused browser tests for mock exam launch, invitation/selection/upload/submission lifecycle: **passed**.
 - PDF reader, homepage keyboard-focus and profile mobile-layout browser tests that failed during the resource-heavy full browser run each **passed when rerun individually**. The initial full browser run had 3 intermittent failures out of 174; no confirmed exam-flow regression was found.
 - `npm audit --prefix backend`: **0 vulnerabilities**.

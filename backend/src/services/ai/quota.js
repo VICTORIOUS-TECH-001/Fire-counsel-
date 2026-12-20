@@ -46,16 +46,20 @@ export async function getDefaultLimits(db) {
 }
 
 export async function getAllowance(db, uid, { env = process.env, isAdmin = false } = {}) {
-  const [defaults, overrides, usage] = await Promise.all([
-    getDefaultLimits(db),
-    db.query("SELECT * FROM ai_user_limits WHERE firebase_uid = $1", [uid]),
-    db.query(
-      `SELECT feature, count(*)::int AS used FROM ai_usage
-        WHERE firebase_uid = $1
-          AND (status = 'completed' OR (status = 'started' AND created_at >= NOW() - ($3 * interval '1 minute')))
-          AND created_at >= ${dayStart}
-        GROUP BY feature`, [uid, timezone(env), STALE_JOB_MINUTES])
-  ]);
+  // `db` can be a checked-out pg Client when this runs inside reserveUsage's
+  // transaction/advisory lock. A Client executes one query at a time; Promise.all
+  // here submits concurrent queries to the same socket and triggers pg's
+  // "client.query() when the client is already executing" deprecation warning.
+  // Keep these reads sequential so transaction order is explicit and compatible
+  // with current and future node-postgres versions.
+  const defaults = await getDefaultLimits(db);
+  const overrides = await db.query("SELECT * FROM ai_user_limits WHERE firebase_uid = $1", [uid]);
+  const usage = await db.query(
+    `SELECT feature, count(*)::int AS used FROM ai_usage
+      WHERE firebase_uid = $1
+        AND (status = 'completed' OR (status = 'started' AND created_at >= NOW() - ($3 * interval '1 minute')))
+        AND created_at >= ${dayStart}
+      GROUP BY feature`, [uid, timezone(env), STALE_JOB_MINUTES]);
   const override = overrides.rows[0] || {};
   const used = Object.fromEntries(usage.rows.map((row) => [row.feature, row.used]));
   const features = {};

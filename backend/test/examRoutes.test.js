@@ -5,7 +5,7 @@ import express from "express";
 import { PDFDocument } from "pdf-lib";
 import { PGlite } from "@electric-sql/pglite";
 
-import { adjudicateExamMark, createExamRouter } from "../src/routes/exams.js";
+import { adjudicateExamMark, createExamRouter, safeExamMarkingFailure } from "../src/routes/exams.js";
 import { createExamResultsRouter } from "../src/routes/examResults.js";
 import { runMigrations } from "../scripts/migrate.js";
 
@@ -150,6 +150,46 @@ test("submitted scanned PDFs reach Victorious as page images and save a result",
   assert.match(markingRequests[0].text, /read the handwriting directly from those original page images/i);
   assert.equal(result.rows[0].result_data.visual_verification.status, "submitted_to_configured_ai");
   assert.equal(result.rows[0].result_data.visual_verification.rendered_pdf_pages, 1);
+});
+
+test("exam failure feedback distinguishes access, provider, timeout and schema causes without exposing upstream details", () => {
+  assert.match(safeExamMarkingFailure({ code: "PREMIUM_REQUIRED" }), /Premium AI access/i);
+  assert.match(safeExamMarkingFailure({ code: "LIMIT_REACHED" }), /daily AI allowance/i);
+  assert.match(safeExamMarkingFailure({ code: "PROVIDER_AUTH", message: "secret provider response" }), /server key and model permissions/i);
+  assert.doesNotMatch(safeExamMarkingFailure({ code: "PROVIDER_AUTH", message: "secret provider response" }), /secret provider response/i);
+  assert.match(safeExamMarkingFailure({ code: "EXAM_MARKING_TIMEOUT" }), /timed out/i);
+  assert.match(safeExamMarkingFailure({ code: "42703" }), /schema is out of date/i);
+  assert.match(safeExamMarkingFailure({ code: "UNKNOWN" }), /submission is preserved/i);
+});
+
+test("exam result reports when AI access prevents the marking job from reserving usage", async t => {
+  const f = await fixture(t, UID, `${UID}@example.test`, { autoMarking: true, includeResults: true });
+  await f.db.query("UPDATE ai_user_limits SET premium=false WHERE firebase_uid=$1", [UID]);
+  const created = await f.call("/from-ai-message", "POST", { message_id: "1" });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const exam = created.body.data.exam;
+  await f.call(`/${exam.id}/acknowledge`, "POST", {});
+  await f.call(`/${exam.id}/host-start`, "POST", {});
+  await f.call(`/${exam.id}/launch`, "POST", {});
+  const questionIds = exam.questions.map(question => question.id);
+  await f.call(`/${exam.id}/selection`, "PUT", { question_ids: questionIds.slice(0, 3) });
+  await f.call(`/${exam.id}/answers/${questionIds[0]}`, "PUT", { answer_text: "The submitted answer remains saved." });
+  const submitted = await f.call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true });
+  assert.equal(submitted.status, 202, JSON.stringify(submitted.body));
+
+  let row;
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    row = await f.db.query("SELECT status,safe_error,result_data FROM exam_results WHERE session_id=$1", [exam.session.id]);
+    if (row.rows[0]?.status === "failed") break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(row.rows[0]?.status, "failed", JSON.stringify(row.rows[0]));
+  assert.equal(row.rows[0]?.result_data?.failure_code, "PREMIUM_REQUIRED");
+  assert.match(row.rows[0]?.safe_error, /Premium AI access/i);
+  const resultApi = await f.callResults(`/${exam.session.id}/status`);
+  assert.equal(resultApi.status, 200);
+  assert.equal(resultApi.body.data.status, "failed");
+  assert.equal(resultApi.body.data.safe_error, row.rows[0].safe_error);
 });
 
 test("schema errors return actionable migration guidance", async t => {

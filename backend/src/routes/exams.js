@@ -38,6 +38,23 @@ export function adjudicateExamMark(content, totalMarks, hasUploads = false, forc
   return { score, status, total, report, reviewReason: needsReview ? (reviewReason || "marking_incomplete") : null };
 }
 
+export function safeExamMarkingFailure(error) {
+  const code = String(error?.code || "").toUpperCase();
+  if (code === "PREMIUM_REQUIRED") return "Automatic marking needs Premium AI access for this student account. Ask an administrator to enable it, then retry.";
+  if (code === "AI_PAUSED") return "AI access is paused for this student account. Ask an administrator to review the account, then retry.";
+  if (code === "LIMIT_REACHED") return "The student's daily AI allowance has been reached. Retry after the allowance resets or ask an administrator to review the limit.";
+  if (code === "AI_NOT_CONFIGURED") return "The Victorious AI connection is not configured on the marking service. Ask an administrator to check its server settings.";
+  if (code === "PROVIDER_AUTH") return "Victorious AI rejected the marking request. An administrator needs to check the server key and model permissions.";
+  if (code === "PROVIDER_QUOTA" || code === "PROVIDER_MONTHLY_QUOTA") return "Victorious AI has reached its provider quota. Ask an administrator to check the provider account, then retry.";
+  if (code === "PROVIDER_TIMEOUT" || code === "EXAM_MARKING_TIMEOUT" || code === "AI_DEADLINE") return "Automatic marking timed out. Your submission is saved; retry when the service is available.";
+  if (code === "PROVIDER_TOO_LARGE" || code === "FILE_TOO_LARGE") return "The marking service could not accept the submitted content size. Ask an examiner to review this saved submission.";
+  if (code === "PROVIDER_UNAVAILABLE" || code === "PROVIDERS_UNAVAILABLE") return "Victorious AI is temporarily unavailable. Your submission is saved; retry later.";
+  if (code === "PROVIDER_UNSUPPORTED") return "The configured AI route could not inspect this submission format. Your submission is saved for examiner review.";
+  if (["42P01", "42703"].includes(code)) return "The marking database schema is out of date. Ask an administrator to apply the latest Neon migrations, then retry.";
+  if (/^(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)$/.test(code)) return "The marking service could not connect to its database or AI provider. Ask an administrator to check service connectivity.";
+  return "Automatic marking could not be completed. Your submission is preserved; retry or request examiner review.";
+}
+
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
 
 // Phase rules for synchronized exams only. Legacy exams (synchronized = false) return null.
@@ -927,14 +944,18 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
           console.warn("Exam marking requires manual review:", error?.code || "vision_unavailable");
           return;
         }
-        const timedOut = error?.message === 'EXAM_MARKING_TIMEOUT';
-        const safeMessage = timedOut
-          ? "Automatic marking exceeded its time limit. Your submission is preserved; retry or request examiner review."
-          : "Automatic marking could not be completed. Your submission is preserved; retry or request examiner review.";
+        const failureCode = /^[A-Z0-9_]{2,60}$/i.test(String(error?.code || "")) ? String(error.code).toUpperCase() : "EXAM_MARKING_FAILED";
+        const safeMessage = safeExamMarkingFailure(error);
         await db.query(`UPDATE exam_results SET status='failed', processing_started_at=NULL, report=$2,
+            result_data=COALESCE(result_data,'{}'::jsonb) || jsonb_build_object('failure_code',$3::text),
             job_state='FAILED', current_stage='Marking failed', safe_error=$2, stage_updated_at=NOW()
-          WHERE session_id=$1 AND status='processing'`, [sessionId, safeMessage]).catch(() => {});
-        if (error?.code !== "AI_PAUSED" && error?.code !== "LIMIT_REACHED" && error?.code !== "PREMIUM_REQUIRED") console.warn("Exam marking failed:", error?.code || error?.name || "unknown");
+          WHERE session_id=$1 AND status='processing'`, [sessionId, safeMessage, failureCode]).catch(persistError => {
+            console.error("Exam marking failure state could not be saved:", persistError?.code || persistError?.name || "unknown");
+          });
+        // Log only a stable code and a short attempt prefix, never student data
+        // or raw upstream provider messages. Include entitlement failures too:
+        // they are common reasons a queued exam cannot reserve a chat allowance.
+        console.warn("Exam marking failed:", failureCode, `attempt=${String(sessionId).slice(0, 8)}`);
       } finally {
         if (timeoutTimer) clearTimeout(timeoutTimer);
         markingJobs.delete(key);
