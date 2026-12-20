@@ -8,6 +8,7 @@ import { composeSystem, loadPrompt } from "./prompts.js";
 import { backgroundInstructions, detectIntents, loadInstructions as defaultLoadInstructions, researchGuidance } from "./instructions.js";
 import { buildEvidenceBundle, checkCitations } from "../intelligence/evidence.js";
 import { learnerBrief } from "../intelligence/learnerMemory.js";
+import { awarenessBrief } from "../learning/awareness.js";
 import { retrieveWisdom, wisdomBlock } from "../intelligence/wisdom.js";
 
 // Records what was retrieved and whether printed library citations match it. Never blocks an answer.
@@ -471,12 +472,12 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     };
   }
 
-  async function chat({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null }) {
+  async function chat({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null, awareness = null }) {
     if (options.task === "mock") return mockExam({ text, attachments, options, onProgress });
     const [custom, saved] = await Promise.all([loadPrompt(db, "chat"), instructions()]);
     // Who this student is (name, level, topics they find hard) and any study
     // notes they saved earlier. Both are optional and never block an answer.
-    const personal = learnerBrief(learner);
+    const personal = [learnerBrief(learner), awarenessBrief(awareness)].filter(Boolean).join("\n\n");
     const task = CHAT_TASKS[options.task] || null;
     const routing = detectIntents(text, { task: options.task, mode: "chat", attachments });
     let researchResult = null;
@@ -515,7 +516,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     };
   }
 
-  async function caseAnalysis({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null }) {
+  async function caseAnalysis({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null, awareness = null }) {
     const query = String(options.caseQuery || text || "").trim();
     let register = [];
     let subject = "";
@@ -577,7 +578,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     ].filter(Boolean).join("\n\n");
     const messages = [...history.slice(-4), { role: "user", text: brief, attachments }];
     onProgress("writing");
-    const answer = await gen({ system: composeSystem("case_research", custom, "", background(saved, query, routing), learnerBrief(learner)), messages, maxTokens: 32768, temperature: 0.2, onText: onPartial });
+    const answer = await gen({ system: composeSystem("case_research", custom, "", background(saved, query, routing), [learnerBrief(learner), awarenessBrief(awareness)].filter(Boolean).join("\n\n")), messages, maxTokens: 32768, temperature: 0.2, onText: onPartial });
     return {
       content: answer.text + lengthNote(answer),
       sources: await finalSources(answer.text, checked, terms),
@@ -586,7 +587,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     };
   }
 
-  async function notes({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null }) {
+  async function notes({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null, awareness = null }) {
     if (!attachments.length && String(text || "").trim().length < 200) {
       throw new AiError(400, "Upload your notes, textbook pages or photos, or paste at least a full paragraph of notes.", "VALIDATION_ERROR");
     }
@@ -619,7 +620,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       researchResult?.ok ? `RESEARCH NOTES:\n${truncate(researchResult.notes, 15000)}\n\nCHECKED SOURCES:\n${sourceBlock(checked)}` : ""
     ].filter(Boolean).join("\n\n");
     onProgress("writing");
-    const answer = await gen({ system: composeSystem("exam_note", custom, "", background(saved, text, routing), learnerBrief(learner)), messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 32768, temperature: 0.2, onText: onPartial });
+    const answer = await gen({ system: composeSystem("exam_note", custom, "", background(saved, text, routing), [learnerBrief(learner), awarenessBrief(awareness)].filter(Boolean).join("\n\n")), messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 32768, temperature: 0.2, onText: onPartial });
     return {
       content: answer.text + lengthNote(answer),
       sources: checked.length || extractUrls(answer.text).length ? await finalSources(answer.text, checked, terms) : [],

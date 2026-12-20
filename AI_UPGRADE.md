@@ -8,6 +8,21 @@ from student data.
 
 ---
 
+## 0. Learning Intelligence Engine (December 2026)
+
+This branch adds an **additive** learning-intelligence layer on top of the existing tutor. It does not replace the Gemini/Victorious router, exam generation or marking. The complete API, data model, formulas and deployment notes are in [docs/learning-intelligence.md](docs/learning-intelligence.md); the implementation audit is in [docs/learning-intelligence-audit.md](docs/learning-intelligence-audit.md).
+
+- **Migration 016** creates private learning sessions/events, topic and skill mastery, misconceptions, FSRS review items, recommendations, verified legal authorities and a candidate approval queue, plus aggregate-only shared insights and a content-free audit log.
+- **Exams feed mastery** once, idempotently: the validated mark is imported after saving, and opening an older marked result repairs it. A weak mark creates a due revision card. The exam result itself is never changed.
+- **Tutor exchanges are continuity, not marks.** A successful chat answer is stored as unassessed session evidence; the awareness block gives the next answer the current topic, weak areas, misconceptions and last session without sending the whole history.
+- **Authorities stay honest.** A student submission is only a candidate. Approval requires an administrator-confirmed source; AI/name matching is a duplicate/conflict signal. Approved authorities are shared; contributors are not exposed.
+- **Cross-user insights are aggregates only** (`COUNT(DISTINCT uid) >= 2`), never answers, questions, UIDs or training data.
+- **Student control:** the AI Studio drawer shows the evidence profile and has an explicit “Erase my learning data” action. Exam results and conversations are outside that erasure and are called out in the confirmation.
+
+**Verification at implementation time:** `npm --prefix backend test` passed **440/440**, including 13 new PGlite learning tests; the pre-existing frontend/syntax suites are rerun in the final PR check.
+
+---
+
 ## 1. What the review found
 
 **Already strong**

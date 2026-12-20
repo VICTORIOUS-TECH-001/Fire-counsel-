@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { recordExamResultEvidence } from "../services/learning/events.js";
 import { examPhase, scheduleFor, splitExamMinutes, TOTAL_MINUTES } from "../services/intelligence/examPhases.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
@@ -955,6 +956,17 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         await db.query("UPDATE exam_submissions SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
         await db.query("UPDATE exam_uploads SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
         await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) VALUES ($1,$2,$3,'marked')", [examId, sessionId, uid]);
+        // Feed the learning profile from the validated result. This is
+        // idempotent, never changes the mark and never blocks completion.
+        recordExamResultEvidence(db, uid, {
+          result_id: sessionId, session_id: sessionId, exam_id: examId,
+          status: adjudicated.status, score: adjudicated.score, total_marks: adjudicated.total,
+          course_id: paper.course_id, course_name: paper.course_name,
+          exam_title: paper.title, result_data: resultData
+        }, answers.map(item => ({
+          question_id: item.question_id, question_number: item.number,
+          question_content: item.text, answer_text: item.answer_text
+        }))).catch(() => {});
         await finishUsage(db, usageId, "completed", { provider: marked.provider, model: marked.model });
         usageId = null;
       } catch (error) {

@@ -237,7 +237,7 @@ export async function loadLearnerProfile(db, uid) {
   const [accountRows, presenceRows, memoryRows, courseRows] = await Promise.all([
     safeQuery(db, "SELECT full_name FROM app_users WHERE firebase_uid = $1 LIMIT 1", [uid]),
     safeQuery(db, "SELECT display_name FROM user_presence WHERE firebase_uid = $1 LIMIT 1", [uid]),
-    safeQuery(db, "SELECT key, value, confidence, times_seen FROM ai_learner_memory WHERE firebase_uid = $1", [uid]),
+    safeQuery(db, "SELECT * FROM ai_learner_memory WHERE firebase_uid = $1", [uid]),
     safeQuery(db,
       `SELECT course.course_code, course.title
          FROM ai_conversations conversation
@@ -250,6 +250,10 @@ export async function loadLearnerProfile(db, uid) {
   profile.name = cleanMemoryValue(accountRows[0]?.full_name || presenceRows[0]?.display_name || "", 120);
   for (const row of memoryRows) {
     if (!MEMORY_KEY_LIST.includes(row.key)) continue;
+    // An expired fact is reviewed or forgotten; it is never silently used as
+    // current personal context. Rows created before migration 016 have no
+    // expiry column and remain valid.
+    if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) continue;
     const value = cleanMemoryValue(row.value);
     if (value) profile.memories[row.key] = value;
   }
@@ -290,6 +294,16 @@ export async function saveLearnerMemories(db, uid, memories = []) {
                times_seen = ai_learner_memory.times_seen + 1,
                updated_at = NOW()`,
         [uid, item.key, value, confidence, source]);
+      // Refresh the review/expiry policy when a fact is restated. Older
+      // databases without migration 016 simply skip this additive refresh.
+      await db.query(
+        `UPDATE ai_learner_memory
+            SET expires_at = NOW() + interval '365 days',
+                review_at = NOW() + interval '90 days',
+                updated_at = NOW()
+          WHERE firebase_uid = $1 AND key = $2`,
+        [uid, item.key]
+      ).catch(() => {});
       saved += 1;
     } catch (error) {
       // A database without migration 014 behaves exactly as before.
@@ -304,7 +318,7 @@ export async function saveLearnerMemories(db, uid, memories = []) {
 
 /** Lists what is remembered, for the student-facing "what Fire remembers" panel. */
 export async function listLearnerMemory(db, uid) {
-  const rows = await safeQuery(db, "SELECT key, value, confidence, times_seen, updated_at FROM ai_learner_memory WHERE firebase_uid = $1 ORDER BY updated_at DESC", [uid]);
+  const rows = await safeQuery(db, "SELECT * FROM ai_learner_memory WHERE firebase_uid = $1 ORDER BY updated_at DESC", [uid]);
   return rows
     .filter((row) => MEMORY_KEY_LIST.includes(row.key))
     .map((row) => ({
@@ -313,6 +327,11 @@ export async function listLearnerMemory(db, uid) {
       value: row.value,
       confidence: Number(row.confidence),
       times_seen: Number(row.times_seen) || 1,
+      memory_id: row.memory_id || null,
+      verification_status: row.verification_status || "student_reported",
+      expires_at: row.expires_at || null,
+      review_at: row.review_at || null,
+      expired: Boolean(row.expires_at && new Date(row.expires_at).getTime() <= Date.now()),
       updated_at: row.updated_at
     }));
 }
