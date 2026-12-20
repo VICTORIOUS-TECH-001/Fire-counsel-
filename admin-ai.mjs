@@ -11,6 +11,7 @@ let session = 0;
 let users = [];
 let defaults = null;
 let promptCustom = false;
+let incidents = [];
 
 function setText(selector, text, kind = "") {
   const node = $(selector);
@@ -33,7 +34,7 @@ async function api(path, options = {}) {
 }
 
 function setEnabled(on) {
-  for (const id of ["#ai-test-button", "#ai-prompt-save", "#ai-prompt-reset", "#ai-extract-button", "#save-default-limits", "#refresh-accounts", "#ai-instr-save", "#ai-instr-delete", "#ai-instr-key", "#ai-instr-import", "#ai-instr-text"]) {
+  for (const id of ["#ai-test-button", "#ai-prompt-save", "#ai-prompt-reset", "#ai-extract-button", "#save-default-limits", "#refresh-accounts", "#ai-instr-save", "#ai-instr-delete", "#ai-instr-key", "#ai-instr-import", "#ai-instr-text", "#ai-incidents-refresh"]) {
     const node = $(id);
     if (node) node.disabled = !on;
   }
@@ -88,6 +89,65 @@ async function loadStatus(mySession) {
     if (mySession === session) $("#ai-provider-status").innerHTML = `<p class="fc-status" data-kind="error">${escapeHTML(error.message)}</p>`;
   }
 }
+
+// ---------------------------------------------------------------- incidents
+function renderIncidents() {
+  const holder = $("#ai-incidents-table");
+  if (!holder) return;
+  const selectedOrigin = $("#ai-incident-origin")?.value || "all";
+  const rows = selectedOrigin === "all" ? incidents : incidents.filter(item => item.origin === selectedOrigin);
+  if (!rows.length) {
+    holder.innerHTML = `<p class="fc-incident-empty">${incidents.length ? "No incidents match this source filter." : "No failed AI requests are recorded in the latest 100 entries."}</p>`;
+    return;
+  }
+  holder.innerHTML = `<table class="fc-incidents"><thead><tr><th>When</th><th>Failure</th><th>Mode / stage</th><th>Request ID</th><th>Message and details</th></tr></thead><tbody>${rows.map(item => {
+    const date = item.created_at ? new Date(item.created_at) : null;
+    const when = date && Number.isFinite(date.getTime()) ? date.toLocaleString() : "Unknown time";
+    const detail = item.detail && typeof item.detail === "object" ? JSON.stringify(item.detail, null, 2) : String(item.detail || "");
+    const code = item.code || "AI_FAILED";
+    const origin = item.origin_label || item.origin || "Unknown";
+    const metadata = [item.provider ? `Provider: ${item.provider}` : "", item.http_status ? `HTTP ${item.http_status}` : ""].filter(Boolean).join(" · ");
+    return `<tr>
+      <td>${escapeHTML(when)}</td>
+      <td><strong>${escapeHTML(origin)}</strong><small><code>${escapeHTML(code)}</code></small>${metadata ? `<small>${escapeHTML(metadata)}</small>` : ""}</td>
+      <td>${escapeHTML(item.mode || "—")}<small>${escapeHTML(item.stage || "—")}</small></td>
+      <td>${item.request_id ? `<code>${escapeHTML(item.request_id)}</code>` : "—"}</td>
+      <td><div class="fc-incident-error">${escapeHTML(item.message || "No error message recorded.")}</div>${detail ? `<details class="fc-incident-details"><summary>Technical details</summary><pre>${escapeHTML(detail)}</pre></details>` : ""}</td>
+    </tr>`;
+  }).join("")}</tbody></table>`;
+}
+
+async function loadIncidents(mySession = session) {
+  setText("#ai-incidents-status", "Loading recent failures…", "");
+  try {
+    const body = await api("/api/v1/admin/ai/incidents?limit=100");
+    if (mySession !== session || !verified) return;
+    if (body.data.database_configured === false) {
+      incidents = [];
+      renderIncidents();
+      setText("#ai-incidents-status", "Neon is not configured for this API service, so incidents cannot be loaded.", "error");
+      return;
+    }
+    if (body.data.schema_ready === false) {
+      incidents = [];
+      renderIncidents();
+      setText("#ai-incidents-status", "The incident table is not installed in Neon yet. Run the AI reliability migration (009_ai_reliability) from GitHub Actions, then refresh.", "error");
+      return;
+    }
+    incidents = Array.isArray(body.data.incidents) ? body.data.incidents : [];
+    renderIncidents();
+    const count = incidents.length;
+    setText("#ai-incidents-status", `Showing ${count} recent incident${count === 1 ? "" : "s"}${count === 100 ? " (latest 100)" : ""}. Times are shown in your browser's local time.`, "");
+  } catch (error) {
+    if (mySession !== session) return;
+    incidents = [];
+    renderIncidents();
+    setText("#ai-incidents-status", error.message, "error");
+  }
+}
+
+$("#ai-incidents-refresh")?.addEventListener("click", () => { if (verified) loadIncidents(session); });
+$("#ai-incident-origin")?.addEventListener("change", renderIncidents);
 
 // ---------------------------------------------------------------- prompts
 async function loadPrompt(mySession = session) {
@@ -427,6 +487,9 @@ function onAdminState(state) {
     defaults = null;
     $("#ai-test-models")?.replaceChildren();
     $("#ai-provider-status")?.replaceChildren();
+    incidents = [];
+    $("#ai-incidents-table")?.replaceChildren();
+    setText("#ai-incidents-status", "Sign in as an administrator to load incidents.", "");
     setText("#ai-test-result", "", "");
     $("#student-account-rows")?.replaceChildren();
     $("#account-adjustment-form").hidden = true;
@@ -436,6 +499,7 @@ function onAdminState(state) {
   }
   const mySession = session;
   loadStatus(mySession);
+  loadIncidents(mySession);
   loadPrompt(mySession);
   loadInstructionList(mySession);
   loadUsers(mySession);

@@ -110,6 +110,7 @@ test("failures are attributed to the AI engine, this router or the Neon database
   assert.equal(classifyAiFailure(Object.assign(new Error("full"), { code: "AI_QUEUE_FULL" })).origin, "queue");
   assert.equal(classifyAiFailure(Object.assign(new Error("busy"), { code: "BUSY" })).origin, "router");
   assert.equal(classifyAiFailure(Object.assign(new Error("nope"), { code: "VALIDATION_ERROR" })).origin, "validation");
+  assert.equal(classifyAiFailure(Object.assign(new Error("invalid exam output"), { code: "EXAM_PAPER_INVALID", status: 502 }), { stage: "writing" }).origin, "validation");
   assert.equal(classifyAiFailure(Object.assign(new Error("no such column"), { code: "42703" })).origin, "database");
   assert.equal(classifyAiFailure(Object.assign(new Error("duplicate key"), { code: "23505" })).origin, "database");
   assert.equal(classifyAiFailure(Object.assign(new Error("connect ECONNREFUSED 10.0.0.1:5432"))).origin, "database");

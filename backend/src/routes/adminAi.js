@@ -94,16 +94,18 @@ export function createAdminAiRouter({
   // The list is administrator-only and shows the request id a student can quote.
   router.get("/incidents", async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
-    if (!configured()) return res.json({ data: { incidents: [], counts: {}, origins: ORIGIN_LABELS } });
+    if (!configured()) return res.json({ data: { incidents: [], counts: {}, schema_ready: false, database_configured: false, origins: ORIGIN_LABELS } });
     try {
       const db = poolProvider();
       const [rows, counts] = await Promise.all([
-        db.query("SELECT id, request_id, mode, stage, origin, code, provider, http_status, message, notified, created_at FROM ai_incidents ORDER BY id DESC LIMIT $1", [limit]),
+        db.query("SELECT id, request_id, mode, stage, origin, code, provider, http_status, message, detail, notified, created_at FROM ai_incidents ORDER BY id DESC LIMIT $1", [limit]),
         db.query(`SELECT origin, count(*)::int AS total FROM ai_incidents WHERE created_at >= NOW() - interval '24 hours' GROUP BY origin`)
       ]);
       res.json({ data: {
         incidents: rows.rows.map((row) => ({ ...row, origin_label: ORIGIN_LABELS[row.origin] || row.origin })),
         counts: Object.fromEntries(counts.rows.map((row) => [row.origin, row.total])),
+        schema_ready: true,
+        database_configured: true,
         origins: ORIGIN_LABELS
       } });
     } catch (error) {

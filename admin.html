@@ -305,6 +305,14 @@
             <p>Failed requests are shown separately and never count against a student&rsquo;s allowance.</p>
           </section>
         </div>
+        <section class="fc-admin-card fc-incident-card" aria-labelledby="ai-incidents-title">
+          <div class="fc-incident-heading">
+            <div><span class="eyebrow">FAILED REQUESTS · ADMIN ONLY</span><h2 id="ai-incidents-title">AI incident log</h2><p>Inspect recent failed student AI requests, including their stage, error code and request ID. Failure details are private and never shown to students.</p></div>
+            <div class="fc-row"><label for="ai-incident-origin" class="sr-only">Filter incidents by source</label><select id="ai-incident-origin"><option value="all">All sources</option><option value="provider">AI/search provider</option><option value="router">Fire Counsel router</option><option value="database">Neon database</option><option value="queue">Request queue</option><option value="validation">Request validation</option><option value="unknown">Unknown</option></select><button class="button button-light" id="ai-incidents-refresh" type="button" disabled>Refresh log</button></div>
+          </div>
+          <p class="fc-status" id="ai-incidents-status" role="status" aria-live="polite">Sign in as an administrator to load incidents.</p>
+          <div class="fc-users-wrap fc-incident-wrap" id="ai-incidents-table"></div>
+        </section>
         <section class="fc-admin-card" aria-labelledby="ai-prompts-title">
           <span class="eyebrow">PRIVATE PROMPTS · STORED IN NEON, NOT IN GITHUB</span><h2 id="ai-prompts-title">Your AI instructions</h2>
           <p>Paste the full text of your prompt (for example the Master Case Research prompt for <b>Case research &amp; analysis</b>, and the Exam-Ready Legal Note prompt for <b>Exam-ready notes</b>), then press Save. Until you save one, a short built-in version is used. A <code>.txt</code> file can be loaded directly; for a PDF, open it, copy all the text and paste it here.</p>

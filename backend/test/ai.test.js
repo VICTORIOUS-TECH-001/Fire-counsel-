@@ -17,6 +17,7 @@ import { buildDocx, buildPdf, prepareMarkdown, documentFileName } from "../src/s
 
 const MIGRATION = readFileSync(new URL("../migrations/002_ai_studio.sql", import.meta.url), "utf8");
 const MIGRATION_PREMIUM = readFileSync(new URL("../migrations/005_premium.sql", import.meta.url), "utf8");
+const MIGRATION_RELIABILITY = readFileSync(new URL("../migrations/009_ai_reliability.sql", import.meta.url), "utf8");
 const COURSE_A = "11111111-1111-4111-8111-111111111111";
 const COURSE_B = "22222222-2222-4222-8222-222222222222";
 let db;
@@ -40,6 +41,8 @@ before(async () => {
   await db.exec(MIGRATION); // idempotent re-run
   await db.exec(MIGRATION_PREMIUM);
   await db.exec(MIGRATION_PREMIUM); // idempotent re-run
+  await db.exec(MIGRATION_RELIABILITY);
+  await db.exec(MIGRATION_RELIABILITY); // idempotent re-run
   let tail = Promise.resolve();
   async function acquire() {
     let release;
@@ -56,7 +59,7 @@ before(async () => {
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
-  await db.exec(`TRUNCATE ai_usage, ai_user_limits, ai_settings, ai_prompts, user_presence, ai_conversations, ai_messages, past_questions, course_topics, legal_cases, courses, universities CASCADE`);
+  await db.exec(`TRUNCATE ai_incidents, ai_answer_cache, ai_usage, ai_user_limits, ai_settings, ai_prompts, user_presence, ai_conversations, ai_messages, past_questions, course_topics, legal_cases, courses, universities CASCADE`);
   clearPromptCache();
   identities = {
     "user-a": { uid: "user-a", email: "a@example.invalid", name: "Student A", emailVerified: true, admin: false },
@@ -530,6 +533,18 @@ test("admin AI studio: admin only, private prompts, default limits, per-user lim
   const statusText = await status.text();
   assert.equal(statusText.includes("secret-gemini"), false);
   assert.equal(JSON.parse(statusText).data.schema_ready, true);
+
+  await pool.query(`INSERT INTO ai_incidents (request_id, firebase_uid, mode, stage, origin, code, provider, http_status, message, detail)
+    VALUES ('request-exam-1', 'user-a', 'questions', 'writing', 'validation', 'EXAM_PAPER_INVALID', 'victorious', 502,
+      'Could not validate a complete examination paper.', '{"attempts":[{"provider":"victorious","code":"PROVIDER_OUTPUT_LIMIT"}]}'::jsonb)`);
+  assert.equal((await request("/api/v1/admin/ai/incidents")).status, 403);
+  const incidentResponse = await request("/api/v1/admin/ai/incidents?limit=10", { token: "admin" });
+  assert.equal(incidentResponse.status, 200);
+  const incidentData = (await incidentResponse.json()).data;
+  assert.equal(incidentData.incidents[0].request_id, "request-exam-1");
+  assert.equal(incidentData.incidents[0].origin_label, "Request validation");
+  assert.equal(incidentData.incidents[0].detail.attempts[0].code, "PROVIDER_OUTPUT_LIMIT");
+  assert.equal(JSON.stringify(incidentData).includes("user-a"), false);
 
   assert.equal((await request("/api/v1/admin/ai/prompts/case_research", { token: "admin", method: "PUT", body: { content: "short" } })).status, 400);
   assert.equal((await request("/api/v1/admin/ai/prompts/case_research", { token: "admin", method: "PUT", body: { content: "My private master case research prompt text." } })).status, 200);
