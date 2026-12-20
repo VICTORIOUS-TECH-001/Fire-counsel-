@@ -4,7 +4,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
-import { AiError, aiConfig } from "../services/ai/providers.js";
+import { AiError, aiConfig, clearWriterCooldowns } from "../services/ai/providers.js";
 import { createStudio } from "../services/ai/studio.js";
 import { reserveUsage, finishUsage } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
@@ -663,6 +663,10 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       if (!['submitted', 'marking'].includes(exam.session_status)) throw httpError(409, "SUBMISSION_REQUIRED", "Submit the exam before asking for marking.");
       const result = await db.query("SELECT status FROM exam_results WHERE session_id=$1", [exam.session_id]);
       if (!result.rows[0] || !['failed', 'pending'].includes(result.rows[0].status)) throw httpError(409, "MARKING_NOT_RETRYABLE", "This result is not waiting for a retry.");
+      // A prior provider timeout can put the pinned Victorious writer in a
+      // process-local cooldown. An explicit owner retry should make one fresh
+      // attempt instead of immediately reusing that stale cooldown failure.
+      clearWriterCooldowns(env);
       (scheduleMarking || queueMarking)(exam.id, exam.session_id, req.user.uid, db);
       return res.status(202).json({ data: { status: "marking" } });
     } catch (error) { return sendError(res, error); }
@@ -772,7 +776,11 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         timeoutTimer.unref?.();
         const setStage = (jobState, currentStage) => db.query(`UPDATE exam_results SET job_state=$3,current_stage=$4,stage_updated_at=NOW()
           WHERE session_id=$1 AND student_uid=$2 AND status='processing'`, [sessionId, uid, jobState, currentStage]);
-        usageId = await reserveUsage(db, uid, "chat", { env, isAdmin: false });
+        // Exam marking is a server-side exam job, not a premium-gated student
+        // chat message. Reserve the existing unmetered extraction bucket so the
+        // provider cost is still audited without reading premium/paused status
+        // or consuming the student's daily chat allowance.
+        usageId = await reserveUsage(db, uid, "extract", { env });
         await setStage('EXTRACTING', 'Reading saved answers and uploaded pages');
         const [submission, uploads] = await Promise.all([
           db.query(`SELECT e.title, e.course_id, e.course_name, e.institution, e.instructions, e.format_snapshot, s.answers_snapshot
