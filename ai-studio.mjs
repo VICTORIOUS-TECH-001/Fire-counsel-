@@ -105,32 +105,8 @@ function initStudio() {
     return { response, body };
   }
 
-  // ------------------------------------------------------------ allowance
-  function renderAllowance(allowance) {
-    const list = $("#ai-allowance-list");
-    const badge = $("#ai-allowance-badge");
-    const inline = $("#ai-allowance-inline");
-    if (!allowance) {
-      if (list) list.innerHTML = "";
-      if (badge) badge.textContent = "";
-      if (inline) inline.textContent = "";
-      return;
-    }
-    if (!list || !badge) {
-      if (inline) inline.textContent = "";
-      return;
-    }
-    badge.textContent = allowance.unlimited ? "ADMIN · UNLIMITED" : !allowance.premium ? "FREE PLAN" : allowance.paused ? "PAUSED" : "PREMIUM";
-    list.innerHTML = Object.entries(allowance.features).map(([key, f]) => {
-      const pct = f.limit ? Math.min(100, Math.round((f.used / f.limit) * 100)) : 0;
-      const value = f.limit == null ? `${f.used} used · no limit` : `${f.remaining} of ${f.limit} left`;
-      return `<div class="ai-allowance-row" data-feature="${escapeHTML(key)}"><div><strong>${escapeHTML(f.label)}</strong><span>${escapeHTML(value)}</span></div><div class="ai-meter"><span style="width:${f.limit == null ? 0 : pct}%"></span></div></div>`;
-    }).join("")
-      + (!allowance.unlimited && !allowance.premium ? `<p class="ai-paused-note">Free plan: Fire Counsel AI is a premium feature. Ask the FIRE COUNSEL administrator to enable premium on this account.</p>` : "")
-      + (allowance.paused ? `<p class="ai-paused-note">AI access is paused for this account. Contact the administrator.</p>` : "");
-    const current = allowance.features[MODES[mode].feature];
-    inline.textContent = !current ? "" : current.limit == null ? "No daily limit" : `${current.remaining} of ${current.limit} left today`;
-  }
+  // Allowance enforcement stays server-side; quota UI is intentionally omitted.
+  function renderAllowance() {}
 
   async function loadMe(mySession, { announce = false } = {}) {
     const { response, body } = await api("/api/v1/ai/me");
