@@ -8,6 +8,7 @@
     "examiner.html",
     "exam-results.html",
     "exam-results.mjs",
+    "exam-results-format.mjs",
     "student.html",
     "site.css",
     "home-hero.css",
