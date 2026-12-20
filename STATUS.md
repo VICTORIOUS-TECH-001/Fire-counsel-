@@ -1,8 +1,21 @@
 # FIRE COUNSEL — status and verification report
 
-**Latest update:** 11 December 2026 (UTC), branch `arena/f8dfe174-fire-counsel`
+**Latest update:** 20 December 2026 (UTC), branch `arena/9741b29a-fire-counsel`
 
-## Current pass — review fixes, Render-only hosting
+## Current pass — Learning Intelligence Engine
+
+Additive learning-intelligence layer. Existing Gemini/Victorious routing, exam generation/marking, Firebase authentication, AI memory and conversation APIs are unchanged.
+
+- **Migration 016** adds private learning sessions/events, topic and skill mastery, private misconceptions, FSRS-style review cards, deterministic recommendations, verified legal authorities with a candidate/approval queue, aggregate-only shared insights and a content-free audit log. It is appended to `APPLY`, `EXPECTED_TABLES` and the exact migration-regression assertion.
+- **AI path:** `assembleAwareness()` builds a bounded JSON context before the existing model call; `awarenessBrief()` is added to the existing learner slot in `composeSystem`. No second provider or router. Successful chat exchanges are stored as unassessed session evidence with no extra model call.
+- **Exam path:** a validated mark imports idempotent learning evidence after the existing result transaction; opening an older marked result repairs evidence lazily. It cannot change the mark. A weak mark creates a due revision card.
+- **Authority safety:** student submissions become candidates only. Approval requires an administrator-confirmed source; name matching is a duplicate/conflict signal, not proof. Seven verification statuses and a decision history are stored; the contributor UID is never returned by the student API.
+- **Privacy:** every private query is owner-scoped; aggregate insights require at least two distinct learners and contain no UID, answer or question. `DELETE /api/v1/intelligence/data` erases learning evidence and leaves only a content-free audit row. Exam results, AI conversation transcripts and approved shared wisdom are explicitly outside that erasure.
+- **Student UI:** the AI Studio drawer contains a read-only “Learning intelligence” panel and an explicit erase action. Shell cache bumped `v54` → `v55`; no new public file was needed.
+
+**Verification:** `npm test` passed — **216** JavaScript modules / Python tools, **72** backend files, frontend **183/183**, proxy **15/15**, backend **440/440** (427 pre-existing + 13 new PGlite learning tests), Firebase-local **13/13**. The first schema run exposed a real defect (`course_id` referenced a `courses` table not created by migrations); it was corrected and the migration suite re-passed. No live Firebase/Neon/provider write, browser suite, or production migration was performed here. See [docs/learning-intelligence.md](docs/learning-intelligence.md) and [docs/learning-intelligence-audit.md](docs/learning-intelligence-audit.md).
+
+## Previous pass — review fixes, Render-only hosting
 
 - **Paywall:** shared FAQ-cache answers were returned before the premium and pause checks. Those checks now run first (`backend/src/services/ai/quota.js`, `backend/src/routes/ai.js`), with a regression test in `backend/test/aiReliability.test.js`.
 - **Exam results page:** `/exam-results/:id` resolved its HTML from the process working directory, so it failed when the API started from the repository root. It now resolves from the module location, with a test that changes directory (`backend/test/app.test.js`).

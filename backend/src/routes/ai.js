@@ -5,6 +5,8 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
 import { classifyPrompt } from "../services/intelligence/promptIntent.js";
+import { assembleAwareness } from "../services/learning/awareness.js";
+import { recordTutorExchange } from "../services/learning/events.js";
 import { ACTIONS, EXAM_DRAFT_CARD_TEXT, PAPER_BLOCKED_TEXT, directReplyFor as planDirectReply, guardReply, looksLikeTimedPaper, planMeta, planRequest } from "../services/intelligence/orchestrator.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
 import {
@@ -701,7 +703,15 @@ export function createAiRouter({
         try {
           onProgress(attachments.length ? "reading" : "library");
           const studio = studioFactory({ db, env, signal: controller.signal, researchCacheScope: req.user.uid });
-          const work = Promise.resolve().then(() => studio.run(executionMode, { history, text, attachments, options, isAdmin: req.user.admin, onProgress, onPartial, signal: controller.signal, learner: learnerProfile }));
+          // Relevant, bounded evidence from earlier sessions. Optional: a
+          // missing migration or an empty history never blocks the answer.
+          const awareness = executionMode === "questions" ? null : await assembleAwareness(db, req.user.uid, {
+            text,
+            courseId: options.courseId || null,
+            courseName: learnerProfile?.courses?.[0] || "",
+            topic: plan?.subject || ""
+          }).catch(() => null);
+          const work = Promise.resolve().then(() => studio.run(executionMode, { history, text, attachments, options, isAdmin: req.user.admin, onProgress, onPartial, signal: controller.signal, learner: learnerProfile, awareness }));
           const result = await Promise.race([work, deadline.then(() => null)]);
           if (!result) {
             work.catch(() => {});
@@ -747,6 +757,21 @@ export function createAiRouter({
           await db.query(
             "UPDATE ai_messages SET status = 'done', content = $2, sources = $3::jsonb, meta = $4::jsonb, provider = $5, model = $6, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
             [pending.id, content, JSON.stringify(guard.blocked ? [] : (result.sources || [])), JSON.stringify(resultMeta), result.provider, result.model]);
+          // Continuous conversational memory: the exchange is stored as
+          // unassessed evidence and summarised into its learning session. It
+          // never blocks or fails the answer.
+          if (mode === "chat" && !examHallRequest && !result.needsCourse) {
+            recordTutorExchange(db, req.user.uid, {
+              conversationId: conversation.id,
+              courseId: options.courseId || null,
+              courseName: resultMeta.course?.label || "",
+              topic: plan?.subject || "",
+              question: text,
+              answer: content,
+              messageId: pending.id,
+              evidence: { task: options.task || null, exam_hall: false }
+            }).catch(() => {});
+          }
           // Asking the student to choose a course is not counted as a use.
           await finishUsage(db, jobUsage, result.needsCourse ? "failed" : "completed", { provider: result.provider, model: result.model });
           // Only plain, general chat answers are reused for other students.

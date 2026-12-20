@@ -23,7 +23,8 @@ export const APPLY = [
   "012_synchronized_exam_host_start.sql",
   "013_persistent_exam_marking_jobs.sql",
   "014_learner_memory_and_wisdom.sql",
-  "015_student_feedback.sql"
+  "015_student_feedback.sql",
+  "016_learning_intelligence.sql"
 ];
 
 export const EXPECTED_TABLES = [
@@ -32,7 +33,12 @@ export const EXPECTED_TABLES = [
   "site_content", "site_content_versions", "site_images", "uploaded_files",
   "exam_formats", "exams", "exam_invitations", "exam_questions", "exam_sessions", "exam_selections",
   "exam_answers", "exam_uploads", "exam_submissions", "exam_events", "exam_results", "exam_audit_log",
-  "ai_incidents", "ai_answer_cache", "ai_learner_memory", "ai_wisdom", "student_feedback"
+  "ai_incidents", "ai_answer_cache", "ai_learner_memory", "ai_wisdom", "student_feedback",
+  "learning_sessions", "learning_events", "topic_mastery", "skill_mastery",
+  "misconceptions", "learner_misconceptions", "review_items", "review_schedule",
+  "learning_recommendations", "legal_authorities", "legal_authority_sources",
+  "legal_authority_candidates", "authority_verification_history",
+  "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log"
 ];
 
 /** Escapes special workflow command characters for GitHub Actions annotations. */

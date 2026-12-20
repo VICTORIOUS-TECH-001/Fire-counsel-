@@ -1,5 +1,6 @@
 import express from "express";
 import { getPool } from "../config/database.js";
+import { recordExamResultEvidence } from "../services/learning/events.js";
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
 function sendError(res, error) {
@@ -120,6 +121,11 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
           ORDER BY u.question_id, u.page_number`, [req.params.attemptId])
       ]);
       const total = Number(row.total_marks) || 0;
+      // Lazy, idempotent evidence import: opening a marked result feeds the
+      // learning profile once. It never changes the result or marking report.
+      if (["marked", "needs_review"].includes(row.status)) {
+        recordExamResultEvidence(db, uid, row, answersRes.rows).catch(() => {});
+      }
       return res.status(200).json({ data: {
         attempt_id: row.session_id, result_id: row.result_id, job_id: row.job_id, job_state: row.job_state,
         current_stage: row.current_stage, attempt_count: row.attempt_count, safe_error: row.safe_error || null,

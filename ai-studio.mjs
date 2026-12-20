@@ -839,6 +839,77 @@ function initStudio() {
     }
   }
 
+  // ------------------------------------------------------- learning evidence
+  // Read-only self-inspection: the student sees the same bounded evidence the
+  // tutor receives. Erasure is deliberate and server-scoped to their token.
+  async function loadLearning(mySession = session) {
+    const list = $("#ai-learning-list");
+    const badge = $("#ai-learning-badge");
+    const erase = $("#ai-learning-erase");
+    if (!list || !badge) return;
+    if (!user || !authClient) {
+      badge.textContent = "0";
+      erase.hidden = true;
+      return;
+    }
+    try {
+      const { response, body } = await api("/api/v1/intelligence/overview");
+      if (mySession !== session || !response.ok) return;
+      const data = body.data || {};
+      const mastery = Array.isArray(data.mastery) ? data.mastery : [];
+      const due = Array.isArray(data.due_reviews) ? data.due_reviews : [];
+      const recommendations = Array.isArray(data.recommendations) ? data.recommendations : [];
+      badge.textContent = String(mastery.length + due.length);
+      erase.hidden = false;
+      list.replaceChildren();
+      if (!mastery.length && !due.length && !recommendations.length) {
+        const empty = document.createElement("p");
+        empty.className = "ai-account-hint";
+        empty.textContent = "No marked evidence yet. Finish a quiz or exam and Fire will build an evidence-based learning profile here.";
+        list.append(empty);
+        return;
+      }
+      for (const item of mastery.slice(0, 4)) {
+        const row = document.createElement("div");
+        row.className = "ai-memory-row";
+        const text = document.createElement("div");
+        const label = document.createElement("strong");
+        label.textContent = item.topic || "Topic";
+        const value = document.createElement("span");
+        value.textContent = `${Math.round(Number(item.score) || 0)}% · ${item.level_label || "evidence-building"}`;
+        text.append(label, value);
+        row.append(text);
+        list.append(row);
+      }
+      if (due.length) {
+        const row = document.createElement("p");
+        row.className = "ai-account-hint";
+        row.textContent = `${due.length} retrieval card${due.length === 1 ? "" : "s"} due now.`;
+        list.append(row);
+      }
+      for (const item of recommendations.slice(0, 2)) {
+        const row = document.createElement("p");
+        row.className = "ai-account-hint";
+        row.textContent = item.title || item.reason || "Next learning step";
+        list.append(row);
+      }
+    } catch {
+      // Learning context is an enhancement; never block the tutor with it.
+    }
+  }
+
+  async function eraseLearning() {
+    if (!window.confirm("Erase your learning evidence, mastery, revision cards and recommendations? Your exam results and AI conversations are not deleted.")) return;
+    const { response, body } = await api("/api/v1/intelligence/data", { method: "DELETE", body: JSON.stringify({ confirm: "DELETE" }) });
+    if (response.ok) {
+      setStatus("Learning evidence erased. Your exam results and conversations are unchanged.", "ok");
+      await loadLearning();
+    } else {
+      setStatus(body?.error || `Could not erase learning data (${response.status}).`, "error");
+    }
+  }
+
+  $("#ai-learning-erase")?.addEventListener("click", () => { eraseLearning().catch(() => {}); });
   $("#ai-memory-clear")?.addEventListener("click", () => { forgetMemory(null).catch(() => {}); });
   $("#ai-memory-list")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-forget-memory]");
@@ -846,7 +917,7 @@ function initStudio() {
   });
   const scrim = $("#fc-scrim");
   const menuButton = $("#fc-menu");
-  function openDrawer() { drawer.hidden = false; scrim.hidden = false; menuButton.setAttribute("aria-expanded", "true"); $("#fc-drawer-close").focus(); loadMemory().catch(() => {}); }
+  function openDrawer() { drawer.hidden = false; scrim.hidden = false; menuButton.setAttribute("aria-expanded", "true"); $("#fc-drawer-close").focus(); loadMemory().catch(() => {}); loadLearning().catch(() => {}); }
   function closeDrawer() { drawer.hidden = true; scrim.hidden = true; menuButton.setAttribute("aria-expanded", "false"); }
   menuButton.addEventListener("click", openDrawer);
   $("#fc-drawer-close").addEventListener("click", () => { closeDrawer(); menuButton.focus(); });

@@ -23,6 +23,7 @@ import { createAdminAiRouter } from "./routes/adminAi.js";
 import { describeProviders } from "./services/ai/providers.js";
 import { createPresenceRouter } from "./routes/presence.js";
 import { createFeedbackRouter } from "./routes/feedback.js";
+import { createAdminIntelligenceRouter, createIntelligenceRouter } from "./routes/intelligence.js";
 import { describePastedKey, firebaseAdminStatus, getFirebaseAuth } from "./config/firebaseAdmin.js";
 import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
@@ -327,6 +328,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/exams", createExamRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/exam-results", createExamResultsRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/feedback", createFeedbackRouter({ verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/intelligence", createIntelligenceRouter({ verifyToken, configured: databaseConfigured }));
   // Examination Marking Centre page (premium results dashboard)
   // Resolved from this file's location, never from process.cwd(): Render and
   // other hosts start the API from different directories.
@@ -337,6 +339,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   }));
   app.get("/exam-results", (req, res) => res.redirect("/exam-results/dashboard"));
   app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
+  app.use("/api/v1/admin/intelligence", createAdminIntelligenceRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/documents", adminDocumentsRouter);
   app.use("/api/v1/admin/site", createAdminSiteRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, onPublish: site.invalidate, env }));
