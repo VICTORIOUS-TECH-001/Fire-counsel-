@@ -189,6 +189,13 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
   await expect(page.locator("#ex-invite-facts")).toContainText("70");
   await page.locator("#ex-review-instructions").click();
   await expect(page.locator("#ex-briefing")).toBeVisible();
+  await expect(page.locator("#ex-brief-questions")).toContainText("apply each rule to the facts in the problem scenario.");
+  expect(await page.locator("#ex-brief-questions .ex-qmarks").first().evaluate(node => getComputedStyle(node).gridColumnStart)).toBe("2");
+  for (const width of [360, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectNoHorizontalOverflow(page);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#ex-start").click();
   await expect(page.locator("#ex-launch")).toBeVisible();
   await page.locator("#ex-launch-confirm").click();
@@ -202,6 +209,11 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
   await page.locator("#ex-selection-confirm").click();
   await expect(page.locator("#ex-exam")).toBeVisible();
   await expect(page.locator("#ex-badge")).toHaveText("Question 1 of 3");
+  for (const width of [360, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectNoHorizontalOverflow(page);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
 
   await page.locator("#ex-editor").fill("The Constitution is supreme and binds all authorities; relevant cases include A-G Federation v Abubakar.");
   await expect.poll(() => answerSaves.length).toBeGreaterThan(0);

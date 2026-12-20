@@ -111,6 +111,21 @@ test("examiner page: wired for voice, auth, branding and server-owned marking", 
   assert.doesNotMatch(source, /generativelanguage|openrouter\.ai\/api|localhost|AIza[0-9A-Za-z_-]{20}|sk-/i);
 });
 
+test("Examiner redesign keeps full-width readable questions and places marks below their text", () => {
+  const css = read("examiner.css");
+  const source = read("examiner.mjs");
+  assert.match(source, /escapeHTML\(question\.question\)\}<\/span><span class="ex-qmarks"/,
+    "the briefing renders the complete question instead of truncating it");
+  assert.match(css, /\.ex-brief-questions \.ex-qmarks\s*\{[^}]*grid-column:\s*2/s,
+    "question-paper marks appear below the question text");
+  assert.match(css, /\.ex-selection-card em\s*\{[^}]*grid-column:2/s,
+    "selected-question marks appear below their question, not beside it");
+  assert.match(css, /\.ex-paper-q[\s\S]*?text-align:\s*justify/,
+    "the writing-workspace question is justified");
+  assert.match(css, /\.ex-paper\s*\{[^}]*width:\s*100%/s,
+    "the question paper uses the full available width");
+});
+
 test("Fire Counsel AI hands the paper to the Examiner", () => {
   const studio = read("ai-studio.mjs");
   assert.match(studio, /data-open-examiner=/, "the mock exam card offers Open Examiner");
