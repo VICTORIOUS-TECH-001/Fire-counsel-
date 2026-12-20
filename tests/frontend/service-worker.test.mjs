@@ -101,7 +101,7 @@ test("non-script shell assets use cache first and errors are not stored", async 
 });
 
 test("the shell cache version is bumped beyond the stale examiner handoff", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v58";/);
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v59";/);
   assert.doesNotMatch(source, /fire-counsel-shell-v51/);
 });
 
