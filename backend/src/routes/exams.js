@@ -776,7 +776,11 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         timeoutTimer.unref?.();
         const setStage = (jobState, currentStage) => db.query(`UPDATE exam_results SET job_state=$3,current_stage=$4,stage_updated_at=NOW()
           WHERE session_id=$1 AND student_uid=$2 AND status='processing'`, [sessionId, uid, jobState, currentStage]);
-        usageId = await reserveUsage(db, uid, "chat", { env, isAdmin: false });
+        // Exam marking is a server-side exam job, not a premium-gated student
+        // chat message. Reserve the existing unmetered extraction bucket so the
+        // provider cost is still audited without reading premium/paused status
+        // or consuming the student's daily chat allowance.
+        usageId = await reserveUsage(db, uid, "extract", { env });
         await setStage('EXTRACTING', 'Reading saved answers and uploaded pages');
         const [submission, uploads] = await Promise.all([
           db.query(`SELECT e.title, e.course_id, e.course_name, e.institution, e.instructions, e.format_snapshot, s.answers_snapshot

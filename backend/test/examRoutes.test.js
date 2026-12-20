@@ -162,9 +162,9 @@ test("exam failure feedback distinguishes access, provider, timeout and schema c
   assert.match(safeExamMarkingFailure({ code: "UNKNOWN" }), /submission is preserved/i);
 });
 
-test("exam result reports when AI access prevents the marking job from reserving usage", async t => {
+test("automatic exam marking bypasses student Premium/pause/chat entitlements and records usage separately", async t => {
   const f = await fixture(t, UID, `${UID}@example.test`, { autoMarking: true, includeResults: true });
-  await f.db.query("UPDATE ai_user_limits SET premium=false WHERE firebase_uid=$1", [UID]);
+  await f.db.query("UPDATE ai_user_limits SET premium=false, paused=true WHERE firebase_uid=$1", [UID]);
   const created = await f.call("/from-ai-message", "POST", { message_id: "1" });
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const exam = created.body.data.exam;
@@ -179,17 +179,23 @@ test("exam result reports when AI access prevents the marking job from reserving
 
   let row;
   for (let attempt = 0; attempt < 150; attempt += 1) {
-    row = await f.db.query("SELECT status,safe_error,result_data FROM exam_results WHERE session_id=$1", [exam.session.id]);
-    if (row.rows[0]?.status === "failed") break;
+    row = await f.db.query("SELECT status,safe_error,result_data,provider,model FROM exam_results WHERE session_id=$1", [exam.session.id]);
+    if (row.rows[0]?.status === "marked") break;
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  assert.equal(row.rows[0]?.status, "failed", JSON.stringify(row.rows[0]));
-  assert.equal(row.rows[0]?.result_data?.failure_code, "PREMIUM_REQUIRED");
-  assert.match(row.rows[0]?.safe_error, /Premium AI access/i);
-  const resultApi = await f.callResults(`/${exam.session.id}/status`);
+  assert.equal(row.rows[0]?.status, "marked", JSON.stringify(row.rows[0]));
+  assert.equal(row.rows[0]?.provider, "test-provider");
+  assert.equal(row.rows[0]?.model, "test-model");
+  assert.equal(row.rows[0]?.safe_error, null);
+  const usage = await f.db.query("SELECT feature,status,provider,model FROM ai_usage WHERE firebase_uid=$1", [UID]);
+  assert.deepEqual(usage.rows, [{ feature: "extract", status: "completed", provider: "test-provider", model: "test-model" }]);
+  const chatUsage = await f.db.query("SELECT count(*)::int AS count FROM ai_usage WHERE firebase_uid=$1 AND feature='chat'", [UID]);
+  assert.equal(chatUsage.rows[0].count, 0, "exam marking does not consume the student's chat allowance");
+  const resultApi = await f.callResults(`/${exam.session.id}`);
   assert.equal(resultApi.status, 200);
-  assert.equal(resultApi.body.data.status, "failed");
-  assert.equal(resultApi.body.data.safe_error, row.rows[0].safe_error);
+  assert.equal(resultApi.body.data.status, "marked");
+  assert.equal(resultApi.body.data.provider, "test-provider");
+  assert.equal(resultApi.body.data.model, "test-model");
 });
 
 test("schema errors return actionable migration guidance", async t => {
