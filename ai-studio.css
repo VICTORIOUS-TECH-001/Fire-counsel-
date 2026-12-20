@@ -135,6 +135,7 @@ body[data-theme="dark"] .ai-sources{background:#262034;border-color:#3e3351}
 .fc-incident-details summary{cursor:pointer;color:#4e3a86;font-weight:700}
 .fc-incident-details pre{max-width:440px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;border-radius:8px;background:#f5f4f8;font-size:11px}
 .fc-incident-empty{padding:14px;border:1px dashed #c9cede;border-radius:10px;color:#6b7080}
+.fc-incident-delete{margin-top:8px;padding:6px 9px;font-size:11px}
 /* Admin: per-service AI health table */
 .fc-health-wrap{overflow-x:auto;max-width:100%}
 .fc-health{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}

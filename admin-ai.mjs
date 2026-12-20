@@ -41,6 +41,7 @@ function setEnabled(on) {
   const text = $("#ai-prompt-text");
   if (text) text.disabled = !on;
   setText("#ai-panel-status", on ? "LIVE · SERVER VERIFIED" : "SIGN IN AS ADMIN", undefined);
+  setText("#ai-incidents-panel-status", on ? "ADMIN ACCESS VERIFIED" : "SIGN IN AS ADMIN", undefined);
   setText("#plans-panel-status", on ? "LIVE · ENFORCED BY SERVER" : "SIGN IN AS ADMIN", undefined);
 }
 
@@ -112,7 +113,7 @@ function renderIncidents() {
       <td><strong>${escapeHTML(origin)}</strong><small><code>${escapeHTML(code)}</code></small>${metadata ? `<small>${escapeHTML(metadata)}</small>` : ""}</td>
       <td>${escapeHTML(item.mode || "—")}<small>${escapeHTML(item.stage || "—")}</small></td>
       <td>${item.request_id ? `<code>${escapeHTML(item.request_id)}</code>` : "—"}</td>
-      <td><div class="fc-incident-error">${escapeHTML(item.message || "No error message recorded.")}</div>${detail ? `<details class="fc-incident-details"><summary>Technical details</summary><pre>${escapeHTML(detail)}</pre></details>` : ""}</td>
+      <td><div class="fc-incident-error">${escapeHTML(item.message || "No error message recorded.")}</div>${detail ? `<details class="fc-incident-details"><summary>Technical details</summary><pre>${escapeHTML(detail)}</pre></details>` : ""}<button class="button button-light fc-incident-delete" type="button" data-delete-incident="${escapeHTML(item.id)}">Delete record</button></td>
     </tr>`;
   }).join("")}</tbody></table>`;
 }
@@ -148,6 +149,28 @@ async function loadIncidents(mySession = session) {
 
 $("#ai-incidents-refresh")?.addEventListener("click", () => { if (verified) loadIncidents(session); });
 $("#ai-incident-origin")?.addEventListener("change", renderIncidents);
+$("#ai-incidents-table")?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-delete-incident]");
+  if (!button || !verified) return;
+  const id = button.dataset.deleteIncident;
+  if (!id || !window.confirm(`Delete incident ${id}? This cannot be undone.`)) return;
+  const mySession = session;
+  button.disabled = true;
+  button.textContent = "Deleting…";
+  setText("#ai-incidents-status", `Deleting incident ${id}…`, "");
+  try {
+    await api(`/api/v1/admin/ai/incidents/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (mySession !== session || !verified) return;
+    incidents = incidents.filter(item => String(item.id) !== id);
+    renderIncidents();
+    setText("#ai-incidents-status", `Incident ${id} deleted. ${incidents.length} recent record${incidents.length === 1 ? "" : "s"} remain in the current list.`, "ok");
+  } catch (error) {
+    if (mySession !== session) return;
+    button.disabled = false;
+    button.textContent = "Delete record";
+    setText("#ai-incidents-status", error.message, "error");
+  }
+});
 
 // ---------------------------------------------------------------- prompts
 async function loadPrompt(mySession = session) {

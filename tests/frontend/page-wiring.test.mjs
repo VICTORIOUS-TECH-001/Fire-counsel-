@@ -107,6 +107,17 @@ test("every admin navigation item has exactly one panel, with one initially visi
   assert.ok(tabs.includes("database"));
 });
 
+test("AI incident log has its own admin navigation, refresh/filter controls, and a confirmed per-record delete", () => {
+  const html = read("admin.html");
+  const source = read("admin-ai.mjs");
+  assert.match(html, /data-panel="ai-incidents"[^>]*>.*?AI incident log/s);
+  assert.match(html, /id="panel-ai-incidents"/);
+  assert.match(html, /id="ai-incidents-refresh"/);
+  assert.match(html, /id="ai-incident-origin"/);
+  assert.match(source, /\/api\/v1\/admin\/ai\/incidents\/\$\{encodeURIComponent\(id\)\}/);
+  assert.match(source, /Delete incident \$\{id\}\? This cannot be undone\./);
+});
+
 test("admin AI panels never collect API keys and no longer show sample accounts or local quota drafts", () => {
   const html = read("admin.html");
   const admin = read("admin.js");
