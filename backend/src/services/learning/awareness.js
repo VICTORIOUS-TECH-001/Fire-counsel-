@@ -30,7 +30,7 @@ function normalizeMasteryMap(rows = []) {
 }
 
 export async function assembleAwareness(db, uid, {
-  text = "", courseId = null, courseName = "", topic = ""
+  text = "", courseId = null, courseName = "", topic = "", includeProfile = true
 } = {}) {
   const empty = {
     student: { uid: uid || null, name: "", first_name: "", level: "" },
@@ -49,7 +49,7 @@ export async function assembleAwareness(db, uid, {
   if (!db || !uid) return empty;
 
   const [profile, masteryRows, skillRows, misconceptionRows, reviews, reviewTotals, recommendations, session, recent] = await Promise.all([
-    loadLearnerProfile(db, uid).catch(() => null),
+    includeProfile ? loadLearnerProfile(db, uid).catch(() => null) : Promise.resolve(null),
     listMastery(db, uid, { courseId, limit: 8 }).catch(() => []),
     listSkillMastery(db, uid, { limit: 7 }).catch(() => []),
     listMisconceptions(db, uid, { status: "active", limit: 5 }).catch(() => []),

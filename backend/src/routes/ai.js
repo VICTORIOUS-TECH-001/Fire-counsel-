@@ -709,7 +709,8 @@ export function createAiRouter({
             text,
             courseId: options.courseId || null,
             courseName: learnerProfile?.courses?.[0] || "",
-            topic: plan?.subject || ""
+            topic: plan?.subject || "",
+            includeProfile: learnerMemoryEnabled
           }).catch(() => null);
           const work = Promise.resolve().then(() => studio.run(executionMode, { history, text, attachments, options, isAdmin: req.user.admin, onProgress, onPartial, signal: controller.signal, learner: learnerProfile, awareness }));
           const result = await Promise.race([work, deadline.then(() => null)]);
