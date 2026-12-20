@@ -191,6 +191,9 @@ export function studentFailureMessage(error, { stage = null } = {}) {
   if (["SEARCH_NOT_CONFIGURED", "SEARCH_UNAVAILABLE", "SEARCH_NO_RESULTS", "SEARCH_UNSUPPORTED"].includes(code)) {
     return `${searchFailed}${notCounted}`;
   }
+  if (code === "EXAM_PAPER_INVALID") {
+    return `I could not build a valid examination paper from that request. Tell me the topic, format (essay, MCQ or mixed), number of questions and time allowed together, then send it again.${notCounted}`;
+  }
   if (code === "PROVIDER_SAFETY") return "Fire Counsel AI declined this request for safety reasons. Please rephrase the question.";
   if (code === "PROVIDER_TOO_LARGE" || code === "PROVIDER_UNSUPPORTED") {
     return `This request was too large or too complex for the AI engine. Try a shorter message or fewer pages.${notCounted}`;

@@ -168,6 +168,30 @@ test("a request with no subject asks one question in chat", async t => {
   assert.equal(runs.length, 0);
 });
 
+test("a short unmatched exam topic asks for the format, count and time instead of generating a paper", async t => {
+  const base = await startServer(t);
+  const sent = await send(base, "Set exam in acceptance");
+  assert.equal(sent.immediate, true, "requirements are a direct reply, not a background job");
+  const reply = await settled(base, sent.conversation.id, sent);
+  assert.equal(reply.status, "done");
+  assert.match(reply.content, /format do you need/);
+  assert.match(reply.content, /how many questions and how long/);
+  assert.match(reply.content, /send the whole request again/);
+  assert.equal(await draftCount(), 0);
+  assert.equal(runs.length, 0, "no model call is spent asking for requirements");
+});
+
+test("an exam request with format, count and time still goes straight to the draft", async t => {
+  const base = await startServer(t);
+  const sent = await send(base, "Set exam in acceptance with 10 MCQs and 30 minutes");
+  const reply = await settled(base, sent.conversation.id, sent);
+  assert.equal(reply.content, EXAM_DRAFT_CARD_TEXT);
+  assert.equal(reply.meta.destination, "EXAMINER_SETUP");
+  assert.equal(await draftCount(), 1);
+  assert.equal(runs[0].input.options.subject, "acceptance");
+  assert.equal(runs[0].input.options.durationMinutes, 30);
+});
+
 test("a named subject with no catalogue entry still becomes a draft instead of 'Choose the course first'", async t => {
   const base = await startServer(t);
   const sent = await send(base, "Set exam for me in maritime law for one hour");

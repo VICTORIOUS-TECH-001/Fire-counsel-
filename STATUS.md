@@ -2,7 +2,16 @@
 
 **Latest update:** 20 December 2026 (UTC), branch `arena/9741b29a-fire-counsel`
 
-## Current pass — Learning Intelligence Engine
+## Current pass — Exam Hall request reliability
+
+- **Requirements before a thin paper.** A short exam request with a named but unmatched subject (for example, “Set exam in acceptance”) now gets one direct clarification asking for the format (essay/problem, MCQ or mixed), number of questions and time. The student is asked to resend the complete request with an example; no model call, draft or daily use is spent. Requests with a format, count, duration, uploaded notes, or explicit “use the default”/Examiner-hall wording proceed normally.
+- **No type-only failures.** The Exam Hall schema accepts the labels models actually use: `problem`, `theory`, `long/short answer` map to `essay`; `multiple-choice`/`objective` map to `mcq`. Numeric-string answer indexes are normalised too. The model prompt now says the JSON `type` must be exactly `essay` or `mcq`; a cosmetic label no longer discards a complete paper or spends the correction attempt.
+- **Failure guidance.** If a paper still cannot be validated, the student gets a specific instruction to include the topic, format, count and time, rather than only “try again”. Provider/validation detail remains in the admin incident log.
+- **Timeout check.** The Exam Hall job budget is **10 minutes** and was not the cause of the reported failure: the incident completed in **12,219 ms** with `EXAM_PAPER_INVALID` (validation, `retryable: false`), not `AI_DEADLINE`/`PROVIDER_TIMEOUT`. A regression assertion now protects the ten-minute two-attempt budget.
+
+**Verification:** `npm test` passed — **217** JavaScript modules / Python tools, **72** backend files, frontend **184/184**, proxy **15/15**, backend **445/445** (427 pre-existing + 15 learning + 3 exam-request regressions), Firebase-local **13/13**. The focused Exam Hall/request tests pass **80/80**. No live Firebase/Neon/provider write or production migration was performed here. See [AI_UPGRADE.md](AI_UPGRADE.md#27-exam-hall-request-reliability-follow-up).
+
+## Previous pass — Learning Intelligence Engine
 
 Additive learning-intelligence layer. Existing Gemini/Victorious routing, exam generation/marking, Firebase authentication, AI memory and conversation APIs are unchanged.
 
