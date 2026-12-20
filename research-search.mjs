@@ -19,6 +19,11 @@ let authClient;
 let currentUser = null;
 let coursesLoaded = false;
 const searchScope = createRequestScope();
+const caseRecords = new Map();
+let caseSearchMode = "case";
+let visibleCases = [];
+let activeReaderId = null;
+let activeReaderSection = "Overview";
 
 function setStatus(message, state = "") {
   status.textContent = message;
@@ -51,9 +56,36 @@ function resultCard(type, titleText, description, sourceId, fullText = "") {
   return article;
 }
 
+function caseCard(item) {
+  caseRecords.set(String(item.id), item);
+  const article = document.createElement("article");
+  article.className = "research-result-card fc-case-result";
+  const title = document.createElement("h3");
+  title.textContent = item.case_name || "Verified case";
+  const citation = document.createElement("p");
+  citation.className = "fc-case-citation";
+  citation.textContent = [item.citation, item.court, item.year].filter(Boolean).join(" · ");
+  const tags = document.createElement("div");
+  tags.className = "fc-case-tags";
+  for (const value of [item.jurisdiction, item.court]) if (value) addText(tags, "span", value);
+  const summary = item.decision || item.ratio_decidendi || item.material_facts || "Verified case record in the Fire Counsel library.";
+  const excerpt = document.createElement("p");
+  excerpt.className = "fc-case-excerpt";
+  excerpt.textContent = summary;
+  const read = document.createElement("button");
+  read.type = "button";
+  read.className = "fc-case-read";
+  read.dataset.readCase = String(item.id);
+  read.textContent = "▤ Read case  →";
+  article.append(title, citation, tags, excerpt, read);
+  return article;
+}
+
 function renderSearchResults(data) {
   results.replaceChildren();
-  const groups = [
+  caseRecords.clear();
+  visibleCases = Array.isArray(data.cases) ? data.cases : [];
+  const groups = caseSearchMode === "advanced" ? [
     ["Course material", data.materials || [], (item) => resultCard(
       "material",
       item.title,
@@ -61,13 +93,7 @@ function renderSearchResults(data) {
       item.material_id,
       item.content
     )],
-    ["Verified cases", data.cases || [], (item) => resultCard(
-      "case",
-      item.case_name,
-      [item.citation, item.court, item.jurisdiction, item.year].filter(Boolean).join(" · "),
-      item.id,
-      item.ratio_decidendi || item.decision || item.material_facts
-    )],
+    ["Verified cases", data.cases || [], (item) => caseCard(item)],
     ["Statutes", data.statutes || [], (item) => resultCard(
       "statute",
       `${item.title}${item.section_number ? ` · s ${item.section_number}` : ""}`,
@@ -103,7 +129,7 @@ function renderSearchResults(data) {
       item.id,
       [item.question_text, item.instructions, ...(Array.isArray(item.criteria) ? item.criteria.map((criterion) => `${criterion.criterion} (${criterion.marks} marks)${criterion.description ? `: ${criterion.description}` : ""}`) : [])].filter(Boolean).join("\n\n")
     )]
-  ];
+  ] : [["Verified cases", data.cases || [], (item) => caseCard(item)]];
   let count = 0;
   for (const [label, entries, makeCard] of groups) {
     if (!entries.length) continue;
@@ -320,6 +346,84 @@ async function search(event) {
     if (isCurrent()) button.disabled = false;
   }
 }
+
+const reader = document.querySelector("#fc-case-reader");
+const readerTitle = document.querySelector("#fc-reader-title");
+const readerCitation = document.querySelector("#fc-reader-citation");
+const readerMeta = document.querySelector("#fc-reader-meta");
+const readerTabs = document.querySelector(".fc-reader-tabs");
+const readerContent = document.querySelector(".fc-reader-content");
+const readerSections = [
+  ["Overview", (item) => item.decision || item.ratio_decidendi],
+  ["Facts", (item) => item.material_facts],
+  ["Issues", (item) => item.legal_issues],
+  ["Decision", (item) => item.decision],
+  ["Ratio", (item) => item.ratio_decidendi],
+  ["Obiter", (item) => item.obiter_dicta]
+];
+function showCase(id) {
+  const item = caseRecords.get(String(id));
+  if (!item) return;
+  activeReaderId = String(id);
+  readerTitle.textContent = item.case_name || "Verified case";
+  readerCitation.textContent = item.citation || "Citation not recorded";
+  readerMeta.replaceChildren();
+  for (const value of [item.court, item.jurisdiction, item.year].filter(Boolean)) addText(readerMeta, "span", value);
+  readerTabs.replaceChildren();
+  for (const [label] of readerSections) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.textContent = label;
+    tab.setAttribute("aria-selected", String(label === activeReaderSection));
+    tab.addEventListener("click", () => { activeReaderSection = label; renderReaderSection(item); });
+    readerTabs.append(tab);
+  }
+  renderReaderSection(item);
+  const index = visibleCases.findIndex((entry) => String(entry.id) === activeReaderId);
+  document.querySelector("#fc-reader-prev").disabled = index <= 0;
+  document.querySelector("#fc-reader-next").disabled = index < 0 || index >= visibleCases.length - 1;
+  reader.hidden = false;
+}
+function renderReaderSection(item) {
+  readerTabs.querySelectorAll("button").forEach((button) => button.setAttribute("aria-selected", String(button.textContent === activeReaderSection)));
+  readerContent.replaceChildren();
+  const [, read] = readerSections.find(([label]) => label === activeReaderSection) || readerSections[0];
+  const text = read(item);
+  const heading = document.createElement("h3");
+  heading.textContent = activeReaderSection === "Overview" ? "Case Overview" : activeReaderSection;
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text || `No ${activeReaderSection.toLowerCase()} text is available in this verified case record.`;
+  readerContent.append(heading, paragraph);
+}
+results.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-read-case]");
+  if (button) showCase(button.dataset.readCase);
+});
+document.querySelector("#fc-reader-back")?.addEventListener("click", () => { reader.hidden = true; });
+for (const [id, delta] of [["#fc-reader-prev", -1], ["#fc-reader-next", 1]]) {
+  document.querySelector(id)?.addEventListener("click", () => {
+    const index = visibleCases.findIndex((item) => String(item.id) === activeReaderId);
+    const next = visibleCases[index + delta];
+    if (next) showCase(next.id);
+  });
+}
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && reader && !reader.hidden) reader.hidden = true; });
+
+document.querySelector(".fc-case-tabs")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-case-search]");
+  if (!button) return;
+  caseSearchMode = button.dataset.caseSearch;
+  document.querySelectorAll("[data-case-search]").forEach((tab) => {
+    tab.classList.toggle("is-active", tab === button);
+    tab.setAttribute("aria-selected", String(tab === button));
+  });
+  input.placeholder = caseSearchMode === "citation" ? "e.g. [2005] 18 NWLR (Pt. 954) 480…" : caseSearchMode === "topic" ? "e.g. Offer and acceptance, criminal evidence…" : "e.g. UBA v Mustapha, Contract Law, Consideration…";
+  if (caseSearchMode === "advanced") {
+    advancedPanel.open = true;
+    filterType.value = "cases";
+    advancedPanel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+});
 
 form.addEventListener("submit", (event) => {
   // The advanced button (or Enter while a filter is focused) opts into the

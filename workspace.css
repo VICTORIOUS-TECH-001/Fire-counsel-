@@ -338,3 +338,24 @@ body.ws .site-footer .brand-copy small{color:var(--ws-sky)}
   body.ws .ws-tile,body.ws .ws-cta{transition:none}
 }
 
+
+/* Verified case reader opened from the Fire Counsel source search. */
+.fc-case-reader[hidden]{display:none!important}
+.fc-case-reader{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;overflow:auto;background:#090a0c;color:#f7f5f2}
+.fc-reader-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(8,9,11,.96);border-bottom:1px solid rgba(255,255,255,.1)}
+.fc-reader-top button,.fc-reader-foot button{padding:9px 14px;border:1px solid #ff7a1a;border-radius:999px;background:transparent;color:#fff;font-weight:700}
+.fc-reader-top img{object-fit:contain}
+.fc-reader-case-head{position:relative;margin:12px 14px 0;padding:18px 20px;border-left:4px solid #ff7a1a;border-radius:16px;background:linear-gradient(90deg,rgba(0,0,0,.95),rgba(0,0,0,.6)),url("./assets/images/pexels-law-judge.jpg") center/cover no-repeat}
+.fc-reader-case-head h2{margin:0 0 4px;font-size:clamp(23px,6vw,34px)}
+.fc-reader-case-head p{margin:0 0 10px;color:#ddd;font-size:14px}
+#fc-reader-meta{display:flex;flex-wrap:wrap;gap:8px 14px;color:#eee;font-size:12px}
+#fc-reader-meta span+span{border-left:1px solid #777;padding-left:12px}
+.fc-reader-tabs{position:sticky;top:59px;z-index:1;display:flex;gap:2px;margin:12px 14px 0;overflow-x:auto;border-bottom:1px solid #4c4c4c;background:#101113}
+.fc-reader-tabs button{flex:none;padding:12px 14px;border:0;border-bottom:3px solid transparent;background:none;color:#eee;font-weight:700}
+.fc-reader-tabs button[aria-selected="true"]{border-bottom-color:#ff7a1a;color:#ffab36}
+.fc-reader-content{flex:1;margin:0 14px 14px;padding:16px 14px;border:1px solid rgba(255,255,255,.12);border-top:0;border-radius:0 0 14px 14px;background:linear-gradient(145deg,#151619,#0d0e10);line-height:1.55;white-space:pre-wrap}
+.fc-reader-content h3{margin:0 0 8px;padding-left:10px;border-left:4px solid #ff7a1a;font-size:18px}
+.fc-reader-content p{margin:0;font-size:14px}
+.fc-reader-foot{position:sticky;bottom:0;display:flex;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(8,9,11,.97);border-top:1px solid rgba(255,255,255,.1)}
+.fc-reader-foot button:last-child{background:#ff7a1a;color:#17100a}
+.fc-reader-foot button:disabled{opacity:.45}
