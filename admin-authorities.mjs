@@ -138,10 +138,10 @@ async function decide(item, decision) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     });
+    await load(true);
     setStatus(decision === "approve"
       ? "Authority approved and added to the shared database."
       : "Candidate rejected; it was not added to shared knowledge.", "ok");
-    await load(true);
   } catch (error) {
     if (rowStatus) rowStatus.textContent = error.message || "The decision could not be saved.";
   } finally {
