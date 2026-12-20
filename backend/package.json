@@ -16,6 +16,7 @@
     "db:migrate": "node scripts/migrate.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "cors": "^2.8.5",
     "dejavu-fonts-ttf": "^2.37.3",
     "docx": "^9.15.4",

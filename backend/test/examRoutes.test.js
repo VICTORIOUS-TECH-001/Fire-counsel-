@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import express from "express";
+import { PDFDocument } from "pdf-lib";
 import { PGlite } from "@electric-sql/pglite";
 
 import { adjudicateExamMark, createExamRouter } from "../src/routes/exams.js";
@@ -11,7 +12,7 @@ import { runMigrations } from "../scripts/migrate.js";
 const UID = "student-1";
 const QUESTIONS = [1, 2, 3, 4, 5].map(number => ({ type: "essay", question: `Explain legal principle ${number} with authority and application.`, marks: number === 1 ? 24 : 23, guide: "Apply the governing Nigerian law." }));
 
-async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`, { applyMarkingMigration = true, includeResults = false, autoMarking = false } = {}) {
+async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`, { applyMarkingMigration = true, includeResults = false, autoMarking = false, onMarkingRequest = () => {}, pdfRenderer } = {}) {
   let activeIdentity = { uid: currentUid, email: currentEmail };
   let activeClock = () => new Date();
   const db = new PGlite();
@@ -60,8 +61,9 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
     verifyToken,
     env: { DATABASE_URL: "test" },
     studioFactory: () => autoMarking
-      ? { run: async () => ({ content: "Score: 70 / 70\n\nThe saved answer applies the governing rule.", provider: "test-provider", model: "test-model", meta: {} }) }
+      ? { run: async (_mode, request) => { onMarkingRequest(request); return { content: "Score: 70 / 70\n\nThe saved answer applies the governing rule.", provider: "test-provider", model: "test-model", meta: {} }; } }
       : { run: async () => { throw new Error("AI marking disabled in route test"); } },
+    ...(pdfRenderer ? { pdfRenderer } : {}),
     scheduleMarking: autoMarking ? null : () => {},
     clock: () => activeClock()
   });
@@ -95,9 +97,59 @@ test("uncertain uploaded handwriting withholds the score and requires human revi
   assert.match(uncertain.report, /Score withheld pending human review/);
   assert.equal(uncertain.reviewReason, "uncertain_scan_text");
 
+  const unclear = adjudicateExamMark("**Score: 64 / 70**\n\nSome of the handwriting is not fully legible.", 70, true);
+  assert.equal(unclear.status, "needs_review");
+  assert.equal(unclear.score, null);
+
   const clear = adjudicateExamMark("**Score: 64 / 70**\n\nThe handwriting is legible.", 70, true);
   assert.equal(clear.status, "marked");
   assert.equal(clear.score, 64);
+});
+
+test("submitted scanned PDFs reach Victorious as page images and save a result", async t => {
+  const markingRequests = [];
+  const f = await fixture(t, UID, `${UID}@example.test`, {
+    autoMarking: true,
+    includeResults: true,
+    onMarkingRequest: request => markingRequests.push(request)
+  });
+  const created = await f.call("/from-ai-message", "POST", { message_id: "1" });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const exam = created.body.data.exam;
+  await f.call(`/${exam.id}/acknowledge`, "POST", {});
+  await f.call(`/${exam.id}/host-start`, "POST", {});
+  await f.call(`/${exam.id}/launch`, "POST", {});
+  const questionIds = exam.questions.map(question => question.id);
+  await f.call(`/${exam.id}/selection`, "PUT", { question_ids: questionIds.slice(0, 3) });
+  await f.call(`/${exam.id}/answers/${questionIds[0]}`, "PUT", { answer_text: "The student answer is also saved as text." });
+  f.setClock(new Date(Date.now() + 105 * 60_000)); // synchronized uploads open after minute 100
+
+  const pdf = await PDFDocument.create();
+  pdf.addPage([612, 792]); // empty page simulates a scanned/image-only script
+  const scan = Buffer.from(await pdf.save()).toString("base64");
+  const upload = await f.call(`/${exam.id}/uploads`, "POST", {
+    file_name: "handwritten-script.pdf", mime_type: "application/pdf", question_id: questionIds[0], data: scan
+  });
+  assert.equal(upload.status, 201, JSON.stringify(upload.body));
+  const submitted = await f.call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true });
+  assert.equal(submitted.status, 202, JSON.stringify(submitted.body));
+
+  let result;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    result = await f.db.query("SELECT status,score,result_data FROM exam_results WHERE session_id=$1", [exam.session.id]);
+    if (["marked", "needs_review", "failed"].includes(result.rows[0]?.status)) break;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(result.rows[0]?.status, "marked", JSON.stringify(result.rows[0]));
+  assert.equal(Number(result.rows[0].score), 70);
+  assert.equal(markingRequests.length, 1);
+  const [page] = markingRequests[0].attachments;
+  assert.match(page.name, /handwritten-script\.pdf.*page 1/i);
+  assert.equal(page.mimeType, "image/jpeg");
+  assert.deepEqual([...Buffer.from(page.data, "base64").subarray(0, 3)], [0xff, 0xd8, 0xff]);
+  assert.match(markingRequests[0].text, /read the handwriting directly from those original page images/i);
+  assert.equal(result.rows[0].result_data.visual_verification.status, "submitted_to_configured_ai");
+  assert.equal(result.rows[0].result_data.visual_verification.rendered_pdf_pages, 1);
 });
 
 test("schema errors return actionable migration guidance", async t => {
