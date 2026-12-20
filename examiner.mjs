@@ -59,6 +59,9 @@ function initExaminer() {
   let savedQuestionIds = new Set();
   let answerSaveChain = Promise.resolve();
   let answerSaveError = null;
+  // Presentation-only echo of invitations created during this visit. The
+  // server stays the owner of every invitation; this list is never persisted.
+  const invitedEmails = [];
 
   // ------------------------------------------------------------- helpers
   function toast(message) {
@@ -72,6 +75,72 @@ function initExaminer() {
     state = name;
     for (const [key, node] of Object.entries(views)) node.hidden = key !== name;
     window.scrollTo({ top: 0 });
+  }
+
+  // Compact header status: the time allowed in the hall, then Q1 / N while writing.
+  function setTopProgress(text) {
+    const node = $("#ex-top-progress");
+    if (!node) return;
+    node.hidden = !text;
+    node.textContent = text || "";
+  }
+
+  function durationClock(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`;
+  }
+
+  function initials(value) {
+    const text = String(value || "").trim();
+    const local = text.includes("@") ? text.split("@")[0] : text;
+    const parts = local.split(/[.\s_-]+/).filter(Boolean);
+    return `${parts[0]?.[0] || "?"}${parts[1]?.[0] || parts[0]?.[1] || ""}`.toUpperCase();
+  }
+
+  async function signedInAccount() {
+    try {
+      const auth = await import("./firebase/auth-client.mjs");
+      const user = auth.firebaseAuth.currentUser;
+      return user ? { name: user.displayName || "", email: user.email || "" } : null;
+    } catch { return null; }
+  }
+
+  // Displays the real signed-in account and any invitations created in this
+  // visit. Pending, disconnected and completed states have no server feed on
+  // this page, so they are never fabricated here.
+  async function renderParticipants() {
+    const host = Boolean(serverExam?.is_host);
+    const account = await signedInAccount();
+    const email = account?.email || "";
+    const name = account?.name || (email ? email.split("@")[0] : "");
+    const people = [];
+    if (name || email) {
+      people.push({ name: name || email, detail: host ? "Host · you" : "Candidate · you", state: "active", label: "Active" });
+    }
+    const seen = new Set(people.map(person => person.name.toLowerCase()));
+    for (const invited of invitedEmails) {
+      if (seen.has(invited.toLowerCase())) continue;
+      people.push({ name: invited, detail: "Invitation sent", state: "invited", label: "Invited" });
+      seen.add(invited.toLowerCase());
+    }
+    const active = people.filter(person => person.state === "active").length;
+    const rows = people.map(person => `
+      <li class="ex-person" data-state="${person.state}">
+        <span class="ex-avatar" aria-hidden="true">${escapeHTML(initials(person.name))}</span>
+        <span class="ex-person-copy"><strong>${escapeHTML(person.name)}</strong><small>${escapeHTML(person.detail)}</small></span>
+        <span class="ex-person-state">${person.label}</span>
+      </li>`).join("");
+    document.querySelectorAll("[data-ex-people]").forEach(node => {
+      node.innerHTML = `
+        <div class="ex-section-head">
+          <h2>Examination participants</h2>
+          <span class="ex-people-count">${active} online${people.length > active ? ` · ${people.length - active} invited` : ""}</span>
+        </div>
+        <ul class="ex-people-list">${rows || `<li class="ex-people-empty">No participants to show yet.</li>`}</ul>
+        ${host ? `<p class="ex-people-note">Invited candidates appear here after accepting their single-use link.</p>` : ""}`;
+    });
   }
 
   function persistAnswers() {
@@ -108,6 +177,9 @@ function initExaminer() {
   function renderInvitation() {
     const format = serverExam.format;
     $("#ex-top-title").textContent = "Examination invitation";
+    setTopProgress(durationClock(format.duration_seconds));
+    const inviteSub = $("#ex-invite-sub");
+    if (inviteSub) inviteSub.textContent = [serverExam.institution || "Fire Counsel", serverExam.examination_type || "Theory"].join(" · ");
     $("#ex-invite-title").textContent = packet.title;
     $("#ex-invite-facts").innerHTML = [
       fact("Institution", serverExam.institution || "Fire Counsel"),
@@ -123,10 +195,13 @@ function initExaminer() {
     const beforeStart = Boolean(serverExam.synchronized && !serverExam.schedule && serverExam.is_host);
     $("#ex-review-instructions").hidden = beforeStart;
     $("#ex-invite-back").hidden = !beforeStart;
+    void renderParticipants();
   }
 
   function renderLaunch() {
     const format = serverExam.format;
+    $("#ex-top-title").textContent = packet.title;
+    setTopProgress(`${format.answer_count} / ${format.question_count}`);
     $("#ex-launch-facts").innerHTML = [
       fact("Course", packet.course || "General law examination"),
       fact("Institution", serverExam.institution || "Fire Counsel"),
@@ -137,20 +212,29 @@ function initExaminer() {
   }
 
   function renderBriefing() {
+    const format = serverExam.format || {};
     $("#ex-top-title").textContent = packet.title;
     $("#ex-brief-title").textContent = packet.title;
+    const briefSub = $("#ex-brief-sub");
+    if (briefSub) briefSub.textContent = [packet.course || "General law examination", `${packet.minutes} minutes`].join(" · ");
+    setTopProgress(durationClock(format.duration_seconds || packet.minutes * 60));
     const courseTag = $("#ex-brief-course");
     courseTag.hidden = !packet.course;
     courseTag.textContent = packet.course;
     $("#ex-brief-facts").innerHTML = [
-      fact("⏱ Time allowed", `${packet.minutes} minutes`),
-      fact("📝 Questions", String(packet.questions.length)),
-      fact("🎯 Total marks", String(packet.totalMarks)),
-      fact("📘 Format", formatLabel())
+      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Course", packet.course || "General law examination"),
+      fact("Duration", `${packet.minutes} minutes`),
+      fact("Total marks", String(packet.totalMarks)),
+      fact("Available questions", String(format.question_count ?? packet.questions.length)),
+      fact("Questions to answer", String(format.answer_count ?? packet.questions.length))
     ].join("");
     $("#ex-brief-instructions").textContent = packet.instructions;
     $("#ex-brief-questions").innerHTML = packet.questions.map((question, index) => `
       <li><span class="ex-qno">${index + 1}</span><span>${escapeHTML(question.question)}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}</span></li>`).join("");
+    const inviteCard = $("#ex-brief-invite-card");
+    if (inviteCard) inviteCard.hidden = !serverExam.can_invite;
+    void renderParticipants();
   }
 
   function fact(label, value) {
@@ -183,17 +267,18 @@ function initExaminer() {
   function announceBriefing() {
     const note = $("#ex-brief-voice");
     note.dataset.state = "live";
-    note.textContent = "🔊 Reading the instructions aloud…";
+    note.textContent = "Reading the instructions aloud…";
     speak(briefingScript()).finally(() => {
       if (state === "briefing") {
         note.dataset.state = "idle";
-        note.textContent = readVoicePref().muted ? "🔇 Voice muted — tap the speaker in the header." : "✓ Instructions read — press start when ready.";
+        note.textContent = readVoicePref().muted ? "Voice muted — tap the speaker in the header." : "Instructions read — press start when ready.";
       }
     });
   }
 
   // ----------------------------------------------------------- exam hall
   function renderExam() {
+    $("#ex-top-title").textContent = packet.title;
     $("#ex-stat-course").textContent = packet.course || "General";
     $("#ex-stat-marks").textContent = String(packet.totalMarks);
     $("#ex-stat-time").textContent = `${packet.minutes} min`;
@@ -208,6 +293,7 @@ function initExaminer() {
     const questionNumber = Number(question.number) || qi + 1;
     const questionText = String(question.question || "").replace(new RegExp(`^\\s*${questionNumber}\\s*[.)]\\s*`), "");
     $("#ex-badge").textContent = `Question ${qi + 1} of ${packet.questions.length}`;
+    setTopProgress(`Q${qi + 1} / ${packet.questions.length}`);
     $("#ex-paper-no").textContent = `${questionNumber}.`;
     $("#ex-paper-title").textContent = questionText;
     $("#ex-paper-marks").textContent = `(${question.marks} mark${question.marks === 1 ? "" : "s"})`;
@@ -445,6 +531,7 @@ function initExaminer() {
   function renderReview() {
     storeCurrentAnswer();
     if (serverMode) persistAnswers();
+    setTopProgress("Review");
     const holder = $("#ex-review-list");
     holder.innerHTML = packet.questions.map((question, index) => {
       const answer = answers[index];
@@ -512,7 +599,10 @@ function initExaminer() {
       instructions: exam.instructions || format.instructions || "Read all questions and follow the stated answer selection.",
       questions: (exam.questions || []).map(question => ({
         id: question.id, number: Number(question.number), type: question.type === "mcq" ? "mcq" : "essay",
-        question: question.text, marks: Number(question.marks), options: question.options || [],
+        // The question-number chip already labels the paper; drop a leading
+        // "Question 1:" / "1." from the displayed text only.
+        question: String(question.text || "").replace(/^\s*(?:question\s*)?\d{1,2}\s*[.):]\s+/i, ""),
+        marks: Number(question.marks), options: question.options || [],
         required: Boolean(question.required), answer: null, guide: ""
       }))
     };
@@ -535,6 +625,7 @@ function initExaminer() {
   function renderSelection() {
     if (!packet || !serverExam) return;
     const format = serverExam.format;
+    $("#ex-top-title").textContent = packet.title;
     const limit = Number(format.answer_count || 1);
     const required = format.required_question_number == null ? null : Number(format.required_question_number);
     const holder = $("#ex-selection-list");
@@ -553,6 +644,7 @@ function initExaminer() {
   function updateSelectionCount() {
     const required = Number(serverExam?.format?.answer_count || 1);
     const count = selectedQuestionIds.size;
+    setTopProgress(`${count} / ${required}`);
     $("#ex-selection-count").textContent = `${count} of ${required} questions selected`;
     $("#ex-selection-confirm").disabled = count !== required;
   }
@@ -601,6 +693,7 @@ function initExaminer() {
 
   async function enterServerResult() {
     show("result");
+    setTopProgress("Result");
     const receipt = serverExam?.session?.receipt;
     if (receipt?.receipt_code) {
       $("#ex-receipt").hidden = false;
@@ -696,22 +789,30 @@ function initExaminer() {
   // Host review screen before the start: saved paper, editable title and candidate instructions.
   function renderSetup() {
     const format = serverExam.format || {};
+    $("#ex-top-title").textContent = packet.title;
     $("#ex-setup-title").value = serverExam.title || "";
     $("#ex-setup-instructions").value = serverExam.instructions || "";
+    const setupSub = $("#ex-setup-sub");
+    if (setupSub) setupSub.textContent = [serverExam.course || "General law examination", serverExam.institution || "Fire Counsel"].join(" · ");
+    const setupPreview = $("#ex-setup-instructions-preview");
+    if (setupPreview) setupPreview.textContent = serverExam.instructions || format.instructions || "No candidate instructions have been added yet.";
+    setTopProgress(durationClock(format.duration_seconds || 7200));
     $("#ex-setup-facts").innerHTML = [
-      fact("Course", serverExam.course || "General law examination"),
       fact("Institution", serverExam.institution || "Fire Counsel"),
-      fact("Questions", `${format.question_count} available · answer ${format.answer_count}`),
-      fact("Marks", `${format.total_marks} total`),
-      fact("Required", format.required_question_number ? `Question ${format.required_question_number}` : "None"),
-      fact("Schedule", "100 minutes writing, then 20 minutes upload")
+      fact("Course", serverExam.course || "General law examination"),
+      fact("Duration", `${Math.ceil(Number(format.duration_seconds || 7200) / 60)} minutes`),
+      fact("Total marks", String(format.total_marks || 0)),
+      fact("Available questions", String(format.question_count || (serverExam.questions || []).length)),
+      fact("Questions to answer", String(format.answer_count || 1))
     ].join("");
     $("#ex-setup-questions").innerHTML = (serverExam.questions || []).map(question => `
       <li><span class="ex-qno">${question.number}</span><span>${escapeHTML(question.text)}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}${question.required ? " · required" : ""}</span></li>`).join("");
+    void renderParticipants();
   }
 
   function renderHostWait() {
     const host = Boolean(serverExam?.is_host);
+    if (packet) $("#ex-top-title").textContent = packet.title;
     $("#ex-host-wait-note").textContent = host
       ? "Students cannot enter until you start the examination. Starting it sets the official clock on the server: 100 minutes to write, then 20 minutes to upload, closing at 120 minutes."
       : "The host has not started this examination yet. The official clock starts when the host starts it. Check again in a moment.";
@@ -894,7 +995,7 @@ function initExaminer() {
         if (state === "briefing") {
           const note = $("#ex-brief-voice");
           note.dataset.state = "live";
-          note.textContent = `🔊 ${text}`;
+          note.textContent = text;
         }
       },
       onFallback: error => {
@@ -961,6 +1062,10 @@ function initExaminer() {
           const href = new URL(item.invite_path, location.href).href;
           return `<div class="ex-invite-link"><strong>${escapeHTML(item.invitee_email)}</strong> <button class="ex-btn" type="button" data-reinvite="${escapeHTML(item.invitee_email)}">New link</button><br><a href="${escapeHTML(href)}">${escapeHTML(href)}</a></div>`;
         }).join("");
+        for (const item of data.invitations) {
+          if (item?.invitee_email && !invitedEmails.includes(item.invitee_email)) invitedEmails.push(item.invitee_email);
+        }
+        void renderParticipants();
         toast("Single-use invitation links created. Share each link with the invited email account.");
       } catch (error) { toast(error.message); }
       finally { button.disabled = false; }
@@ -1002,6 +1107,7 @@ function initExaminer() {
       finally { button.disabled = false; }
     });
     $("#ex-setup-invite").addEventListener("click", () => { renderInvitation(); show("invitation"); });
+    $("#ex-brief-invite").addEventListener("click", () => { renderInvitation(); show("invitation"); });
     $("#ex-invite-back").addEventListener("click", () => { renderSetup(); show("setup"); });
     $("#ex-host-recheck").addEventListener("click", () => { if (serverExam) bootServerExam({ examId: serverExam.id }); });
 

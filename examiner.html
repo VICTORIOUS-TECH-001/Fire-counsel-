@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#050505">
 <meta name="description" content="FIRE COUNSEL Examiner — voice-guided timed theory exams set by Fire Counsel AI, with script photo marking.">
 <title>FIRE COUNSEL — Examiner</title>
 <link rel="stylesheet" href="./preloader.css">
@@ -44,11 +44,14 @@
     <span class="fc-brand-copy ex-brand-copy"><strong>FIRE COUNSEL</strong><small>Examiner</small></span>
   </span>
   <span class="ex-top-title" id="ex-top-title">Voice-guided examination hall</span>
-  <div class="ex-voice-controls">
-    <button class="ex-round ex-voice-btn" id="ex-voice-toggle" type="button" aria-label="Mute voice prompts" title="Mute voice prompts">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-    </button>
-    <button class="ex-chip" id="ex-voice-open" type="button" aria-haspopup="dialog" aria-controls="ex-voice-sheet" aria-label="Voice settings and engine"><span id="ex-voice-engine-label">Device voice</span></button>
+  <div class="ex-top-meta">
+    <span class="ex-top-progress" id="ex-top-progress" hidden></span>
+    <div class="ex-voice-controls">
+      <button class="ex-round ex-voice-btn" id="ex-voice-toggle" type="button" aria-label="Mute voice prompts" title="Mute voice prompts">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      </button>
+      <button class="ex-chip" id="ex-voice-open" type="button" aria-haspopup="dialog" aria-controls="ex-voice-sheet" aria-label="Voice settings and engine"><span id="ex-voice-engine-label">Device voice</span></button>
+    </div>
   </div>
 </header>
 
@@ -69,25 +72,55 @@
   <!-- host: review the saved paper and settings before starting -->
   <section class="ex-view" id="ex-setup" hidden>
     <div class="ex-brief">
-      <div class="ex-brief-head"><span class="ex-eyebrow">EXAMINER SETUP</span><span class="ex-tag">Draft saved</span></div>
-      <h1>Review your examination</h1>
-      <div class="ex-facts" id="ex-setup-facts"></div>
-      <form id="ex-setup-form" class="ex-invite-form">
-        <label for="ex-setup-title">Examination title</label>
-        <input id="ex-setup-title" type="text" maxlength="200" required>
-        <label for="ex-setup-instructions">Instructions for candidates</label>
-        <textarea id="ex-setup-instructions" rows="4" maxlength="4000"></textarea>
-        <button class="ex-btn" type="submit">Save details</button>
-      </form>
-      <div class="ex-panel" style="margin-top:18px">
-        <header class="ex-panel-head"><span class="ex-panel-icon">📝</span><h2>Paper</h2></header>
+      <div class="ex-hall-top">
+        <div class="ex-hall-title">
+          <span class="ex-eyebrow">Examination Hall</span>
+          <h1>Review your examination</h1>
+          <p class="ex-hall-sub" id="ex-setup-sub"></p>
+        </div>
+        <span class="ex-hall-pill">Host</span>
+      </div>
+
+      <section class="ex-info">
+        <div class="ex-section-head"><h2>Examination details</h2><span class="ex-tag">Draft saved</span></div>
+        <div class="ex-facts" id="ex-setup-facts"></div>
+      </section>
+
+      <section class="ex-card">
+        <div class="ex-section-head"><h2>Instructions to candidates</h2></div>
+        <div class="ex-brief-text" id="ex-setup-instructions-preview"></div>
+      </section>
+
+      <details class="ex-edit-card">
+        <summary>Edit examination details</summary>
+        <form id="ex-setup-form" class="ex-invite-form">
+          <label for="ex-setup-title">Examination title</label>
+          <input id="ex-setup-title" type="text" maxlength="200" required>
+          <label for="ex-setup-instructions">Instructions for candidates</label>
+          <textarea id="ex-setup-instructions" rows="4" maxlength="4000"></textarea>
+          <button class="ex-btn" type="submit">Save details</button>
+        </form>
+      </details>
+
+      <section class="ex-card ex-paper-card">
+        <div class="ex-section-head"><h2>Examination paper</h2><span class="ex-badge ex-badge-plain">Full paper</span></div>
         <ol id="ex-setup-questions" class="ex-brief-questions"></ol>
-      </div>
-      <div class="ex-start-row">
+      </section>
+
+      <section class="ex-people" data-ex-people aria-label="Examination participants"></section>
+
+      <section class="ex-invite-card">
+        <div class="ex-invite-copy">
+          <h2>Invite candidates</h2>
+          <p>Links are single-use and only the invited account can accept.</p>
+        </div>
         <button class="ex-btn" id="ex-setup-invite" type="button">Invite candidates</button>
+      </section>
+
+      <div class="ex-start-row">
         <button class="ex-btn ex-btn-go ex-btn-big" id="ex-setup-start" type="button">Start examination now</button>
+        <p class="ex-footnote">Starting sets the official clock on the server: 100 minutes to write, then 20 minutes to upload, closing at 120 minutes. Questions and marks are fixed by the saved paper.</p>
       </div>
-      <p class="ex-footnote">Starting sets the official clock on the server: 100 minutes to write, then 20 minutes to upload, closing at 120 minutes. Questions and marks are fixed by the saved paper.</p>
     </div>
   </section>
 
@@ -105,51 +138,83 @@
   <!-- invitation: server-owned details for the authenticated candidate -->
   <section class="ex-view" id="ex-invitation" hidden>
     <div class="ex-brief">
-      <div class="ex-brief-head"><span class="ex-eyebrow">FIRE COUNSEL EXAMINATION INVITATION</span><span class="ex-tag">Ready</span></div>
-      <h1>Your examination is ready</h1>
-      <h2 id="ex-invite-title">Examination</h2>
-      <div class="ex-facts" id="ex-invite-facts"></div>
-      <div class="ex-panel" style="margin-top:18px">
-        <header class="ex-panel-head"><span class="ex-panel-icon">📘</span><h2>Before you begin</h2></header>
-        <div style="padding:16px 18px"><p id="ex-invite-preview" class="ex-brief-text"></p><p class="ex-footnote">This examination is linked to your signed-in Fire Counsel account.</p></div>
+      <div class="ex-hall-top">
+        <div class="ex-hall-title">
+          <span class="ex-eyebrow">Examination invitation</span>
+          <h1 id="ex-invite-title">Examination</h1>
+          <p class="ex-hall-sub" id="ex-invite-sub"></p>
+        </div>
+        <span class="ex-hall-pill">Invitation</span>
       </div>
-      <form id="ex-invite-form" class="ex-invite-form" hidden>
-        <label for="ex-invite-emails">Invite candidates by verified email</label>
-        <div><input id="ex-invite-emails" type="text" autocomplete="off" placeholder="student@example.com, another@example.com"><button class="ex-btn" type="submit">Create invite links</button></div>
-        <p class="ex-footnote">Links are single-use and only the matching verified Google account can accept.</p>
-        <div id="ex-invite-links" class="ex-invite-links" hidden></div>
-      </form>
-      <div class="ex-start-row"><button class="ex-btn" id="ex-invite-back" type="button" hidden>Back to setup</button><button class="ex-btn ex-btn-go ex-btn-big" id="ex-review-instructions" type="button">Review examination instructions</button></div>
+
+      <section class="ex-info">
+        <div class="ex-section-head"><h2>Examination details</h2><span class="ex-tag">Ready</span></div>
+        <div class="ex-facts" id="ex-invite-facts"></div>
+      </section>
+
+      <section class="ex-card">
+        <div class="ex-section-head"><h2>Before you begin</h2></div>
+        <p id="ex-invite-preview" class="ex-brief-text"></p>
+        <p class="ex-footnote">This examination is linked to your signed-in Fire Counsel account.</p>
+      </section>
+
+      <section class="ex-invite-card ex-invite-manage">
+        <form id="ex-invite-form" class="ex-invite-form" hidden>
+          <label for="ex-invite-emails">Invite candidates by verified email</label>
+          <div><input id="ex-invite-emails" type="text" autocomplete="off" placeholder="student@example.com, another@example.com"><button class="ex-btn" type="submit">Create invite links</button></div>
+          <p class="ex-footnote">Links are single-use and only the matching verified Google account can accept.</p>
+          <div id="ex-invite-links" class="ex-invite-links" hidden></div>
+        </form>
+      </section>
+
+      <div class="ex-start-row">
+        <button class="ex-btn ex-btn-quiet" id="ex-invite-back" type="button" hidden>Back to setup</button>
+        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-review-instructions" type="button">Enter examination hall</button>
+      </div>
     </div>
   </section>
 
-  <!-- briefing: exam details + voice reads the instructions -->
+  <!-- examination hall: exam details, instructions, full paper, participants and start -->
   <section class="ex-view" id="ex-briefing" hidden>
     <div class="ex-brief">
-      <div class="ex-brief-head">
-        <span class="ex-eyebrow">Examination briefing</span>
-        <span class="ex-tag" id="ex-brief-course" hidden></span>
-      </div>
-      <h1 id="ex-brief-title">Examination</h1>
-      <div class="ex-facts" id="ex-brief-facts"></div>
-      <div class="ex-brief-grid">
-        <div class="ex-panel">
-          <header class="ex-panel-head"><span class="ex-panel-icon">ℹ️</span><h2>Instructions from your examiner</h2></header>
-          <div style="padding:16px 18px 18px">
-            <div class="ex-brief-text" id="ex-brief-instructions"></div>
-            <p class="ex-voice-note" id="ex-brief-voice" role="status" aria-live="polite" data-state="idle">🔊 Voice is ready.</p>
-          </div>
+      <div class="ex-hall-top">
+        <div class="ex-hall-title">
+          <span class="ex-eyebrow">Examination Hall</span>
+          <h1 id="ex-brief-title">Examination</h1>
+          <p class="ex-hall-sub" id="ex-brief-sub"></p>
         </div>
-        <div class="ex-panel">
-          <header class="ex-panel-head"><span class="ex-panel-icon">📝</span><h2>Questions in this paper</h2></header>
-          <div style="padding:8px 18px 16px">
-            <ol class="ex-brief-questions" id="ex-brief-questions"></ol>
-          </div>
-        </div>
+        <span class="ex-hall-pill">Exam Hall</span>
       </div>
+
+      <section class="ex-info">
+        <div class="ex-section-head"><h2>Examination details</h2><span class="ex-tag" id="ex-brief-course" hidden></span></div>
+        <div class="ex-facts" id="ex-brief-facts"></div>
+      </section>
+
+      <section class="ex-card">
+        <div class="ex-section-head"><h2>Instructions</h2></div>
+        <div class="ex-brief-text" id="ex-brief-instructions"></div>
+        <p class="ex-voice-note" id="ex-brief-voice" role="status" aria-live="polite" data-state="idle">Voice is ready.</p>
+      </section>
+
+      <section class="ex-card ex-paper-card">
+        <div class="ex-section-head"><h2>Examination paper</h2><span class="ex-badge ex-badge-plain">Full paper</span></div>
+        <ol class="ex-brief-questions" id="ex-brief-questions"></ol>
+      </section>
+
+      <section class="ex-people" data-ex-people aria-label="Examination participants"></section>
+
+      <section class="ex-invite-card" id="ex-brief-invite-card" hidden>
+        <div class="ex-invite-copy">
+          <h2>Invite candidates</h2>
+          <p>Share a single-use link with each candidate's verified account.</p>
+        </div>
+        <button class="ex-btn" id="ex-brief-invite" type="button">Invite candidates</button>
+      </section>
+
       <div class="ex-start-row">
-        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-start" type="button">I have read these instructions</button>
-        <p>After acknowledging, you will see one final launch confirmation. The official clock does not start until that launch is accepted.</p>
+        <button class="ex-btn ex-btn-go ex-btn-big" id="ex-start" type="button">Start examination</button>
+        <p>You will confirm the launch once more. The official clock starts only when that launch is accepted.</p>
       </div>
     </div>
   </section>
@@ -180,67 +245,93 @@
     </div>
   </section>
 
-  <!-- exam hall: question paper + answer sheet + countdown -->
+  <!-- writing workspace: current question + answer editor + uploads + submit -->
   <section class="ex-view" id="ex-exam" hidden>
     <div class="ex-status" role="status">
-      <div class="ex-stat"><span>Course</span><b id="ex-stat-course">—</b></div>
-      <i class="ex-sep" aria-hidden="true"></i>
+      <div class="ex-stat ex-stat-course"><span>Course</span><b id="ex-stat-course">—</b></div>
       <div class="ex-stat"><span>Total marks</span><b id="ex-stat-marks">—</b></div>
-      <i class="ex-sep" aria-hidden="true"></i>
-      <div class="ex-stat"><span>Time allowed</span><b id="ex-stat-time">—</b></div>
+      <div class="ex-stat ex-stat-time"><span>Time allowed</span><b id="ex-stat-time">—</b></div>
       <div class="ex-clock" id="ex-clock" role="timer" aria-live="off"><div><span id="ex-clock-value">00:00</span><small>Time remaining</small></div></div>
       <div class="ex-autosave" id="ex-autosave" data-state="idle"><i aria-hidden="true"></i><span id="ex-autosave-text">Auto save on</span></div>
     </div>
     <div class="ex-banner" id="ex-timeup-banner" hidden>Official time has ended. Editing and new uploads are locked. Review and submit answers already saved to Fire Counsel.</div>
+
     <div class="ex-layout">
-      <section class="ex-panel">
-        <header class="ex-panel-head"><span class="ex-panel-icon">📖</span><h2>Question paper</h2><span class="ex-badge" id="ex-badge">Question 1 of 1</span></header>
+      <section class="ex-panel ex-question-panel">
+        <header class="ex-panel-head">
+          <h2>Question paper</h2>
+          <span class="ex-badge" id="ex-badge">Question 1 of 1</span>
+        </header>
         <article class="ex-paper">
           <p class="ex-paper-q"><b id="ex-paper-no">1.</b><span id="ex-paper-title"></span></p>
           <p class="ex-paper-sub" id="ex-paper-sub">Answer this question in your answer sheet.</p>
           <div class="ex-options" id="ex-paper-options"></div>
           <p class="ex-marks" id="ex-paper-marks"></p>
         </article>
-        <details class="ex-acc" open>
-          <summary>ℹ️ Instructions from Fire Counsel AI</summary>
+        <details class="ex-acc">
+          <summary>Instructions from Fire Counsel AI</summary>
           <div class="ex-acc-body" id="ex-paper-instructions"></div>
         </details>
         <details class="ex-acc">
-          <summary>💡 Exam tips</summary>
+          <summary>Exam tips</summary>
           <div class="ex-acc-body">Structure every answer: introduction, analysis, conclusion. Cite the relevant cases and statutes — authorities earn the marks. Budget roughly one mark per minute, and always attempt every question.</div>
         </details>
       </section>
-      <section class="ex-panel">
-        <header class="ex-panel-head"><span class="ex-panel-icon">✍️</span><h2>Your answer sheet</h2><span class="ex-badge ex-badge-plain" id="ex-word-count">0 words</span></header>
+
+      <section class="ex-panel ex-answer-panel">
+        <header class="ex-panel-head">
+          <h2>Your answer</h2>
+          <span class="ex-badge ex-badge-plain" id="ex-word-count">0 words</span>
+        </header>
         <div class="ex-editor-pane" id="ex-editor-pane">
           <div class="ex-toolbar" role="toolbar" aria-label="Answer formatting">
             <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
             <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
             <button type="button" data-cmd="underline" aria-label="Underline"><u>U</u></button>
-            <button type="button" data-cmd="insertUnorderedList" aria-label="Bullet list">• list</button>
-            <button type="button" data-cmd="insertOrderedList" aria-label="Numbered list">1. list</button>
-            <button type="button" data-cmd="justifyLeft" aria-label="Align left">left</button>
-            <button type="button" data-cmd="justifyCenter" aria-label="Align centre">centre</button>
+            <button type="button" data-cmd="insertUnorderedList" aria-label="Bullet list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle class="fill" cx="4.5" cy="6" r="1.4"/><circle class="fill" cx="4.5" cy="12" r="1.4"/><circle class="fill" cx="4.5" cy="18" r="1.4"/></svg></button>
+            <button type="button" data-cmd="insertOrderedList" aria-label="Numbered list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 5h1v3M3.5 8h2M3.5 12h2l-2 3h2"/></svg></button>
+            <button type="button" data-cmd="justifyLeft" aria-label="Align left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button>
+            <button type="button" data-cmd="justifyCenter" aria-label="Align centre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button>
             <span class="ex-toolbar-gap" aria-hidden="true"></span>
-            <button type="button" data-cmd="undo" aria-label="Undo">↶</button>
-            <button type="button" data-cmd="redo" aria-label="Redo">↷</button>
+            <button type="button" data-cmd="undo" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg></button>
+            <button type="button" data-cmd="redo" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 4 4-4 4"/><path d="M19 11h-9a5 5 0 0 0 0 10h2"/></svg></button>
           </div>
-          <div class="ex-editor" id="ex-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your answer" data-placeholder="Type your answer here — or write on paper and snap it below…"></div>
+          <div class="ex-editor" id="ex-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your answer" data-placeholder="Type your answer here — or write on paper and upload a photo below…"></div>
         </div>
-        <div class="ex-uploads" id="ex-uploads" aria-live="polite"></div>
-        <div class="ex-upload-bar">
-          <label class="ex-upload-opt"><span aria-hidden="true">📄</span><span><strong>Upload script</strong><small>JPG, PNG, PDF · max 10 MB</small></span><input id="ex-upload-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
-          <label class="ex-upload-opt"><span aria-hidden="true">📷</span><span><strong>Use camera</strong><small>Snap your handwritten page</small></span><input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden></label>
+
+        <div class="ex-upload-block">
+          <div class="ex-upload-head">
+            <div>
+              <h3>Upload answer <span>(optional)</span></h3>
+              <p>PDF, JPG or PNG · max 10 MB per page</p>
+            </div>
+          </div>
+          <div class="ex-uploads" id="ex-uploads" aria-live="polite"></div>
+          <div class="ex-upload-bar">
+            <label class="ex-upload-opt">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+              <span><strong>Choose File</strong><small>JPG, PNG, WebP or PDF</small></span>
+              <input id="ex-upload-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden>
+            </label>
+            <label class="ex-upload-opt">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <span><strong>Use camera</strong><small>Snap your handwritten page</small></span>
+              <input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden>
+            </label>
+          </div>
+          <p class="ex-upload-note" id="ex-upload-note">Attach up to 6 pages to this question. Original files are preserved. When OCR is configured, uploaded scans are sent to OCR.space for transcription; low-confidence or unreadable text is held for human review.</p>
         </div>
-        <p class="ex-upload-note" id="ex-upload-note">Attach up to 6 pages to this question. Original files are preserved. When OCR is configured, uploaded scans are sent to OCR.space for transcription; low-confidence or unreadable text is held for human review.</p>
       </section>
     </div>
+
     <div class="ex-bottom">
-      <button class="ex-btn" id="ex-prev" type="button">← Previous</button>
-      <button class="ex-btn" id="ex-save" type="button">Save answer</button>
+      <div class="ex-bottom-nav">
+        <button class="ex-btn" id="ex-prev" type="button">← Previous</button>
+        <button class="ex-btn ex-btn-quiet" id="ex-save" type="button">Save answer</button>
+        <button class="ex-btn" id="ex-next" type="button">Next →</button>
+      </div>
       <div class="ex-progress" aria-hidden="true"><i id="ex-progress"></i></div>
-      <button class="ex-btn" id="ex-next" type="button">Next →</button>
-      <button class="ex-btn ex-btn-danger" id="ex-submit" type="button">Submit for marking</button>
+      <button class="ex-btn ex-btn-go" id="ex-submit" type="button">Submit answer</button>
     </div>
   </section>
 
@@ -321,7 +412,7 @@
       <span><strong>Kokoro natural voice</strong><small>The open Kokoro-82M model runs 100% on your device — unlimited and offline after a one-time voice model download (about 100 MB).</small></span>
     </label>
     <label class="ex-toggle"><input type="checkbox" id="ex-voice-mute"> Mute all voice prompts</label>
-    <p class="ex-muted" id="ex-voice-status" role="status" aria-live="polite" style="font-size:13px;margin-top:12px"></p>
+    <p class="ex-muted ex-voice-status" id="ex-voice-status" role="status" aria-live="polite"></p>
     <div class="ex-modal-actions">
       <button class="ex-btn" id="ex-voice-test" type="button">🔊 Test voice</button>
       <button class="ex-btn ex-btn-go" id="ex-voice-close" type="button">Done</button>
