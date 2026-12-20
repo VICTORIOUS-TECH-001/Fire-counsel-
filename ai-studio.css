@@ -119,6 +119,22 @@ body[data-theme="dark"] .ai-sources{background:#262034;border-color:#3e3351}
 .ai-studio>*,.ai-workspace *{min-width:0}
 .ai-workspace select,.ai-workspace input[type=text]{max-width:100%}
 
+/* Admin-only AI incident log */
+.fc-incident-card{margin:16px 0}
+.fc-incident-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.fc-incident-heading .fc-row{margin:0}
+.fc-incident-heading select{max-width:100%}
+.fc-incident-wrap{max-height:68vh;overflow:auto}
+.fc-incidents{width:100%;min-width:760px;border-collapse:collapse;font-size:12px}
+.fc-incidents th{position:sticky;top:0;z-index:1;padding:8px;text-align:left;background:#f4f5f8;color:#3d4250}
+.fc-incidents td{padding:9px 8px;border-top:1px solid #eceef3;vertical-align:top;overflow-wrap:anywhere}
+.fc-incidents td small{display:block;margin-top:3px;color:#6b7080}
+.fc-incidents code{font-size:11px;overflow-wrap:anywhere}
+.fc-incident-error{max-width:380px;white-space:pre-wrap;overflow-wrap:anywhere}
+.fc-incident-details{margin-top:5px}
+.fc-incident-details summary{cursor:pointer;color:#4e3a86;font-weight:700}
+.fc-incident-details pre{max-width:440px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;border-radius:8px;background:#f5f4f8;font-size:11px}
+.fc-incident-empty{padding:14px;border:1px dashed #c9cede;border-radius:10px;color:#6b7080}
 /* Admin: per-service AI health table */
 .fc-health-wrap{overflow-x:auto;max-width:100%}
 .fc-health{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}

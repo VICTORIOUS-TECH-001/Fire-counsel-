@@ -66,7 +66,7 @@ export function classifyAiFailure(error, { stage = null, code = null } = {}) {
   if (PROVIDER_CODES.has(failureCode)) return { origin: "provider", code: failureCode };
   if (failureCode === "AI_QUEUE_FULL") return { origin: "queue", code: failureCode };
   if (ROUTER_CODES.has(failureCode)) return { origin: "router", code: failureCode };
-  if (failureCode === "VALIDATION_ERROR" || failureCode === "NOT_FOUND" || failureCode === "EMAIL_NOT_VERIFIED") {
+  if (["VALIDATION_ERROR", "NOT_FOUND", "EMAIL_NOT_VERIFIED", "EXAM_PAPER_INVALID"].includes(failureCode)) {
     return { origin: "validation", code: failureCode };
   }
   // A provider attempt deeply failed (network/timeout) but surfaced as an
