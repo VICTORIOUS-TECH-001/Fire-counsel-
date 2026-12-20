@@ -37,6 +37,7 @@
       <button class="admin-tab" type="button" data-panel="content"><span>▤</span>Pages & JSON</button>
       <button class="admin-tab" type="button" data-panel="media"><span>▧</span>Slides & images</button>
       <button class="admin-tab" type="button" data-panel="ai"><span>✦</span>AI studio &amp; prompts</button>
+      <button class="admin-tab" type="button" data-panel="ai-incidents"><span>⚠</span>AI incident log</button>
       <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
       <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL</a></div>
     </aside>
@@ -305,14 +306,6 @@
             <p>Failed requests are shown separately and never count against a student&rsquo;s allowance.</p>
           </section>
         </div>
-        <section class="fc-admin-card fc-incident-card" aria-labelledby="ai-incidents-title">
-          <div class="fc-incident-heading">
-            <div><span class="eyebrow">FAILED REQUESTS · ADMIN ONLY</span><h2 id="ai-incidents-title">AI incident log</h2><p>Inspect recent failed student AI requests, including their stage, error code and request ID. Failure details are private and never shown to students.</p></div>
-            <div class="fc-row"><label for="ai-incident-origin" class="sr-only">Filter incidents by source</label><select id="ai-incident-origin"><option value="all">All sources</option><option value="provider">AI/search provider</option><option value="router">Fire Counsel router</option><option value="database">Neon database</option><option value="queue">Request queue</option><option value="validation">Request validation</option><option value="unknown">Unknown</option></select><button class="button button-light" id="ai-incidents-refresh" type="button" disabled>Refresh log</button></div>
-          </div>
-          <p class="fc-status" id="ai-incidents-status" role="status" aria-live="polite">Sign in as an administrator to load incidents.</p>
-          <div class="fc-users-wrap fc-incident-wrap" id="ai-incidents-table"></div>
-        </section>
         <section class="fc-admin-card" aria-labelledby="ai-prompts-title">
           <span class="eyebrow">PRIVATE PROMPTS · STORED IN NEON, NOT IN GITHUB</span><h2 id="ai-prompts-title">Your AI instructions</h2>
           <p>Paste the full text of your prompt (for example the Master Case Research prompt for <b>Case research &amp; analysis</b>, and the Exam-Ready Legal Note prompt for <b>Exam-ready notes</b>), then press Save. Until you save one, a short built-in version is used. A <code>.txt</code> file can be loaded directly; for a PDF, open it, copy all the text and paste it here.</p>
@@ -338,6 +331,18 @@
           <div class="fc-row"><input id="ai-extract-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf,text/plain"><button class="button button-primary" id="ai-extract-button" type="button" disabled>Extract text</button><span class="fc-status" id="ai-extract-status" role="status" aria-live="polite"></span></div>
           <label class="sr-only" for="ai-extract-output">Extracted text</label>
           <textarea id="ai-extract-output" readonly placeholder="The extracted text will appear here."></textarea>
+        </section>
+      </section>
+
+      <section class="admin-panel" id="panel-ai-incidents" aria-labelledby="ai-incidents-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">FAILED STUDENT AI REQUESTS · ADMIN ONLY</span><h1 id="ai-incidents-title">AI incident log.</h1><p>Every failed AI request is recorded here with its reason, stage and request ID so you can diagnose it. Filter the latest 100 incidents, inspect technical details, and delete entries when you no longer need them.</p></div><span class="panel-status" id="ai-incidents-panel-status">SIGN IN AS ADMIN</span></div>
+        <section class="fc-admin-card fc-incident-card" aria-labelledby="ai-incidents-list-title">
+          <div class="fc-incident-heading">
+            <div><span class="eyebrow">RECENT FAILURES · SAVED IN NEON</span><h2 id="ai-incidents-list-title">Failed request records</h2><p>Provider quota, timeout, validation, database and other recorded errors appear here. The request ID can be matched to the student's error report.</p></div>
+            <div class="fc-row"><label for="ai-incident-origin" class="sr-only">Filter incidents by source</label><select id="ai-incident-origin"><option value="all">All sources</option><option value="provider">AI/search provider</option><option value="router">Fire Counsel router</option><option value="database">Neon database</option><option value="queue">Request queue</option><option value="validation">Request validation</option><option value="unknown">Unknown</option></select><button class="button button-light" id="ai-incidents-refresh" type="button" disabled>Refresh log</button></div>
+          </div>
+          <p class="fc-status" id="ai-incidents-status" role="status" aria-live="polite">Sign in as an administrator to load incidents.</p>
+          <div class="fc-users-wrap fc-incident-wrap" id="ai-incidents-table"></div>
         </section>
       </section>
 

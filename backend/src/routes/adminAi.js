@@ -114,6 +114,19 @@ export function createAdminAiRouter({
     }
   });
 
+  // Administrators can remove a single incident after reviewing it. No bulk
+  // delete route is exposed so the log cannot be cleared accidentally.
+  router.delete("/incidents/:id", async (req, res) => {
+    const id = String(req.params.id || "");
+    if (!/^\d{1,18}$/.test(id)) return res.status(400).json({ error: "Invalid incident ID.", code: "VALIDATION_ERROR" });
+    if (!configured()) return res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" });
+    try {
+      const result = await poolProvider().query("DELETE FROM ai_incidents WHERE id = $1 RETURNING id", [id]);
+      if (!result.rows?.length) return res.status(404).json({ error: "Incident not found.", code: "NOT_FOUND" });
+      res.json({ data: { deleted: 1, id: String(result.rows[0].id) } });
+    } catch (error) { publicAiError(res, error); }
+  });
+
   // Frequently asked questions: how many answers are cached and how often they
   // were reused. Deleting the cache forces the next student's question to be
   // answered fresh (useful after changing the prompts or instructions).

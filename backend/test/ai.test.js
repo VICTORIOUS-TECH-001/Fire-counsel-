@@ -545,6 +545,14 @@ test("admin AI studio: admin only, private prompts, default limits, per-user lim
   assert.equal(incidentData.incidents[0].origin_label, "Request validation");
   assert.equal(incidentData.incidents[0].detail.attempts[0].code, "PROVIDER_OUTPUT_LIMIT");
   assert.equal(JSON.stringify(incidentData).includes("user-a"), false);
+  assert.equal((await request("/api/v1/admin/ai/incidents/not-an-id", { token: "admin", method: "DELETE" })).status, 400);
+  assert.equal((await request("/api/v1/admin/ai/incidents/1", { token: "user-a", method: "DELETE" })).status, 403);
+  const deleted = await request("/api/v1/admin/ai/incidents/request-exam-1", { token: "admin", method: "DELETE" });
+  assert.equal(deleted.status, 400, "the API accepts database IDs, not request IDs");
+  const deletedIncident = await request(`/api/v1/admin/ai/incidents/${incidentData.incidents[0].id}`, { token: "admin", method: "DELETE" });
+  assert.equal(deletedIncident.status, 200);
+  assert.equal((await deletedIncident.json()).data.deleted, 1);
+  assert.equal(((await (await request("/api/v1/admin/ai/incidents", { token: "admin" })).json()).data.incidents).length, 0);
 
   assert.equal((await request("/api/v1/admin/ai/prompts/case_research", { token: "admin", method: "PUT", body: { content: "short" } })).status, 400);
   assert.equal((await request("/api/v1/admin/ai/prompts/case_research", { token: "admin", method: "PUT", body: { content: "My private master case research prompt text." } })).status, 200);
