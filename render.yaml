@@ -90,8 +90,12 @@ services:
         value: deepseek-flash
       - key: AI_TIMEOUT_MS
         value: "240000"
+      # Exam marking uses the Victorious writer for a large, non-streaming
+      # report. Allow 200 s per writer call inside the 240 s marking deadline.
+      - key: AI_CHAT_WRITER_TIMEOUT_MS
+        value: "200000"
       - key: AI_WRITER_PROVIDER_TIMEOUT_MS
-        value: "60000"
+        value: "200000"
       - key: WEB_SEARCH_PROVIDER_ORDER
         value: tavily,brave,serpapi
       - key: WEB_SEARCH_TIMEOUT_MS

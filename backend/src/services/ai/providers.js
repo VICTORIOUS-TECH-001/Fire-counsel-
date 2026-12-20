@@ -723,6 +723,23 @@ export function providerHealth(now = Date.now()) {
 
 export function resetProviderHealth() { unhealthy.clear(); }
 
+// Explicitly retrying an exam should not be blocked by the process-local
+// cooldown created by that same writer's earlier timeout. Clear only the
+// configured writer/model keys for this runtime; keep search and unrelated
+// provider cooldowns intact.
+export function clearWriterCooldowns(env = process.env) {
+  const config = aiConfig(env);
+  let cleared = 0;
+  for (const provider of config.writerOrder) {
+    const settings = config[provider];
+    if (!settings?.configured) continue;
+    for (const model of settings.models || []) {
+      if (unhealthy.delete(writerHealthKey(provider, model, settings.key))) cleared += 1;
+    }
+  }
+  return cleared;
+}
+
 /** Online retrieval has its own bounded failover chain, independent of writers. */
 async function generateSearch(request, config, { fetchImpl, signal: parentSignal }) {
   if (!config.search.configured) throw new AiError(503, "Online search is not configured. Ask the administrator to add TAVILY_API_KEY, BRAVE_SEARCH_API_KEY or SERPAPI_API_KEY on this API service.", "SEARCH_NOT_CONFIGURED");

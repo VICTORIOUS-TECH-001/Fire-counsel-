@@ -4,7 +4,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
-import { AiError, aiConfig } from "../services/ai/providers.js";
+import { AiError, aiConfig, clearWriterCooldowns } from "../services/ai/providers.js";
 import { createStudio } from "../services/ai/studio.js";
 import { reserveUsage, finishUsage } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
@@ -663,6 +663,10 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       if (!['submitted', 'marking'].includes(exam.session_status)) throw httpError(409, "SUBMISSION_REQUIRED", "Submit the exam before asking for marking.");
       const result = await db.query("SELECT status FROM exam_results WHERE session_id=$1", [exam.session_id]);
       if (!result.rows[0] || !['failed', 'pending'].includes(result.rows[0].status)) throw httpError(409, "MARKING_NOT_RETRYABLE", "This result is not waiting for a retry.");
+      // A prior provider timeout can put the pinned Victorious writer in a
+      // process-local cooldown. An explicit owner retry should make one fresh
+      // attempt instead of immediately reusing that stale cooldown failure.
+      clearWriterCooldowns(env);
       (scheduleMarking || queueMarking)(exam.id, exam.session_id, req.user.uid, db);
       return res.status(202).json({ data: { status: "marking" } });
     } catch (error) { return sendError(res, error); }

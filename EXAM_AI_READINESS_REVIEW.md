@@ -11,6 +11,8 @@ That gap is addressed in code. PDF.js extracts available text and renders up to 
 
 This follow-up also traced the Render `client.query()` deprecation warning to `getAllowance()` issuing parallel queries on the checked-out transaction client used by `reserveUsage()`. Those allowance reads now execute sequentially. Failure persistence now records a stable failure code and a safe, actionable student-facing explanation; a route-level regression test verifies a Premium entitlement failure persists instead of leaving the result queued. Provider diagnostics in the supplied screenshot show Victorious healthy; Gemini outages should not block the student marking route because it is pinned to Victorious.
 
+A separate likely timeout issue is now addressed in the Render blueprint: marking's chat writer and per-provider budgets are set to 200 seconds, within the 240-second exam worker deadline. A service-level Render Environment value overrides the blueprint, so confirm the live `AI_CHAT_WRITER_TIMEOUT_MS` and `AI_WRITER_PROVIDER_TIMEOUT_MS` values are not still `60000`. Provider timeouts cool the writer for 10 minutes; an explicit retry now clears the configured writer cooldown before one new attempt. This is a code/config change only and does not confirm the live service's deployed values or response time.
+
 This is not a claim that the live Victorious deployment, live Neon schema, or handwriting accuracy has been verified. There are no live AI or Neon credentials in this checkout, and outbound access to the Victorious host is unavailable here.
 
 ## What is working in code
@@ -46,8 +48,8 @@ This is not a claim that the live Victorious deployment, live Neon schema, or ha
 
 ## Verification
 
-- `npm test`: **passed** — syntax checks, frontend unit tests, protected preview/proxy tests, backend tests (**392 passed**) and Firebase local compatibility tests (**13 passed**).
-- Focused AI quota, exam-route and PDF-render tests: **70 passed**, including sequential PostgreSQL client queries, scanned-PDF marking persistence and entitlement-failure persistence.
+- `npm test`: **passed** — syntax checks, frontend unit tests, protected preview/proxy tests, backend tests (**393 passed**) and Firebase local compatibility tests (**13 passed**).
+- Focused AI quota, exam-route and PDF-render tests: **71 passed**, including sequential PostgreSQL client queries, scanned-PDF marking persistence, entitlement-failure persistence and explicit retry after writer cooldown.
 - Focused browser tests for mock exam launch, invitation/selection/upload/submission lifecycle: **passed**.
 - PDF reader, homepage keyboard-focus and profile mobile-layout browser tests that failed during the resource-heavy full browser run each **passed when rerun individually**. The initial full browser run had 3 intermittent failures out of 174; no confirmed exam-flow regression was found.
 - `npm audit --prefix backend`: **0 vulnerabilities**.

@@ -83,14 +83,15 @@ Set these **non-secret** options on the API service (the supplied local and Rend
 AI_WRITER_PROVIDER_ORDER=groq,deepseek,gemini,openrouter
 DEEPSEEK_MODELS=deepseek-flash
 AI_TIMEOUT_MS=240000
-AI_WRITER_PROVIDER_TIMEOUT_MS=60000
+AI_CHAT_WRITER_TIMEOUT_MS=200000
+AI_WRITER_PROVIDER_TIMEOUT_MS=200000
 WEB_SEARCH_PROVIDER_ORDER=tavily,brave,serpapi,gemini
 WEB_SEARCH_TIMEOUT_MS=45000
 WEB_SEARCH_PROVIDER_TIMEOUT_MS=12000
 AI_RESEARCH_CACHE_MINUTES=0
 ```
 
-With no writer-order override the code retains `gemini,groq,deepseek,openrouter`; the default search order is `tavily,brave,serpapi,gemini`. Ordering settings change priority, not exclusion: omitted recognised providers are appended and providers without keys are skipped. To disable a provider, remove its server credential. The total search budget defaults to 45 seconds (configurable 1–120 s); each provider attempt defaults to 12 seconds (1–60 s, limited by the remaining total). Failed/unavailable services cool down in this server process; an explicit admin test probes them again. Writers now share one total deadline (default 240 s, shorter chat budgets win), a per-provider cap (default 60 s) and fair time shares for models/fallbacks. Cooling circuits are not bypassed when all writers are down. A writer switch reuses the same retrieved evidence instead of repeating search. See [the connector architecture and cost guide](backend/AI_CONNECTORS.md).
+The student answer writer—including Examiner marking—is pinned to Victorious; legacy writer-order settings do not enable Gemini/Groq fallback. `AI_TIMEOUT_MS` is the overall writer deadline (Render blueprint: 240 s). `AI_CHAT_WRITER_TIMEOUT_MS` bounds a chat/marking generation (Render blueprint: 200 s), and `AI_WRITER_PROVIDER_TIMEOUT_MS` caps the individual Victorious request (Render blueprint: 200 s). A service-level Render Environment value overrides `render.yaml`, so check that neither timeout remains at `60000` on the live service. A provider timeout is cooled for 10 minutes to avoid repeatedly hitting an unresponsive endpoint; an explicit owner retry clears only the configured writer cooldown before making a fresh attempt. This clearing is process-local and does not validate the endpoint or reset search-provider cooldowns. Online retrieval remains separate: the total search budget defaults to 45 seconds and provider attempts to 12 seconds (both bounded). See [the connector architecture and cost guide](backend/AI_CONNECTORS.md).
 
 Optional account-specific settings: `GROQ_MODELS`, `DEEPSEEK_MODELS` (default `deepseek-flash`), `GEMINI_MODELS`, `GEMINI_SEARCH_MODELS`, `OPENROUTER_MODELS`, `GROQ_TOKENS_PER_MINUTE` (conservative default 8000, not a claim about your plan), `TAVILY_SEARCH_DEPTH=basic`, `TAVILY_MAX_RESULTS=8`, `BRAVE_MAX_RESULTS=8`, `SERPAPI_MAX_RESULTS=8`. Use the provider dashboard to confirm current model IDs, limits, API access and cost. The default Groq models and this DeepSeek connector accept text, **not photos/PDFs**; use extracted text or configure a writer/model supporting the file type. Scanned-document OCR remains a separate Gemini/OCR.space path.
 

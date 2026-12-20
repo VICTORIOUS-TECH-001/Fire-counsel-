@@ -626,6 +626,27 @@ test("student writer cooldown tracks only the Victorious engine", async () => {
   resetProviderHealth();
 });
 
+test("explicit retry clears only the configured writer cooldown and can make a fresh call", async () => {
+  const { clearWriterCooldowns, providerHealth, resetProviderHealth } = await import("../src/services/ai/providers.js");
+  resetProviderHealth();
+  const env = { AI_API_KEY: "synthetic-engine", AI_WRITER_PROVIDER_TIMEOUT_MS: "25", AI_TIMEOUT_MS: "25" };
+  let calls = 0;
+  const hangingFetch = async () => { calls += 1; return new Promise(() => {}); };
+  await assert.rejects(generate({ messages: [{ role: "user", text: "Mark this answer." }] }, { env, fetchImpl: hangingFetch }), { code: "PROVIDER_TIMEOUT" });
+  assert.equal(providerHealth().some(item => item.provider === "victorious" && item.code === "PROVIDER_TIMEOUT"), true);
+  assert.equal(clearWriterCooldowns(env), 1);
+  assert.equal(providerHealth().some(item => item.provider === "victorious"), false);
+
+  const responseFetch = async () => {
+    calls += 1;
+    return jsonResponse(200, { choices: [{ message: { content: "Score: 7 / 10" }, finish_reason: "stop" }] });
+  };
+  const result = await generate({ messages: [{ role: "user", text: "Mark this answer." }] }, { env, fetchImpl: responseFetch });
+  assert.equal(result.text, "Score: 7 / 10");
+  assert.equal(calls, 2);
+  resetProviderHealth();
+});
+
 test("admin AI test reports every model separately", async t => {
   const { resetProviderHealth } = await import("../src/services/ai/providers.js");
   resetProviderHealth();
