@@ -490,7 +490,7 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
     listCourses: async () => []
   });
   const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
-  const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set exam for me in constitutional law with 10 essay questions and 2 hours", options: { webSearch: true } } });
+  const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set exam for me in constitutional law", options: { webSearch: true } } });
   assert.equal(sentResponse.status, 202);
   const sent = (await sentResponse.json()).data;
   assert.equal(sent.messages[1].meta.exam_hall, true);

@@ -103,7 +103,7 @@ export function planRequest(text = "", { attachments = [], courses = [] } = {}) 
     const wantsHall = EXAM_HALL_WORDING.test(text);
     const subjectWords = String(mention.subject || "").split(/\s+/).filter(Boolean).length;
     if (mention.status === "subject" && !attachments.length && String(text || "").trim().length <= 120
-      && subjectWords > 0 && subjectWords <= 3 && !hasFormat && !hasTiming && !wantsDefault && !wantsHall) {
+      && subjectWords === 1 && !hasFormat && !hasTiming && !wantsDefault && !wantsHall) {
       return validatePlan(clarify(examRequirementsQuestion(mention.subject)));
     }
     return validatePlan({
