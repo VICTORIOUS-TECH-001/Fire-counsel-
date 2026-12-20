@@ -167,6 +167,7 @@ test("students get a friendly line for every failure layer; provider detail stay
   assert.doesNotMatch(provider, /Victorious|PROVIDER_TIMEOUT|HTTP/i);
   assert.match(studentFailureMessage(Object.assign(new Error("x"), { code: "PROVIDER_QUOTA" })), /administrator has been alerted/);
   assert.match(studentFailureMessage(Object.assign(new Error("x"), { code: "SEARCH_UNAVAILABLE" })), /Online search failed/);
+  assert.match(studentFailureMessage(Object.assign(new Error("x"), { code: "EXAM_PAPER_INVALID" })), /format \(essay, MCQ or mixed\).*time allowed/);
   assert.match(studentFailureMessage(Object.assign(new Error("x"), { code: "PROVIDER_UNAVAILABLE" }), { stage: "searching" }), /Online search failed/);
   assert.match(studentFailureMessage(null), /not counted/);
 });
@@ -335,6 +336,7 @@ test("a student who has to wait sees their real queue position, and the job star
 
 test("the response timeout is configurable and defaults to a mobile-friendly 120–180 s window", () => {
   assert.ok(jobDeadline("chat") >= 4 * 60_000);
+  assert.ok(jobDeadline("questions") >= 10 * 60_000, "a two-attempt Exam Hall generation gets its full ten-minute budget");
   assert.equal(jobDeadline("chat", { AI_CHAT_DEADLINE_MS: "120000" }), 120_000);
   assert.equal(jobDeadline("chat", { AI_CHAT_DEADLINE_MS: "999999999" }), 30 * 60_000, "the deadline is capped");
   const studio = createStudio({ db: pool || makePool(db), env: {}, generate: async () => ({ text: "x", sources: [], provider: "victorious", model: "auto" }), verify: async () => [] });

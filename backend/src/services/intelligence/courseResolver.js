@@ -44,6 +44,10 @@ function tokens(value) {
 export function extractSubject(text = "") {
   let s = String(text || "").slice(0, 4000).toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
   s = s.replace(LEAD, "");
+  // Drop requirement clauses so "acceptance with 10 MCQs and 30 minutes" keeps
+  // "acceptance" as the subject rather than turning the format into a course.
+  s = s.replace(/\s+(?:with\s+)?(?:\d+\s+)?(?:mcqs?|multiple[- ]choice(?:\s+questions?)?|objective(?:\s+questions?)?|essays?(?:\s+questions?)?|theory(?:\s+questions?)?|problems?(?:\s+questions?)?|mixed(?:\s+questions?)?)\b.*$/i, "");
+  s = s.replace(/\s+(?:for\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:minutes?|mins?|hours?|hrs?)\b.*$/i, "");
   const tail = s.search(TAIL);
   if (tail > 0) s = s.slice(0, tail);
   s = s.trim().replace(/[.;:!?,\s]+$/g, "").trim();

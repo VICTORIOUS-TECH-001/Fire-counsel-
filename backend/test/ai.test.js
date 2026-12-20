@@ -317,6 +317,27 @@ test("Exam Hall regenerates a valid schema once when the first JSON paper misses
   assert.equal(result.meta.exam_hall, true);
 });
 
+test("Exam Hall maps problem and multiple-choice labels to essay/mcq instead of failing a complete paper", async () => {
+  const { normalizeExamQuestionType } = await import("../src/services/ai/studio.js");
+  assert.equal(normalizeExamQuestionType("problem"), "essay");
+  assert.equal(normalizeExamQuestionType("Problem Question"), "essay");
+  assert.equal(normalizeExamQuestionType("multiple-choice"), "mcq");
+  assert.equal(normalizeExamQuestionType("objective"), "mcq");
+  const paper = JSON.parse(validExamHallReply("Acceptance Examination").text);
+  paper.questions[3].type = "problem";
+  paper.questions[4].type = "theory";
+  const gen = scriptedGenerate([request => {
+    assert.match(request.system, /type MUST be exactly "essay" or "mcq"/);
+    return { text: JSON.stringify(paper), provider: "victorious", model: "auto" };
+  }]);
+  const result = await createStudio({ db: pool, generate: gen, verify: async () => [] }).run("questions", {
+    text: "Set exam in acceptance", options: { subject: "acceptance" }
+  });
+  assert.equal(gen.requests.length, 1, "a type alias does not spend a correction attempt");
+  assert.deepEqual(result.meta.quiz.questions.map((question) => question.type), ["essay", "essay", "essay", "essay", "essay"]);
+  assert.equal(result.meta.exam_hall, true);
+});
+
 test("question setter detects the course, uses only verified past questions for that course, and asks when unsure", async () => {
   await seedCourses();
   await pool.query(`INSERT INTO past_questions (course_id, examination_year, semester, question_number, question_text, marks, examination_duration_minutes, verification_status) VALUES

@@ -111,6 +111,44 @@ export function normalizeQuiz(raw, { type = "mcq", minutes = null, count = 10 } 
   };
 }
 
+const EXAM_ESSAY_TYPES = new Set([
+  "essay", "essays", "problem", "problems", "problem_question", "problem_questions",
+  "theory", "theory_question", "theory_questions", "long_answer", "long_answers",
+  "short_answer", "short_answers", "structured", "discussion"
+]);
+const EXAM_MCQ_TYPES = new Set([
+  "mcq", "mcqs", "multiple_choice", "multiple_choice_question", "multiple_choice_questions",
+  "multiplechoice", "objective", "objective_question", "objective_questions", "multi_choice"
+]);
+
+/**
+ * Exam Hall accepts two stored types only. Models often say "problem" or
+ * "multiple-choice"; map those to the real schema before validation so a
+ * cosmetic label never discards a complete paper.
+ */
+export function normalizeExamQuestionType(value) {
+  const key = String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (EXAM_ESSAY_TYPES.has(key)) return "essay";
+  if (EXAM_MCQ_TYPES.has(key)) return "mcq";
+  return null;
+}
+
+function normalizeExamPaper(generated) {
+  if (!generated || typeof generated !== "object" || Array.isArray(generated) || !Array.isArray(generated.questions)) return generated;
+  return {
+    ...generated,
+    questions: generated.questions.map((question) => {
+      if (!question || typeof question !== "object" || Array.isArray(question)) return question;
+      const options = Array.isArray(question.options) ? question.options : [];
+      let answer = question.answer;
+      if (typeof answer === "string" && /^\d+$/.test(answer.trim())) answer = Number(answer.trim());
+      let type = normalizeExamQuestionType(question.type);
+      if (!type) type = options.length >= 2 && Number.isInteger(answer) && answer >= 0 ? "mcq" : "essay";
+      return { ...question, type, answer };
+    })
+  };
+}
+
 function quizMarkdown(quiz) {
   const letters = "ABCDEF";
   const body = quiz.questions.map((q, i) => q.type === "mcq"
@@ -698,7 +736,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const brief = [
       course ? `COURSE: ${courseLabel(course)}${detection ? ` (auto-detected, confidence ${Math.round(detection.confidence * 100)}%: ${detection.reason})` : " (chosen by the student)"}` : subject ? `COURSE: not in the catalogue. The student named the subject "${subject}"; set the paper on that subject.` : "COURSE: none in the database yet.",
       profile
-        ? `PAST-QUESTION FORMAT PROFILE for this course: ${profile.papers} paper(s) (${profile.years.join(", ")}); about ${profile.questionsPerPaper} question(s) per paper; marks used: ${profile.marks.join(", ") || "not recorded"}; paper duration: ${profile.durations.map((d) => `${d} min`).join(", ") || "not recorded"}.\nCopy this format exactly (rubric/instructions, numbering, marks, time, essay vs problem mix, style and length of facts).\n\nPAST QUESTIONS FOR THIS COURSE (verbatim):\n${profile.text}`
+        ? `PAST-QUESTION FORMAT PROFILE for this course: ${profile.papers} paper(s) (${profile.years.join(", ")}); about ${profile.questionsPerPaper} question(s) per paper; marks used: ${profile.marks.join(", ") || "not recorded"}; paper duration: ${profile.durations.map((d) => `${d} min`).join(", ") || "not recorded"}.\nCopy this format exactly (rubric/instructions, numbering, marks, time, essay/problem content mix, style and length of facts). Every question is stored as type "essay" or "mcq".\n\nPAST QUESTIONS FOR THIS COURSE (verbatim):\n${profile.text}`
         : "PAST QUESTIONS: none are stored for this course yet. Say so at the top, then use a standard Nigerian university law examination format and label it as a generic format.",
       `REQUIRED EXAM HALL FORMAT — comply exactly: Produce ${format.question_count} numbered questions. Total duration: ${Math.round(format.duration_seconds / 60)} minutes. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Students answer exactly ${format.answer_count} questions total${format.required_question_number == null ? "" : `, including Question ${format.required_question_number}`}. Total marks for the selected answers: ${format.required_question_number == null ? format.other_question_marks * format.answer_count : format.required_question_marks + format.other_question_marks * (format.answer_count - 1)}. Include a clear title, time allowed, total marks, explicit instructions, and a separate answer guide after all questions. Exam Hall institution format: ${format.institution_name}. Do not alter this allocation to match source material.`,
       count && count !== format.question_count ? `The student's requested count (${count}) differs from the institution's required Exam Hall count; use ${format.question_count}.` : "",
@@ -709,7 +747,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const system = composeSystem("question_setter", custom, "", background(saved, text, routing));
     const examHallFormat = `EXAM HALL OUTPUT CONTRACT — return valid JSON only, with this exact shape and no markdown fences or prose outside it:
 {"title":"short paper title","instructions":"candidate instructions","questions":[{"type":"essay","question":"complete question wording","marks":${format.required_question_marks},"guide":"marking points and authorities"}]}
-Create exactly ${format.question_count} complete questions. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Candidates answer exactly ${format.answer_count} questions. Do not add/remove/subdivide numbered questions. Use essay/problem questions unless the course format clearly calls for MCQs; for each MCQ provide exactly four options, a zero-based answer index, and a brief explanation. Include a useful marking guide for essay questions. Never invent a past-question source or case citation. The application enforces the marks, duration, institution and instructions; do not improvise these values.`;
+Create exactly ${format.question_count} complete questions. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Candidates answer exactly ${format.answer_count} questions. Do not add/remove/subdivide numbered questions. Write essay/problem questions as JSON type "essay"; use JSON type "mcq" only when the course format clearly calls for MCQs. Every question's type MUST be exactly "essay" or "mcq" — never "problem", "theory" or "multiple-choice". For each MCQ provide exactly four options, a zero-based answer index, and a brief explanation. Include a useful marking guide for essay questions. Never invent a past-question source or case citation. The application enforces the marks, duration, institution and instructions; do not improvise these values.`;
     // Keep the Exam Hall output request within a conservative `auto` engine
     // budget. The provider adapter retries malformed JSON once; this second
     // pass repairs parseable JSON that violates the Exam Hall question schema.
@@ -718,10 +756,10 @@ Create exactly ${format.question_count} complete questions. Question ${format.re
     let validationIssues = [];
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const correction = attempt
-        ? `\n\nSCHEMA CORRECTION: The previous JSON object failed validation: ${validationIssues.join("; ")}. Regenerate the complete paper from the original brief. Return exactly ${format.question_count} numbered questions. Every question needs non-empty wording; every essay needs a non-empty guide; every MCQ needs exactly four non-empty options, a zero-based answer index from 0 to 3, and a non-empty explanation. Return one complete JSON object only.`
+        ? `\n\nSCHEMA CORRECTION: The previous JSON object failed validation: ${validationIssues.join("; ")}. Regenerate the complete paper from the original brief. Return exactly ${format.question_count} numbered questions. Every question needs non-empty wording; every essay needs a non-empty guide; every MCQ needs exactly four non-empty options, a zero-based answer index from 0 to 3, and a non-empty explanation. Every question's type MUST be exactly "essay" or "mcq"; write problem/theory questions as "essay". Return one complete JSON object only.`
         : "";
       answer = await gen({ json: true, system: `${system}\n\n${examHallFormat}${correction}`, messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 8192, temperature: attempt ? 0.1 : 0.3 });
-      const generated = parseJsonReply(answer.text);
+      const generated = normalizeExamPaper(parseJsonReply(answer.text));
       validationIssues = examQuestionShapeIssues(generated, format.question_count);
       if (!validationIssues.length) {
         parsed = normalizeQuiz(generated, { type: "mixed", count: format.question_count, minutes: Math.round(format.duration_seconds / 60) });

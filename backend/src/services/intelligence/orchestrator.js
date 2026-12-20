@@ -50,6 +50,14 @@ export function looksLikeTimedPaper(text = "", level = "strict") {
 }
 
 const CLARIFY_TOPIC = "Which subject or topic should the examination cover? For example: \"set an exam in contract law, one hour\".";
+const EXAM_FORMAT_DETAIL = /\b(?:mcqs?|multiple[- ]choice|objective|essays?|theory|problems?|mixed)\b/i;
+const EXAM_TIME_WORDING = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:minutes?|mins?|hours?|hrs?)\b/i;
+const EXAM_DEFAULT_WORDING = /\b(?:use|take)\s+(?:the\s+)?default\b|\bdefault\s+(?:format|time|duration)\b|\bdefault\s+please\b/i;
+const EXAM_HALL_WORDING = /\b(?:exam|examination)\s+hall\b|\bopen\s+(?:the\s+)?(?:exam|examination)\b/i;
+
+function examRequirementsQuestion(subject) {
+  return `I can set a paper on ${subject}. What format do you need — essay/problem, MCQ, or mixed — and how many questions and how long should it be? Please send the whole request again with those details, for example: "Set an exam on ${subject}: 10 MCQs, 30 minutes." Or say "use the default format".`;
+}
 
 function courseChoiceQuestion(candidates) {
   const labels = candidates.map(course => [course.course_code, course.title].filter(Boolean).join(" — ")).filter(Boolean);
@@ -84,6 +92,19 @@ export function planRequest(text = "", { attachments = [], courses = [] } = {}) 
     if (!mention.subject) return validatePlan(clarify(CLARIFY_TOPIC));
     if (mention.status === "ambiguous") {
       return validatePlan(clarify(courseChoiceQuestion(mention.candidates)));
+    }
+    // A short request with a named but unmatched subject has no institution
+    // format behind it. Ask once for the format, count and time instead of
+    // spending a model call on a paper that cannot be validated reliably.
+    const hasFormat = EXAM_FORMAT_DETAIL.test(text);
+    const hasTiming = routing.requestedDurationMinutes != null || routing.requestedQuestionCount != null
+      || EXAM_TIME_WORDING.test(text);
+    const wantsDefault = EXAM_DEFAULT_WORDING.test(text);
+    const wantsHall = EXAM_HALL_WORDING.test(text);
+    const subjectWords = String(mention.subject || "").split(/\s+/).filter(Boolean).length;
+    if (mention.status === "subject" && !attachments.length && String(text || "").trim().length <= 120
+      && subjectWords === 1 && !hasFormat && !hasTiming && !wantsDefault && !wantsHall) {
+      return validatePlan(clarify(examRequirementsQuestion(mention.subject)));
     }
     return validatePlan({
       ...base,

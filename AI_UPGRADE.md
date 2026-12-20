@@ -157,6 +157,13 @@ sections, 4. verified past questions, 5. saved wisdom.
   Student feedback inbox lists it with a private status/note. Students never see
   admin notes. Feedback is read with the same authenticated admin API.
 
+### 2.7 Exam Hall request reliability (follow-up)
+
+- **Ask before a thin paper.** A one-word exam topic with no matching catalogue course (for example, “Set exam in acceptance”) now returns one direct question asking for the format (essay/problem, MCQ or mixed), number of questions and time. The student is asked to resend the complete request; the clarification costs no model call or daily use. A request with format, count, duration, notes, or explicit Examiner-hall/default wording goes straight to the planner.
+- **Normalise model labels.** `problem`, `theory`, `long/short answer` are stored as `essay`; `multiple-choice`, `objective` and `mcq` are stored as `mcq`; numeric-string answer indexes are converted. This directly fixes a complete paper being rejected because the model called a problem question `type: "problem"` while the schema only accepted `essay`/`mcq`. The prompt now states the exact allowed values and the correction pass repeats it.
+- **Timeout is not the failure.** The Exam Hall job has a **10-minute** budget. The observed admin incident took **12.219 seconds** and failed with `EXAM_PAPER_INVALID` (`retryable: false`), not `AI_DEADLINE` or `PROVIDER_TIMEOUT`. A regression assertion protects the two-attempt budget.
+- **Useful fallback copy.** If validation still fails, the student is told to send the topic, format, question count and time together; the detailed validation reason stays in Admin → AI incident log.
+
 ## 3. What you need to do (no new npm package is required)
 
 1. **Run the migrations** — `014_learner_memory_and_wisdom.sql` and
