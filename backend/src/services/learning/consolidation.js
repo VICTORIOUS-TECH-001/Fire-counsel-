@@ -11,10 +11,10 @@ export async function consolidateUser(db, uid) {
     await consolidateSession(db, uid, session.id).catch(() => {});
   }
   const topics = await safeQuery(db,
-    `SELECT DISTINCT topic FROM learning_events
+    `SELECT DISTINCT topic, course_id FROM learning_events
       WHERE firebase_uid = $1 AND evidence_status = 'assessed' AND topic <> '' AND percentage IS NOT NULL`, [uid]);
   for (const row of topics) {
-    await rebuildTopicMastery(db, uid, { topic: row.topic }).catch(() => {});
+    await rebuildTopicMastery(db, uid, { topic: row.topic, courseId: row.course_id || null }).catch(() => {});
   }
   return { sessions: sessions.length, topics: topics.length };
 }

@@ -15,7 +15,7 @@ export * from "./consolidation.js";
 import { listMastery, listSkillMastery } from "./mastery.js";
 import { listMisconceptions } from "./misconceptions.js";
 import { dueReviews, reviewHistory, reviewLoad } from "./reviews.js";
-import { listRecommendations, buildRecommendations } from "./recommendations.js";
+import { listRecommendations } from "./recommendations.js";
 import { listSessions, latestSession } from "./sessions.js";
 import { assembleAwareness } from "./awareness.js";
 import { countEvents } from "./events.js";
@@ -46,11 +46,9 @@ export async function learningOverview(db, uid, { courseId = null } = {}) {
 }
 
 export async function awarenessFor(db, uid, input = {}) {
-  const [awareness, recommendations] = await Promise.all([
-    assembleAwareness(db, uid, input),
-    buildRecommendations(db, uid, { courseId: input.courseId || null }).catch(() => [])
-  ]);
-  return { ...awareness, generated_recommendations: recommendations };
+  // Reading context is side-effect free. Recommendation generation is an
+  // explicit action (`GET /recommendations?build=1`) so a GET never writes.
+  return assembleAwareness(db, uid, input);
 }
 
 export async function reviewTimeline(db, uid) {

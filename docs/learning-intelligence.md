@@ -197,14 +197,14 @@ All routes require `Authorization: Bearer <Firebase ID token>`. The server resol
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/context` | Bounded context JSON (`text`, `course_id`, `course`, `topic`) plus generated recommendations. |
+| GET | `/context` | Bounded, side-effect-free context JSON (`text`, `course_id`, `course`, `topic`). |
 | GET | `/overview` | Mastery, skills, due reviews, review load, misconceptions, recommendations, sessions, last session, 30-day event counts. |
 | GET | `/mastery` | Topic mastery, optional `course_id` / `limit`. |
 | GET | `/events` | Recent evidence (`limit`). |
 | GET | `/misconceptions` | Private misconceptions, optional `status`. |
 | GET | `/reviews` | Due cards and review history. |
 | POST | `/reviews/:itemId/complete` | `{ "rating": "again" \| "hard" \| "good" \| "easy" }`. |
-| GET | `/recommendations` | Open recommendations; `build=1` regenerates deterministically. |
+| GET | `/recommendations` | Open recommendations; explicit `build=1` regenerates deterministically and writes them. |
 | POST | `/recommendations/:id/complete` | `{ "status": "done" \| "dismissed" }`. |
 | GET | `/sessions` | Conversation/learning sessions. |
 | POST | `/consolidate` | Idempotent summary + mastery rebuild for the caller. |

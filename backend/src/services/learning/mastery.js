@@ -185,10 +185,10 @@ export async function rebuildTopicMastery(db, uid, { topic, courseId = null } = 
   const events = await db.query(
     `SELECT event_type, percentage, course_id, course_name, topic, skills
        FROM learning_events
-      WHERE firebase_uid = $1 AND topic = $2 AND evidence_status = 'assessed'
-        AND percentage IS NOT NULL
+      WHERE firebase_uid = $1 AND lower(topic) = lower($2) AND evidence_status = 'assessed'
+        AND percentage IS NOT NULL AND course_id IS NOT DISTINCT FROM $3
       ORDER BY occurred_at ASC, created_at ASC`,
-    [uid, topic]
+    [uid, topic, courseId]
   );
   if (!events.rows.length) return null;
   let weight = 0;
