@@ -223,6 +223,16 @@ export async function listCandidates(db, { status = "pending", limit = 50 } = {}
   return rows.map(publicCandidate);
 }
 
+/** A student sees only their own submissions, without any contributor UID. */
+export async function listOwnCandidates(db, uid, { limit = 20 } = {}) {
+  if (!db || !uid) return [];
+  const rows = await safeQuery(db,
+    `SELECT * FROM legal_authority_candidates WHERE firebase_uid = $1
+      ORDER BY created_at DESC LIMIT $2`,
+    [uid, Math.min(Math.max(Number(limit) || 20, 1), 50)]);
+  return rows.map(publicCandidate);
+}
+
 export async function getCandidate(db, id) {
   if (!db || !id) return null;
   const rows = await safeQuery(db, `SELECT * FROM legal_authority_candidates WHERE id = $1 LIMIT 1`, [id]);

@@ -8,7 +8,7 @@ import {
   applyRetention, assembleAwareness, awarenessBrief, buildRecommendations, completeRecommendation,
   completeReview, consolidateUser, createReviewItem, deleteLearnerData, dueReviews, extractAuthorityMentions, learningOverview, listAudit,
   listAuthorities, listCandidates, listEvents, listMastery, listMisconceptions,
-  listRecommendations, listSessions, masteryLevel, normalizeEventInput,
+  listOwnCandidates, listRecommendations, listSessions, masteryLevel, normalizeEventInput,
   recordEvent, recordExamResultEvidence, recordMisconception, recordTutorExchange,
   refreshSharedInsights, reviewCandidate, reviewHistory, reviewLoad, scheduleNext,
   submitAuthorityCandidate, updateMisconceptionStatus
@@ -197,6 +197,11 @@ test("authority submissions stay candidates until an administrator supplies a so
   });
   assert.equal(duplicate.duplicate, true);
   assert.equal((await listCandidates(pool)).length, 1);
+  const own = await listOwnCandidates(pool, "student-a");
+  assert.equal(own.length, 1);
+  assert.equal(own[0].status, "pending");
+  assert.equal("firebase_uid" in own[0], false);
+  assert.equal((await listOwnCandidates(pool, "student-b")).length, 0);
   await assert.rejects(
     () => reviewCandidate(pool, "admin-1", submitted.candidate.id, { decision: "approve" }),
     error => error.code === "AUTHORITY_SOURCE_REQUIRED" && error.status === 400

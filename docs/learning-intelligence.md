@@ -209,6 +209,7 @@ All routes require `Authorization: Bearer <Firebase ID token>`. The server resol
 | GET | `/sessions` | Conversation/learning sessions. |
 | POST | `/consolidate` | Idempotent summary + mastery rebuild for the caller. |
 | GET | `/authorities` | Verified shared authorities (`q`, `limit`). |
+| GET | `/authorities/candidates` | The caller's own submissions; provider UID is never included. |
 | POST | `/authorities/extract` | `{ "text": "..." }` → detected case/citation/statute mentions; **no write**. |
 | POST | `/authorities/candidates` | Queue a candidate: `202` new, `200` duplicate. Never publishes. |
 | DELETE | `/data` | `{ "confirm": "DELETE" }` erases this student's learning evidence, mastery, misconceptions, cards, recommendations and candidate submissions; leaves exam results, AI conversations and `ai_wisdom` unchanged; writes one content-free audit row. |

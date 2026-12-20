@@ -10,7 +10,7 @@ import {
   AuthorityError, awarenessFor, buildRecommendations, completeRecommendation,
   extractAuthorityMentions,
   completeReview, consolidateUser, deleteLearnerData, dueReviews, learningOverview, listAuthorities,
-  listCandidates, listEvents, listMastery, listMisconceptions, listRecommendations,
+  listCandidates, listEvents, listMastery, listMisconceptions, listOwnCandidates, listRecommendations,
   listSessions, reviewTimeline, reviewCandidate, submitAuthorityCandidate
 } from "../services/learning/engine.js";
 import { applyRetention, listAudit, refreshSharedInsights, listSharedInsights } from "../services/learning/consolidation.js";
@@ -198,6 +198,16 @@ export function createIntelligenceRouter({
 
   // Detection only. Extraction never writes to the shared repository; the
   // student can then submit a specific case for administrator review.
+  // The student can inspect their own submissions without seeing anyone
+  // else's queue or contributor identity.
+  router.get("/authorities/candidates", async (req, res) => {
+    try {
+      const uid = uidOf(req);
+      if (!uid) return res.status(401).json({ error: "Not authenticated.", code: "UNAUTHORIZED" });
+      return res.json({ data: { candidates: await listOwnCandidates(poolProvider(), uid, { limit: req.query.limit }) } });
+    } catch (error) { return fail(res, error, "Authority submissions could not be loaded."); }
+  });
+
   router.post("/authorities/extract", async (req, res) => {
     try {
       if (!uidOf(req)) return res.status(401).json({ error: "Not authenticated.", code: "UNAUTHORIZED" });
