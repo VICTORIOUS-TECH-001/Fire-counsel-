@@ -90,7 +90,7 @@
   <form class="fc-composer" id="ai-form" novalidate>
     <div class="fc-task" id="fc-task" hidden><span id="fc-task-label">Mnemonics</span><button id="fc-task-clear" type="button" aria-label="Stop using this tool">×</button></div>
     <div class="ai-options fc-options" id="fc-options">
-      <label class="ai-option" data-for="chat" data-not-task="mock"><input id="ai-web-search" type="checkbox" checked> Search the web &amp; check links</label>
+      <label class="ai-option fc-web-toggle" data-for="chat" data-not-task="mock"><input id="ai-web-search" type="checkbox" checked> Search web</label>
       <label class="ai-option" data-for="chat" data-task="mock">Questions <input id="ai-quiz-count" type="number" min="1" max="30" value="10"></label>
       <label class="ai-option" data-for="chat" data-task="mock">Type <select id="ai-quiz-type"><option value="mcq">Objective (MCQ)</option><option value="essay">Essay / problem</option><option value="mixed">Mixed</option></select></label>
       <label class="ai-option" data-for="chat" data-task="mock">Minutes <input id="ai-quiz-minutes" type="number" min="2" max="180" placeholder="Auto"></label>
@@ -110,8 +110,9 @@
       </label>
       <label class="sr-only" for="ai-input">Your message</label>
       <textarea id="ai-input" maxlength="60000" rows="1" placeholder="Ask me anytime…"></textarea>
-      <button class="fc-icon-btn" id="fc-mic" type="button" aria-label="Speak your question" title="Speak" hidden>
+      <button class="fc-icon-btn fc-discuss" id="fc-mic" type="button" aria-label="Discuss your question by voice" title="Discuss" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <small>Discuss</small>
       </button>
       <button class="fc-send" id="ai-send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg><span class="sr-only fc-send-label">Send</span></button>
     </div>
