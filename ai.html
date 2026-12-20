@@ -63,7 +63,7 @@
         <img src="./assets/images/fire-counsel-flame.png" alt="" width="84" height="100">
         <i class="fc-logo-ember fc-logo-ember-1"></i><i class="fc-logo-ember fc-logo-ember-2"></i><i class="fc-logo-ember fc-logo-ember-3"></i>
       </div>
-      <h1>Hi! I'm Fire Counsel</h1>
+      <h1 id="fc-home-greeting">Hi! I'm Fire Counsel</h1>
       <p class="fc-sub">All-in-one AI for law students: legal questions, case analysis, exam-ready notes, mnemonics and past-question practice.</p>
       <button class="fc-unlock" id="fc-open-functions" type="button">
         <span>Tap to unlock Fire Counsel's full power</span>
@@ -137,6 +137,11 @@
     <div class="ai-allowance-list" id="ai-allowance-list"><p class="ai-account-hint">Sign in to see how many AI chats, case analyses, notes and question sets you have left today.</p></div>
     <small class="fc-muted">Resets every midnight (Lagos time). Need more? Ask the administrator.</small>
   </section>
+  <section class="fc-drawer-card" id="ai-memory-card">
+    <div class="fc-drawer-row"><strong>What Fire remembers</strong><span class="fc-badge-pill" id="ai-memory-badge">0</span></div>
+    <div class="ai-memory-list" id="ai-memory-list"><p class="ai-account-hint">Sign in to see the small facts that personalise your tutor. Nothing is remembered until you tell the AI.</p></div>
+    <button class="fc-link-btn fc-danger" id="ai-memory-clear" type="button" hidden>Forget everything</button>
+  </section>
   <nav class="fc-drawer-links" aria-label="Pages">
     <button type="button" id="fc-drawer-functions">✦ All AI functions</button>
     <button type="button" id="fc-open-research">🔎 Search trusted sources</button>
@@ -209,7 +214,19 @@
   </header>
   <div class="fc-sheet-body integration-card research-panel">
     <p class="fc-muted">Search approved materials, verified cases, statutes and exact archived questions. No AI is used here — results come straight from the Fire Counsel library.</p>
-    <form class="research-search-form" id="research-search-form"><label for="research-query">Topic, case citation or legal phrase<input id="research-query" type="search" minlength="3" maxlength="500" required placeholder="e.g. consideration in contract law"></label><button class="fc-btn" id="research-search-button" type="submit">Search sources</button></form>
+    <form class="research-search-form" id="research-search-form"><label for="research-query">Topic, case citation or legal phrase<input id="research-query" type="search" minlength="3" maxlength="500" required placeholder="e.g. consideration in contract law" list="research-suggestions" autocomplete="off"><datalist id="research-suggestions"></datalist></label><button class="fc-btn" id="research-search-button" type="submit">Search sources</button></form>
+    <details class="research-filters" id="research-filters">
+      <summary>Advanced filters <span>fast one-pass search across the library, cases, statutes, past questions and your saved notes</span></summary>
+      <div class="research-filter-grid">
+        <label for="research-filter-type">Source type<select id="research-filter-type"><option value="">All sources</option><option value="materials">Course library</option><option value="cases">Cases</option><option value="statutes">Statutes</option><option value="past_questions">Past questions</option><option value="wisdom">My saved notes</option></select></label>
+        <label for="research-filter-course">Course<select id="research-filter-course"><option value="">All my courses</option></select></label>
+        <label for="research-filter-year-from">From year<input id="research-filter-year-from" type="number" min="1900" max="2100" inputmode="numeric" placeholder="e.g. 2015"></label>
+        <label for="research-filter-year-to">To year<input id="research-filter-year-to" type="number" min="1900" max="2100" inputmode="numeric" placeholder="e.g. 2026"></label>
+        <label for="research-filter-sort">Order<select id="research-filter-sort"><option value="relevance">Best match</option><option value="newest">Newest first</option></select></label>
+        <button class="button primary" id="research-advanced-button" type="submit">Search with filters</button>
+      </div>
+      <p class="research-filter-hint">Only sources you are allowed to read are searched, and no AI provider or external web search is called.</p>
+    </details>
     <p class="integration-status" id="research-search-status" role="status" aria-live="polite">Checking sign-in setup…</p>
     <div id="research-search-results" class="research-search-results"></div>
   </div>

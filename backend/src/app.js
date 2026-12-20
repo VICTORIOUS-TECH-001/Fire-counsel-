@@ -12,6 +12,7 @@ import { createAdminDatabaseRouter } from "./routes/adminDatabase.js";
 import { createCoursesRouter } from "./routes/courses.js";
 import { createStudentMaterialsRouter } from "./routes/studentMaterials.js";
 import { createResearchSearchRouter } from "./routes/researchSearch.js";
+import { createSearchRouter } from "./routes/search.js";
 import { createStudentProfileRouter } from "./routes/studentProfile.js";
 import { trustedProxyNetworks } from "./config/trustedProxy.js";
 import { createWebsiteHandler, websiteHeaders } from "./website.js";
@@ -352,6 +353,9 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/profile", createStudentProfileRouter(studentSetup));
   app.use("/api/v1/materials", createStudentMaterialsRouter(studentSetup));
   app.use("/api/v1/research", createResearchSearchRouter(studentSetup));
+  // Fast, filterable retrieval across the library, cases, statutes, past
+  // questions and saved study notes (no model call, no generation).
+  app.use("/api/v1/search", createSearchRouter(studentSetup));
 
   app.use((req, res) => {
     res.status(404).json({ error: "Route not found." });

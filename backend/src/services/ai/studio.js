@@ -7,6 +7,8 @@ import { extractUrls, termsFrom, verifySources as defaultVerify } from "./linkCh
 import { composeSystem, loadPrompt } from "./prompts.js";
 import { backgroundInstructions, detectIntents, loadInstructions as defaultLoadInstructions, researchGuidance } from "./instructions.js";
 import { buildEvidenceBundle, checkCitations } from "../intelligence/evidence.js";
+import { learnerBrief } from "../intelligence/learnerMemory.js";
+import { retrieveWisdom, wisdomBlock } from "../intelligence/wisdom.js";
 
 // Records what was retrieved and whether printed library citations match it. Never blocks an answer.
 function evidenceMeta(rows, text) {
@@ -469,9 +471,12 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     };
   }
 
-  async function chat({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial }) {
+  async function chat({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null }) {
     if (options.task === "mock") return mockExam({ text, attachments, options, onProgress });
     const [custom, saved] = await Promise.all([loadPrompt(db, "chat"), instructions()]);
+    // Who this student is (name, level, topics they find hard) and any study
+    // notes they saved earlier. Both are optional and never block an answer.
+    const personal = learnerBrief(learner);
     const task = CHAT_TASKS[options.task] || null;
     const routing = detectIntents(text, { task: options.task, mode: "chat", attachments });
     let researchResult = null;
@@ -479,9 +484,10 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const terms = termsFrom(text);
     // Library and web search run at the same time.
     onProgress(options.webSearch !== false ? "searching" : "library");
-    const [library, webResult] = await Promise.all([
+    const [library, webResult, wisdom] = await Promise.all([
       libraryExcerpts(text || attachments.map((a) => a.name).join(" "), { courseId: options.courseId || null }),
-      options.webSearch !== false ? research(`Student question${task ? ` (${task.label})` : ""}: ${text}`, attachments, { timeoutMs: CHAT_RESEARCH_MS, searchQuery: `${truncate(text || attachments.map((a) => a.name).join(" "), 300)} Nigeria law` }) : null
+      options.webSearch !== false ? research(`Student question${task ? ` (${task.label})` : ""}: ${text}`, attachments, { timeoutMs: CHAT_RESEARCH_MS, searchQuery: `${truncate(text || attachments.map((a) => a.name).join(" "), 300)} Nigeria law` }) : null,
+      retrieveWisdom(db, learner?.uid || researchCacheScope, text, { courseId: options.courseId || null }).catch(() => [])
     ]);
     if (options.webSearch !== false) requireResearch(webResult);
     if (webResult) {
@@ -495,20 +501,21 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       ? `\n\n---\nWEB RESEARCH EXCERPTS (${researchResult.provider || "search provider"}${researchResult.cached ? "; reused, originally retrieved " + researchResult.searchedAt : "; retrieved " + researchResult.searchedAt}):\n${truncate(researchResult.notes, 20000)}\n\nCHECKED SOURCES (cite only these, as Markdown links):\n${sourceBlock(checked)}`
       : options.webSearch !== false ? "\n\n---\nLive web search was unavailable for this answer. Do not include URLs; tell the student the answer is not web-verified." : "";
     const libraryContext = library.length ? `\n\n---\n${libraryBlock(library)}` : "";
-    const messages = [...history.slice(-12), { role: "user", text: `${text || "(see the attached files)"}${libraryContext}${context}`, attachments }];
+    const savedWisdom = wisdomBlock(wisdom);
+    const messages = [...history.slice(-12), { role: "user", text: `${text || "(see the attached files)"}${libraryContext}${savedWisdom ? `\n\n---\n${savedWisdom}` : ""}${context}`, attachments }];
     onProgress("writing");
-    const system = composeSystem("chat", custom, task ? task.instruction : "", background(saved, text, routing));
+    const system = composeSystem("chat", custom, task ? task.instruction : "", background(saved, text, routing), personal);
     const answer = await gen({ system, messages, maxTokens: 8192, timeoutMs: CHAT_WRITER_MS, onText: onPartial });
     onProgress("finishing");
     return {
       content: answer.text + lengthNote(answer),
       sources: await finalSources(answer.text, checked, terms),
       provider: answer.provider, model: answer.model,
-      meta: { task: task ? options.task : null, instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, library_search: librarySearchStatus(), fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { task: task ? options.task : null, instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, library_search: librarySearchStatus(), wisdom_used: wisdom.length, memory_used: Object.keys(learner?.memories || {}).length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 
-  async function caseAnalysis({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial }) {
+  async function caseAnalysis({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null }) {
     const query = String(options.caseQuery || text || "").trim();
     let register = [];
     let subject = "";
@@ -570,7 +577,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     ].filter(Boolean).join("\n\n");
     const messages = [...history.slice(-4), { role: "user", text: brief, attachments }];
     onProgress("writing");
-    const answer = await gen({ system: composeSystem("case_research", custom, "", background(saved, query, routing)), messages, maxTokens: 32768, temperature: 0.2, onText: onPartial });
+    const answer = await gen({ system: composeSystem("case_research", custom, "", background(saved, query, routing), learnerBrief(learner)), messages, maxTokens: 32768, temperature: 0.2, onText: onPartial });
     return {
       content: answer.text + lengthNote(answer),
       sources: await finalSources(answer.text, checked, terms),
@@ -579,7 +586,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     };
   }
 
-  async function notes({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial }) {
+  async function notes({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null }) {
     if (!attachments.length && String(text || "").trim().length < 200) {
       throw new AiError(400, "Upload your notes, textbook pages or photos, or paste at least a full paragraph of notes.", "VALIDATION_ERROR");
     }
@@ -612,7 +619,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       researchResult?.ok ? `RESEARCH NOTES:\n${truncate(researchResult.notes, 15000)}\n\nCHECKED SOURCES:\n${sourceBlock(checked)}` : ""
     ].filter(Boolean).join("\n\n");
     onProgress("writing");
-    const answer = await gen({ system: composeSystem("exam_note", custom, "", background(saved, text, routing)), messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 32768, temperature: 0.2, onText: onPartial });
+    const answer = await gen({ system: composeSystem("exam_note", custom, "", background(saved, text, routing), learnerBrief(learner)), messages: [...history.slice(-4), { role: "user", text: brief, attachments }], maxTokens: 32768, temperature: 0.2, onText: onPartial });
     return {
       content: answer.text + lengthNote(answer),
       sources: checked.length || extractUrls(answer.text).length ? await finalSources(answer.text, checked, terms) : [],
@@ -648,7 +655,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     return issues.slice(0, 8);
   }
 
-  async function questionSet({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial }) {
+  async function questionSet({ history = [], text, attachments = [], options = {}, onProgress = () => {}, onPartial, learner = null }) {
     if (!attachments.length && String(text || "").trim().length < 20) {
       throw new AiError(400, "Paste your notes or a sample question, or upload your notes, so the AI knows what to set questions on.", "VALIDATION_ERROR");
     }

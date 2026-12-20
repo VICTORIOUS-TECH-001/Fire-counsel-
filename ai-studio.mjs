@@ -137,6 +137,15 @@ function initStudio() {
     }
     config = body.data;
     renderAllowance(body.data.allowance);
+    // A warm, personal first line when the student is known. The server only
+    // sends a preferred first name; nothing else about the account is shown.
+    const firstName = body.data?.learner?.first_name;
+    const greeting = document.querySelector("#fc-home-greeting");
+    if (greeting && typeof firstName === "string" && /^[A-Za-z][A-Za-z'-]{0,23}$/.test(firstName)) {
+      greeting.textContent = `Hi ${firstName}! I'm Fire Counsel`;
+    } else if (greeting) {
+      greeting.textContent = "Hi! I'm Fire Counsel";
+    }
     // The server enforces premium on every AI request; mirror it in the UI so
     // free-plan students see why the composer is locked instead of an error.
     premiumBlocked = !config.admin && !(config.allowance && config.allowance.premium === true);
@@ -281,6 +290,16 @@ function initStudio() {
     if (approach.length) notes.push(`Approach: ${approach.join(" + ")}`);
     if (meta.pending_cases?.length) notes.push(`${meta.pending_cases.length} more case(s) waiting — send “continue”`);
     const candidates = (meta.candidates || []).map((c) => `<button class="button soft" type="button" data-pick-course="${escapeHTML(c.id)}">Use ${escapeHTML(c.label)}</button>`).join("");
+    // Two or three concrete next steps from the tutor. A "fill" chip puts an
+    // editable sentence in the message box (used when the request was vague);
+    // the others are ordinary follow-up messages in this conversation.
+    const suggestions = (Array.isArray(meta.suggestions) ? meta.suggestions : [])
+      .filter((item) => item && typeof item.label === "string" && typeof item.value === "string")
+      .slice(0, 4)
+      .map((item) => item.fill
+        ? `<button class="button soft" type="button" data-fill="${escapeHTML(item.value)}">${escapeHTML(item.label)}</button>`
+        : `<button class="button soft" type="button" data-suggest="${escapeHTML(item.value)}">${escapeHTML(item.label)}</button>`)
+      .join("");
     const speakButton = `<button class="button soft" type="button" data-speak="${escapeHTML(message.id)}"${speakingId === message.id ? ' data-speaking="true"' : ""}>${speakingId === message.id ? "⏹ Stop" : "🔊 Listen"}</button>`;
     const downloads = meta.needs_course ? "" : `<div class="ai-downloads">${meta.quiz ? "" : speakButton}<button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="pdf">⬇ PDF</button><button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="docx">⬇ Word</button><button class="button soft" type="button" data-copy="${escapeHTML(message.id)}">Copy</button></div>`;
     const examCard = meta.exam_card;
@@ -314,7 +333,7 @@ function initStudio() {
           : `<button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Open Examiner setup</button>`;
       return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3>${examCard ? `<div class="fc-exam-details">${details}</div><p class="fc-exam-card-note">${escapeHTML(examCard.instructions || "Review the full paper and instructions in Examiner Hall before you begin.")}</p>` : `<p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p>`}${preparationNote ? `<p class="fc-exam-card-note" role="status">${escapeHTML(preparationNote)}</p>` : ""}<div class="fc-exam-bar">${enterButton}</div></div></div>`;
     }
-    return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates ? `<div class="ai-candidates">${candidates}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;
+    return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates || suggestions ? `<div class="ai-candidates">${candidates}${suggestions}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;
   }
 
   function startedAt(message) {
@@ -607,6 +626,20 @@ function initStudio() {
       send({ ...lastRequest, options: { ...lastRequest.options, courseId: pick.dataset.pickCourse }, conversationId });
       return;
     }
+    const fill = event.target.closest("[data-fill]");
+    if (fill) {
+      input.value = fill.dataset.fill || "";
+      autosize();
+      input.focus();
+      setStatus("Finish the sentence with your topic, then press send.");
+      return;
+    }
+    const suggestion = event.target.closest("[data-suggest]");
+    if (suggestion && !sendButton.disabled) {
+      const text = String(suggestion.dataset.suggest || "").trim();
+      if (text) send({ mode, text, attachments: [], options: options(), conversationId });
+      return;
+    }
     const speakButton = event.target.closest("[data-speak]");
     if (speakButton) { speak(speakButton.dataset.speak); return; }
     const start = event.target.closest("[data-start-exam]");
@@ -743,9 +776,73 @@ function initStudio() {
   input.addEventListener("input", autosize);
 
   const drawer = $("#fc-drawer");
+
+  // ------------------------------------------------------- what Fire remembers
+  // The personalisation is transparent: every stored fact is listed here with a
+  // "forget" button, and clearing removes the whole memory in one request.
+  async function loadMemory(mySession = session) {
+    const list = $("#ai-memory-list");
+    const badge = $("#ai-memory-badge");
+    const clear = $("#ai-memory-clear");
+    if (!list || !badge) return;
+    if (!user || !authClient) {
+      badge.textContent = "0";
+      clear.hidden = true;
+      return;
+    }
+    try {
+      const { response, body } = await api("/api/v1/ai/memory");
+      if (mySession !== session || !response.ok) return;
+      const facts = Array.isArray(body.data?.facts) ? body.data.facts : [];
+      badge.textContent = String(facts.length);
+      clear.hidden = facts.length === 0;
+      list.replaceChildren();
+      if (!facts.length) {
+        const empty = document.createElement("p");
+        empty.className = "ai-account-hint";
+        empty.textContent = "Nothing remembered yet. Tell Fire your name, level or a topic you find hard and it will remember for next time.";
+        list.append(empty);
+        return;
+      }
+      for (const fact of facts) {
+        const row = document.createElement("div");
+        row.className = "ai-memory-row";
+        const text = document.createElement("div");
+        const label = document.createElement("strong");
+        label.textContent = fact.label || fact.key;
+        const value = document.createElement("span");
+        value.textContent = fact.value;
+        text.append(label, value);
+        const forget = document.createElement("button");
+        forget.type = "button";
+        forget.className = "fc-link-btn fc-danger";
+        forget.textContent = "Forget";
+        forget.dataset.forgetMemory = fact.key;
+        row.append(text, forget);
+        list.append(row);
+      }
+    } catch {
+      // Memory is an enhancement; never show an error card for it.
+    }
+  }
+
+  async function forgetMemory(key) {
+    const { response } = await api(key ? `/api/v1/ai/memory/${encodeURIComponent(key)}` : "/api/v1/ai/memory", { method: "DELETE" });
+    if (response.ok) {
+      setStatus(key ? "Forgotten. Fire will not use that again." : "All memory cleared.", "ok");
+      await loadMemory();
+      loadMe(session).catch(() => {});
+    }
+  }
+
+  $("#ai-memory-clear")?.addEventListener("click", () => { forgetMemory(null).catch(() => {}); });
+  $("#ai-memory-list")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-forget-memory]");
+    if (button) forgetMemory(button.dataset.forgetMemory).catch(() => {});
+  });
   const scrim = $("#fc-scrim");
   const menuButton = $("#fc-menu");
-  function openDrawer() { drawer.hidden = false; scrim.hidden = false; menuButton.setAttribute("aria-expanded", "true"); $("#fc-drawer-close").focus(); }
+  function openDrawer() { drawer.hidden = false; scrim.hidden = false; menuButton.setAttribute("aria-expanded", "true"); $("#fc-drawer-close").focus(); loadMemory().catch(() => {}); }
   function closeDrawer() { drawer.hidden = true; scrim.hidden = true; menuButton.setAttribute("aria-expanded", "false"); }
   menuButton.addEventListener("click", openDrawer);
   $("#fc-drawer-close").addEventListener("click", () => { closeDrawer(); menuButton.focus(); });

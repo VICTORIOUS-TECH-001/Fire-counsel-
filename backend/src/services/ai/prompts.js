@@ -3,6 +3,10 @@
 // this public repository. The built-in texts below are short generic
 // stand-ins used only until the private prompts are uploaded.
 
+// The tone contract lives in the intelligence layer so every feature (chat,
+// case analysis, notes, question setting) shares it and it stays testable.
+import { TUTOR_STYLE } from "../intelligence/tutorDialogue.js";
+
 export const PROMPT_KINDS = Object.freeze({
   case_research: "Case research & analysis",
   exam_note: "Exam-ready notes",
@@ -41,14 +45,18 @@ const DATABASE_ACCESS = `FIRE COUNSEL DATABASE ACCESS: You do not query the data
 
 /**
  * System prompt = background instructions (the owner's private master rules,
- * stored in Neon; the short BASE rules until they are saved) + the task
- * prompt for this feature + output rules.
+ * stored in Neon; the short BASE rules until they are saved) + topic scope +
+ * the task prompt for this feature + who the student is + output rules.
+ *
+ * `learner` is the short personal block built by learnerMemory.learnerBrief().
+ * It is background knowledge for tone and examples only; the accuracy rules
+ * still decide what may be claimed.
  */
-export function composeSystem(kind, customPrompt, extra = "", background = "") {
+export function composeSystem(kind, customPrompt, extra = "", background = "", learner = "") {
   const body = customPrompt && customPrompt.trim().length >= 20 ? customPrompt.trim() : BUILT_IN_PROMPTS[kind];
   const head = background ? `${background}\n\n${LINKS}` : BASE;
   const task = background ? `OUTPUT FORMAT FOR THIS FEATURE (follow it exactly; where it differs from the general formatting rules above, this format wins — the accuracy and safety rules above always apply):\n${body}` : body;
-  return [head, SCOPE, task, DATABASE_ACCESS, OUTPUT, extra].filter(Boolean).join("\n\n");
+  return [head, SCOPE, TUTOR_STYLE, learner, task, DATABASE_ACCESS, OUTPUT, extra].filter(Boolean).join("\n\n");
 }
 
 const cache = new Map();

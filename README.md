@@ -6,6 +6,8 @@
 
 **Owner setup:** [Google-only access, admin usage and Neon steps](DEPLOYMENT.md), plus [Multi-AI/RAG/search setup and diagnostics](DEPLOYMENT.md#5-groqtavily-still-show-false-after-saving-keys).
 
+**AI intelligence upgrade:** [AI_UPGRADE.md](AI_UPGRADE.md) covers the tutor that remembers the student (with a delete-my-memory panel), one-question clarification, saved study wisdom, the filterable search console (`/api/v1/search`) and the straight answer on whether LangGraph or pgvector is needed (it is not, for this release).
+
 ## Run the app safely
 
 Requirements: Node.js **22.17+**, npm, and Python 3. Install each package's locked dependencies:

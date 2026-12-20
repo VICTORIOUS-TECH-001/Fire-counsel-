@@ -32,5 +32,8 @@ export async function browserInstallation(options = {}) {
 }
 
 export function needsStudentInstallation(pathname) {
-  return /^\/api\/v1\/(?:profile|materials|research)(?:\/|$)/.test(pathname);
+  // Every endpoint that reads personal study content is bound to the browser
+  // installation: profile, library, verified-source search and the search
+  // console (materials, cases, statutes, past questions, saved notes).
+  return /^\/api\/v1\/(?:profile|materials|research|search)(?:\/|$)/.test(pathname);
 }

@@ -7,6 +7,11 @@ import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
 import { classifyPrompt } from "../services/intelligence/promptIntent.js";
 import { ACTIONS, EXAM_DRAFT_CARD_TEXT, PAPER_BLOCKED_TEXT, directReplyFor as planDirectReply, guardReply, looksLikeTimedPaper, planMeta, planRequest } from "../services/intelligence/orchestrator.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
+import {
+  MEMORY_KEYS, extractMemories, firstNameOf, forgetLearnerMemory, listLearnerMemory, loadLearnerProfile, saveLearnerMemories
+} from "../services/intelligence/learnerMemory.js";
+import { assessClarity, followUpsFor, personalOpening } from "../services/intelligence/tutorDialogue.js";
+import { WisdomError, deleteWisdom, listWisdom, normalizeWisdomInput, saveWisdom } from "../services/intelligence/wisdom.js";
 
 // Short, fixed replies for routing decisions the chat must not answer with a paper.
 // Published course catalogue for the router. Unavailable catalogue means an
@@ -46,6 +51,7 @@ const MODE_TITLES = { chat: "Chat", case: "Case analysis", notes: "Exam-ready no
 
 export function publicAiError(res, error) {
   if (error instanceof AiError) return res.status(error.status).json({ error: error.message, code: error.code });
+  if (error instanceof WisdomError) return res.status(error.status).json({ error: error.message, code: error.code });
   if (error?.message === "DATABASE_URL is not configured.") return res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" });
   if (error?.code === "42P01" || error?.code === "42703") return res.status(503).json({ error: "The AI database tables are not installed yet. Run the database migration workflow.", code: "AI_SCHEMA_NOT_READY" });
   console.error("AI route failed:", error?.code || error?.name || "unknown", error?.message);
@@ -208,6 +214,10 @@ export function createAiRouter({
     Math.min(Math.max(Number(env.AI_MAX_QUEUED_JOBS) || MAX_QUEUED_JOBS, 5), 200)
   );
   const activeConversations = new Set();
+  // Administrators can switch personal memory off (AI_LEARNER_MEMORY=false).
+  // Retrieval, clarifications and saved notes keep working; only the durable
+  // facts are not read or written.
+  const learnerMemoryEnabled = !/^\s*(?:false|0|no|off)\s*$/i.test(String(env.AI_LEARNER_MEMORY ?? "true"));
   router.use(verifyToken);
   router.use(rateLimit({ windowMs: 15 * 60_000, limit: 600, standardHeaders: "draft-8", legacyHeaders: false, keyGenerator: (req) => `ai:${req.user.uid}`, validate: false }));
   router.use((req, res, next) => {
@@ -218,14 +228,21 @@ export function createAiRouter({
   router.get("/me", async (req, res) => {
     try {
       const config = aiConfig(env);
-      const allowance = await getAllowance(poolProvider(), req.user.uid, { env, isAdmin: req.user.admin });
+      const db = poolProvider();
+      // A first name lets the page greet the student warmly. It is optional:
+      // a brand-new account or an older database simply gets null.
+      const [allowance, learner] = await Promise.all([
+        getAllowance(db, req.user.uid, { env, isAdmin: req.user.admin }),
+        loadLearnerProfile(db, req.user.uid).catch(() => null)
+      ]);
       res.json({ data: {
         configured: config.configured,
         web_search: config.search.configured,
         search_providers: config.search.order.filter((name) => config[name].configured),
         email_verified: req.user.emailVerified,
         admin: req.user.admin,
-        allowance
+        allowance,
+        learner: learner ? { first_name: learner.firstName || null, name: learner.name || null, memory_count: learner.memoryCount || 0 } : null
       } });
     } catch (error) { publicAiError(res, error); }
   });
@@ -340,6 +357,56 @@ export function createAiRouter({
     } catch (error) { return publicAiError(res, error); }
   });
 
+  // ---- What Fire remembers (student-visible, student-deletable) -----------
+  // The tutor's personalisation is not a black box: a student can read every
+  // stored fact, remove one, or clear the whole memory.
+  router.get("/memory", async (req, res) => {
+    try {
+      const facts = await listLearnerMemory(poolProvider(), req.user.uid);
+      res.json({ data: { facts, labels: MEMORY_KEYS } });
+    } catch (error) { publicAiError(res, error); }
+  });
+
+  router.delete("/memory", async (req, res) => {
+    try {
+      const removed = await forgetLearnerMemory(poolProvider(), req.user.uid);
+      res.json({ data: { removed } });
+    } catch (error) { publicAiError(res, error); }
+  });
+
+  router.delete("/memory/:key", async (req, res) => {
+    if (!Object.hasOwn(MEMORY_KEYS, req.params.key)) return res.status(404).json({ error: "That memory does not exist.", code: "NOT_FOUND" });
+    try {
+      const removed = await forgetLearnerMemory(poolProvider(), req.user.uid, req.params.key);
+      res.json({ data: { removed } });
+    } catch (error) { publicAiError(res, error); }
+  });
+
+  // ---- Saved wisdom --------------------------------------------------------
+  // Private notes belong to the student. Sharing is administrator-reviewed, so
+  // a student's note can never silently become another student's teaching.
+  router.get("/wisdom", async (req, res) => {
+    try {
+      res.json({ data: await listWisdom(poolProvider(), req.user.uid) });
+    } catch (error) { publicAiError(res, error); }
+  });
+
+  router.post("/wisdom", async (req, res) => {
+    try {
+      const input = normalizeWisdomInput(req.body);
+      const saved = await saveWisdom(poolProvider(), req.user.uid, input);
+      res.status(201).json({ data: saved });
+    } catch (error) { publicAiError(res, error); }
+  });
+
+  router.delete("/wisdom/:id", async (req, res) => {
+    try {
+      const removed = await deleteWisdom(poolProvider(), req.user.uid, req.params.id);
+      if (!removed) return res.status(404).json({ error: "That note was not found.", code: "NOT_FOUND" });
+      res.json({ data: { removed: true } });
+    } catch (error) { publicAiError(res, error); }
+  });
+
   router.post("/messages", async (req, res) => {
     const db = (() => { try { return poolProvider(); } catch (error) { return error; } })();
     if (db instanceof Error) return publicAiError(res, db);
@@ -353,6 +420,9 @@ export function createAiRouter({
     let lockedConversationId = null;
     let mode = null;
     let stage = "accepting";
+    // Loaded for chat so the tutor can use the student's name and remembered
+    // study facts. Optional: a failure here never blocks an answer.
+    let learnerProfile = null;
     try {
       if (!aiConfig(env).configured) throw new AiError(503, "The AI key is not configured on the server yet.", "AI_NOT_CONFIGURED");
       if (!req.user.emailVerified) throw new AiError(403, "Verify your email address before using Fire Counsel AI (check your inbox, then sign in again).", "EMAIL_NOT_VERIFIED");
@@ -372,7 +442,8 @@ export function createAiRouter({
       // Hold the prompt: plan it (classify + course resolution), validate the
       // plan, and only then assign the function. Only a validated exam draft
       // plan reaches the Examiner pipeline.
-      const plan = mode === "chat" ? planRequest(text, { attachments, courses: await routingCourses(studioFactory, db, env) }) : null;
+      const routingCourseList = mode === "chat" ? await routingCourses(studioFactory, db, env) : [];
+      const plan = mode === "chat" ? planRequest(text, { attachments, courses: routingCourseList }) : null;
       const examHallRequest = mode === "questions" || (mode === "chat" && plan?.action === ACTIONS.EXAM_DRAFT);
       if (plan?.action === ACTIONS.EXAM_DRAFT) {
         if (plan.course?.id && !options.courseId) options.courseId = plan.course.id;
@@ -438,6 +509,54 @@ export function createAiRouter({
         return res.status(200).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(reply)], routing: directReply.routing, request_id: requestId } });
       }
 
+      // ---- Tutor clarification: one short question instead of guessing. ----
+      // Only a genuinely vague chat message triggers this (see
+      // assessClarity). It costs no daily use and no model call, and offers
+      // tappable starting points so the student is never left stuck.
+      learnerProfile = mode === "chat" && learnerMemoryEnabled ? await loadLearnerProfile(db, req.user.uid).catch(() => null) : null;
+      const clarity = mode === "chat"
+        ? assessClarity(text, { attachments, hasContext: Boolean(req.body?.conversation_id), task: options.task })
+        : null;
+      if (clarity) {
+        const firstName = learnerProfile?.firstName || "";
+        const content = `${personalOpening(firstName)}${clarity.question}\n\nPick one below or type it in your own words — I'll take it from there.`;
+        // A conversation id supplied here must belong to this student. A
+        // clarification never silently opens a different conversation.
+        const requestedConversationId = typeof req.body?.conversation_id === "string" ? req.body.conversation_id : null;
+        let conversation;
+        if (requestedConversationId) {
+          if (!UUID_RE.test(requestedConversationId)) throw new AiError(404, "Conversation not found.", "NOT_FOUND");
+          const found = await db.query(
+            "SELECT id, mode, title, course_id, created_at, updated_at FROM ai_conversations WHERE id = $1 AND firebase_uid = $2",
+            [requestedConversationId, req.user.uid]);
+          conversation = found.rows[0];
+          if (!conversation) throw new AiError(404, "Conversation not found.", "NOT_FOUND");
+          if (conversation.mode !== mode) throw new AiError(400, "This conversation belongs to a different AI tool.", "VALIDATION_ERROR");
+        } else {
+          conversation = await conversationForCachedAnswer({
+            seed: text || "Let's get started", mode, courseId: options.courseId, conversationId: null, uid: req.user.uid
+          });
+        }
+        const userMessage = (await db.query(
+          "INSERT INTO ai_messages (conversation_id, role, content, attachments, meta) VALUES ($1, 'user', $2, $3::jsonb, $4::jsonb) RETURNING *",
+          [conversation.id, text || "(start)", JSON.stringify(attachmentSummary(attachments)), JSON.stringify({ options })])).rows[0];
+        const suggestions = (clarity.options || []).slice(0, 4).map((option) => ({ label: option.label, value: option.value, fill: true }));
+        const reply = (await db.query(
+          "INSERT INTO ai_messages (conversation_id, role, status, content, sources, meta) VALUES ($1, 'assistant', 'done', $2, '[]'::jsonb, $3::jsonb) RETURNING *",
+          [conversation.id, content, JSON.stringify({
+            clarification: true,
+            clarification_kind: clarity.kind,
+            suggestions,
+            tutor: { name_used: Boolean(firstName) },
+            routing: { intent: plan?.intent || "UNKNOWN", destination: "AI_CHAT", clarification: true, reason: clarity.reason }
+          })])).rows[0];
+        if (learnerMemoryEnabled) {
+          await saveLearnerMemories(db, req.user.uid, extractMemories(text, { courses: routingCourseList })).catch(() => {});
+        }
+        await db.query("UPDATE ai_conversations SET updated_at = NOW() WHERE id = $1", [conversation.id]);
+        return res.status(200).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(reply)], routing: { clarification: true }, request_id: requestId } });
+      }
+
       let conversation;
       const conversationId = req.body?.conversation_id;
       if (conversationId != null) {
@@ -461,6 +580,20 @@ export function createAiRouter({
       }
 
       usageId = await reserveUsage(db, req.user.uid, executionMode, { env, isAdmin: req.user.admin });
+
+      // Remember the small durable facts in this message (a preferred name, a
+      // level, a topic they find hard). Fire and forget: memory must never
+      // delay or fail an answer, and the student can delete it any time.
+      const memoryCandidates = mode === "chat" && learnerMemoryEnabled ? extractMemories(text, { courses: routingCourseList }) : [];
+      if (memoryCandidates.length) {
+        saveLearnerMemories(db, req.user.uid, memoryCandidates).catch(() => {});
+        // The answer for THIS message should already use what the student just
+        // told us, without waiting for another read.
+        if (learnerProfile) {
+          for (const item of memoryCandidates) learnerProfile.memories[item.key] = item.value;
+          learnerProfile.firstName = firstNameOf(learnerProfile);
+        }
+      }
 
       if (!conversation) {
         const seed = (options.caseQuery || text || attachments[0]?.name || MODE_TITLES[mode]).replace(/\s+/g, " ").trim();
@@ -558,7 +691,7 @@ export function createAiRouter({
         try {
           onProgress(attachments.length ? "reading" : "library");
           const studio = studioFactory({ db, env, signal: controller.signal, researchCacheScope: req.user.uid });
-          const work = Promise.resolve().then(() => studio.run(executionMode, { history, text, attachments, options, isAdmin: req.user.admin, onProgress, onPartial, signal: controller.signal }));
+          const work = Promise.resolve().then(() => studio.run(executionMode, { history, text, attachments, options, isAdmin: req.user.admin, onProgress, onPartial, signal: controller.signal, learner: learnerProfile }));
           const result = await Promise.race([work, deadline.then(() => null)]);
           if (!result) {
             work.catch(() => {});
@@ -575,6 +708,12 @@ export function createAiRouter({
             ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}), ...(requestId ? { request_id: requestId } : {}),
             ...(plan ? { routing: planMeta(plan), ...(guard.reason ? { guard: guard.reason } : {}) } : {})
           };
+          // Two or three concrete next steps continue the lesson from the
+          // student's own question. They are ordinary messages, not commands.
+          if (mode === "chat" && !examHallRequest) {
+            const followUps = followUpsFor({ mode, task: options.task });
+            if (followUps.length) resultMeta.suggestions = followUps.slice(0, 3);
+          }
           // An examination is saved as an Examiner draft before the chat says so,
           // so "open Examiner setup" always points at a saved draft.
           if (examHallRequest && resultMeta.exam_hall === true && !result.needsCourse) {
