@@ -115,7 +115,7 @@
       </button>
       <button class="fc-send" id="ai-send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg><span class="sr-only fc-send-label">Send</span></button>
     </div>
-    <p class="fc-hint"><span id="ai-allowance-inline" class="ai-allowance-inline"></span><span class="fc-hint-ai">AI can be wrong — open the verification links.</span></p>
+    <p class="fc-hint"><span class="fc-hint-ai">AI can be wrong — open the verification links.</span></p>
   </form>
 </div>
 
@@ -127,15 +127,10 @@
     <button class="fc-round fc-small" id="fc-drawer-close" type="button" aria-label="Close menu">×</button>
   </div>
   <button class="fc-new" id="ai-new-conversation" type="button">＋ New conversation</button>
-  <section class="fc-drawer-card">
-    <label for="ai-history-select" class="fc-drawer-label">Saved conversations · <span id="fc-history-mode">Chat</span></label>
-    <select id="ai-history-select"><option value="">New conversation</option></select>
+  <section class="fc-drawer-card fc-history-card">
+    <label class="fc-drawer-label">Saved conversations · <span id="fc-history-mode">Chat</span></label>
+    <div id="ai-history-list" class="fc-history-list" aria-label="Saved conversations"><p class="fc-muted">Loading conversations…</p></div>
     <button class="fc-link-btn fc-danger" id="ai-delete-conversation" type="button" hidden>Delete this conversation</button>
-  </section>
-  <section class="fc-drawer-card" id="ai-allowance-card">
-    <div class="fc-drawer-row"><strong>My AI allowance</strong><span class="ai-preview-badge fc-badge-pill" id="ai-allowance-badge">SIGN IN</span></div>
-    <div class="ai-allowance-list" id="ai-allowance-list"><p class="ai-account-hint">Sign in to see how many AI chats, case analyses, notes and question sets you have left today.</p></div>
-    <small class="fc-muted">Resets every midnight (Lagos time). Need more? Ask the administrator.</small>
   </section>
   <section class="fc-drawer-card" id="ai-memory-card">
     <div class="fc-drawer-row"><strong>What Fire remembers</strong><span class="fc-badge-pill" id="ai-memory-badge">0</span></div>
@@ -145,7 +140,6 @@
   <section class="fc-drawer-card" id="ai-learning-card">
     <div class="fc-drawer-row"><strong>Learning intelligence</strong><span class="fc-badge-pill" id="ai-learning-badge">0</span></div>
     <div class="ai-memory-list" id="ai-learning-list"><p class="ai-account-hint">Sign in to see the topics your marked work shows as secure, developing or due for revision.</p></div>
-    <button class="fc-link-btn fc-danger" id="ai-learning-erase" type="button" hidden>Erase my learning data</button>
   </section>
   <nav class="fc-drawer-links" aria-label="Pages">
     <button type="button" id="fc-drawer-functions">✦ All AI functions</button>

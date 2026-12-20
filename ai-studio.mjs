@@ -17,7 +17,7 @@ function initStudio() {
   const sendButton = $("#ai-send");
   const fileInput = $("#ai-file-input");
   const filesHolder = $("#ai-files");
-  const historySelect = $("#ai-history-select");
+  const historyList = $("#ai-history-list");
   const courseSelect = $("#ai-course-select");
   const status = $("#ai-status");
   const MAX_FILES = 6;
@@ -111,9 +111,13 @@ function initStudio() {
     const badge = $("#ai-allowance-badge");
     const inline = $("#ai-allowance-inline");
     if (!allowance) {
-      list.innerHTML = `<p class="ai-account-hint">Sign in to see how many AI chats, case analyses, notes and question sets you have left today.</p>`;
-      badge.textContent = "SIGN IN";
-      inline.textContent = "";
+      if (list) list.innerHTML = "";
+      if (badge) badge.textContent = "";
+      if (inline) inline.textContent = "";
+      return;
+    }
+    if (!list || !badge) {
+      if (inline) inline.textContent = "";
       return;
     }
     badge.textContent = allowance.unlimited ? "ADMIN · UNLIMITED" : !allowance.premium ? "FREE PLAN" : allowance.paused ? "PAUSED" : "PREMIUM";
@@ -175,11 +179,14 @@ function initStudio() {
   async function loadHistory(mySession = session) {
     const { response, body } = await api(`/api/v1/ai/conversations?mode=${encodeURIComponent(mode)}`);
     if (mySession !== session || !response.ok) return;
-    historySelect.innerHTML = `<option value="">New conversation</option>` + (body.data || []).map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.title)} · ${escapeHTML(new Date(c.updated_at).toLocaleDateString())}</option>`).join("");
-    if (conversationId && ![...historySelect.options].some((o) => o.value === conversationId)) {
-      historySelect.insertAdjacentHTML("beforeend", `<option value="${escapeHTML(conversationId)}">Current conversation</option>`);
+    const conversations = body.data || [];
+    if (conversationId && !conversations.some((item) => item.id === conversationId)) {
+      conversations.unshift({ id: conversationId, title: "Current conversation", updated_at: new Date().toISOString() });
     }
-    historySelect.value = conversationId || "";
+    historyList.innerHTML = conversations.length ? conversations.map((item) => {
+      const date = new Date(item.updated_at).toLocaleDateString();
+      return `<button class="fc-history-item${item.id === conversationId ? " is-active" : ""}" type="button" data-conversation-id="${escapeHTML(item.id)}" aria-current="${item.id === conversationId ? "page" : "false"}"><span class="fc-history-title">${escapeHTML(item.title || "New conversation")}</span><small>${escapeHTML(date)}</small></button>`;
+    }).join("") : `<p class="fc-muted">No saved conversations yet.</p>`;
     $("#ai-delete-conversation").hidden = !conversationId;
   }
 
@@ -752,8 +759,12 @@ function initStudio() {
     }
   }
 
-  historySelect.addEventListener("change", () => { resetWaiting(); setBusy(false); openConversation(historySelect.value).catch(() => {}); closeDrawer(); });
-  $("#ai-new-conversation").addEventListener("click", () => { historySelect.value = ""; resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
+  historyList.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-conversation-id]");
+    if (!item) return;
+    resetWaiting(); setBusy(false); openConversation(item.dataset.conversationId).catch(() => {}); closeDrawer();
+  });
+  $("#ai-new-conversation").addEventListener("click", () => { resetWaiting(); setBusy(false); openConversation(null); closeDrawer(); input.focus(); });
   $("#ai-delete-conversation").addEventListener("click", async () => {
     if (!conversationId || !window.confirm("Delete this conversation and its answers? This cannot be undone.")) return;
     try {
@@ -1347,7 +1358,7 @@ function initStudio() {
       renderThread();
       if (!user) {
         renderAllowance(null);
-        historySelect.innerHTML = `<option value="">New conversation</option>`;
+        historyList.innerHTML = `<p class="fc-muted">No saved conversations yet.</p>`;
         setStatus("Sign in to use Fire Counsel AI.");
         renderThread();
         return;
