@@ -61,6 +61,19 @@ export async function resolveExamFormat(db, institution = "") {
   return fallback ? formatRow(fallback) : { ...DEFAULT_EXAM_FORMAT };
 }
 
+/** Apply the student's chosen total time to a resolved institution format. */
+export function formatWithRequestedDuration(format, requestedMinutes) {
+  const minutes = Number(requestedMinutes);
+  if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) return format;
+  const instruction = `Time allowed: ${minutes} minutes.`;
+  const instructions = String(format.instructions || "").replace(/\b(?:the examination lasts|time allowed:?)\s*[^.]*\.?/gi, "").trim();
+  return {
+    ...format,
+    duration_seconds: minutes * 60,
+    instructions: [instructions, instruction].filter(Boolean).join(" ")
+  };
+}
+
 export function examFormatView(format) {
   return {
     format_key: format.format_key,

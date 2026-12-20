@@ -290,15 +290,17 @@ function initStudio() {
     if (approach.length) notes.push(`Approach: ${approach.join(" + ")}`);
     if (meta.pending_cases?.length) notes.push(`${meta.pending_cases.length} more case(s) waiting — send “continue”`);
     const candidates = (meta.candidates || []).map((c) => `<button class="button soft" type="button" data-pick-course="${escapeHTML(c.id)}">Use ${escapeHTML(c.label)}</button>`).join("");
-    // Two or three concrete next steps from the tutor. A "fill" chip puts an
+    // Up to four concrete next steps from the tutor. A "fill" chip puts an
     // editable sentence in the message box (used when the request was vague);
     // the others are ordinary follow-up messages in this conversation.
     const suggestions = (Array.isArray(meta.suggestions) ? meta.suggestions : [])
       .filter((item) => item && typeof item.label === "string" && typeof item.value === "string")
       .slice(0, 4)
-      .map((item) => item.fill
-        ? `<button class="button soft" type="button" data-fill="${escapeHTML(item.value)}">${escapeHTML(item.label)}</button>`
-        : `<button class="button soft" type="button" data-suggest="${escapeHTML(item.value)}">${escapeHTML(item.label)}</button>`)
+      .map((item) => item.action === "take_exam"
+        ? `<button class="button soft" type="button" data-take-exam>${escapeHTML(item.label)}</button>`
+        : item.fill
+          ? `<button class="button soft" type="button" data-fill="${escapeHTML(item.value)}">${escapeHTML(item.label)}</button>`
+          : `<button class="button soft" type="button" data-suggest="${escapeHTML(item.value)}">${escapeHTML(item.label)}</button>`)
       .join("");
     const speakButton = `<button class="button soft" type="button" data-speak="${escapeHTML(message.id)}"${speakingId === message.id ? ' data-speaking="true"' : ""}>${speakingId === message.id ? "⏹ Stop" : "🔊 Listen"}</button>`;
     const downloads = meta.needs_course ? "" : `<div class="ai-downloads">${meta.quiz ? "" : speakButton}<button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="pdf">⬇ PDF</button><button class="button soft" type="button" data-download="${escapeHTML(message.id)}" data-format="docx">⬇ Word</button><button class="button soft" type="button" data-copy="${escapeHTML(message.id)}">Copy</button></div>`;
@@ -634,6 +636,8 @@ function initStudio() {
       setStatus("Finish the sentence with your topic, then press send.");
       return;
     }
+    const takeExam = event.target.closest("[data-take-exam]");
+    if (takeExam) { openTakeExam(); return; }
     const suggestion = event.target.closest("[data-suggest]");
     if (suggestion && !sendButton.disabled) {
       const text = String(suggestion.dataset.suggest || "").trim();
@@ -869,6 +873,7 @@ function initStudio() {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (!examSheet.hidden) { $("#fc-exam-close").click(); return; }
+    if (!takeExamSheet.hidden) { closeSheet(takeExamSheet); return; }
     if (!researchSheet.hidden) closeSheet(researchSheet);
     else if (!functionsSheet.hidden) closeSheet(functionsSheet);
     else if (!drawer.hidden) closeDrawer();
@@ -1054,6 +1059,12 @@ function initStudio() {
   }
 
   // ------------------------------------------------------------ timed mock exam
+  const takeExamSheet = $("#fc-take-exam");
+  const takeExamForm = $("#fc-take-exam-form");
+  const takeExamTopic = $("#fc-take-exam-topic");
+  const takeExamStatus = $("#fc-take-exam-status");
+  const takeExamCustomRadio = $("#fc-take-exam-custom-radio");
+  const takeExamMinutes = $("#fc-take-exam-minutes");
   const examSheet = $("#fc-exam");
   const examBody = $("#fc-exam-body");
   const examTimer = $("#fc-exam-timer");
@@ -1087,6 +1098,60 @@ function initStudio() {
     examTimer.dataset.warn = String(left <= 60_000);
     if (left <= 0) submitExam(true);
   }
+  // The Tutor offers a Take exam action after an answer. The student chooses
+  // the total time; the paper itself is generated from this conversation and
+  // saved in Examiner, where the host starts one server-owned clock.
+  function openTakeExam() {
+    // A chip click is not the topic: skip the standard follow-up prompts so the
+    // Take exam sheet pre-fills the student's own last question.
+    const chipText = /^(Test my understanding|Simplify it further|Leading cases|Take exam)\.?$/i;
+    const lastUser = [...messages].reverse().find((m) => m.role === "user" && String(m.content || "").trim() && !chipText.test(String(m.content || "").trim()));
+    takeExamTopic.value = String(lastUser?.content || "").trim().slice(0, 300);
+    takeExamStatus.textContent = "";
+    takeExamMinutes.disabled = !takeExamCustomRadio.checked;
+    openSheet(takeExamSheet);
+    takeExamTopic.focus();
+  }
+
+  for (const radio of takeExamForm.querySelectorAll('input[name="fc-take-exam-duration"]')) {
+    radio.addEventListener("change", () => {
+      takeExamMinutes.disabled = !takeExamCustomRadio.checked;
+      if (!takeExamCustomRadio.checked) takeExamMinutes.value = "";
+      takeExamStatus.textContent = "";
+    });
+  }
+
+  takeExamForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const choice = takeExamForm.querySelector('input[name="fc-take-exam-duration"]:checked')?.value || "120";
+    const minutes = choice === "custom" ? Number(takeExamMinutes.value) : Number(choice);
+    if (!Number.isInteger(minutes) || minutes < 15 || minutes > 180) {
+      takeExamStatus.textContent = "Choose a time between 15 and 180 minutes.";
+      takeExamStatus.dataset.state = "error";
+      takeExamMinutes.focus();
+      return;
+    }
+    const topic = takeExamTopic.value.trim();
+    if (topic.length < 3) {
+      takeExamStatus.textContent = "Tell me the topic this paper should cover.";
+      takeExamStatus.dataset.state = "error";
+      takeExamTopic.focus();
+      return;
+    }
+    takeExamStatus.textContent = "";
+    closeSheet(takeExamSheet);
+    setStatus(`Building a ${minutes}-minute examination from this conversation…`);
+    send({
+      mode: "chat",
+      text: `Set exam for me in ${topic}. Time it ${minutes} minutes. Base every question on the legal topics and cases we discussed in this conversation.`,
+      attachments: [],
+      options: { webSearch: false },
+      conversationId
+    });
+  });
+
+  $("#fc-take-exam-close").addEventListener("click", () => closeSheet(takeExamSheet));
+
   function startExam(id) {
     const message = messages.find((m) => String(m.id) === String(id));
     const quiz = message?.meta?.quiz;

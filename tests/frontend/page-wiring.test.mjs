@@ -10,7 +10,7 @@ const integrations = [
   ["study.html", ["study-materials.mjs", "research-search.mjs", "student-profile.mjs", "student-page.mjs", "presence.mjs", "workspace.mjs", "auth-gate.mjs"]],
   ["ai.html", ["ai-studio.mjs", "research-search.mjs", "presence.mjs", "auth-gate.mjs"]],
   ["examiner.html", ["examiner.mjs", "auth-gate.mjs"]],
-  ["admin.html", ["admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "presence.mjs"]],
+  ["admin.html", ["admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "presence.mjs"]],
   ["auth.html", ["auth-page.mjs"]],
   ["student.html", ["student-page-view.mjs"]]
 ];
@@ -116,6 +116,17 @@ test("AI incident log has its own admin navigation, refresh/filter controls, and
   assert.match(html, /id="ai-incident-origin"/);
   assert.match(source, /\/api\/v1\/admin\/ai\/incidents\/\$\{encodeURIComponent\(id\)\}/);
   assert.match(source, /Delete incident \$\{id\}\? This cannot be undone\./);
+});
+
+test("admin feedback inbox uses the authenticated feedback admin API and cannot cross into student paths", () => {
+  const html = read("admin.html");
+  const source = read("admin-feedback.mjs");
+  assert.ok(html.includes('type="module" src="./admin-feedback.mjs"'));
+  assert.match(source, /\/api\/v1\/feedback\/admin\$\{/);
+  assert.match(source, /\/api\/v1\/feedback\/admin\/\$\{encodeURIComponent\(id\)\}/);
+  assert.doesNotMatch(source, /\/api\/v1\/admin\/feedback/);
+  assert.match(source, /authClient\.apiRequest/);
+  assert.doesNotMatch(source, /localStorage/);
 });
 
 test("admin AI panels never collect API keys and no longer show sample accounts or local quota drafts", () => {

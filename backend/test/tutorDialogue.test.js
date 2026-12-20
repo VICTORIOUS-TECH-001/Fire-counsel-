@@ -55,11 +55,14 @@ test("the fixed opener is warm and never invents a name", () => {
 
 test("follow-up suggestions are short next steps, not commands", () => {
   const chat = followUpsFor({ mode: "chat" });
-  assert.ok(chat.length >= 2 && chat.length <= 3);
+  assert.ok(chat.length >= 2 && chat.length <= 4);
   for (const item of chat) {
     assert.ok(item.label.length <= 40);
     assert.ok(item.value.length >= 10 && item.value.length <= 160);
   }
+  const takeExam = chat.find((item) => item.action === "take_exam");
+  assert.ok(takeExam, "the tutor offers the guided Take exam action");
+  assert.equal(takeExam.label, "Take exam");
   assert.deepEqual(followUpsFor({ mode: "case" }), [], "long-form documents get no chips");
   assert.equal(followUpsFor({ mode: "chat", task: "mock" }).length, 2);
 });

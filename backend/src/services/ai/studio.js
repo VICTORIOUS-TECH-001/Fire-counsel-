@@ -16,7 +16,7 @@ function evidenceMeta(rows, text) {
   const check = checkCitations(text, bundle);
   return { evidence: { status: bundle.evidenceStatus, sources: bundle.allowedSourceIds.length }, citation_check: { cited: check.cited, verified: check.verified.length, unverified: check.unverified.map(({ title, page }) => ({ title, page })), ok: check.ok } };
 }
-import { resolveExamFormat, examFormatView } from "../examFormat.js";
+import { formatWithRequestedDuration, resolveExamFormat, examFormatView } from "../examFormat.js";
 
 const RESEARCHER = `You are a meticulous legal research assistant using the configured web-search connector. Search the whole web (court and law-report websites, Nigerian legal databases, university repositories, law-firm notes, blogs and other secondary sources). Run several searches with different wording (party names, citation formats such as NWLR/SC/CA/LPELR, court, year, key phrases).
 Return concise research notes:
@@ -689,7 +689,8 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       libraryExcerpts(subject || text, { courseId: course?.id || null, limit: 4, maxChars: 8_000 })
     ]);
     const profile = formatProfile(questions);
-    const format = await resolveExamFormat(db, course?.university || "");
+    const baseFormat = await resolveExamFormat(db, course?.university || "");
+    const format = formatWithRequestedDuration(baseFormat, options.durationMinutes);
     const count = format.question_count;
     const [custom, saved] = await Promise.all([loadPrompt(db, "question_setter"), instructions()]);
     const routing = detectIntents("", { mode: "questions", attachments });

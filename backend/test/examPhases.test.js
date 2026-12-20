@@ -1,9 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { examPhase, scheduleFor, acceptsWrite, WRITING_MINUTES, TOTAL_MINUTES } from "../src/services/intelligence/examPhases.js";
+import { examPhase, scheduleFor, acceptsWrite, splitExamMinutes, WRITING_MINUTES, TOTAL_MINUTES } from "../src/services/intelligence/examPhases.js";
 
 const START = "2026-12-11T10:00:00.000Z";
 const at = (minutes) => new Date(Date.parse(START) + minutes * 60_000);
+
+test("a custom total keeps the five-to-one writing/upload split", () => {
+  assert.deepEqual(splitExamMinutes(60), { total: 60, writing: 50, upload: 10 });
+  assert.deepEqual(splitExamMinutes(90), { total: 90, writing: 75, upload: 15 });
+  assert.deepEqual(splitExamMinutes(120), { total: 120, writing: 100, upload: 20 });
+  const schedule = scheduleFor(START, 60);
+  assert.equal(schedule.closesAt, "2026-12-11T11:00:00.000Z");
+  assert.equal(schedule.writingEndsAt, "2026-12-11T10:50:00.000Z");
+  assert.equal(examPhase({ startedAt: START, now: at(49), totalMinutes: 60 }).phase, "writing");
+  assert.equal(examPhase({ startedAt: START, now: at(50), totalMinutes: 60 }).phase, "upload");
+  assert.equal(examPhase({ startedAt: START, now: at(60), totalMinutes: 60 }).phase, "closed");
+});
 
 test("the spec's 100 + 20 minute schedule", () => {
   assert.equal(WRITING_MINUTES, 100);

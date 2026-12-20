@@ -64,7 +64,7 @@ const MAX_QUEUED_JOBS = 40;
 export const messageRow = (row) => {
   const meta = row.meta || {};
   if (meta.exam_hall === true) {
-    const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "needs_course", "candidates", "detection", "course", "past_questions", "library_passages", "library_search", "stage", "stage_detail", "queued", "exam_draft_id", "exam_draft_error", "destination", "routing", "guard" ]
+    const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "duration_minutes", "needs_course", "candidates", "detection", "course", "past_questions", "library_passages", "library_search", "stage", "stage_detail", "queued", "exam_draft_id", "exam_draft_error", "destination", "routing", "guard" ]
       .filter(key => meta[key] !== undefined)
       .map(key => [key, meta[key]]));
     return {
@@ -448,6 +448,16 @@ export function createAiRouter({
       if (plan?.action === ACTIONS.EXAM_DRAFT) {
         if (plan.course?.id && !options.courseId) options.courseId = plan.course.id;
         options.subject = plan.subject;
+        // "Time it 1 hours" (or the Take exam chooser) sets this paper's own
+        // total. The server still owns the marks and the synchronized clock.
+        const requestedMinutes = Number(plan.durationMinutes);
+        if (Number.isInteger(requestedMinutes) && requestedMinutes >= 15 && requestedMinutes <= 360) {
+          options.durationMinutes = requestedMinutes;
+        } else if (/\b(?:use|take)\s+(?:the\s+)?default\b|\bdefault\s+(?:time|duration)\b|\bdefault\s+please\b/i.test(text)) {
+          // The student accepted the offered default: two hours, even when the
+          // institution's own template is longer.
+          options.durationMinutes = 120;
+        }
       }
       const executionMode = examHallRequest ? "questions" : mode;
       if (!text && !attachments.length && !(mode === "case" && options.caseQuery)) throw new AiError(400, "Type a message or attach a file.", "VALIDATION_ERROR");
@@ -705,14 +715,16 @@ export function createAiRouter({
           const guard = plan ? guardReply(plan, result) : { content: result.content, blocked: false, reason: null };
           let content = guard.content;
           const resultMeta = {
-            ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}), ...(requestId ? { request_id: requestId } : {}),
+            ...(result.meta || {}), ...(examHallRequest ? { exam_hall: true } : {}),
+            ...(examHallRequest && options.durationMinutes ? { duration_minutes: options.durationMinutes } : {}),
+            ...(requestId ? { request_id: requestId } : {}),
             ...(plan ? { routing: planMeta(plan), ...(guard.reason ? { guard: guard.reason } : {}) } : {})
           };
-          // Two or three concrete next steps continue the lesson from the
+          // Up to four concrete next steps continue the lesson from the
           // student's own question. They are ordinary messages, not commands.
           if (mode === "chat" && !examHallRequest) {
             const followUps = followUpsFor({ mode, task: options.task });
-            if (followUps.length) resultMeta.suggestions = followUps.slice(0, 3);
+            if (followUps.length) resultMeta.suggestions = followUps.slice(0, 4);
           }
           // An examination is saved as an Examiner draft before the chat says so,
           // so "open Examiner setup" always points at a saved draft.

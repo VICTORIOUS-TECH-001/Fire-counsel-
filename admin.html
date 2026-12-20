@@ -38,6 +38,7 @@
       <button class="admin-tab" type="button" data-panel="media"><span>▧</span>Slides & images</button>
       <button class="admin-tab" type="button" data-panel="ai"><span>✦</span>AI studio &amp; prompts</button>
       <button class="admin-tab" type="button" data-panel="ai-incidents"><span>⚠</span>AI incident log</button>
+      <button class="admin-tab" type="button" data-panel="feedback"><span>✎</span>Student feedback</button>
       <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
       <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL</a></div>
     </aside>
@@ -346,6 +347,18 @@
         </section>
       </section>
 
+      <section class="admin-panel" id="panel-feedback" aria-labelledby="feedback-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">STUDENT FEEDBACK · ADMIN ONLY</span><h1 id="feedback-title">What students want improved.</h1><p>Notes and ratings students send after an examination or from the AI. Triage each one privately; students never see your note.</p></div><span class="panel-status" id="feedback-panel-status">SIGN IN AS ADMIN</span></div>
+        <section class="fc-admin-card" aria-labelledby="feedback-list-title">
+          <div class="fc-incident-heading">
+            <div><span class="eyebrow">NEWEST FIRST · SAVED IN NEON</span><h2 id="feedback-list-title">Feedback inbox</h2><p>Ratings, the exam it belongs to, and the student's email. Mark it reviewing, planned or done when it has been handled.</p></div>
+            <div class="fc-row"><label for="feedback-filter" class="sr-only">Filter feedback by status</label><select id="feedback-filter"><option value="">All feedback</option><option value="new">New</option><option value="reviewing">Reviewing</option><option value="planned">Planned</option><option value="done">Done</option></select><button class="button button-light" id="feedback-refresh" type="button" disabled>Refresh inbox</button></div>
+          </div>
+          <p class="fc-status" id="feedback-status" role="status" aria-live="polite">Sign in as an administrator to load feedback.</p>
+          <div class="fc-feedback-list" id="feedback-list"></div>
+        </section>
+      </section>
+
       <section class="admin-panel" id="panel-plans" aria-labelledby="plans-title" hidden>
         <div class="admin-heading"><div><span class="eyebrow">DAILY LIMITS · STUDENT ACCOUNTS</span><h1 id="plans-title">Users and AI allowances.</h1><p>Every account gets the default daily limits. Give any account more or fewer, or pause it. Limits reset at midnight, Lagos time.</p></div><span class="panel-status" id="plans-panel-status">SIGN IN AS ADMIN</span></div>
         <section class="fc-admin-card" aria-labelledby="policy-heading">
@@ -389,6 +402,7 @@
   <script type="module" src="./admin-auth.mjs"></script>
   <script type="module" src="./admin-database.mjs"></script>
   <script type="module" src="./admin-ai.mjs"></script>
+  <script type="module" src="./admin-feedback.mjs"></script>
   <script type="module" src="./admin-courses.mjs"></script>
   <script type="module" src="./admin-workspace.mjs"></script>
   <script type="module" src="./admin-site.mjs"></script>

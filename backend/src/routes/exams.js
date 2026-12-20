@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { examPhase, scheduleFor, WRITING_MINUTES, TOTAL_MINUTES } from "../services/intelligence/examPhases.js";
+import { examPhase, scheduleFor, splitExamMinutes, TOTAL_MINUTES } from "../services/intelligence/examPhases.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { getPool } from "../config/database.js";
@@ -57,14 +57,32 @@ export function safeExamMarkingFailure(error) {
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
 
+// A synchronized paper keeps the total time chosen when it was set. The
+// duration lives in the immutable format snapshot, so every participant and
+// every request reads the same official clock.
+export function examTotalMinutes(exam) {
+  // Once the host has started, the stored deadlines are authoritative. This
+  // keeps an examination that was already running across a deployment on the
+  // same clock it started with.
+  const started = Date.parse(exam?.host_started_at || "");
+  const closes = Date.parse(exam?.closes_at || "");
+  if (Number.isFinite(started) && Number.isFinite(closes) && closes > started) {
+    const stored = Math.round((closes - started) / 60_000);
+    if (stored >= 2 && stored <= 1080) return stored;
+  }
+  const seconds = Number(safeMeta(exam?.format_snapshot)?.duration_seconds);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : TOTAL_MINUTES;
+}
+
 // Phase rules for synchronized exams only. Legacy exams (synchronized = false) return null.
 export function synchronizedPhaseError(exam, want, now) {
   if (!exam?.synchronized) return null;
-  const phase = examPhase({ startedAt: exam.host_started_at, now });
+  const phase = examPhase({ startedAt: exam.host_started_at, now, totalMinutes: examTotalMinutes(exam) });
   if (phase.phase === "not_started") return httpError(409, "EXAM_NOT_STARTED", "The host has not started this examination yet.");
   if (phase.phase === "closed") return httpError(409, "EXAM_CLOSED", "This examination has closed.");
-  if (want === "writing" && !phase.writable) return httpError(409, "EXAM_WRITING_CLOSED", `Answer writing closed at minute ${WRITING_MINUTES}. Uploads are open until the examination closes at minute ${TOTAL_MINUTES}.`);
-  if (want === "upload" && !phase.uploadable) return httpError(409, "EXAM_UPLOAD_NOT_OPEN", `Uploads open at minute ${WRITING_MINUTES} of the examination.`);
+  const { writing, total } = splitExamMinutes(examTotalMinutes(exam));
+  if (want === "writing" && !phase.writable) return httpError(409, "EXAM_WRITING_CLOSED", `Answer writing closed at minute ${writing}. Uploads are open until the examination closes at minute ${total}.`);
+  if (want === "upload" && !phase.uploadable) return httpError(409, "EXAM_UPLOAD_NOT_OPEN", `Uploads open at minute ${writing} of the examination.`);
   return null;
 }
 
@@ -207,6 +225,8 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       db.query(`SELECT receipt_code, submitted_at FROM exam_submissions WHERE session_id = $1`, [exam.session_id])
     ]);
     const format = safeMeta(exam.format_snapshot);
+    const totalMinutes = examTotalMinutes(exam);
+    const phase = exam.synchronized && exam.host_started_at ? examPhase({ startedAt: exam.host_started_at, now: clock(), totalMinutes }) : null;
     const answerMap = new Map(answers.rows.map(row => [row.question_id, row]));
     const selectedIds = new Set(selected.rows.map(row => row.question_id));
     return {
@@ -224,7 +244,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       expires_at: exam.expires_at,
       synchronized: Boolean(exam.synchronized),
       is_host: exam.owner_uid === uid,
-      schedule: exam.synchronized && exam.host_started_at ? { ...examPhase({ startedAt: exam.host_started_at, now: clock() }).schedule, phase: examPhase({ startedAt: exam.host_started_at, now: clock() }).phase } : null,
+      schedule: phase ? { ...phase.schedule, phase: phase.phase } : null,
       session: exam.session_id ? {
         id: exam.session_id,
         status: exam.session_status,
@@ -396,7 +416,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const db = database();
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
       requireHost(exam, req.user.uid);
-      const schedule = scheduleFor(clock());
+      const schedule = scheduleFor(clock(), examTotalMinutes(exam));
       const result = await db.query(`WITH upd AS (
             UPDATE exams SET host_started_at = $3::timestamptz, writing_ends_at = $4::timestamptz, closes_at = $5::timestamptz
              WHERE id = $1 AND owner_uid = $2::text AND synchronized = true AND host_started_at IS NULL

@@ -52,9 +52,14 @@ from student data.
   words with a one-line gloss for each legal term, encourage instead of judge,
   ask one question when unclear, end with one clear next step. The accuracy
   rules still come first.
-- **Next steps.** Every chat answer carries two or three follow-up chips
-  ("Test my understanding", "Simplify it further", "Leading cases") that send an
-  ordinary message in the same conversation.
+- **Next steps.** Every chat answer carries up to four follow-up chips
+  ("Test my understanding", "Simplify it further", "Leading cases", "Take
+  exam"). The first three send an ordinary message in the same conversation;
+  "Take exam" opens a short chooser for the paper's time.
+- **One question at a time.** The practice chip now asks the tutor to put ONE
+  question, wait for the student's answer, mark it, and decide whether to
+  reteach, simplify or continue. The tone contract states the same rule, so a
+  quiz is never dumped with its answers in one turn.
 
 ### 2.2 It remembers the student (`learnerMemory.js`, migration 014)
 
@@ -118,16 +123,35 @@ sections, 4. verified past questions, 5. saved wisdom.
 
 ---
 
+### 2.6 Take exam from chat, and student feedback (migration 015)
+
+- **Take exam** turns the current conversation into a timed paper. The sheet
+  offers the default 120 minutes (100 writing + 20 upload), 60, 90, or a custom
+  15–180 minutes, and pre-fills the topic from the student's last message. The
+  request still goes through the protected exam planner and Question Setter; the
+  chosen total is stored in the immutable format snapshot.
+- **One clock for invited friends.** Host start now derives the writing/upload
+  deadlines from that snapshot (five-to-one split, at least one minute each)
+  instead of assuming 120 minutes. The host's single server start time still
+  drives every participant, so an invitation cannot give a friend a different
+  timer. `examPhase` accepts the same total for every phase check.
+- **Feedback to the administrator.** After a marked result the Results Centre
+  asks for a 1–5 rating and an optional comment. It is stored in
+  `student_feedback` (one row per student per examination; general notes are
+  repeatable), and the new Admin →
+  Student feedback inbox lists it with a private status/note. Students never see
+  admin notes. Feedback is read with the same authenticated admin API.
+
 ## 3. What you need to do (no new npm package is required)
 
-1. **Run the migration** — `014_learner_memory_and_wisdom.sql` is already in
-   `backend/scripts/migrate.js`:
+1. **Run the migrations** — `014_learner_memory_and_wisdom.sql` and
+   `015_student_feedback.sql` are already in `backend/scripts/migrate.js`:
    ```bash
    cd backend && npm run db:migrate
    ```
    Or run the GitHub "neon-migrate" workflow. Until it runs, the app still works:
-   memory reads/writes fail silently and saved notes return 503 with a clear
-   message.
+   memory reads/writes fail silently, saved notes return 503 with a clear
+   message, and the feedback inbox reports that storage is not configured.
 2. **Student search gate** — `/api/v1/search` (like materials and verified-source
    search) requires `STUDENT_PROFILES_ENABLED=true` and the browser-installation
    header. That is already how the library behaves, so no extra setup if the
@@ -241,8 +265,8 @@ time-to-first-result (`took_ms` is already returned), and memory deletions
 
 ```bash
 npm run check                 # syntax (root + backend)
-npm run test:frontend         # 182 frontend tests
-npm --prefix backend test     # 421 backend tests
+npm run test:frontend         # 183 frontend tests
+npm --prefix backend test     # 427 backend tests
 npm run test:browser          # Playwright (needs browsers installed)
 ```
 
@@ -261,6 +285,11 @@ The new tests use PGlite, so they run with no database and no API keys.
 - `backend/src/services/search/engine.js`
 - `backend/src/routes/search.js`
 - `backend/test/{tutorDialogue,learnerMemory,searchEngine,aiTutor}.test.js`
+- `backend/migrations/015_student_feedback.sql`
+- `backend/src/routes/feedback.js`
+- `backend/test/feedback.test.js`
+- `admin-feedback.mjs`
+- `tests/browser/{ai-take-exam,exam-feedback}.spec.mjs`
 
 **Changed**
 
@@ -273,5 +302,10 @@ The new tests use PGlite, so they run with no database and no API keys.
 - `installation.mjs` — installation header for `/api/v1/search`.
 - `ai.html`, `study.html`, `research-search.mjs`, `integrations.css` — advanced
   filters, suggestions, safe snippet rendering.
-- `ai-studio.mjs`, `ai.html`, `ai-studio.css` — personalised greeting, follow-up
-  chips, "What Fire remembers" panel.
+- `ai-studio.mjs`, `ai.html`, `ai-page.css` — personalised greeting, follow-up
+  chips, "What Fire remembers" panel, Take exam time chooser.
+- `exam-results.{html,mjs,css}` — post-exam feedback to the administrator.
+- `admin.html`, `admin.css` — Student feedback inbox.
+- `backend/src/services/{examFormat.js,exams/draftFromMessage.js,intelligence/examPhases.js}`,
+  `backend/src/routes/exams.js` — the chosen exam time, server-owned synchronized
+  schedule and five-to-one writing/upload split.
