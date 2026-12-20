@@ -33,7 +33,13 @@ test("Results Centre uses authenticated API requests and polls the existing save
   assert.match(source, /summary\?\.awaiting_review/);
   assert.match(source, /const signedIn=Boolean\(authUser\?\.currentUser\)/);
   assert.match(source, /import \{ formatExaminerFeedback \} from '\.\/exam-results-format\.mjs'/);
-  assert.equal((source.match(/formatExaminerFeedback\(d\.report_text\)/g) || []).length, 2, "both feedback panels render the formatted report");
+  assert.equal((source.match(/formatExaminerFeedback\(d\.report_text\)/g) || []).length, 4, "summary, full report, paper view, and advice all render the saved formatted report");
+  assert.match(source, /function drawSpecialView\(d,view\)/);
+  assert.match(source, /resultUrl\('questions'/);
+  assert.match(source, /resultUrl\('paper'/);
+  assert.match(source, /openPaper\(u\.upload_id,u\.file_name,u\.mime_type,d\.attempt_id\)/);
+  assert.match(read("exam-results.html"), /href="\/exam-results\.css"/);
+  assert.ok(JSON.parse(read("public-files.json")).files.includes("exam-results.css"));
   assert.match(source, /const signin=signedIn\?'':/);
   assert.match(source, /no new account or student profile is needed/i);
 });
