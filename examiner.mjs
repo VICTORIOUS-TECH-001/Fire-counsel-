@@ -813,8 +813,10 @@ function initExaminer() {
   function renderHostWait() {
     const host = Boolean(serverExam?.is_host);
     if (packet) $("#ex-top-title").textContent = packet.title;
+    const totalMinutes = Math.max(2, Math.round(Number(serverExam?.format?.duration_seconds || 7200) / 60));
+    const writingMinutes = Math.min(totalMinutes - 1, Math.max(1, Math.round(totalMinutes * 100 / 120)));
     $("#ex-host-wait-note").textContent = host
-      ? "Students cannot enter until you start the examination. Starting it sets the official clock on the server: 100 minutes to write, then 20 minutes to upload, closing at 120 minutes."
+      ? `Students cannot enter until you start the examination. Starting it sets the official clock on the server: ${writingMinutes} minutes to write, then ${totalMinutes - writingMinutes} minutes to upload, closing at ${totalMinutes} minutes.`
       : "The host has not started this examination yet. The official clock starts when the host starts it. Check again in a moment.";
     $("#ex-host-start").hidden = !host;
   }

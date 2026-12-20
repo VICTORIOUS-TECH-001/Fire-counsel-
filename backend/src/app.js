@@ -22,6 +22,7 @@ import { createExamResultsRouter } from "./routes/examResults.js";
 import { createAdminAiRouter } from "./routes/adminAi.js";
 import { describeProviders } from "./services/ai/providers.js";
 import { createPresenceRouter } from "./routes/presence.js";
+import { createFeedbackRouter } from "./routes/feedback.js";
 import { describePastedKey, firebaseAdminStatus, getFirebaseAuth } from "./config/firebaseAdmin.js";
 import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
@@ -325,6 +326,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/ai", createAiRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/exams", createExamRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/exam-results", createExamResultsRouter({ env, verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/feedback", createFeedbackRouter({ verifyToken, configured: databaseConfigured }));
   // Examination Marking Centre page (premium results dashboard)
   // Resolved from this file's location, never from process.cwd(): Render and
   // other hosts start the API from different directories.

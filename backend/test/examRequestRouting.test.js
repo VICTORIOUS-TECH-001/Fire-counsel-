@@ -126,10 +126,13 @@ test("the constitutional supremacy request with 'Time it 1 hours' is saved as a 
   assert.equal(reply.meta.destination, "EXAMINER_SETUP");
   assert.ok(reply.meta.exam_draft_id, "the draft id is returned with the reply");
   assert.equal(reply.meta.exam_draft_error, undefined);
-  const exam = (await db.query("SELECT owner_uid, course_name, synchronized FROM exams WHERE id = $1", [reply.meta.exam_draft_id])).rows[0];
+  const exam = (await db.query("SELECT owner_uid, course_name, synchronized, format_snapshot FROM exams WHERE id = $1", [reply.meta.exam_draft_id])).rows[0];
   assert.equal(exam.owner_uid, "student");
   assert.equal(exam.course_name, "LAW 271 — Constitutional Law", "the catalogue course is used when it matches");
   assert.equal(exam.synchronized, true);
+  assert.equal(Number(exam.format_snapshot.duration_seconds), 3600, "the requested one-hour paper keeps its own time");
+  assert.match(String(exam.format_snapshot.instructions), /60 minutes/, "the saved instructions state the chosen time");
+  assert.equal(reply.meta.duration_minutes, 60);
   assert.equal(await draftCount(), 1);
 });
 

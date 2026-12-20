@@ -22,7 +22,8 @@ export const APPLY = [
   "011_synchronized_exam_schedule.sql",
   "012_synchronized_exam_host_start.sql",
   "013_persistent_exam_marking_jobs.sql",
-  "014_learner_memory_and_wisdom.sql"
+  "014_learner_memory_and_wisdom.sql",
+  "015_student_feedback.sql"
 ];
 
 export const EXPECTED_TABLES = [
@@ -31,7 +32,7 @@ export const EXPECTED_TABLES = [
   "site_content", "site_content_versions", "site_images", "uploaded_files",
   "exam_formats", "exams", "exam_invitations", "exam_questions", "exam_sessions", "exam_selections",
   "exam_answers", "exam_uploads", "exam_submissions", "exam_events", "exam_results", "exam_audit_log",
-  "ai_incidents", "ai_answer_cache", "ai_learner_memory", "ai_wisdom"
+  "ai_incidents", "ai_answer_cache", "ai_learner_memory", "ai_wisdom", "student_feedback"
 ];
 
 /** Escapes special workflow command characters for GitHub Actions annotations. */

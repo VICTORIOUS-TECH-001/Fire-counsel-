@@ -323,3 +323,23 @@ body[data-theme="light"] .fc-mock-score{color:#157459}
 .fc-caret{display:inline-block;width:8px;height:16px;margin-top:2px;border-radius:2px;background:#ff8a2e;box-shadow:0 0 10px rgba(255,122,26,.7);animation:fcBlink 1s steps(2,start) infinite;vertical-align:text-bottom}
 @keyframes fcBlink{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.fc-stream-flame,.fc-caret,.fc-stream-bar strong{animation:none}}
+
+/* ---------------------------------------------------- take exam from chat */
+.fc-take-exam-body{width:100%;max-width:760px;margin:0 auto;padding:8px 18px 34px}
+.fc-take-exam-lead{margin:4px 0 18px;color:#4d4d5a;font-size:15px;line-height:1.6}
+.fc-take-exam-time{margin:0 0 18px;padding:0;border:0}
+.fc-take-exam-time legend{margin-bottom:4px;font-size:13px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:#6b6b78}
+.fc-take-exam-option{display:flex;align-items:flex-start;gap:12px;margin:10px 0;padding:14px 15px;border:1px solid #e1e1ea;border-radius:17px;background:#fff;cursor:pointer;transition:border-color .18s,box-shadow .18s}
+.fc-take-exam-option:has(input:checked){border-color:#ff7a1a;box-shadow:0 0 0 3px rgba(255,122,26,.12)}
+.fc-take-exam-option input[type="radio"]{flex:none;width:19px;height:19px;margin:2px 0 0;accent-color:#ff7a1a}
+.fc-take-exam-option strong{display:block;font-size:15px;font-weight:750;color:#17171d}
+.fc-take-exam-option small{display:block;margin-top:3px;color:#6b6b78;font-size:12.5px;line-height:1.45}
+.fc-take-exam-custom{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:#5c5c68}
+.fc-take-exam-custom input{width:88px;min-height:38px;padding:6px 9px;border:1px solid #d9d9e3;border-radius:10px;background:#fafafa;color:#17171d;font-weight:650}
+.fc-take-exam-custom input:disabled{opacity:.45}
+.fc-take-exam-topic{display:block;margin:0 0 14px;font-size:13px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:#6b6b78}
+.fc-take-exam-topic input{display:block;width:100%;min-height:50px;margin-top:7px;padding:11px 13px;border:1px solid #d9d9e3;border-radius:14px;background:#fff;color:#17171d;font-size:15px;font-weight:500;letter-spacing:0;text-transform:none}
+.fc-take-exam-hint{margin:0 0 12px;color:#7a7a86;font-size:12.5px;line-height:1.5}
+.fc-take-exam-status{min-height:18px;margin:0 0 10px;color:#a13748;font-size:13px;font-weight:600}
+.fc-take-exam-submit{width:100%;min-height:52px;font-size:16px;font-weight:750}
+@media (min-width:720px){.fc-take-exam-submit{width:auto;min-width:240px}}

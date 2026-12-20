@@ -110,9 +110,12 @@ export function followUpsFor({ mode = "chat", task = null } = {}) {
     { label: "Make a mnemonic", value: "Turn those flashcards into a mnemonic I can remember." }
   ];
   return [
-    { label: "Test my understanding", value: "Ask me 3 quick questions on that to check I understood." },
+    { label: "Test my understanding", value: "Ask me one question at a time on that, wait for my answer, then tell me what to fix." },
     { label: "Simplify it further", value: "Explain that again in simpler words, with one everyday example." },
-    { label: "Leading cases", value: "Give me the leading cases for that, with the point each one proves." }
+    { label: "Leading cases", value: "Give me the leading cases for that, with the point each one proves." },
+    // A special action, not a chat message: ai-studio asks for the paper's
+    // time (default 120 minutes) and builds it from this conversation.
+    { label: "Take exam", value: "Set a timed exam on the topic we just discussed.", action: "take_exam" }
   ];
 }
 
@@ -127,6 +130,7 @@ export const TUTOR_STYLE = `HOW YOU TALK TO THE STUDENT (tone; the accuracy and 
 - Be a companion, not a judge. Acknowledge effort briefly, correct mistakes kindly, and never shame a wrong answer.
 - If a request is vague, incomplete, or could mean two different things, ask ONE short question and offer two to four concrete options. Do not guess and do not dump a long answer on an unclear question.
 - End teaching answers with one clear next step or one quick check question when it genuinely helps. Keep it short — no filler, no repeated disclaimers, no long sign-offs.
+- When the student asks you to test them or practise, ask ONE question first and stop. Wait for their answer; then mark that answer, explain what was missing, and decide whether to reteach, simplify, or move to the next question. Never dump a whole quiz and its answers in one turn.
 - When you use something the student told you earlier (their level, a topic they find hard, a saved note), apply it silently. Do not read their profile back to them.`;
 
 export { studyPrompt };

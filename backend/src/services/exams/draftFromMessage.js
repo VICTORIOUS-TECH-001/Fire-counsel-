@@ -5,7 +5,7 @@
 // POST /api/v1/exams/from-ai-message route. Idempotent per AI message: a second
 // call returns the same exam.
 
-import { resolveExamFormat } from "../examFormat.js";
+import { formatWithRequestedDuration, resolveExamFormat } from "../examFormat.js";
 import { parseExamMarkdown } from "../../../../examiner-packet.mjs";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -31,7 +31,8 @@ export async function formatPaperForMessage(db, row) {
       institution = value.institution || "";
     }
   }
-  const format = await resolveExamFormat(db, institution);
+  const baseFormat = await resolveExamFormat(db, institution);
+  const format = formatWithRequestedDuration(baseFormat, meta.duration_minutes);
   const raw = meta.quiz?.questions?.length ? meta.quiz : parseExamMarkdown(row.content);
   if (!raw?.questions?.length || raw.questions.length !== format.question_count) {
     throw draftError(422, "EXAM_PAPER_INVALID", `The generated paper must contain exactly ${format.question_count} numbered questions with a stated duration or total marks. Ask Fire Counsel AI to generate it again.`);

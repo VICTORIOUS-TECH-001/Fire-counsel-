@@ -108,3 +108,20 @@ body{background-color:var(--fc-background);background-image:radial-gradient(60re
  .titleline>.right{flex:1 1 100%;width:100%;margin-left:0!important}
 }
 @media(max-width:380px){.titleline h1{font-size:22px}}
+
+/* ------------------------------------------------ student feedback to admin */
+.feedback-ask{margin-top:18px;border-color:var(--fc-orange-border);background:linear-gradient(160deg,rgba(255,121,0,.07),var(--fc-card) 42%)}
+.feedback-ask h2{margin-top:0}
+.feedback-stars{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px;padding:0;border:0}
+.feedback-stars legend{margin-bottom:8px;color:var(--fc-text-secondary);font-size:13px;font-weight:650}
+.feedback-stars label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:48px;min-height:52px;border:1px solid var(--fc-border);border-radius:13px;background:var(--fc-card-inner);cursor:pointer;color:var(--fc-text-muted)}
+.feedback-stars label:focus-within{outline:2px solid var(--fc-orange-bright);outline-offset:2px}
+.feedback-stars label:has(input:checked){border-color:var(--fc-orange);background:rgba(255,121,0,.12);color:var(--fc-orange-bright)}
+.feedback-stars input{position:absolute;width:1px;height:1px;opacity:0}
+.feedback-stars span{font-size:20px;line-height:1}
+.feedback-stars small{margin-top:3px;font-size:10px;font-weight:700}
+.feedback-comment{display:block;margin:0 0 14px;color:var(--fc-text-secondary);font-size:13px;font-weight:650}
+.feedback-comment textarea{display:block;width:100%;margin-top:7px;padding:11px 13px;border:1px solid var(--fc-border-strong);border-radius:13px;background:var(--fc-card-inner);color:var(--fc-text);font:inherit;resize:vertical}
+.feedback-comment textarea:focus{outline:2px solid var(--fc-orange-bright);outline-offset:2px}
+.feedback-saved{margin:12px 0 0;padding:11px 14px;border-left:3px solid var(--fc-orange);background:var(--fc-card-inner);color:var(--fc-text-secondary);border-radius:0 10px 10px 0}
+@media print{.feedback-ask{display:none}}

@@ -115,6 +115,25 @@ test("only the host can opt in or start, and a second host start is refused with
   assert.equal(audit.rows[0].actor_uid, HOST);
 });
 
+test("a 60-minute paper gives every participant a 50-minute writing window and a 10-minute upload window", async t => {
+  const f = await fixture(t);
+  const exam = await createAndAcknowledge(f);
+  await f.db.query(`UPDATE exams SET format_snapshot = jsonb_set(format_snapshot, '{duration_seconds}', '3600'::jsonb) WHERE id = $1`, [exam.id]);
+  const started = await f.call(`/${exam.id}/host-start`, "POST", {});
+  assert.equal(started.status, 200, JSON.stringify(started.body));
+  assert.equal(started.body.data.schedule.writingEndsAt, new Date(START.getTime() + 50 * MIN).toISOString());
+  assert.equal(started.body.data.schedule.closesAt, new Date(START.getTime() + 60 * MIN).toISOString());
+  assert.equal(started.body.data.exam.format.duration_seconds, 3600);
+  assert.equal(started.body.data.exam.schedule.phase, "writing");
+  f.at(51);
+  const refreshed = await f.call(`/${exam.id}`);
+  assert.equal(refreshed.body.data.exam.schedule.phase, "upload", "the server derives the phase from the chosen total");
+  const late = await f.call(`/${exam.id}/answers/${exam.questions[0].id}`, "PUT", { answer_text: "Too late." });
+  assert.equal(late.body.code, "EXAM_WRITING_CLOSED");
+  assert.match(late.body.error, /minute 50/);
+  assert.match(late.body.error, /minute 60/);
+});
+
 test("launch waits for the host, late joiners share the server closing time, and writing stops at minute 100", async t => {
   const f = await fixture(t);
   const exam = await createAndAcknowledge(f);
