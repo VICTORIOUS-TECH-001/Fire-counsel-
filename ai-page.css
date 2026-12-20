@@ -187,6 +187,13 @@ body[data-theme="light"] .fc-drawer{background:#fff;color:#121218}
 body[data-theme="light"] .fc-drawer-card{background:#f3f3f8}
 .fc-drawer-label{color:var(--muted);font-size:12px;font-weight:650}
 .fc-drawer-card select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);color:inherit}
+.fc-history-list{display:grid;gap:2px;max-height:38vh;overflow-y:auto;margin:0 -6px}
+.fc-history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:11px 10px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.fc-history-item:hover,.fc-history-item.is-active{background:rgba(255,255,255,.08)}
+body[data-theme="light"] .fc-history-item:hover,body[data-theme="light"] .fc-history-item.is-active{background:#e7e7ef}
+.fc-history-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.fc-history-item small{color:var(--muted);font-size:11px;white-space:nowrap}
+.fc-history-card>.fc-muted{margin:0;font-size:13px}
 .fc-drawer-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .fc-badge-pill{padding:3px 9px;border-radius:999px;background:rgba(255,122,26,.18);color:#ffb366;font-size:10px;font-weight:800;letter-spacing:.06em}
 .fc-ai .ai-allowance-list{margin:4px 0}
