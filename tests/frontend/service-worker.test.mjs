@@ -92,10 +92,43 @@ test("online navigation refreshes cached HTML and normalizes query-string cache 
   assert.deepEqual(sw.writes, ["/study.html"]);
 });
 
-test("static shell assets use cache first and errors are not stored", async () => {
+test("non-script shell assets use cache first and errors are not stored", async () => {
   const sw = worker({ network: async () => ({ status: 404 }) });
-  sw.stored.set("/app.js", "cached-script");
-  assert.equal(await sw.get("/app.js"), "cached-script");
-  assert.equal((await sw.get("/styles.css")).status, 404);
+  sw.stored.set("/styles.css", "cached-styles");
+  assert.equal(await sw.get("/styles.css"), "cached-styles");
+  assert.equal((await sw.get("/home-hero.css")).status, 404);
+  assert.equal(sw.writes.length, 0);
+});
+
+test("the shell cache version is bumped beyond the stale examiner handoff", () => {
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v52";/);
+  assert.doesNotMatch(source, /fire-counsel-shell-v51/);
+});
+
+test("examiner module revalidates online and replaces the stale exam-ID handoff", async () => {
+  const requests = [];
+  const sw = worker({ network: async (request, options) => {
+    requests.push({ request, options });
+    return { status: 200, type: "basic", fresh: "session-attempt-handoff", clone() { return this; } };
+  } });
+  sw.stored.set("/examiner.mjs", "old-exam-id-handoff");
+  const response = await sw.get("/examiner.mjs");
+  assert.equal(response.fresh, "session-attempt-handoff");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.cache, "no-store");
+  assert.deepEqual(sw.writes, ["/examiner.mjs"]);
+  assert.equal(sw.stored.get("/examiner.mjs").fresh, "session-attempt-handoff");
+});
+
+test("examiner module keeps its cached copy only as offline fallback", async () => {
+  const sw = worker({ network: async () => { throw new Error("offline"); } });
+  sw.stored.set("/examiner.mjs", "cached-examiner");
+  assert.equal(await sw.get("/examiner.mjs"), "cached-examiner");
+});
+
+test("PDF runtime modules remain cache-first", async () => {
+  const sw = worker({ network: async () => ({ status: 404 }) });
+  sw.stored.set("/vendor/pdfjs/build/pdf.min.mjs", "cached-pdf-engine");
+  assert.equal(await sw.get("/vendor/pdfjs/build/pdf.min.mjs"), "cached-pdf-engine");
   assert.equal(sw.writes.length, 0);
 });
