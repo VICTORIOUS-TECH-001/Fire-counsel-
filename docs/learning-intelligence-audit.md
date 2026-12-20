@@ -55,18 +55,19 @@ The first schema run exposed a real defect: `course_id uuid REFERENCES courses(i
 
 `backend/test/learning.test.js` (13 PGlite tests) asserts:
 
-1. mastery bands, FSRS transitions and authority extraction;
-2. assessed event idempotency, evidence discounting and case-insensitive topics;
-3. tutor exchanges are unassessed and session-linked;
-4. misconceptions recur, resolve and stay private;
-5. reviews are owner-scoped and completion writes history;
-6. recommendations/awareness do not include a second learner's evidence;
-7. marked exams import once and create a weak-topic review card;
-8. authority candidates stay pending; approval without a source is rejected; approval with a source publishes;
-9. aggregate insights need two learners and contain no UID/answer/question columns;
-10. unauthenticated API calls return 401 and invalid review IDs return 400;
-11. the admin authority route is blocked by the request gate;
-12. erasure removes evidence and leaves a content-free audit row.
+1. mastery bands and FSRS transitions;
+2. authority extraction (cases, citations, statutes) without a write;
+3. assessed event idempotency, evidence discounting and case-insensitive topics;
+4. tutor exchanges are unassessed and session-linked; foreign session ids are dropped;
+5. misconceptions recur, resolve and stay private;
+6. reviews are owner-scoped and completion writes history;
+7. recommendations/awareness do not include a second learner's evidence;
+8. marked exams import once and create a weak-topic review card;
+9. authority candidates stay pending; approval without a source is rejected; approval with a source publishes; a conflicting principle is flagged; a student can inspect only their own submissions, with no contributor UID;
+10. aggregate insights need two learners and contain no UID/answer/question columns;
+11. unauthenticated API calls return 401 and invalid review IDs return 400;
+12. the admin authority route is blocked by the request gate;
+13. erasure removes evidence and leaves a content-free audit row.
 
 The test fixture executes migration 016 directly and uses an in-memory PGlite database. It does not prove a live Firebase/Neon deployment.
 
