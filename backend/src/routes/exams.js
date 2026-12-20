@@ -61,6 +61,15 @@ function httpError(status, code, message) { return Object.assign(new Error(messa
 // duration lives in the immutable format snapshot, so every participant and
 // every request reads the same official clock.
 export function examTotalMinutes(exam) {
+  // Once the host has started, the stored deadlines are authoritative. This
+  // keeps an examination that was already running across a deployment on the
+  // same clock it started with.
+  const started = Date.parse(exam?.host_started_at || "");
+  const closes = Date.parse(exam?.closes_at || "");
+  if (Number.isFinite(started) && Number.isFinite(closes) && closes > started) {
+    const stored = Math.round((closes - started) / 60_000);
+    if (stored >= 2 && stored <= 1080) return stored;
+  }
   const seconds = Number(safeMeta(exam?.format_snapshot)?.duration_seconds);
   return Number.isFinite(seconds) && seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : TOTAL_MINUTES;
 }
