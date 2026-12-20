@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import express from "express";
 
 import {
-  applyRetention, assembleAwareness, awarenessBrief, buildRecommendations, completeRecommendation,
+  applyRetention, assembleAwareness, awarenessBrief, buildRecommendations, captureAuthorityMentions, completeRecommendation,
   completeReview, consolidateUser, createReviewItem, deleteLearnerData, dueReviews, extractAuthorityMentions, learningOverview, listAudit,
   listAuthorities, listCandidates, listEvents, listMastery, listMisconceptions,
   listOwnCandidates, listRecommendations, listSessions, masteryLevel, normalizeEventInput,
@@ -16,6 +16,7 @@ import {
 import { createAdminIntelligenceRouter, createIntelligenceRouter } from "../src/routes/intelligence.js";
 
 const sql016 = await readFile(new URL("../migrations/016_learning_intelligence.sql", import.meta.url), "utf8");
+const sql017 = await readFile(new URL("../migrations/017_ai_authority_candidates.sql", import.meta.url), "utf8");
 
 async function fixture() {
   const db = new PGlite();
@@ -27,6 +28,8 @@ async function fixture() {
     updated_at timestamptz NOT NULL DEFAULT NOW(), PRIMARY KEY (firebase_uid, key)
   );`);
   await db.exec(sql016);
+  await db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY);");
+  await db.exec(sql017);
   const pool = {
     query: (text, values) => db.query(text, values),
     async connect() { return { query: (text, values) => db.query(text, values), release() {} }; }
@@ -180,8 +183,39 @@ test("marked exam evidence is imported once without changing the result", async 
 test("authority extraction finds cases, citations and statutes without publishing", () => {
   const mentions = extractAuthorityMentions("See Carlill v Carbolic Smoke Ball Co [1893] 1 QB 256 and section 5 of the Act.");
   assert.ok(mentions.cases.some(name => name.includes("Carlill")));
+  assert.deepEqual(extractAuthorityMentions("See Donoghue v Stevenson [1932] AC 562.").cases, ["Donoghue v Stevenson"]);
   assert.ok(mentions.citations.some(citation => citation.includes("1893")));
   assert.ok(mentions.statutes.some(statute => /section 5/i.test(statute)));
+});
+
+test("AI-detected authorities enter the admin queue and publish only on approval", async () => {
+  const { db, pool } = await fixture();
+  const captured = await captureAuthorityMentions(pool, "student-a", {
+    text: "The leading case is Carlill v Carbolic Smoke Ball Co [1893] 1 QB 256, where performance of the conditions was sufficient.",
+    messageId: "message-42", conversationId: null
+  });
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].source_type, "ai");
+  assert.equal(captured[0].captured_from, "ai_tutor");
+  assert.equal(captured[0].status, "pending");
+  assert.equal((await listAuthorities(pool)).length, 0, "an AI mention is not legal knowledge yet");
+  const queue = await listCandidates(pool, { sourceType: "ai" });
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].provenance.source, "ai_answer");
+  assert.equal((await listCandidates(pool, { sourceType: "student" })).length, 0);
+
+  const approved = await reviewCandidate(pool, "admin-1", captured[0].id, {
+    decision: "approve",
+    sources: [{ source_type: "case_report", title: "Carlill v Carbolic Smoke Ball Co", citation: "[1893] 1 QB 256", verified: true }]
+  });
+  assert.equal(approved.authority.verification_status, "verified");
+  assert.equal((await listAuthorities(pool)).length, 1);
+  assert.equal((await listCandidates(pool, { status: "approved", sourceType: "ai" })).length, 1);
+  const repeated = await captureAuthorityMentions(pool, "student-a", {
+    text: "Carlill v Carbolic Smoke Ball Co [1893] 1 QB 256 remains the example.", messageId: "message-43"
+  });
+  assert.equal(repeated.length, 0, "an already verified authority is not queued again");
+  await db.close();
 });
 
 test("authority submissions stay candidates until an administrator supplies a source", async () => {
@@ -301,6 +335,51 @@ test("API resolves the student from the token and rejects unauthenticated calls"
     assert.equal(otherBody.data.mastery.length, 0, "a different token sees no other learner data");
     const badReview = await fetch(`${base}/api/v1/intelligence/reviews/not-a-uuid/complete`, { method: "POST", headers: { "content-type": "application/json", "x-uid": "student-a" }, body: JSON.stringify({ rating: "good" }) });
     assert.equal(badReview.status, 400);
+    const spoof = await fetch(`${base}/api/v1/intelligence/authorities/candidates`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-uid": "student-a" },
+      body: JSON.stringify({ case_name: "Hadley v Baxendale", citation: "9 Ex 341", source_type: "ai", provenance: { spoofed: true } })
+    });
+    assert.equal(spoof.status, 202);
+    assert.equal((await listCandidates(pool, { sourceType: "ai" })).length, 0, "a client cannot label its own submission as an AI catch");
+    assert.equal((await listCandidates(pool, { sourceType: "student" })).length, 1);
+  } finally {
+    server.close();
+    await db.close();
+  }
+});
+
+test("admin HTTP queue exposes AI catches and publishes only after approval", async () => {
+  const { db, pool } = await fixture();
+  const captured = await captureAuthorityMentions(pool, "student-a", {
+    text: "See Donoghue v Stevenson [1932] AC 562 on the duty of care.",
+    messageId: "message-http"
+  });
+  assert.equal(captured.length, 1);
+  const router = createAdminIntelligenceRouter({
+    poolProvider: () => pool,
+    configured: () => true,
+    verifyToken: (req, _res, next) => { req.user = { uid: "admin-1", admin: true }; next(); }
+  });
+  const { server, base } = await listen(router);
+  try {
+    const queue = await fetch(`${base}/api/v1/intelligence/candidates?status=pending&source=ai`);
+    assert.equal(queue.status, 200);
+    const queueBody = await queue.json();
+    assert.equal(queueBody.data.candidates.length, 1);
+    assert.equal(queueBody.data.candidates[0].source_type, "ai");
+    assert.equal((await listAuthorities(pool)).length, 0, "queueing does not publish");
+    const studentOnly = await fetch(`${base}/api/v1/intelligence/candidates?source=student`);
+    assert.equal((await studentOnly.json()).data.candidates.length, 0);
+    const approved = await fetch(`${base}/api/v1/intelligence/candidates/${encodeURIComponent(captured[0].id)}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approve", sources: [{ source_type: "case_report", title: "Donoghue v Stevenson", citation: "[1932] AC 562", verified: true }] })
+    });
+    assert.equal(approved.status, 200);
+    const approvedBody = await approved.json();
+    assert.equal(approvedBody.data.authority.case_name, "Donoghue v Stevenson");
+    assert.equal((await listAuthorities(pool)).length, 1);
   } finally {
     server.close();
     await db.close();

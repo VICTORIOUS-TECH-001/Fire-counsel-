@@ -498,7 +498,7 @@ test("admin sections navigate correctly and a student cannot unlock database con
   await expect(page.locator("#editor-status")).toHaveText("Live website content loaded");
   await expect(page.locator("#json-editor")).toHaveValue(/"brand"/);
   await expect(page.locator(".slide-card")).not.toHaveCount(0);
-  for (const name of ["content", "media", "uploads", "ai", "plans", "database", "overview"]) {
+  for (const name of ["content", "media", "uploads", "ai", "plans", "authorities", "database", "overview"]) {
     await page.locator(`[data-panel=${name}]`).click();
     await expect(page.locator(`#panel-${name}`)).toBeVisible();
     await expect(page.locator(".admin-panel:visible")).toHaveCount(1);

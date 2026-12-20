@@ -30,13 +30,24 @@ export function normalizeCitation(value = "") {
     .trim();
 }
 
+const CASE_LEADING_WORDS = new Set([
+  "see", "cf", "in", "under", "applying", "following", "compare", "consider",
+  "held", "but", "and", "where", "when", "if", "this", "that"
+]);
+
+function trimCaseLead(value = "") {
+  const words = cleanText(value, 300).split(/\s+/);
+  while (words.length > 1 && CASE_LEADING_WORDS.has(words[0].toLowerCase())) words.shift();
+  return words.join(" ");
+}
+
 export function extractAuthorityMentions(text = "") {
   const source = cleanText(text, 30000);
   const cases = [];
   const citations = [];
   const statutes = [];
   for (const match of source.matchAll(CASE_RE)) {
-    const name = cleanText(`${match[1]} v ${match[2]}`, 300);
+    const name = cleanText(`${trimCaseLead(match[1])} v ${match[2]}`, 300);
     if (name.length >= 5 && !cases.includes(name)) cases.push(name);
     if (cases.length >= 10) break;
   }
@@ -115,6 +126,9 @@ function publicCandidate(row) {
     match_authority_id: row.match_authority_id,
     confidence: Number(row.confidence) || 0,
     verification_notes: row.verification_notes || "",
+    source_type: row.source_type || "student",
+    captured_from: row.source_type === "ai" ? "ai_tutor" : row.source_type || "student",
+    provenance: row.provenance && typeof row.provenance === "object" ? row.provenance : {},
     reviewed_at: row.reviewed_at,
     created_at: row.created_at
   };
@@ -160,6 +174,10 @@ export async function submitAuthorityCandidate(db, uid, input = {}) {
     if (candidateDuplicate.rows[0]) {
       return { candidate: publicCandidate(candidateDuplicate.rows[0]), duplicate: true };
     }
+    const sourceType = ["student", "admin", "import", "ai"].includes(input.source_type) ? input.source_type : "student";
+    const provenance = input.provenance && typeof input.provenance === "object" && !Array.isArray(input.provenance)
+      ? JSON.parse(JSON.stringify(input.provenance))
+      : { source: sourceType === "ai" ? "ai_tutor" : "student_submission", extracted: Boolean(input.extracted) };
     const saved = await withTransaction(db, async tx => {
       const inserted = await tx.query(
         `INSERT INTO legal_authority_candidates
@@ -168,10 +186,9 @@ export async function submitAuthorityCandidate(db, uid, input = {}) {
             verification_notes, provenance)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
          RETURNING *`,
-        [uid, ["student", "admin", "import"].includes(input.source_type) ? input.source_type : "student",
-          cleanText(input.source_id, 200), suppliedCaseName, suppliedCitation, suppliedPrinciple,
+        [uid, sourceType, cleanText(input.source_id, 200), suppliedCaseName, suppliedCitation, suppliedPrinciple,
           normalizedName, normalizedCitation, status, match?.id || null, confidence, notes,
-          JSON.stringify({ source: "student_submission", extracted: Boolean(input.extracted) })]
+          JSON.stringify(provenance)]
       );
       const candidate = inserted.rows[0];
       await tx.query(
@@ -211,16 +228,65 @@ export async function listAuthorities(db, { query = "", limit = 20 } = {}) {
   return rows.map(publicAuthority);
 }
 
-export async function listCandidates(db, { status = "pending", limit = 50 } = {}) {
+export async function listCandidates(db, { status = "pending", limit = 50, sourceType = null } = {}) {
   if (!db) return [];
   const allowed = new Set(["pending", "requires_review", "verified_match", "approved", "rejected", "duplicate", "conflict"]);
   const filter = allowed.has(status) ? status : null;
+  const sources = new Set(["student", "admin", "import", "ai"]);
+  const sourceFilter = sources.has(sourceType) ? sourceType : null;
   const rows = await safeQuery(db,
     `SELECT * FROM legal_authority_candidates
       WHERE ($1::text IS NULL OR status = $1)
-      ORDER BY created_at DESC LIMIT $2`,
-    [filter, Math.min(Math.max(Number(limit) || 50, 1), 100)]);
+        AND ($2::text IS NULL OR source_type = $2)
+      ORDER BY created_at DESC LIMIT $3`,
+    [filter, sourceFilter, Math.min(Math.max(Number(limit) || 50, 1), 100)]);
   return rows.map(publicCandidate);
+}
+
+/**
+ * Capture authorities that an AI answer mentioned. This is a review queue
+ * producer only: it never writes to legal_authorities. Known approved
+ * authorities are skipped; new/unknown names become administrator candidates
+ * labelled `source_type = 'ai'`. A failed capture must never affect the answer.
+ */
+export async function captureAuthorityMentions(db, uid, {
+  text = "", messageId = null, conversationId = null, limit = 3
+} = {}) {
+  if (!db || !uid) return [];
+  const source = cleanText(text, 30000);
+  if (!source) return [];
+  const mentions = extractAuthorityMentions(source);
+  const saved = [];
+  for (const caseName of mentions.cases.slice(0, Math.min(Math.max(Number(limit) || 3, 1), 5))) {
+    try {
+      const canonical = canonicalKey(caseName);
+      const known = await safeQuery(db,
+        `SELECT id FROM legal_authorities
+          WHERE canonical_key = $1 AND verification_status IN ('verified','verified_with_corrections') LIMIT 1`,
+        [canonical]);
+      if (known.length) continue;
+      const near = source.slice(Math.max(0, source.toLowerCase().indexOf(caseName.toLowerCase())), Math.max(0, source.toLowerCase().indexOf(caseName.toLowerCase())) + 700);
+      const citation = cleanText((near.match(CITATION_RE) || [])[0] || "", 200);
+      const result = await submitAuthorityCandidate(db, uid, {
+        case_name: caseName,
+        citation,
+        principle: "",
+        source_type: "ai",
+        source_id: messageId == null ? "" : String(messageId),
+        extracted: true,
+        provenance: {
+          source: "ai_answer",
+          conversation_id: conversationId == null ? null : String(conversationId),
+          message_id: messageId == null ? null : String(messageId),
+          context: cleanText(source, 1000)
+        }
+      });
+      if (result?.candidate) saved.push(result.candidate);
+    } catch {
+      // One unparseable mention must not prevent the rest of the capture.
+    }
+  }
+  return saved;
 }
 
 /** A student sees only their own submissions, without any contributor UID. */

@@ -39,6 +39,7 @@
       <button class="admin-tab" type="button" data-panel="ai"><span>✦</span>AI studio &amp; prompts</button>
       <button class="admin-tab" type="button" data-panel="ai-incidents"><span>⚠</span>AI incident log</button>
       <button class="admin-tab" type="button" data-panel="feedback"><span>✎</span>Student feedback</button>
+      <button class="admin-tab" type="button" data-panel="authorities"><span>⚖</span>Authority review</button>
       <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
       <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL</a></div>
     </aside>
@@ -359,6 +360,24 @@
         </section>
       </section>
 
+      <section class="admin-panel" id="panel-authorities" aria-labelledby="authorities-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">SHARED LEGAL KNOWLEDGE · ADMIN ONLY</span><h1 id="authorities-title">Authorities waiting for your decision.</h1><p>AI answers and student suggestions arrive here as candidates. Nothing becomes shared law until you confirm at least one source and approve it.</p></div><span class="panel-status" id="authority-panel-status">SIGN IN AS ADMIN</span></div>
+        <section class="fc-admin-card" aria-labelledby="authority-list-title">
+          <div class="fc-incident-heading">
+            <div><span class="eyebrow">NEWEST FIRST · SAVED IN NEON</span><h2 id="authority-list-title">Review queue</h2><p>The AI catch is a suggestion, not proof. Check the case name, citation and principle against a source you trust before approving.</p></div>
+            <div class="fc-row">
+              <label for="authority-status-filter" class="sr-only">Filter authorities by status</label>
+              <select id="authority-status-filter"><option value="pending">Pending</option><option value="conflict">Conflicts</option><option value="verified_match">Name matches</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="">All</option></select>
+              <label for="authority-source-filter" class="sr-only">Filter authorities by source</label>
+              <select id="authority-source-filter"><option value="">All sources</option><option value="ai">AI catch</option><option value="student">Student submission</option></select>
+              <button class="button button-light" id="authority-refresh" type="button" disabled>Refresh queue</button>
+            </div>
+          </div>
+          <p class="fc-status" id="authority-status" role="status" aria-live="polite">Sign in as an administrator to load the authority queue.</p>
+          <div class="fc-feedback-list" id="authority-list"></div>
+        </section>
+      </section>
+
       <section class="admin-panel" id="panel-plans" aria-labelledby="plans-title" hidden>
         <div class="admin-heading"><div><span class="eyebrow">DAILY LIMITS · STUDENT ACCOUNTS</span><h1 id="plans-title">Users and AI allowances.</h1><p>Every account gets the default daily limits. Give any account more or fewer, or pause it. Limits reset at midnight, Lagos time.</p></div><span class="panel-status" id="plans-panel-status">SIGN IN AS ADMIN</span></div>
         <section class="fc-admin-card" aria-labelledby="policy-heading">
@@ -403,6 +422,7 @@
   <script type="module" src="./admin-database.mjs"></script>
   <script type="module" src="./admin-ai.mjs"></script>
   <script type="module" src="./admin-feedback.mjs"></script>
+  <script type="module" src="./admin-authorities.mjs"></script>
   <script type="module" src="./admin-courses.mjs"></script>
   <script type="module" src="./admin-workspace.mjs"></script>
   <script type="module" src="./admin-site.mjs"></script>

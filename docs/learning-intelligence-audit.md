@@ -50,10 +50,11 @@ The first schema run exposed a real defect: `course_id uuid REFERENCES courses(i
 - `backend/src/routes/exams.js` imports exam evidence after a validated mark is saved. `backend/src/routes/examResults.js` repeats the idempotent import when a result is opened, which repairs results marked before this release.
 - `ai.html` / `ai-studio.mjs` add a read-only “Learning intelligence” drawer card and an explicit “Erase my learning data” action. No new public file was required; the service-worker shell version was bumped.
 - `sw.js` shell cache: `v54` → `v55`; `ai.html` and `ai-studio.mjs` were already in `public-files.json` and `APP_SHELL`, so no allow-list entry was added.
+- `admin.html` adds an **Authority review** panel and `admin-authorities.mjs` uses only the authenticated `/api/v1/admin/intelligence/candidates` routes. Admin pages remain outside the app-shell cache; `public-files.json` carries the new module.
 
 ## 5. Security test evidence
 
-`backend/test/learning.test.js` (13 PGlite tests) asserts:
+`backend/test/learning.test.js` (15 PGlite tests) asserts:
 
 1. mastery bands and FSRS transitions;
 2. authority extraction (cases, citations, statutes) without a write;
@@ -64,20 +65,22 @@ The first schema run exposed a real defect: `course_id uuid REFERENCES courses(i
 7. recommendations/awareness do not include a second learner's evidence;
 8. marked exams import once and create a weak-topic review card;
 9. authority candidates stay pending; approval without a source is rejected; approval with a source publishes; a conflicting principle is flagged; a student can inspect only their own submissions, with no contributor UID;
-10. aggregate insights need two learners and contain no UID/answer/question columns;
-11. unauthenticated API calls return 401 and invalid review IDs return 400;
-12. the admin authority route is blocked by the request gate;
-13. erasure removes evidence and leaves a content-free audit row.
+10. an AI answer is captured into the admin queue as `source_type = 'ai'`, is not visible as shared law, and publishes only after administrator approval;
+11. the admin HTTP queue filters AI catches and approves one into shared law; a student cannot spoof the AI label;
+12. aggregate insights need two learners and contain no UID/answer/question columns;
+13. unauthenticated API calls return 401 and invalid review IDs return 400;
+14. the admin authority route is blocked by the request gate;
+15. erasure removes evidence and leaves a content-free audit row.
 
-The test fixture executes migration 016 directly and uses an in-memory PGlite database. It does not prove a live Firebase/Neon deployment.
+The test fixture executes migrations 016 and 017 directly and uses an in-memory PGlite database. It does not prove a live Firebase/Neon deployment.
 
 ## 6. Verification results
 
 | Check | Result |
 | --- | --- |
-| `node --test backend/test/learning.test.js` | **13/13 pass** |
+| `node --test backend/test/learning.test.js` | **15/15 pass** |
 | `node --test backend/test/regressions.test.js` | **8/8 pass** |
-| `npm --prefix backend test` | **440/440 pass** (427 pre-existing + 13 new) |
+| `npm --prefix backend test` | **442/442 pass** (427 pre-existing + 15 new) |
 | `npm run check` | see the final run in `STATUS.md` |
 | frontend tests | see the final run in `STATUS.md` |
 
