@@ -899,7 +899,7 @@ function initStudio() {
   }
 
   async function eraseLearning() {
-    if (!window.confirm("Erase your learning evidence, mastery, revision cards and recommendations? Your exam results and AI conversations are not deleted.")) return;
+    if (!window.confirm("Erase your learning evidence, mastery, revision cards, recommendations and the personal facts Fire remembers? Your exam results and AI conversations are not deleted.")) return;
     const { response, body } = await api("/api/v1/intelligence/data", { method: "DELETE", body: JSON.stringify({ confirm: "DELETE" }) });
     if (response.ok) {
       setStatus("Learning evidence erased. Your exam results and conversations are unchanged.", "ok");
