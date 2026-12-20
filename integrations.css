@@ -142,3 +142,24 @@ body[data-auth-gate="pending"] .auth-gate,body[data-auth-gate="locked"] .auth-ga
 .auth-gate-status{margin-top:2px;font-size:10px;color:#a9bfe3}
 .auth-gate-status:empty{display:none}
 body[data-auth-gate="pending"] .auth-gate-lock,body[data-auth-gate="pending"] .auth-gate-card h1,body[data-auth-gate="pending"] #auth-gate-message,body[data-auth-gate="pending"] .auth-gate-signin,body[data-auth-gate="pending"] .auth-gate-home{display:none}
+
+/* Search console: advanced filters for the one-pass library search. */
+.research-filters{margin:0 0 16px;border:1px solid #e5dcee;border-radius:12px;background:#fbf8ff}
+.research-filters>summary{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;padding:13px 16px;color:#5d4a72;font-size:13px;font-weight:600;cursor:pointer;list-style:none}
+.research-filters>summary::-webkit-details-marker{display:none}
+.research-filters>summary::before{content:"⚙";color:#8a6fc0}
+.research-filters>summary span{color:#8d7d9d;font-size:11px;font-weight:500}
+.research-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:0 16px 6px}
+.research-filter-grid label{display:grid;gap:6px;color:#6a587d;font-size:11.5px;font-weight:600}
+.research-filter-grid select,.research-filter-grid input{width:100%;min-width:0;padding:10px;border:1px solid #d8c9e8;border-radius:9px;background:#fff;color:#433052;font:inherit;font-size:13px}
+.research-filter-grid button{align-self:end;min-height:42px}
+.research-filter-hint{margin:6px 16px 14px;color:#8d7d9d;font-size:11px;line-height:1.6}
+.research-result-excerpt{margin:10px 0 0;color:#4d3c5e;font-size:12.5px;line-height:1.65;overflow-wrap:anywhere}
+.research-result-excerpt mark{padding:0 2px;border-radius:3px;background:#f2d98a;color:#3a2b18}
+body[data-theme="dark"] .research-filters{background:#2b2137;border-color:#453450}
+body[data-theme="dark"] .research-filters>summary{color:#e6d9f5}
+body[data-theme="dark"] .research-filters>summary span,body[data-theme="dark"] .research-filter-hint{color:#b6a4c8}
+body[data-theme="dark"] .research-filter-grid label{color:#cdbbdd}
+body[data-theme="dark"] .research-filter-grid select,body[data-theme="dark"] .research-filter-grid input{background:#1f1829;border-color:#4d3b5d;color:#f1e8fc}
+body[data-theme="dark"] .research-result-excerpt{color:#d9cbe8}
+body[data-theme="dark"] .research-result-excerpt mark{background:#8a6a1f;color:#fff5dc}
