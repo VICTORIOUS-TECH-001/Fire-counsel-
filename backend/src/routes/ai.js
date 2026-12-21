@@ -61,7 +61,9 @@ export function publicAiError(res, error) {
   return res.status(503).json({ error: "The AI service is temporarily unavailable. Please try again.", code: "AI_UNAVAILABLE" });
 }
 
-const PARTIAL_SAVE_MS = 3_500;
+// Persist partial output frequently enough for the chat poller to feel live,
+// while still batching token updates to avoid a database write per token.
+const PARTIAL_SAVE_MS = 800;
 const MAX_QUEUED_JOBS = 40;
 
 export const messageRow = (row) => {

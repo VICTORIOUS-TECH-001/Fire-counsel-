@@ -574,18 +574,68 @@ function victoriousMessages(request) {
   return messages;
 }
 
-export async function callVictorious(model, request, { key, baseUrl, fetchImpl = fetch, timeoutMs = 60_000, signal }) {
+export async function callVictorious(model, request, { key, baseUrl, fetchImpl = fetch, timeoutMs = 60_000, idleMs = 60_000, firstTokenMs, signal }) {
   if (!baseUrl) throw new AiError(503, "The FIRE COUNSEL AI engine URL is not configured correctly.", "AI_NOT_CONFIGURED");
+  const wantsStream = typeof request.onText === "function";
   const body = { model, messages: victoriousMessages(request), max_tokens: request.maxTokens || 8192,
-    temperature: request.temperature ?? 0.3 };
-  // Victorious' `auto` gateway accepts standard chat-completion fields but its
-  // request validator may reject the OpenAI `response_format` extension. JSON
-  // callers already specify their output contract in the system prompt and
-  // validate/parse the returned object before using it.
-  const data = await fetchProviderJson(`${baseUrl}/chat/completions`, {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify(body)
-  }, { provider: "FIRE COUNSEL AI", key, fetchImpl, timeoutMs, signal });
-  return completionResult(data, { provider: "victorious", label: "FIRE COUNSEL AI", model, key });
+    temperature: request.temperature ?? 0.3, ...(wantsStream ? { stream: true } : {}) };
+  const init = { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, ...(wantsStream ? { Accept: "text/event-stream, application/json" } : {}) }, body: JSON.stringify(body) };
+  if (!wantsStream) {
+    const data = await fetchProviderJson(`${baseUrl}/chat/completions`, init, { provider: "FIRE COUNSEL AI", key, fetchImpl, timeoutMs, signal });
+    return completionResult(data, { provider: "victorious", label: "FIRE COUNSEL AI", model, key });
+  }
+  // OpenAI-compatible SSE lets the chat show actual words as soon as the
+  // upstream model emits them. Some compatible gateways ignore stream=true;
+  // accept their ordinary JSON response too.
+  return boundedProviderCall(async (streamSignal) => {
+    const response = await fetchImpl(`${baseUrl}/chat/completions`, { ...init, redirect: "error", signal: streamSignal });
+    if (!response.ok) throw classifyHttp(response.status, await readError(response, [key]), "FIRE COUNSEL AI");
+    const contentType = response.headers?.get?.("content-type") || "";
+    if (!contentType.includes("text/event-stream") || !response.body?.getReader) {
+      let data;
+      try { data = await response.json(); } catch { throw new AiError(502, "FIRE COUNSEL AI returned an unreadable response.", "PROVIDER_INVALID_RESPONSE", { retryable: true }); }
+      const result = completionResult(data, { provider: "victorious", label: "FIRE COUNSEL AI", model, key });
+      request.onText(result.text);
+      return result;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let text = "";
+    let finished = false;
+    const consume = (line) => {
+      if (!line.startsWith("data:")) return;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") { if (payload === "[DONE]") finished = true; return; }
+      let event;
+      try { event = JSON.parse(payload); } catch { return; }
+      const delta = event?.choices?.[0]?.delta?.content;
+      const piece = typeof delta === "string" ? delta : Array.isArray(delta) ? delta.map(part => part?.text || "").join("") : "";
+      if (piece) { text += piece; request.onText(text); }
+    };
+    try {
+      while (!finished) {
+        const waitMs = text ? (idleMs || 60_000) : (firstTokenMs || timeoutMs);
+        let waitTimer;
+        let read;
+        try {
+          read = await Promise.race([
+            reader.read(),
+            new Promise((_, reject) => { waitTimer = setTimeout(() => reject(new AiError(504, "FIRE COUNSEL AI stopped streaming before the answer was complete.", "PROVIDER_TIMEOUT", { retryable: true })), Math.max(1, waitMs)); })
+          ]);
+        } finally { clearTimeout(waitTimer); }
+        const { value, done } = read;
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        lines.forEach(consume);
+      }
+      if (buffer) consume(buffer);
+    } finally { try { reader.releaseLock(); } catch {} }
+    if (!text) throw new AiError(502, "FIRE COUNSEL AI returned no answer text.", "PROVIDER_INVALID_RESPONSE", { retryable: true });
+    return { text, sources: [], provider: "victorious", model, truncated: false };
+  }, { provider: "FIRE COUNSEL AI", timeoutMs, idleMs, firstTokenMs, signal });
 }
 
 // ------------------------------------------------------------ online search

@@ -25,6 +25,27 @@ test("Victorious receives scanned answer images as OpenAI-compatible image_url i
   assert.deepEqual(userMessage.content[1], { type: "image_url", image_url: { url: `data:image/png;base64,${image}` } });
 });
 
+test("Victorious streams OpenAI-compatible SSE deltas to the live answer callback", async () => {
+  let requestBody;
+  const visible = [];
+  const frames = [
+    `data: ${JSON.stringify({ choices: [{ delta: { content: "The rule " } }] })}\n\n`,
+    `data: ${JSON.stringify({ choices: [{ delta: { content: "is consideration." } }] })}\n\n`,
+    "data: [DONE]\n\n"
+  ];
+  await ai.generate({ ...request, onText: text => visible.push(text) }, {
+    env: engine,
+    fetchImpl: async (_url, init) => {
+      requestBody = JSON.parse(init.body);
+      return new Response(new ReadableStream({ start(controller) { frames.forEach(frame => controller.enqueue(new TextEncoder().encode(frame))); controller.close(); } }), {
+        status: 200, headers: { "content-type": "text/event-stream" }
+      });
+    }
+  });
+  assert.equal(requestBody.stream, true);
+  assert.deepEqual(visible.filter(Boolean), ["The rule ", "The rule is consideration."]);
+});
+
 test("Victorious rejects unextracted PDF input explicitly instead of silently dropping it", async () => {
   let called = false;
   await assert.rejects(ai.generate({ messages: [{ role: "user", text: "Read this PDF.", attachments: [{ name: "paper.pdf", mimeType: "application/pdf", data: "cGRm" }] }] }, {
