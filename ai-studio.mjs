@@ -1,7 +1,7 @@
 // FIRE COUNSEL AI studio (student side, ai.html). Talks only to this site's
 // /api/v1/ai routes with the signed-in Firebase token; the server holds the AI
 // keys, checks daily allowances and runs long jobs in the background. While a
-// job runs the page shows "Fire is coming" with the live step from the server,
+// job runs the page shows topic-aware progress and live answer text,
 // and it stops waiting (with a retry button) if a reply takes far too long.
 import { escapeHTML, renderMarkdown, safeHref } from "./ai-markdown.mjs";
 import { EXAMINER_URL, parseExamMarkdown } from "./examiner-packet.mjs";
@@ -49,16 +49,41 @@ function initStudio() {
   };
   // Stop waiting (and offer a retry) a little after the server's own deadline.
   const MAX_WAIT_MS = { chat: 5.5 * 60_000, case: 15.5 * 60_000, notes: 13.5 * 60_000, questions: 11.5 * 60_000 };
-  const STAGES = {
-    reading: "Reading your files…",
-    library: "Searching the Fire Counsel library…",
-    searching: "Searching the web for trusted sources…",
-    checking: "Opening and checking every source…",
-    researching_case: "Researching the case…",
-    detecting_course: "Finding your course and its past-question style…",
-    writing: "Writing your answer…",
-    finishing: "Checking the final links…"
-  };
+  // Separate, rotating reassurance copy for ordinary chat and exam creation.
+  // Exam creation continues to emphasise Fire Counsel's stored materials and
+  // past questions; it never suggests that web search is being used.
+  const CHAT_LOADER_STEPS = [
+    "Analysing your question",
+    "Understanding the issues",
+    "Gathering relevant authorities",
+    "Opening available online sources",
+    "Reading relevant cases",
+    "Checking the facts you provided",
+    "Comparing the arguments",
+    "Connecting the points",
+    "Checking for updates to the law",
+    "Weighing opposing arguments and applying the law to your facts",
+    "Checking citations against the sources found",
+    "Writing your answer",
+    "Your answer is almost ready…",
+    "Finishing your answer…"
+  ];
+  const EXAM_LOADER_STEPS = [
+    "Reading your topic and instructions",
+    "Understanding the course and key issues",
+    "Searching approved Fire Counsel course materials",
+    "Prioritising stored Fire Counsel past questions",
+    "Gathering relevant cases and statutes from your materials",
+    "Choosing suitable question types",
+    "Drafting your questions",
+    "Balancing the difficulty",
+    "Removing repeated questions",
+    "Preparing the marking guide",
+    "Checking the answers against the supplied materials",
+    "Arranging your exam paper",
+    "Your exam is almost ready…",
+    "Finishing your exam…"
+  ];
 
   let authClient = null;
   let user = null;
@@ -230,19 +255,18 @@ function initStudio() {
       }
       const meta = message.meta || {};
       if (meta.exam_hall === true) {
-        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending ai-exam-pending" role="status" aria-busy="true"><strong>Preparing your examination…</strong><p>Checking the course, approved Fire Counsel materials and question format.</p><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div></div>`;
+        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending ai-exam-pending" role="status" aria-live="polite" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">Your exam is on the way…</strong><span class="fc-wait-stage fc-stage-slide" data-loader-stage="${escapeHTML(message.id)}">${escapeHTML(loaderStepFor(message, true))}</span><span class="fc-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div></div></div>`;
       }
       if (String(message.content || "").trim()) {
         // Word-by-word: show the answer as it is being written. The server never
         // sends an exam paper's text here (messageRow withholds it), so no paper prints.
         return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-answer ai-streaming" aria-busy="true"><div class="fc-stream-bar" role="status"><span class="fc-stream-flame" aria-hidden="true">🔥</span><strong>Writing…</strong><small data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div><div class="ai-markdown">${renderMarkdown(message.content)}</div><span class="fc-caret" aria-hidden="true"></span></div></div>`;
       }
-      const long = mode === "case" || mode === "notes";
       if (meta.queued === true && Number(meta.queue_position) > 0) {
-        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">In the queue…</strong><span class="fc-wait-stage">${Number(meta.queue_position)} answer${Number(meta.queue_position) === 1 ? "" : "s"} ahead of yours. Your question will start automatically.</span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))} · you can leave this page; the answer is saved.</small></div></div></div>`;
+        return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status" aria-live="polite" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">Your answer is on the way…</strong><span class="fc-wait-stage">${Number(meta.queue_position)} answer${Number(meta.queue_position) === 1 ? "" : "s"} ahead of yours. Fire will start on your question next.</span><span class="fc-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div></div></div>`;
       }
-      const stage = progressForPending(message, meta);
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status" aria-live="polite" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">🔥 Fire is coming…</strong><span class="fc-wait-stage">${escapeHTML(stage)}</span><span class="fc-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}${long ? " · this can take 1–4 minutes" : ""} · you can leave this page; the answer is saved.</small></div></div></div>`;
+      const stage = loaderStepFor(message);
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status" aria-live="polite" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">Your answer is on the way…</strong><span class="fc-wait-stage fc-stage-slide" data-loader-stage="${escapeHTML(message.id)}">${escapeHTML(stage)}</span><span class="fc-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}</small></div></div></div>`;
     }
     if (message.status === "failed") {
       // The server never puts provider names or stack traces in this text; it
@@ -335,9 +359,13 @@ function initStudio() {
 
   // Use the student's own topic to make the wait feel relevant without
   // pretending we have found a particular case or authority before retrieval.
-  function topicForPending(message) {
+  function userMessageForPending(message) {
     const index = messages.findIndex((item) => String(item.id) === String(message.id));
-    const previousUser = index < 0 ? null : [...messages.slice(0, index)].reverse().find((item) => item.role === "user");
+    return index < 0 ? null : [...messages.slice(0, index)].reverse().find((item) => item.role === "user") || null;
+  }
+
+  function topicForPending(message) {
+    const previousUser = userMessageForPending(message);
     const text = String(previousUser?.content || "").toLowerCase();
     const topics = [
       [/\b(contract|offer|acceptance|consideration|privity|breach|agency)\b/, "Contract Law"],
@@ -352,19 +380,29 @@ function initStudio() {
     return topics.find(([pattern]) => pattern.test(text))?.[1] || "your question";
   }
 
-  function progressForPending(message, meta) {
+  function loaderStepFor(message, exam = false) {
+    const previousUser = userMessageForPending(message);
+    const userOptions = previousUser?.meta?.options || {};
+    const steps = exam ? EXAM_LOADER_STEPS : CHAT_LOADER_STEPS;
+    const elapsed = Math.max(0, Date.now() - startedAt(message));
+    const timeIndex = Math.min(steps.length - 1, Math.floor(elapsed / 1_800));
+    const meta = message.meta || {};
+    // Respect known backend stages: never show answer-writing copy before the
+    // writer starts, or source-checking copy before retrieval begins.
+    const stageMax = {
+      reading: 1, library: 3, searching: 4, checking: 10,
+      researching_case: 10, detecting_course: 4, writing: 11, finishing: 13
+    };
+    const examStageMax = { reading: 1, library: 4, detecting_course: 3, writing: 11, finishing: 13 };
+    const maxIndex = exam ? examStageMax[meta.stage] ?? 4 : stageMax[meta.stage] ?? 13;
+    const stepIndex = Math.min(timeIndex, maxIndex);
+    let line = steps[stepIndex];
+    if (!exam && userOptions.webSearch === false && stepIndex === 3) line = "Searching Fire Counsel course materials";
     const topic = topicForPending(message);
-    if (meta.stage === "checking") return meta.stage_detail
-      ? `Checking ${meta.stage_detail} for ${topic}…` : `Checking the sources for ${topic}…`;
-    if (meta.stage === "researching_case") return meta.stage_detail
-      ? `Looking into ${meta.stage_detail} for ${topic}…` : `Finding relevant cases for ${topic}…`;
-    if (meta.stage === "searching") return `Finding relevant sources for ${topic}…`;
-    if (meta.stage === "library") return `Looking through Fire Counsel materials for ${topic}…`;
-    if (meta.stage === "reading") return "Reading your question and any attached files…";
-    if (meta.stage === "writing") return `Putting together a clear ${topic} answer…`;
-    if (meta.stage === "finishing") return "Finishing your answer and checking its sources…";
-    if (meta.stage === "detecting_course") return "Finding the right course materials for your question…";
-    return `I’m working through ${topic} and preparing a helpful answer…`;
+    if (!exam && topic !== "your question" && [0, 1, 5, 6, 7, 9, 11].includes(stepIndex)) {
+      line = `${line} — ${topic}`;
+    }
+    return line;
   }
 
   function tick() {
@@ -380,7 +418,17 @@ function initStudio() {
         return;
       }
       const node = thread.querySelector(`[data-wait="${CSS.escape(message.id)}"]`);
-      if (node) node.textContent = node.textContent.replace(/^[^·]+/, `${waitText(message)} `);
+      if (node) node.textContent = waitText(message);
+      const stageNode = thread.querySelector(`[data-loader-stage="${CSS.escape(message.id)}"]`);
+      if (stageNode) {
+        const nextStage = loaderStepFor(message, message.meta?.exam_hall === true);
+        if (stageNode.textContent !== nextStage) {
+          stageNode.classList.remove("fc-stage-slide");
+          stageNode.textContent = nextStage;
+          void stageNode.offsetWidth;
+          stageNode.classList.add("fc-stage-slide");
+        }
+      }
     }
   }
 

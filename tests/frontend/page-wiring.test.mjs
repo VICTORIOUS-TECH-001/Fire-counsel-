@@ -166,9 +166,16 @@ test("student AI studio talks only to the same-origin AI API and renders answers
   assert.match(source, /\/api\/v1\/ai\/messages/);
   assert.match(source, /Fire Counsel library:.*excerpt/);
   assert.match(source, /Fire Counsel library lookup unavailable/);
-  assert.match(source, /progressForPending/);
+  assert.match(source, /CHAT_LOADER_STEPS/);
+  assert.match(source, /EXAM_LOADER_STEPS/);
+  assert.match(source, /Your answer is on the way/);
+  assert.match(source, /Your exam is on the way/);
+  assert.match(source, /Analysing your question/);
+  assert.match(source, /Weighing opposing arguments and applying the law to your facts/);
   assert.match(source, /Contract Law/);
   assert.match(source, /Constitutional Law/);
+  assert.doesNotMatch(source, /Fire is coming/);
+  assert.doesNotMatch(source, /you can leave this page; the answer is saved/);
   assert.match(source, /fc-thinking-dots/);
   const loaderCss = read("ai-page.css");
   assert.match(loaderCss, /\.fc-thinking-dots/);
