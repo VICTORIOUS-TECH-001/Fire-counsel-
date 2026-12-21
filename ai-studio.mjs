@@ -1165,7 +1165,9 @@ function initStudio() {
   });
 
   const params = new URLSearchParams(location.search);
-  setMode(MODES[params.get("mode")] ? params.get("mode") : "chat", { task: params.get("task") });
+  const caseSearchRequested = params.get("research") === "cases" || params.get("mode") === "case";
+  setMode(caseSearchRequested ? "chat" : MODES[params.get("mode")] ? params.get("mode") : "chat", { task: params.get("task") });
+  if (caseSearchRequested) requestAnimationFrame(() => openSheet(researchSheet));
   // A question typed in the student workspace's "Ask Fire Counsel AI" box
   // arrives as ?q=… and is placed in the message box, ready to send.
   const preset = params.get("q");

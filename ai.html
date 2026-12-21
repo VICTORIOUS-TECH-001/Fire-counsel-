@@ -158,7 +158,7 @@
     </div>
     <div class="fc-panel" role="tabpanel" id="fc-panel-must" aria-labelledby="fc-tab-must">
       <button class="fc-row" type="button" data-ai-mode="chat"><span class="fc-tile fc-t1">💬</span><span class="fc-row-text"><strong>Chat with Fire Counsel</strong><small>Ask any legal question. Upload notes, photos or PDFs and get answers with checked links.</small></span><span class="fc-chev">›</span></button>
-      <button class="fc-row" type="button" data-ai-mode="case"><span class="fc-tile fc-t2">⚖️</span><span class="fc-row-text"><strong>Search &amp; analyse a case</strong><small>Master Case Research format: facts, issues, ratio, later treatment — with verification links.</small></span><span class="fc-chev">›</span></button>
+      <button class="fc-row" type="button" data-open-research="true"><span class="fc-tile fc-t2">⚖️</span><span class="fc-row-text"><strong>Search &amp; analyse a case</strong><small>Master Case Research format: facts, issues, ratio, later treatment — with verification links.</small></span><span class="fc-chev">›</span></button>
       <button class="fc-row" type="button" data-ai-mode="notes"><span class="fc-tile fc-t3">📒</span><span class="fc-row-text"><strong>Make exam-ready notes</strong><small>Turn lecture notes or textbook photos into clean revision notes. Download as Word or PDF.</small></span><span class="fc-chev">›</span></button>
       <button class="fc-row" type="button" data-ai-mode="questions"><span class="fc-tile fc-t4">📝</span><span class="fc-row-text"><strong>Question setter</strong><small>Sets questions in your course's past-question style, then opens the paper in the Exam Hall.</small></span><span class="fc-chev">›</span></button>
       <button class="fc-row" type="button" data-ai-mode="chat" data-ai-task="mock"><span class="fc-tile fc-t3">⏱️</span><span class="fc-row-text"><strong>Timed mock exam</strong><small>The AI writes the paper and hands it to the Examiner — sit it in the exam hall against a countdown and get your score.</small></span><span class="fc-chev">›</span></button>
@@ -224,12 +224,18 @@
 <section class="fc-sheet fc-research" id="fc-research" aria-labelledby="research-title" role="dialog" aria-modal="true" hidden>
   <header class="fc-sheet-top">
     <button class="fc-round fc-light" id="fc-research-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-    <h2 id="research-title">Search trusted sources</h2>
-    <span class="fc-round-spacer"></span>
+    <h2 id="research-title">Case Search &amp; Analysis</h2>
+    <img class="fc-research-brand" src="./assets/images/fire-counsel-flame.png" alt="Fire Counsel" width="40" height="40">
   </header>
+  <div class="fc-research-hero"><span class="fc-research-glass" aria-hidden="true">⌕</span><div><h3>Case <span>Search</span></h3><p>Find and explore verified cases, authorities and citations from Fire Counsel.</p></div></div>
   <div class="fc-sheet-body integration-card research-panel">
-    <p class="fc-muted">Search approved materials, verified cases, statutes and exact archived questions. No AI is used here — results come straight from the Fire Counsel library.</p>
-    <form class="research-search-form" id="research-search-form"><label for="research-query">Topic, case citation or legal phrase<input id="research-query" type="search" minlength="3" maxlength="500" required placeholder="e.g. consideration in contract law" list="research-suggestions" autocomplete="off"><datalist id="research-suggestions"></datalist></label><button class="fc-btn" id="research-search-button" type="submit">Search sources</button></form>
+    <div class="fc-case-tabs" role="tablist" aria-label="Case search types">
+      <button type="button" class="is-active" data-case-search="case" role="tab" aria-selected="true">⚖ Search Cases</button>
+      <button type="button" data-case-search="citation" role="tab" aria-selected="false">▤ Search by Citation</button>
+      <button type="button" data-case-search="topic" role="tab" aria-selected="false">◆ Search by Topic</button>
+      <button type="button" data-case-search="advanced" role="tab" aria-selected="false">⚙ Advanced Search</button>
+    </div>
+    <form class="research-search-form fc-case-search-form" id="research-search-form"><label class="sr-only" for="research-query">Case name, citation or topic</label><input id="research-query" type="search" minlength="3" maxlength="500" required placeholder="e.g. UBA v Mustapha, Contract Law, Consideration…" list="research-suggestions" autocomplete="off"><datalist id="research-suggestions"></datalist><button class="fc-btn" id="research-search-button" type="submit">⌕ Search</button></form>
     <details class="research-filters" id="research-filters">
       <summary>Advanced filters <span>fast one-pass search across the library, cases, statutes, past questions and your saved notes</span></summary>
       <div class="research-filter-grid">
@@ -245,6 +251,14 @@
     <p class="integration-status" id="research-search-status" role="status" aria-live="polite">Checking sign-in setup…</p>
     <div id="research-search-results" class="research-search-results"></div>
   </div>
+</section>
+
+<section class="fc-case-reader" id="fc-case-reader" role="dialog" aria-modal="true" aria-labelledby="fc-reader-title" hidden>
+  <header class="fc-reader-top"><button type="button" id="fc-reader-back">← Back to Search</button><img src="./assets/images/fire-counsel-flame.png" alt="Fire Counsel" width="38" height="38"></header>
+  <div class="fc-reader-case-head"><h2 id="fc-reader-title">Case</h2><p id="fc-reader-citation"></p><div id="fc-reader-meta"></div></div>
+  <nav class="fc-reader-tabs" aria-label="Case sections"></nav>
+  <article class="fc-reader-content"></article>
+  <footer class="fc-reader-foot"><button type="button" id="fc-reader-prev">← Previous Case</button><button type="button" id="fc-reader-next">Next Case →</button></footer>
 </section>
 
 <script type="module" src="./ai-studio.mjs"></script>
