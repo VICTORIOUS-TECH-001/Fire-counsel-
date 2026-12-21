@@ -241,9 +241,8 @@ function initStudio() {
       if (meta.queued === true && Number(meta.queue_position) > 0) {
         return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">In the queue…</strong><span class="fc-wait-stage">${Number(meta.queue_position)} answer${Number(meta.queue_position) === 1 ? "" : "s"} ahead of yours. Your question will start automatically.</span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))} · you can leave this page; the answer is saved.</small></div></div></div>`;
       }
-      let stage = STAGES[meta.stage] || "Getting ready…";
-      if (meta.stage_detail && (meta.stage === "researching_case" || meta.stage === "checking")) stage = meta.stage === "checking" ? `Opening and checking ${meta.stage_detail}…` : `Researching case ${meta.stage_detail}…`;
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">🔥 Fire is coming…</strong><span class="fc-wait-stage">${escapeHTML(stage)}</span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}${long ? " · this can take 1–4 minutes" : ""} · you can leave this page; the answer is saved.</small></div></div></div>`;
+      const stage = progressForPending(message, meta);
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">🔥</span><div class="ai-bubble ai-pending" role="status" aria-live="polite" aria-busy="true">${fire}<div class="fc-wait-text"><strong class="fc-wait-title">🔥 Fire is coming…</strong><span class="fc-wait-stage">${escapeHTML(stage)}</span><span class="fc-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="fc-wait-time" data-wait="${escapeHTML(message.id)}">${escapeHTML(waitText(message))}${long ? " · this can take 1–4 minutes" : ""} · you can leave this page; the answer is saved.</small></div></div></div>`;
     }
     if (message.status === "failed") {
       // The server never puts provider names or stack traces in this text; it
@@ -334,6 +333,40 @@ function initStudio() {
     return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
   }
 
+  // Use the student's own topic to make the wait feel relevant without
+  // pretending we have found a particular case or authority before retrieval.
+  function topicForPending(message) {
+    const index = messages.findIndex((item) => String(item.id) === String(message.id));
+    const previousUser = index < 0 ? null : [...messages.slice(0, index)].reverse().find((item) => item.role === "user");
+    const text = String(previousUser?.content || "").toLowerCase();
+    const topics = [
+      [/\b(contract|offer|acceptance|consideration|privity|breach|agency)\b/, "Contract Law"],
+      [/\b(constitution|constitutional|fundamental rights|federalism|separation of powers)\b/, "Constitutional Law"],
+      [/\b(criminal|crime|mens rea|actus reus|offence|offense)\b/, "Criminal Law"],
+      [/\b(tort|negligence|defamation|nuisance)\b/, "Tort Law"],
+      [/\b(land law|property|lease|tenancy|mortgage|easement)\b/, "Land Law"],
+      [/\b(equity|trust|trustee|fiduciary)\b/, "Equity and Trusts"],
+      [/\b(company|corporate|shareholder|directors|cac)\b/, "Company Law"],
+      [/\b(jurisprudence|natural law|legal positivism)\b/, "Jurisprudence"]
+    ];
+    return topics.find(([pattern]) => pattern.test(text))?.[1] || "your question";
+  }
+
+  function progressForPending(message, meta) {
+    const topic = topicForPending(message);
+    if (meta.stage === "checking") return meta.stage_detail
+      ? `Checking ${meta.stage_detail} for ${topic}…` : `Checking the sources for ${topic}…`;
+    if (meta.stage === "researching_case") return meta.stage_detail
+      ? `Looking into ${meta.stage_detail} for ${topic}…` : `Finding relevant cases for ${topic}…`;
+    if (meta.stage === "searching") return `Finding relevant sources for ${topic}…`;
+    if (meta.stage === "library") return `Looking through Fire Counsel materials for ${topic}…`;
+    if (meta.stage === "reading") return "Reading your question and any attached files…";
+    if (meta.stage === "writing") return `Putting together a clear ${topic} answer…`;
+    if (meta.stage === "finishing") return "Finishing your answer and checking its sources…";
+    if (meta.stage === "detecting_course") return "Finding the right course materials for your question…";
+    return `I’m working through ${topic} and preparing a helpful answer…`;
+  }
+
   function tick() {
     const pending = messages.filter((m) => m.status === "pending" && !stalled.has(m.id));
     if (!pending.length) { clearInterval(tickTimer); tickTimer = null; return; }
@@ -403,7 +436,7 @@ function initStudio() {
     if (!response.ok) { if (!quiet) setStatus(body.error || "Could not open that conversation.", "error"); return; }
     messages = body.data.messages;
     renderThread();
-    if (messages.some((m) => m.status === "pending")) schedulePoll(mySession, id);
+    if (messages.some((m) => m.status === "pending")) schedulePoll(mySession, id, 500);
   }
 
   function schedulePoll(mySession, id, delay = 3000) {
@@ -420,7 +453,7 @@ function initStudio() {
           if (!pending || stageOf(body.data.messages) !== stageOf(messages)) { messages = body.data.messages; renderThread({ keepScroll: pending }); }
           if (pending && messages.some((m) => stalled.has(m.id))) return;
           // Poll quickly while words are arriving, slower while it is still searching.
-          if (pending) return schedulePoll(mySession, id, streaming ? 1500 : Math.min(delay + 1000, 6000));
+          if (pending) return schedulePoll(mySession, id, streaming ? 500 : Math.min(delay + 500, 2500));
           setBusy(false);
           const latest = messages.at(-1);
           setStatus(latest?.status === "failed" ? latest.content || "The request failed. Please try again." : "Answer ready.", latest?.status === "failed" ? "error" : "ok");
@@ -567,7 +600,7 @@ function initStudio() {
       setStatus("Fire Counsel AI is working on it…");
       loadHistory(mySession).catch(() => {});
       loadMe(mySession).catch(() => {});
-      schedulePoll(mySession, conversationId, 2500);
+      schedulePoll(mySession, conversationId, 500);
     } catch (error) {
       if (mySession !== session) return;
       setBusy(false);

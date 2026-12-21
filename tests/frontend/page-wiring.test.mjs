@@ -166,6 +166,13 @@ test("student AI studio talks only to the same-origin AI API and renders answers
   assert.match(source, /\/api\/v1\/ai\/messages/);
   assert.match(source, /Fire Counsel library:.*excerpt/);
   assert.match(source, /Fire Counsel library lookup unavailable/);
+  assert.match(source, /progressForPending/);
+  assert.match(source, /Contract Law/);
+  assert.match(source, /Constitutional Law/);
+  assert.match(source, /fc-thinking-dots/);
+  const loaderCss = read("ai-page.css");
+  assert.match(loaderCss, /\.fc-thinking-dots/);
+  assert.match(loaderCss, /prefers-reduced-motion:reduce[^}]*fc-thinking-dots/);
   const { renderMarkdown, safeHref } = await import(resolve(root, "ai-markdown.mjs"));
   const html = renderMarkdown("**b** <script>alert(1)</script> [x](javascript:alert(1)) [ok](https://example.org/a)\n\n| a |\n|---|\n| <img src=x onerror=alert(1)> |");
   assert.doesNotMatch(html, /<script|<img|javascript:/i);
