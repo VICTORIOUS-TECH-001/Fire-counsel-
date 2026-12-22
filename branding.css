@@ -71,8 +71,8 @@ html:has(.site-header) { scroll-padding-top: calc(var(--site-header-height, 80px
 .site-header .primary-nav { min-width: 0; gap: 18px; }
 .site-header .nav-links { flex-wrap: wrap; gap: 12px; }
 .auth-brand.fc-brand-lockup { margin: 0 0 26px; }
-.auth-gate-card { justify-items: start; text-align: left; }
-.auth-gate-card .fc-brand-emblem { margin: 0; justify-self: start; }
+.auth-gate-card { justify-items: center; text-align: center; }
+.auth-gate-card .fc-brand-emblem { margin: 0; justify-self: center; }
 
 /* Navigation and the student's profile row precede the workspace mark. */
 body.ws .ws-brand { width: 100%; padding: 16px 6px; margin: 12px 0 0; border-top: 1px solid rgba(77,144,255,.14); border-bottom: 0; }

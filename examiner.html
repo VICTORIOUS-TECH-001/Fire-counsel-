@@ -15,8 +15,9 @@
 </head>
 <body class="fc-examiner" data-theme="dark" data-auth-gate="pending">
 <div class="fc-preloader" id="fc-preloader" role="status" aria-label="FIRE COUNSEL is loading">
-<div class="fc-pre-core" aria-hidden="true"><div class="fc-pre-ring"></div><div class="fc-pre-hex"><div class="fc-pre-fire"><i class="fl fl1"></i><i class="fl fl2"></i><i class="fl fl3"></i><i class="fl fl4"></i><i class="em em1"></i><i class="em em2"></i><i class="em em3"></i><i class="em em4"></i><i class="em em5"></i></div></div></div>
-<div class="fc-pre-name">FIRE <span>COUNSEL</span></div>
+<div class="fc-pre-core" aria-hidden="true"><div class="fc-pre-ring"></div><div class="fc-pre-hex"><img class="fc-pre-flame" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></div></div>
+<div class="fc-pre-name">FIRE COUNSEL</div>
+<div class="fc-pre-ai" aria-hidden="true"><i></i><b>AI</b><i></i></div>
 <div class="fc-pre-tag">Ignite your legal intelligence</div>
 <div class="fc-pre-bar" aria-hidden="true"><i></i></div>
 <div class="fc-pre-status">Opening the Examiner…</div>
@@ -25,13 +26,15 @@
 <script type="module" src="./auth-gate.mjs"></script>
 <div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
   <div class="auth-gate-card">
-    <img class="auth-gate-brand fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72">
+    <span class="auth-gate-emblem" aria-hidden="true"><img class="auth-gate-brand fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+    <p class="auth-gate-status" id="auth-gate-status" role="status" aria-live="polite">Checking your <strong>sign-in&hellip;</strong></p>
+    <p class="auth-gate-wait">Please wait a moment</p>
+    <div class="auth-gate-progress" aria-hidden="true"><i></i></div>
     <span class="auth-gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
     <h1 id="auth-gate-title">Examiner locked</h1>
     <p id="auth-gate-message">The Examiner is private. Sign in to open your examination.</p>
     <a class="auth-gate-signin" id="auth-gate-signin" href="./auth.html?next=examiner.html">Sign in with Google</a>
     <a class="auth-gate-home" href="./index.html">&larr; Back to the homepage</a>
-    <p class="auth-gate-status" id="auth-gate-status" role="status" aria-live="polite">Checking your sign-in&hellip;</p>
   </div>
 </div>
 
