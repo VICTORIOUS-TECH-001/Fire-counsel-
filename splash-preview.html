@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#060505">
+  <title>FIRE COUNSEL — splash preview</title>
+  <style>
+    /* Design-QA board for the two splash screens. Every panel is a real iframe of
+       the shipped page, so what you see here is the production CSS at that exact
+       device size — nothing is re-styled or mocked. This page itself is not part
+       of the app and is never precached by the service worker. */
+    *{box-sizing:border-box}
+    body{margin:0;padding:26px 22px 46px;background:#0b0a0a;color:#f3efeb;
+      font:14px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    h1{margin:0 0 6px;font:700 26px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.01em;color:#ff8a2a}
+    .note{margin:0 0 18px;color:#a49d96;font-size:12.5px;max-width:70ch}
+    .bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 22px;padding:12px 14px;
+      border:1px solid #2a2521;border-radius:12px;background:#121110}
+    .bar label{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#cdc6bf;cursor:pointer}
+    .bar button{padding:8px 13px;border:1px solid #3a332c;border-radius:9px;background:#191716;color:#e8e2db;
+      font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+    .bar button:hover{border-color:#ff8a2a;color:#ffb066}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px}
+    figure{margin:0}
+    figcaption{margin:0 0 9px;color:#8f8881;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+    figcaption b{color:#ffb066;letter-spacing:.02em;text-transform:none;font-weight:700}
+    .frame{position:relative;overflow:hidden;border:1px solid #2e2823;border-radius:16px;background:#060505;
+      box-shadow:0 22px 60px rgba(0,0,0,.55)}
+    .frame iframe{display:block;border:0;transform-origin:top left;background:#060505}
+    .phone{width:min(100%,326px);height:calc(min(100%,326px) * 844 / 390)}
+    .wide{width:100%;height:392px}
+    .hint{margin:8px 0 0;color:#7e776f;font-size:11.5px}
+    code{padding:1px 5px;border-radius:5px;background:#1b1917;color:#e2c9a5;font-size:11.5px}
+  </style>
+</head>
+<body>
+  <h1>FIRE COUNSEL — preloader &amp; sign-in gate</h1>
+  <p class="note">Panels render the shipped pages themselves: <code>auth.html</code> for the splash,
+    <code>ai.html</code> for the sign-in gate. Switch “hold the sign-in check” to keep the
+    <em>Checking your sign-in…</em> frame on screen instead of the signed-out card.</p>
+
+  <div class="bar">
+    <label><input type="checkbox" id="hold" checked> Hold the sign-in check (pending state)</label>
+    <button type="button" id="reload">Reload all panels</button>
+    <span class="hint" id="status">Loading panels…</span>
+  </div>
+
+  <div class="grid">
+    <figure>
+      <figcaption>Preloader · <b>phone 390 × 844</b></figcaption>
+      <div class="frame phone"><iframe data-page="auth.html" data-w="390" data-h="844" title="Preloader on a phone"></iframe></div>
+      <p class="hint">Flame mark, orange serif wordmark, — AI — rules, tagline, live bar, two-tone status line.</p>
+    </figure>
+    <figure>
+      <figcaption>Sign-in gate · <b>phone 390 × 844</b></figcaption>
+      <div class="frame phone"><iframe data-page="ai.html" data-w="390" data-h="844" title="Sign-in gate on a phone"></iframe></div>
+      <p class="hint">Law backdrop, gradient-framed card, ringed flame emblem, headline, wait line, live bar.</p>
+    </figure>
+    <figure>
+      <figcaption>Preloader · <b>desktop 1280 × 800</b></figcaption>
+      <div class="frame wide"><iframe data-page="auth.html" data-w="1280" data-h="800" title="Preloader on a desktop"></iframe></div>
+    </figure>
+    <figure>
+      <figcaption>Sign-in gate · <b>desktop 1280 × 800</b></figcaption>
+      <div class="frame wide"><iframe data-page="ai.html" data-w="1280" data-h="800" title="Sign-in gate on a desktop"></iframe></div>
+    </figure>
+  </div>
+
+  <script>
+    // The iframes are same-origin, so the board can size them to a real device
+    // viewport and (optionally) keep the gate in its pending state for inspection.
+    // Nothing here changes how the app itself behaves when opened directly.
+    const hold = document.getElementById("hold");
+    const status = document.getElementById("status");
+    let held = [];
+
+    function fit(frame) {
+      const box = frame.parentElement.getBoundingClientRect();
+      const scale = Math.min(box.width / +frame.dataset.w, box.height / +frame.dataset.h);
+      frame.style.width = `${frame.dataset.w}px`;
+      frame.style.height = `${frame.dataset.h}px`;
+      frame.style.transform = `scale(${scale})`;
+    }
+
+    function mount() {
+      held = [];
+      document.querySelectorAll("iframe[data-page]").forEach(frame => {
+        fit(frame);
+        frame.src = frame.dataset.page;
+        frame.addEventListener("load", () => {
+          try { frame.contentWindow.sessionStorage.setItem("fc-preloader-seen", "1"); } catch { /* ignore */ }
+          held.push(frame);
+          pump();
+        });
+      });
+      status.textContent = `${document.querySelectorAll("iframe[data-page]").length} live panels`;
+    }
+
+    // auth-gate.mjs resolves as soon as Firebase answers; keep painting the
+    // pending copy back over it while the toggle is on.
+    let timer = null;
+    function pump() {
+      if (!hold.checked) return;
+      held.forEach(frame => {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.body) return;
+        const body = doc.body;
+        if (!body.hasAttribute("data-auth-gate")) return;
+        if (body.dataset.authGate !== "pending") body.dataset.authGate = "pending";
+        const line = doc.getElementById("auth-gate-status");
+        if (line && !line.textContent.trim()) {
+          line.append("Checking your ");
+          const strong = doc.createElement("strong");
+          strong.textContent = "sign-in\u2026";
+          line.append(strong);
+        }
+      });
+    }
+    hold.addEventListener("change", () => { if (hold.checked) { timer = setInterval(pump, 120); } else { clearInterval(timer); status.textContent = "Pending hold off"; } });
+    document.getElementById("reload").addEventListener("click", mount);
+    if (hold.checked) timer = setInterval(pump, 120);
+    addEventListener("resize", () => document.querySelectorAll("iframe[data-page]").forEach(fit));
+    mount();
+  </script>
+</body>
+</html>
