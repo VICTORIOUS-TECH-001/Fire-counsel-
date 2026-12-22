@@ -80,26 +80,37 @@ test("footage is clearly visible in open areas while black seams blend away and 
     return { y: rect.top + scrollY, width: innerWidth, height: Math.floor(rect.height), textX: Math.floor(inner.right - 8),
       textYs: [".section-heading", ".learning-pane:not([hidden])"].map(selector => Math.floor(element.querySelector(selector).getBoundingClientRect().top - rect.top + 16)) };
   });
-  const images = [];
-  for (const clip of [{ x: 0, y: y + Math.floor(height / 2), width, height: 1 }, { x: width - 40, y, width: 1, height }, { x: textX, y, width: 1, height }]) {
-    images.push((await page.screenshot({ clip, fullPage: true, animations: "disabled" })).toString("base64"));
-  }
-  const pixels = await page.evaluate(async ({ images, textYs }) => {
-    const samplers = await Promise.all(images.map(async base64 => {
+  const clips = [{ x: 0, y: y + Math.floor(height / 2), width, height: 1 }, { x: width - 40, y, width: 1, height }, { x: textX, y, width: 1, height }];
+  const shoot = async () => {
+    const strips = [];
+    for (const clip of clips) strips.push((await page.screenshot({ clip, fullPage: true, animations: "disabled" })).toString("base64"));
+    return strips;
+  };
+  const images = await shoot();
+  // Reference pass: the same strips with the footage hidden show the fixed law
+  // backdrop alone. The clip's black matte and its mask seams must blend into
+  // that backdrop exactly (the screen of black and the faded edge are it).
+  await video.evaluate(element => { element.style.visibility = "hidden"; });
+  const refs = await shoot();
+  await video.evaluate(element => { element.style.visibility = ""; });
+  const pixels = await page.evaluate(async ({ images, refs, textYs }) => {
+    const read = async base64 => {
       const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
       const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
       const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
       const ctx = canvas.getContext("2d"); ctx.drawImage(bitmap, 0, 0);
       return { width: canvas.width, height: canvas.height, color: (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3) };
-    }));
-    const [row, column, textColumn] = samplers;
+    };
+    const [row, column, textColumn] = await Promise.all(images.map(read));
+    const [refRow, refColumn] = await Promise.all(refs.map(read));
     return { black: row.color(40, 0), white: row.color(row.width - 40, 0),
       top: column.color(0, 0), bottom: column.color(0, column.height - 1),
+      refBlack: refRow.color(40, 0), refTop: refColumn.color(0, 0), refBottom: refColumn.color(0, refColumn.height - 1),
       text: textYs.map(y => textColumn.color(0, y)) };
-  }, { images, textYs });
+  }, { images, refs, textYs });
   await test.info().attach("learning-background-pixels", { body: JSON.stringify(pixels), contentType: "application/json" });
-  for (const pixel of [pixels.black, pixels.top, pixels.bottom]) {
-    for (const [i, channel] of pixel.entries()) expect(Math.abs(channel - [10, 8, 32][i]), JSON.stringify(pixels)).toBeLessThanOrEqual(1);
+  for (const [pixel, ref] of [[pixels.black, pixels.refBlack], [pixels.top, pixels.refTop], [pixels.bottom, pixels.refBottom]]) {
+    for (const [i, channel] of pixel.entries()) expect(Math.abs(channel - ref[i]), JSON.stringify(pixels)).toBeLessThanOrEqual(1);
   }
   // Formerly this white frame was only about RGB 37/35/56. It must now be
   // genuinely bright in open areas, not just technically nonzero opacity.
@@ -125,7 +136,7 @@ test("the background fills only learning at 320/390/768/1440px with unchanged jo
     });
     expect(geometry.left).toBe(0); expect(geometry.width).toBe(width);
     for (const key of ["dx", "dy", "dw", "dh", "heroGap", "aiGap"]) expect(Math.abs(geometry[key])).toBeLessThanOrEqual(.5);
-    expect(geometry.backgrounds).toEqual(Array(3).fill("rgb(10, 8, 32)"));
+    expect(geometry.backgrounds).toEqual(Array(3).fill("rgba(0, 0, 0, 0)"));
     expect(geometry.mask).toContain("6%"); expect(geometry.mask).toContain("94%");
     await expect(page.locator(videoSelector)).toHaveCSS("object-fit", "cover");
     await expect(page.locator("#learning-intro")).toHaveText(bundled.learning.intro);
@@ -186,7 +197,7 @@ test("real playback pauses offscreen, while hidden and during page-cache navigat
   await expect(video).toHaveAttribute("src", LEARNING_VIDEO_URL);
 });
 
-test("reduced motion and data saving keep the original plain midnight background without fetching the clip", async ({ page }) => {
+test("reduced motion and data saving keep the static law background without fetching the clip", async ({ page }) => {
   await page.addInitScript(() => {
     const connection = new EventTarget(); connection.saveData = true;
     Object.defineProperty(navigator, "connection", { configurable: true, value: connection }); window.__learningConnection = connection;
@@ -200,7 +211,7 @@ test("reduced motion and data saving keep the original plain midnight background
   await expect(page.locator("#learning")).toHaveAttribute("data-video-state", "playing");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(videoSelector)).toHaveCSS("opacity", "0");
-  await expect(page.locator("#learning")).toHaveCSS("background-color", "rgb(10, 8, 32)");
+  await expect(page.locator("#learning")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
 
 for (const failure of ["media", "autoplay"]) {
@@ -230,7 +241,7 @@ test("missing background script leaves the original learning copy/tools and site
   await expect(page.locator("#fc-preloader")).toHaveCount(0); await reveal(page);
   await expect(page.locator(videoSelector)).toHaveCSS("opacity", "0"); await expect(page.locator(videoSelector)).not.toHaveAttribute("src");
   await expect(page.locator("#learning-intro")).toHaveText(bundled.learning.intro);
-  await expect(page.locator("#learning")).toHaveCSS("background-color", "rgb(10, 8, 32)");
+  await expect(page.locator("#learning")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.locator("#exam-ready-title")).toHaveText("Make You Exam Ready Note");
   await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
 });

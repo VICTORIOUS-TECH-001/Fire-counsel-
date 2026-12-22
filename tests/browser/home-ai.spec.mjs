@@ -186,7 +186,7 @@ test("AI copy and all orbit positions fit 320, 390, 768 and 1440 pixels with no 
     });
     expect(Math.abs(seam.gap)).toBeLessThanOrEqual(.5);
     expect(seam.leftRadius).toBe("0px"); expect(seam.rightRadius).toBe("0px");
-    expect(seam.before).toBe("rgb(10, 8, 32)"); expect(seam.after).toBe(seam.before);
+    expect(seam.before).toBe("rgba(0, 0, 0, 0)"); expect(seam.after).toBe(seam.before);
     expect(seam.copyGap).toBeGreaterThanOrEqual(40); expect(seam.copyGap).toBeLessThanOrEqual(90);
     await expect(page.locator("#home-ai button")).toHaveCount(0);
     await viewScene(page);

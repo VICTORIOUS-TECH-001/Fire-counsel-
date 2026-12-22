@@ -93,7 +93,7 @@ test("double frame, readable words, action and glowing footer fit 320/390/768/14
       expect(word.left).toBeGreaterThanOrEqual(geometry.inner.left); expect(word.right).toBeLessThanOrEqual(geometry.inner.right);
       expect(word.opacity).toBe("1"); expect(word.filter).toBe("none");
     }
-    await expect(page.locator("#exam-ready")).toHaveCSS("background-color", "rgb(10, 8, 32)");
+    await expect(page.locator("#exam-ready")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(page.locator(".ending-frame")).toHaveCSS("border-radius", "20px");
     await expect(page.locator(".ending-inner")).toHaveCSS("border-radius", "14px");
     await expect(page.locator(".ending-footer-card")).toHaveCSS("border-radius", "18px");

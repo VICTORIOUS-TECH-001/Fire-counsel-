@@ -9,7 +9,7 @@
   padding: clamp(80px, 12vw, 150px) 0 190px;
   overflow: hidden;
   border-radius: 0;
-  background: #0a0820;
+  background: transparent;
   color: #e9e8f6;
   text-align: center;
 }
@@ -131,7 +131,7 @@
   z-index: 5;
   margin: 0;
   padding: 0 14px 14px;
-  background: #0a0820;
+  background: transparent;
   color: #e9e8f6;
 }
 .home-ending-footer .ending-footer-card {

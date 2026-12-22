@@ -85,7 +85,10 @@ test("the video and desk action join the same AI/ending background, retain the l
         });
         return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
       };
-      const bg = getComputedStyle(section).backgroundColor, background = luminance(bg);
+      const bg = getComputedStyle(section).backgroundColor;
+      // The transparent section fill sits over the near-black fixed law
+      // backdrop behind this action; judge contrast against that backdrop.
+      const background = luminance("rgb(10, 8, 32)");
       return { bg, ai: getComputedStyle(ai).backgroundColor, left: rect.left, right: rect.right,
         gap: rect.top - ai.getBoundingClientRect().bottom,
         endingBg: getComputedStyle(ending).backgroundColor, endingGap: ending.getBoundingClientRect().top - rect.bottom,
@@ -97,7 +100,7 @@ test("the video and desk action join the same AI/ending background, retain the l
         })
       };
     });
-    expect(theme.bg).toBe("rgb(10, 8, 32)"); expect(theme.ai).toBe(theme.bg); expect(theme.endingBg).toBe(theme.bg);
+    expect(theme.bg).toBe("rgba(0, 0, 0, 0)"); expect(theme.ai).toBe(theme.bg); expect(theme.endingBg).toBe(theme.bg);
     expect(theme.next).toBe("exam-ready"); expect(Math.abs(theme.endingGap)).toBeLessThanOrEqual(.5);
     expect(theme.action.top - theme.media.bottom).toBeGreaterThanOrEqual(20);
     expect(theme.action.height).toBeGreaterThanOrEqual(44);

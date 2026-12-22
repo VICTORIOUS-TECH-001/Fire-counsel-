@@ -51,7 +51,7 @@ test("single hero shows bold Fire Counsel, its tagline and only Sign up", async 
   await expect(page.locator("#footer-disclaimer")).toHaveText(bundled.footer.disclaimer);
 });
 
-test("the reference background and centered hero fit 320, 390, 768 and 1440 pixels without changing the logo", async ({ page }) => {
+test("the fixed law background and centered hero fit 320, 390, 768 and 1440 pixels without changing the logo", async ({ page }) => {
   await readyHome(page);
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
@@ -66,7 +66,11 @@ test("the reference background and centered hero fit 320, 390, 768 and 1440 pixe
     expect(signup.x).toBeGreaterThanOrEqual(16);
     expect(signup.x + signup.width).toBeLessThanOrEqual(width - 16);
     expect(signup.height).toBeGreaterThanOrEqual(44);
-    await expect(page.locator(".hero-frame")).toHaveCSS("background-color", "rgb(10, 8, 32)");
+    await expect(page.locator(".hero-frame")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const backdrop = await page.evaluate(() => getComputedStyle(document.body, "::before"));
+    expect(backdrop.position).toBe("fixed");
+    expect(backdrop.backgroundImage).toContain("home-law-bg.png");
+    expect(backdrop.backgroundSize).toBe("100% 100%");
     const bounds = await page.locator("#hero-streams").evaluate(canvas => ({
       width: canvas.width, height: canvas.height,
       cssWidth: canvas.getBoundingClientRect().width, cssHeight: canvas.getBoundingClientRect().height,
