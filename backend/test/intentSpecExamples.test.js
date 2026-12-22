@@ -60,6 +60,20 @@ test("spec phrases that must stay in chat", () => {
   assert.deepEqual(failures, []);
 });
 
+test("a count and a duration size an examination; they never make one into practice questions", () => {
+  for (const text of [
+    "Set an exam on tort law with five questions, two hours",
+    "Set an exam on tort law with five questions",
+    "Set a test on Carlill v Carbolic Smoke Ball Co, five questions, 30 minutes"
+  ]) assert.equal(opensExaminerDraft(classifyPrompt(text)), true, text);
+  for (const text of [
+    "Set five practice questions for my Constitutional Law exam",
+    "Give me five questions on contract law",
+    "Give me five questions for my two-hour exam",
+    "Prepare five questions for my exam"
+  ]) assert.equal(opensExaminerDraft(classifyPrompt(text)), false, text);
+});
+
 test("the spec's 'exam explanation' and 'practice' examples are not exam creation", () => {
   assert.equal(classifyPrompt("Explain what an examination-in-chief means.").intent, "EXAM_EXPLANATION");
   assert.equal(classifyPrompt("Give me one practice question on Rule of Law.").intent, "PRACTICE_QUESTION");

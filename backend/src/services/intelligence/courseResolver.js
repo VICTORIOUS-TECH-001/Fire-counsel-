@@ -50,6 +50,9 @@ export function extractSubject(text = "") {
   // Drop requirement clauses so "acceptance with 10 MCQs and 30 minutes" keeps
   // "acceptance" as the subject rather than turning the format into a course.
   s = s.replace(/\s+(?:with\s+)?(?:\d+\s+)?(?:mcqs?|multiple[- ]choice(?:\s+questions?)?|objective(?:\s+questions?)?|essays?(?:\s+questions?)?|theory(?:\s+questions?)?|problems?(?:\s+questions?)?|mixed(?:\s+questions?)?)\b.*$/i, "");
+  // A stated question count ("on tort law with five questions") sizes the
+  // paper; it is not part of the subject.
+  s = s.replace(/\s+(?:with\s+)?(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:practice\s+|revision\s+|timed\s+|mock\s+)?questions?\b.*$/i, "");
   s = s.replace(/\s+(?:for\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:minutes?|mins?|hours?|hrs?)\b.*$/i, "");
   const tail = s.search(TAIL);
   if (tail > 0) s = s.slice(0, tail);

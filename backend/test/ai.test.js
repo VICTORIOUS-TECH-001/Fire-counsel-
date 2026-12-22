@@ -523,6 +523,36 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
   assert.deepEqual(runs.map(run => run.mode), ["questions", "chat"], "practice-question requests stay in ordinary chat");
 });
 
+test("an exam that states its own count and duration is drafted in the Examiner, not practised in chat", async t => {
+  const runs = [];
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
+  const studioFactory = () => ({
+    run: async (mode, input) => {
+      runs.push({ mode, input });
+      return {
+        content: "SECRET GENERATED PAPER BODY", sources: [], provider: "test-provider", model: "test-model",
+        meta: { exam_hall: true, exam_card: { title: "Tort Law", question_count: 5, answer_count: 3, duration_minutes: 120, total_marks: 70 }, course: { label: "Tort Law" } }
+      };
+    },
+    listCourses: async () => []
+  });
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
+  const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set an exam on tort law with five questions, two hours" } });
+  assert.equal(sentResponse.status, 202);
+  const sent = (await sentResponse.json()).data;
+  assert.equal(sent.messages[1].meta.exam_hall, true);
+  const done = await waitForMessage(request, sent.conversation.id);
+  assert.equal(done.status, "done");
+  assert.equal(done.meta.duration_minutes, 120);
+  assert.match(JSON.stringify(done.meta.routing), /"action":"EXAM_DRAFT"/);
+  assert.deepEqual(runs.map(run => run.mode), ["questions"], "the Question Setter builds the paper");
+  assert.deepEqual([runs[0].input.options.subject, runs[0].input.options.durationMinutes], ["tort law", 120]);
+  assert.doesNotMatch(done.content, /SECRET/, "the paper is never printed in chat");
+  assert.ok(done.meta.exam_draft_error, "the Examiner draft save is attempted and reported");
+  // The paper is not counted as practice questions.
+  assert.equal((await pool.query("SELECT feature FROM ai_usage")).rows[0].feature, "questions");
+});
+
 test("AI routes enforce verified email, limits, and do not count failed jobs", async t => {
   let fail = true;
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
