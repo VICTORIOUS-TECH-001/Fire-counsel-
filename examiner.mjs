@@ -23,6 +23,16 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MAX_FILES = 6;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
+// How long this page waits for a report before it says "come back later".
+const RESULT_WAIT_MS = 10 * 60_000;
+// Autosave: after a short pause, and at least this often while typing on.
+const SAVE_PAUSE_MS = 1_200;
+const SAVE_AT_LEAST_MS = 6_000;
+const SAVE_RETRY_MS = [2_000, 4_000, 8_000, 15_000, 30_000];
+// Once writing has closed the server refuses every later answer.
+const WRITING_OVER = new Set(["EXAM_WRITING_CLOSED", "EXAM_CLOSED", "EXAM_NOT_IN_PROGRESS", "EXAM_DEADLINE_PASSED"]);
+// These refusals are about the answer itself, so sending it again cannot help.
+const ANSWER_REFUSED = new Set([400, 403, 404, 413]);
 if (document.querySelector("#ex-briefing")) initExaminer();
 
 function initExaminer() {
@@ -57,8 +67,19 @@ function initExaminer() {
   let serverOffsetMs = 0;
   let selectedQuestionIds = new Set();
   let savedQuestionIds = new Set();
-  let answerSaveChain = Promise.resolve();
-  let answerSaveError = null;
+  // Answers by question ID: `unsaved` still has to reach the server, `refused`
+  // was turned down for good, `confirmed` is what the server holds.
+  const unsaved = new Map();
+  const refused = new Map();
+  let confirmed = new Map();
+  let saving = null;
+  let savingId = null;
+  let saveError = null;
+  let saveFailures = 0;
+  let firstUnsavedAt = 0;
+  let writingRefused = false;
+  let editorTouched = false;
+  let hallPhase = null;
   // Presentation-only echo of invitations created during this visit. The
   // server stays the owner of every invitation; this list is never persisted.
   const invitedEmails = [];
@@ -143,34 +164,183 @@ function initExaminer() {
     });
   }
 
+  // ------------------------------------------------------- official time
+  const serverNow = () => Date.now() - serverOffsetMs;
+  const clockTime = serverMs => new Date(serverMs + serverOffsetMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  // A synchronized examination has a writing period and then an upload period,
+  // both fixed by the host's start. An older paper with its own timer accepts
+  // answers and pages until its single deadline.
+  function examWindow() {
+    const now = serverNow();
+    const schedule = serverExam?.schedule;
+    if (!schedule) {
+      const endsAt = Date.parse(serverExam?.session?.deadline_at || "");
+      const open = !Number.isFinite(endsAt) || now < endsAt;
+      return { phase: open ? "open" : "closed", writable: open && !writingRefused, uploadable: open, endsAt };
+    }
+    const writingEndsAt = Date.parse(schedule.writingEndsAt);
+    const closesAt = Date.parse(schedule.closesAt);
+    if (now >= closesAt) return { phase: "closed", writable: false, uploadable: false, endsAt: closesAt, writingEndsAt, closesAt };
+    if (now >= writingEndsAt || writingRefused) return { phase: "upload", writable: false, uploadable: true, endsAt: closesAt, writingEndsAt, closesAt };
+    return { phase: "writing", writable: true, uploadable: false, endsAt: writingEndsAt, writingEndsAt, closesAt };
+  }
+
+  // The same five-to-one split the server applies to a synchronized examination.
+  function timePlan() {
+    const total = Math.max(2, Math.round(Number(serverExam?.schedule?.totalMinutes) || Number(serverExam?.format?.duration_seconds || 7200) / 60));
+    const writing = Number(serverExam?.schedule?.writingMinutes) || Math.min(total - 1, Math.max(1, Math.round(total * 100 / 120)));
+    return { total, writing, upload: total - writing };
+  }
+
+  // Locks and opens the answer sheet and the upload buttons to match the
+  // server's rules, so the page never offers what the server would refuse.
+  function applyWindow() {
+    const hall = examWindow();
+    editor.contentEditable = String(hall.writable);
+    editor.setAttribute("aria-readonly", String(!hall.writable));
+    document.querySelectorAll(".ex-toolbar button, #ex-save").forEach(button => { button.disabled = !hall.writable; });
+    document.querySelectorAll("#ex-paper-options input").forEach(input => { input.disabled = !hall.writable; });
+    document.querySelectorAll("#ex-upload-input, #ex-camera-input").forEach(input => { input.disabled = !hall.uploadable; });
+    $("#ex-clock-label").textContent = hall.phase === "writing" ? "Writing time left" : hall.phase === "upload" ? "Upload time left" : "Time remaining";
+    const banner = $("#ex-timeup-banner");
+    banner.hidden = !["upload", "closed"].includes(hall.phase);
+    banner.textContent = hall.phase === "upload"
+      ? `Writing time has ended and your saved answers are locked. Add photos or PDFs of handwritten pages until ${clockTime(hall.closesAt)}, then submit.`
+      : "Official time has ended. Editing and new uploads are locked. Fire Counsel submits the answers and pages already saved; select Submit answer to open your receipt and result.";
+    if (state === "selection") updateSelectionCount();
+    return hall;
+  }
+
+  // ------------------------------------------------------------- autosave
+  const answerPayload = (question, answer) => question.type === "mcq"
+    ? { answer_text: "", selected_option: Number.isInteger(answer) ? answer : null }
+    : { answer_text: String(answer || ""), selected_option: null };
+  const payloadKey = payload => JSON.stringify([payload.answer_text, payload.selected_option]);
+  const BLANK_ANSWER = payloadKey({ answer_text: "", selected_option: null });
+
+  // Remembers the current answer when it differs from what the server holds.
+  function noteAnswer() {
+    const question = packet?.questions[qi];
+    if (!serverMode || !question?.id || !serverExam?.session?.id || !examWindow().writable) return;
+    const payload = answerPayload(question, answers[qi]);
+    const key = payloadKey(payload);
+    if (refused.has(question.id) && payloadKey(refused.get(question.id)) === key) return;
+    refused.delete(question.id);
+    if (savingId !== question.id && key === (confirmed.get(question.id) ?? BLANK_ANSWER)) unsaved.delete(question.id);
+    // An objective question with nothing chosen has no answer to save.
+    else if (question.type !== "mcq" || payload.selected_option !== null) unsaved.set(question.id, payload);
+    if (!unsaved.size) { saveError = null; saveFailures = 0; }
+  }
+
   function persistAnswers() {
-    if (!serverMode || !packet) return;
-    const question = packet.questions[qi];
-    if (!question?.id || !serverExam?.session?.id) return;
-    const payload = { answer_text: question.type === "mcq" ? "" : String(editor.innerText || ""), selected_option: question.type === "mcq" ? answers[qi] : null };
-    setAutosave("saving");
-    answerSaveChain = answerSaveChain.catch(() => {}).then(async () => {
-      await examApi(`/${serverExam.id}/answers/${question.id}`, "PUT", payload);
-      savedQuestionIds.add(question.id);
-      answerSaveError = null;
-      setAutosave("saved");
-    }).catch(error => {
-      answerSaveError = error;
-      setAutosave("error");
-      toast(`Answer not saved: ${error.message}`);
-    });
+    noteAnswer();
+    if (unsaved.size) void flushAnswers();
+    else showSaveState();
   }
 
   function scheduleSave() {
-    setAutosave("saving");
+    noteAnswer();
+    if (!unsaved.size) { showSaveState(); return; }
+    if (!saveError) setAutosave("saving");
+    firstUnsavedAt ||= Date.now();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(persistAnswers, 450);
+    saveTimer = setTimeout(flushAnswers, saveError ? retryDelay() : Math.max(0, Math.min(SAVE_PAUSE_MS, firstUnsavedAt + SAVE_AT_LEAST_MS - Date.now())));
+  }
+
+  function retryDelay() {
+    const asked = Number(saveError?.payload?.retry_after_seconds) * 1000;
+    const usual = SAVE_RETRY_MS[Math.min(Math.max(saveFailures - 1, 0), SAVE_RETRY_MS.length - 1)];
+    return Number.isFinite(asked) ? Math.min(Math.max(asked, usual), 60_000) : usual;
+  }
+
+  /** Sends what is unsaved now. Resolves true when the server has taken all of it. */
+  function flushAnswers() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (saving) return saving;
+    firstUnsavedAt = 0;
+    saving = sendAnswers(serverExam?.id, [...unsaved.keys()]).finally(() => {
+      saving = null;
+      // A failed answer is tried again; words typed meanwhile get their own save.
+      if (unsaved.size && !saveTimer) saveTimer = setTimeout(flushAnswers, saveError ? retryDelay() : SAVE_PAUSE_MS);
+    });
+    return saving;
+  }
+
+  async function sendAnswers(examId, questionIds) {
+    if (!saveError) setAutosave("saving");
+    for (const id of questionIds) {
+      const payload = unsaved.get(id);
+      if (!payload) continue;
+      savingId = id;
+      try {
+        await examApi(`/${examId}/answers/${id}`, "PUT", payload);
+      } catch (error) {
+        return answerNotSaved(id, payload, error);
+      } finally { savingId = null; }
+      saveError = null;
+      saveFailures = 0;
+      savedQuestionIds.add(id);
+      confirmed.set(id, payloadKey(payload));
+      if (unsaved.get(id) === payload) unsaved.delete(id);
+    }
+    showSaveState();
+    return true;
+  }
+
+  function answerNotSaved(id, payload, error) {
+    if (WRITING_OVER.has(error?.code)) {
+      const count = unsaved.size;
+      unsaved.clear();
+      saveError = null;
+      writingRefused = true;
+      toast(`Writing has closed, so your last change to ${count === 1 ? "one answer" : `${count} answers`} was not saved. Everything saved before that is safe.`);
+      tickClock();
+    } else if (ANSWER_REFUSED.has(error?.status)) {
+      refused.set(id, payload);
+      if (unsaved.get(id) === payload) unsaved.delete(id);
+      toast(`Answer not saved: ${error.message}`);
+    } else {
+      if (!saveError) toast(`Answer not saved yet: ${error.message} Fire Counsel keeps trying.`);
+      saveError = error;
+      saveFailures += 1;
+    }
+    showSaveState();
+    return false;
+  }
+
+  /** Saves the latest words of every answer. False means the server does not have them all. */
+  async function saveEverything() {
+    storeCurrentAnswer();
+    noteAnswer();
+    for (let round = 0; round < 6 && unsaved.size; round += 1) {
+      if (!(await flushAnswers())) return false;
+    }
+    return !unsaved.size && !refused.size;
+  }
+
+  function saveStateText(questionId) {
+    if (unsaved.has(questionId)) return saveError ? "Not saved yet — trying again" : "Waiting for server save";
+    if (refused.has(questionId)) return "Not saved";
+    return savedQuestionIds.has(questionId) ? "Saved to server" : "Blank";
+  }
+
+  function showSaveState() {
+    const failing = Boolean(saveError) || refused.size > 0;
+    setAutosave(writingRefused ? "closed" : failing ? "error" : unsaved.size ? "saving" : savedQuestionIds.size ? "saved" : "idle");
+    const banner = $("#ex-save-banner");
+    banner.hidden = !failing;
+    banner.textContent = refused.size
+      ? "One answer was not accepted, so its latest version is not saved. Shorten or correct it and save again."
+      : "Your latest answer has not reached Fire Counsel yet. Keep this page open; it is being sent again.";
+    if (state === "review") document.querySelectorAll("[data-save-state]").forEach(node => { node.textContent = saveStateText(node.dataset.saveState); });
   }
 
   function setAutosave(mode) {
     const box = $("#ex-autosave");
-    box.dataset.state = mode === "saving" ? "saving" : mode === "error" ? "error" : "idle";
-    $("#ex-autosave-text").textContent = mode === "saving" ? "Saving…" : mode === "error" ? "Save failed" : mode === "saved" ? "Saved" : "Auto save on";
+    box.dataset.state = ["saving", "error"].includes(mode) ? mode : "idle";
+    $("#ex-autosave-text").textContent = { saving: "Saving…", error: "Not saved", saved: "Saved", closed: "Answers locked" }[mode] || "Auto save on";
   }
 
   // ------------------------------------------------------------- briefing
@@ -225,13 +395,16 @@ function initExaminer() {
       fact("Institution", serverExam.institution || "Fire Counsel"),
       fact("Course", packet.course || "General law examination"),
       fact("Duration", `${packet.minutes} minutes`),
+      ...(serverExam.synchronized ? [fact("Timing", `${timePlan().writing} min writing, then ${timePlan().upload} min uploads`)] : []),
       fact("Total marks", String(packet.totalMarks)),
       fact("Available questions", String(format.question_count ?? packet.questions.length)),
       fact("Questions to answer", String(format.answer_count ?? packet.questions.length))
     ].join("");
     $("#ex-brief-instructions").textContent = packet.instructions;
+    // The server keeps the questions of a candidate's paper until the examination opens.
     $("#ex-brief-questions").innerHTML = packet.questions.map((question, index) => `
-      <li><span class="ex-qno">${index + 1}</span><span>${escapeHTML(question.question)}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}</span></li>`).join("");
+      <li><span class="ex-qno">${index + 1}</span><span>${escapeHTML(question.question)}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}</span></li>`).join("")
+      || `<li><span class="ex-qno" aria-hidden="true">–</span><span>The questions appear when your examination starts.</span></li>`;
     const inviteCard = $("#ex-brief-invite-card");
     if (inviteCard) inviteCard.hidden = !serverExam.can_invite;
     void renderParticipants();
@@ -241,24 +414,22 @@ function initExaminer() {
     return `<div class="ex-fact"><span>${escapeHTML(label)}</span><b>${escapeHTML(value)}</b></div>`;
   }
 
-  function formatLabel() {
-    const mcqs = packet.questions.filter(question => question.type === "mcq").length;
-    if (mcqs === packet.questions.length) return "Objective (MCQ)";
-    if (!mcqs) return "Essay / theory";
-    return "Mixed";
-  }
-
   function truncate(text, max) {
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
   }
 
   function briefingScript() {
+    const format = serverExam?.format || {};
+    const count = Number(format.question_count) || packet.questions.length;
+    const answerCount = Number(format.answer_count) || count;
+    const plan = timePlan();
     const parts = [
       `Welcome to the Examiner.`,
       packet.course ? `Course: ${packet.course}.` : "",
       `You are about to sit ${packet.title}.`,
       packet.instructions,
-      `You have ${packet.minutes} minutes and ${packet.totalMarks} marks across ${packet.questions.length} question${packet.questions.length === 1 ? "" : "s"}.`,
+      `You have ${packet.minutes} minutes for ${packet.totalMarks} marks. The paper has ${count} question${count === 1 ? "" : "s"}; answer ${answerCount === count ? "all of them" : answerCount}.`,
+      serverExam?.synchronized ? `Write your answers in the first ${plan.writing} minutes. The last ${plan.upload} minutes are only for uploading photos of handwritten pages.` : "",
       `When you are ready, press the start button to begin.`
     ];
     return parts.filter(Boolean).join(" ");
@@ -305,13 +476,17 @@ function initExaminer() {
       options.innerHTML = question.options.map((option, index) => `
         <label class="ex-option"><input type="radio" name="ex-mcq" value="${index}"${answers[qi] === index ? " checked" : ""}><span><b>${LETTERS[index]}.</b> ${escapeHTML(option)}</span></label>`).join("");
     } else {
-      $("#ex-paper-sub").textContent = "Write your answer in the answer sheet — or snap your handwritten script below.";
+      $("#ex-paper-sub").textContent = serverExam?.schedule
+        ? "Write your answer in the answer sheet. Photos of handwritten pages can be added after writing time ends."
+        : "Write your answer in the answer sheet — or snap your handwritten script below.";
       pane.hidden = false;
       options.innerHTML = "";
       if (serverMode) editor.textContent = typeof answers[qi] === "string" ? answers[qi] : "";
       else editor.innerHTML = typeof answers[qi] === "string" ? answers[qi] : "";
       updateWordCount();
     }
+    editorTouched = false;
+    applyWindow();
     $("#ex-prev").disabled = qi === 0;
     $("#ex-next").textContent = qi === packet.questions.length - 1 ? "Finish & submit →" : "Next →";
     renderUploads();
@@ -338,7 +513,8 @@ function initExaminer() {
   function storeCurrentAnswer() {
     if (!packet) return;
     const question = packet.questions[qi];
-    if (question && question.type !== "mcq") answers[qi] = serverMode ? String(editor.innerText || "") : editor.innerHTML;
+    // Read the sheet only after a real edit: showing an answer never changes it.
+    if (question && question.type !== "mcq" && editorTouched) answers[qi] = serverMode ? String(editor.innerText || "") : editor.innerHTML;
   }
 
   function goNext() {
@@ -367,17 +543,33 @@ function initExaminer() {
     const clock = $("#ex-clock");
     const value = $("#ex-clock-value");
     if (!run) return;
-    const left = Math.max(0, run.endsAt - (Date.now() - (serverMode ? serverOffsetMs : 0)));
+    const hall = examWindow();
+    const left = Math.max(0, (Number.isFinite(hall.endsAt) ? hall.endsAt : run.endsAt) - serverNow());
+    // The last words typed before the deadline must not wait for a pause.
+    if (hall.writable && left <= 4_000 && unsaved.size && !saveError) void flushAnswers();
+    if (hall.phase !== hallPhase) enterPhase(hall);
     value.textContent = formatClock(left);
     if (serverMode && state === "selection") $("#ex-select-clock").textContent = `Time remaining · ${formatClock(left)}`;
     if (serverMode && state === "review") {
       const reviewClock = $("#ex-review-clock");
       reviewClock.hidden = false;
-      reviewClock.textContent = left ? `Server deadline · ${formatClock(left)}` : "Official deadline reached";
+      const label = hall.phase === "writing" ? "Writing closes in" : hall.phase === "upload" ? "Uploads close in" : "Server deadline";
+      reviewClock.textContent = left ? `${label} · ${formatClock(left)}` : "Official deadline reached";
     }
     clock.dataset.urgent = String(left > 0 && left <= 60_000);
     clock.dataset.done = String(left <= 0);
-    if (left <= 0 && !timeUp) enterTimeUp();
+    if (hall.phase === "closed" && !timeUp) enterTimeUp();
+  }
+
+  // The writing period has ended: answers lock, uploads open, and the student
+  // is told what is left to do.
+  function enterPhase(hall) {
+    hallPhase = hall.phase;
+    applyWindow();
+    renderUploads();
+    if (hall.phase !== "upload" || !["exam", "review", "selection"].includes(state)) return;
+    const minutes = Math.max(1, Math.round((hall.endsAt - serverNow()) / 60_000));
+    speak(`Writing time has ended. Your saved answers are locked. You have ${minutes} minute${minutes === 1 ? "" : "s"} to upload photos of handwritten pages, then submit.`);
   }
 
   function formatClock(ms) {
@@ -398,25 +590,22 @@ function initExaminer() {
     timeUp = true;
     clearInterval(timerId);
     timerId = null;
-    run && (run.timeUp = true);
-    $("#ex-timeup-banner").hidden = false;
-    if (serverMode) {
-      editor.contentEditable = "false";
-      document.querySelectorAll('#ex-paper-options input, #ex-upload-input, #ex-camera-input').forEach(input => { input.disabled = true; });
-    }
+    if (run) run.timeUp = true;
+    applyWindow();
     $("#ex-selection-confirm").disabled = true;
     $("#ex-clock").dataset.urgent = "false";
     $("#ex-clock").dataset.done = "true";
     $("#ex-clock-value").textContent = "00:00";
     if (announce) {
-      speak("The official time has ended. New edits and uploads are locked. Review and submit the answers already saved to Fire Counsel.");
+      speak("The official time has ended. New edits and uploads are locked. Fire Counsel submits the answers already saved. Select submit to open your receipt and result.");
     }
   }
 
   function beginExam(resumed = false) {
+    hallPhase = examWindow().phase;
     show("exam");
     renderExam();
-    startTimerLoop();
+    if (!timeUp) startTimerLoop();
     if (!resumed) speak("Your exam has started. Read each question carefully and write your answers. Good luck.");
   }
 
@@ -435,6 +624,7 @@ function initExaminer() {
     // recompress or rewrite handwriting before it reaches the examiner.
     const files = [...fileList];
     if (!files.length) return;
+    if (serverMode && !examWindow().uploadable) { toast(uploadNote()); return; }
     let total = uploads.reduce((sum, item) => sum + Number(item.size_bytes || Math.ceil((item.data?.length || 0) * .75)), 0);
     const question = packet.questions[qi];
     const questionId = question?.id || String(qi);
@@ -481,6 +671,13 @@ function initExaminer() {
     return loaded;
   }
 
+  // Says when pages can be added, whenever they cannot be added now.
+  function uploadNote() {
+    const hall = examWindow();
+    if (hall.phase === "writing") return `Photos and PDF pages can be added after writing time ends: from ${clockTime(hall.writingEndsAt)} until ${clockTime(hall.closesAt)}.`;
+    return "Uploads have closed. Pages already saved are part of your submission.";
+  }
+
   function renderUploads() {
     const question = packet?.questions?.[qi];
     if (!question) { uploadsHolder.innerHTML = ""; return; }
@@ -491,6 +688,7 @@ function initExaminer() {
     for (const { item } of pages) void loadUploadPreview(item).then(loaded => {
       if (loaded && packet?.questions?.[qi]?.id === currentId) renderUploads();
     });
+    const locked = !examWindow().uploadable;
     uploadsHolder.innerHTML = pages.map(({ item, index }, order) => {
       const number = Number(item.page_number) || order + 1;
       const questionNumber = question.number || qi + 1;
@@ -499,9 +697,9 @@ function initExaminer() {
           ? `<a class="ex-page-preview ex-page-pdf" href="${escapeHTML(item.preview)}" target="_blank" rel="noopener" aria-label="Preview Question ${questionNumber}, page ${number}">PDF</a>`
           : `<a class="ex-page-preview" href="${escapeHTML(item.preview)}" target="_blank" rel="noopener" aria-label="Preview Question ${questionNumber}, page ${number}"><img src="${escapeHTML(item.preview)}" alt="Question ${questionNumber}, page ${number} preview"></a>`
         : `<span class="ex-page-preview ex-page-pdf" aria-hidden="true">${item.previewFailed ? "!" : "…"}</span>`;
-      return `<article class="ex-upload-chip">${preview}<span class="ex-upload-name"><strong>Question ${questionNumber} · Page ${number}</strong><small>${escapeHTML(item.name)}</small></span><span class="ex-upload-actions"><button type="button" data-move-upload="${index}" data-direction="-1" aria-label="Move page ${number} earlier"${order === 0 ? " disabled" : ""}>↑</button><button type="button" data-move-upload="${index}" data-direction="1" aria-label="Move page ${number} later"${order === pages.length - 1 ? " disabled" : ""}>↓</button><button type="button" data-remove-upload="${index}" aria-label="Remove Question ${questionNumber}, page ${number}">×</button></span></article>`;
+      return `<article class="ex-upload-chip">${preview}<span class="ex-upload-name"><strong>Question ${questionNumber} · Page ${number}</strong><small>${escapeHTML(item.name)}</small></span><span class="ex-upload-actions"><button type="button" data-move-upload="${index}" data-direction="-1" aria-label="Move page ${number} earlier"${locked || order === 0 ? " disabled" : ""}>↑</button><button type="button" data-move-upload="${index}" data-direction="1" aria-label="Move page ${number} later"${locked || order === pages.length - 1 ? " disabled" : ""}>↓</button><button type="button" data-remove-upload="${index}" aria-label="Remove Question ${questionNumber}, page ${number}"${locked ? " disabled" : ""}>×</button></span></article>`;
     }).join("");
-    $("#ex-upload-note").textContent = pages.length
+    $("#ex-upload-note").textContent = locked ? uploadNote() : pages.length
       ? `${pages.length} page${pages.length === 1 ? "" : "s"} for Question ${question.number || qi + 1}. Original files are preserved; scans are sent to OCR.space when configured.`
       : "Attach up to 6 pages to this question. Original JPG, PNG, WebP and PDF files are preserved. If OCR is configured, scans are sent to OCR.space; low-confidence text needs human review.";
   }
@@ -531,6 +729,7 @@ function initExaminer() {
   function renderReview() {
     storeCurrentAnswer();
     if (serverMode) persistAnswers();
+    const writable = examWindow().writable;
     setTopProgress("Review");
     const holder = $("#ex-review-list");
     holder.innerHTML = packet.questions.map((question, index) => {
@@ -549,8 +748,7 @@ function initExaminer() {
       const pagePreview = questionPages.length ? `<div class="ex-review-pages"><strong>${questionPages.length} uploaded page${questionPages.length === 1 ? "" : "s"}</strong>${questionPages.map((item, pageIndex) => item.preview
         ? `<a href="${escapeHTML(item.preview)}" target="_blank" rel="noopener" aria-label="Preview Question ${question.number || index + 1}, page ${pageIndex + 1}">${item.mimeType === "application/pdf" ? "📄" : `<img src="${escapeHTML(item.preview)}" alt="Question ${question.number || index + 1}, page ${pageIndex + 1}">`} Page ${pageIndex + 1}</a>`
         : `<span>Page ${pageIndex + 1} · loading preview</span>`).join("")}</div>` : "";
-      const saveState = savedQuestionIds.has(question.id) ? "Saved to server" : hasAnswer ? "Waiting for server save" : "Blank";
-      return `<article class="ex-selection-card"><span class="ex-qno">${question.number || index + 1}</span><span><strong>Question ${question.number || index + 1} · ${saveState} · ${workType}</strong><p class="ex-review-answer">${escapeHTML(truncate(preview, 450))}</p>${pagePreview}</span><span class="ex-review-actions"><button class="ex-btn" type="button" data-review-question="${index}">Edit</button></span></article>`;
+      return `<article class="ex-selection-card"><span class="ex-qno">${question.number || index + 1}</span><span><strong>Question ${question.number || index + 1} · <span data-save-state="${escapeHTML(question.id)}">${escapeHTML(saveStateText(question.id))}</span> · ${workType}</strong><p class="ex-review-answer">${escapeHTML(truncate(preview, 450))}</p>${pagePreview}</span><span class="ex-review-actions"><button class="ex-btn" type="button" data-review-question="${index}">${writable ? "Edit" : "Open"}</button></span></article>`;
     }).join("");
     show("review");
   }
@@ -558,10 +756,12 @@ function initExaminer() {
   function confirmSubmit() {
     storeCurrentAnswer();
     persistAnswers();
+    const hall = examWindow();
     const total = packet.questions.length;
     const answered = answeredCount();
     $("#ex-confirm-text").textContent = timeUp
       ? `Time is up. You answered ${answered} of ${total} question${total === 1 ? "" : "s"}. Submit your script for marking?`
+      : hall.phase === "upload" ? `Writing time has ended. You typed answers to ${answered} of ${total} question${total === 1 ? "" : "s"} and added ${uploads.length} page${uploads.length === 1 ? "" : "s"}. No page can be added after you submit — send it now?`
       : `You have answered ${answered} of ${total} question${total === 1 ? "" : "s"}. You can still review before submitting — send it now?`;
     $("#ex-confirm").hidden = false;
     $("#ex-confirm-go").focus();
@@ -607,7 +807,11 @@ function initExaminer() {
       }))
     };
     const savedAnswers = new Map((exam.session?.answers || []).map(answer => [answer.question_id, answer]));
-    savedQuestionIds = new Set([...savedAnswers.keys()]);
+    savedQuestionIds = new Set([...savedAnswers.values()].filter(answer => answer.saved_at).map(answer => answer.question_id));
+    confirmed = new Map(packet.questions.map(question => {
+      const saved = savedAnswers.get(question.id);
+      return [question.id, payloadKey(answerPayload(question, question.type === "mcq" ? saved?.selected_option : saved?.text))];
+    }));
     answers = packet.questions.map(question => {
       const saved = savedAnswers.get(question.id);
       return question.type === "mcq" ? (saved?.selected_option ?? null) : (saved?.text || "");
@@ -631,7 +835,12 @@ function initExaminer() {
     const holder = $("#ex-selection-list");
     const requiredQuestion = packet.questions.find(question => question.number === required);
     if (requiredQuestion) selectedQuestionIds.add(requiredQuestion.id);
-    $("#ex-selection-instructions").textContent = `${format.instructions} Select exactly ${limit} questions. Your selection locks when you continue.`;
+    // A paper without a choice (a mock exam) has nothing to pick.
+    const answerAll = limit >= packet.questions.length;
+    if (answerAll) for (const question of packet.questions) selectedQuestionIds.add(question.id);
+    $("#ex-selection-instructions").textContent = answerAll
+      ? `${format.instructions} This paper has no choice of questions, so all ${limit} are selected.`
+      : `${format.instructions} Select exactly ${limit} questions. Your selection locks when you continue.`;
     holder.innerHTML = packet.questions.map(question => `
       <label class="ex-selection-card">
         <input type="checkbox" value="${escapeHTML(question.id)}"${selectedQuestionIds.has(question.id) ? " checked" : ""}${question.number === required ? " checked disabled" : ""}>
@@ -645,8 +854,9 @@ function initExaminer() {
     const required = Number(serverExam?.format?.answer_count || 1);
     const count = selectedQuestionIds.size;
     setTopProgress(`${count} / ${required}`);
-    $("#ex-selection-count").textContent = `${count} of ${required} questions selected`;
-    $("#ex-selection-confirm").disabled = count !== required;
+    const open = examWindow().writable;
+    $("#ex-selection-count").textContent = open ? `${count} of ${required} questions selected` : "Writing time has ended, so questions can no longer be selected.";
+    $("#ex-selection-confirm").disabled = !open || count !== required;
   }
 
   function startSelectionClock() {
@@ -655,6 +865,7 @@ function initExaminer() {
     const clock = $("#ex-select-clock");
     clock.hidden = !run;
     if (run) {
+      hallPhase = examWindow().phase;
       startTimerLoop();
       tickClock();
     }
@@ -728,7 +939,7 @@ function initExaminer() {
   }
 
   async function pollServerResult() {
-    const deadline = Date.now() + MARKING_TIMEOUT_MS;
+    const deadline = Date.now() + RESULT_WAIT_MS;
     while (Date.now() < deadline && serverMode && serverExam) {
       await new Promise(resolve => setTimeout(resolve, 2500));
       try {
@@ -813,8 +1024,7 @@ function initExaminer() {
   function renderHostWait() {
     const host = Boolean(serverExam?.is_host);
     if (packet) $("#ex-top-title").textContent = packet.title;
-    const totalMinutes = Math.max(2, Math.round(Number(serverExam?.format?.duration_seconds || 7200) / 60));
-    const writingMinutes = Math.min(totalMinutes - 1, Math.max(1, Math.round(totalMinutes * 100 / 120)));
+    const { total: totalMinutes, writing: writingMinutes } = timePlan();
     $("#ex-host-wait-note").textContent = host
       ? `Students cannot enter until you start the examination. Starting it sets the official clock on the server: ${writingMinutes} minutes to write, then ${totalMinutes - writingMinutes} minutes to upload, closing at ${totalMinutes} minutes.`
       : "The host has not started this examination yet. The official clock starts when the host starts it. Check again in a moment.";
@@ -898,16 +1108,34 @@ function initExaminer() {
     }
   }
 
+  // The server may be closing this script at the same moment; its receipt is
+  // ready a second or two later.
+  async function sendSubmission() {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await examApi(`/${serverExam.id}/submit`, "POST", { confirm_incomplete: true });
+      } catch (error) {
+        if (!["EXAM_DEADLINE_PASSED", "SUBMISSION_CONFLICT"].includes(error?.code) || attempt >= 4) throw error;
+        await new Promise(resolve => setTimeout(resolve, 1_500));
+      }
+    }
+  }
+
   async function submitServerExam() {
-    storeCurrentAnswer();
-    clearTimeout(saveTimer);
-    persistAnswers();
-    await answerSaveChain;
-    if (answerSaveError) { toast(`Your latest answer is not saved yet: ${answerSaveError.message}`); return; }
-    closeConfirm();
-    $("#ex-confirm-go").disabled = true;
+    const button = $("#ex-confirm-go");
+    button.disabled = true;
     try {
-      const response = await examApi(`/${serverExam.id}/submit`, "POST", { confirm_incomplete: true });
+      // While writing is open, the latest words must reach the server first.
+      // Once it has closed nothing more can be saved, and what the server
+      // already holds is exactly what is submitted.
+      if (examWindow().writable && !(await saveEverything()) && examWindow().writable) {
+        closeConfirm();
+        toast(refused.size ? "One answer was not accepted by the server. Correct it, then submit again."
+          : `Your latest answer is not saved yet: ${saveError?.message || "the connection was interrupted."} Try submitting again in a moment.`);
+        return;
+      }
+      closeConfirm();
+      const response = await sendSubmission();
       const submission = response.submission;
       if (submission?.receipt_code) {
         $("#ex-receipt").hidden = false;
@@ -916,6 +1144,8 @@ function initExaminer() {
       run && (run.done = true);
       clearInterval(timerId);
       timerId = null;
+      clearTimeout(saveTimer);
+      unsaved.clear();
       cancelSpeech();
       show("result");
       $("#ex-grade-result").hidden = true;
@@ -930,7 +1160,7 @@ function initExaminer() {
     } catch (error) {
       toast(error.message);
       show("exam");
-    } finally { $("#ex-confirm-go").disabled = false; }
+    } finally { button.disabled = false; }
   }
 
   function gradeSubmission() {
@@ -1063,7 +1293,7 @@ function initExaminer() {
         links.innerHTML = `<p class="ex-footnote">A new link replaces the earlier link for that email; the earlier link stops working.</p>` + data.invitations.map(item => {
           const href = new URL(item.invite_path, location.href).href;
           return `<div class="ex-invite-link"><strong>${escapeHTML(item.invitee_email)}</strong> <button class="ex-btn" type="button" data-reinvite="${escapeHTML(item.invitee_email)}">New link</button><br><a href="${escapeHTML(href)}">${escapeHTML(href)}</a></div>`;
-        }).join("");
+        }).join("") + (data.already_accepted?.length ? `<p class="ex-footnote">Already accepted, so their place is unchanged: ${data.already_accepted.map(escapeHTML).join(", ")}.</p>` : "");
         for (const item of data.invitations) {
           if (item?.invitee_email && !invitedEmails.includes(item.invitee_email)) invitedEmails.push(item.invitee_email);
         }
@@ -1137,7 +1367,11 @@ function initExaminer() {
         renderSelection();
         show("selection");
         startSelectionClock();
-        speak(`Choose Question ${serverExam.format.required_question_number} and ${serverExam.format.answer_count - 1} other questions. Your official examination clock is now running.`);
+        const { required_question_number: requiredNumber, answer_count: answerCount, question_count: questionCount } = serverExam.format;
+        const choice = answerCount >= questionCount ? "Answer every question on this paper."
+          : requiredNumber == null ? `Choose any ${answerCount} questions.`
+            : `Choose Question ${requiredNumber} and ${answerCount - 1} other question${answerCount === 2 ? "" : "s"}.`;
+        speak(`${choice} Your official examination clock is now running.`);
       } catch (error) { toast(error.message); }
       finally { button.disabled = false; }
     });
@@ -1185,10 +1419,9 @@ function initExaminer() {
 
     $("#ex-prev").addEventListener("click", goPrev);
     $("#ex-next").addEventListener("click", goNext);
-    $("#ex-save").addEventListener("click", () => {
-      storeCurrentAnswer();
-      persistAnswers();
-      toast("Answer saved.");
+    $("#ex-save").addEventListener("click", async () => {
+      if (await saveEverything()) toast("Answer saved.");
+      else if (examWindow().writable && !refused.size) toast("Not saved yet. Fire Counsel keeps trying — keep this page open.");
     });
     $("#ex-submit").addEventListener("click", renderReview);
     $("#ex-confirm-keep").addEventListener("click", closeConfirm);
@@ -1201,12 +1434,14 @@ function initExaminer() {
       if (!button) return;
       editor.focus();
       document.execCommand(button.dataset.cmd, false, null);
+      editorTouched = true;
       storeCurrentAnswer();
       scheduleSave();
       updateWordCount();
     });
 
     editor.addEventListener("input", () => {
+      editorTouched = true;
       storeCurrentAnswer();
       scheduleSave();
       updateWordCount();
@@ -1256,10 +1491,19 @@ function initExaminer() {
       else if (!$("#ex-voice-sheet").hidden) $("#ex-voice-sheet").hidden = true;
     });
 
-    window.addEventListener("beforeunload", () => {
+    // Phones may close a hidden page without warning, so save on the way out.
+    document.addEventListener("visibilitychange", () => {
+      if (!["exam", "review"].includes(state)) return;
+      if (document.visibilityState === "hidden") { storeCurrentAnswer(); persistAnswers(); } else tickClock();
+    });
+    window.addEventListener("online", () => { if (unsaved.size) void flushAnswers(); });
+    window.addEventListener("beforeunload", event => {
+      if (!["exam", "review"].includes(state)) return;
       storeCurrentAnswer();
       persistAnswers();
-      });
+      // The browser asks "Leave site?" only while an answer is still unsaved.
+      if (unsaved.size) event.preventDefault();
+    });
   }
 
   function boot() {

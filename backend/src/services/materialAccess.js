@@ -1,3 +1,34 @@
+/**
+ * Which library passages the AI may use for one student. The AI has always
+ * drawn on course material without asking for an enrolment, so this checks
+ * institution scope only: where memberships are recorded, an institution-only
+ * passage reaches that institution's members and nobody else. An installation
+ * that records no memberships has no way to tell members apart, so its course
+ * library stays available to every student with AI access.
+ * `uidParam` is the SQL placeholder holding the student's Firebase UID.
+ */
+export function aiLibraryScopeSql(uidParam, materialAlias = "m") {
+  return `(
+    ${materialAlias}.access_scope = 'platform'
+    OR (${materialAlias}.access_scope = 'institution' AND (
+      EXISTS (
+        SELECT 1 FROM institution_memberships own JOIN app_users viewer ON viewer.id = own.user_id
+         WHERE viewer.firebase_uid = ${uidParam} AND own.membership_status = 'active' AND own.university_id = ${materialAlias}.university_id
+      )
+      OR NOT EXISTS (
+        SELECT 1 FROM institution_memberships recorded LEFT JOIN app_users viewer ON viewer.id = recorded.user_id
+         WHERE recorded.membership_status = 'active'
+           AND (recorded.university_id = ${materialAlias}.university_id OR ${materialAlias}.university_id IS NULL OR viewer.firebase_uid = ${uidParam})
+      )
+    ))
+  )`;
+}
+
+/** True for a passage only recorded members may read, so an answer built on it is never shared. */
+export function membersOnlySql(materialAlias = "m") {
+  return `(${materialAlias}.access_scope = 'institution' AND EXISTS (SELECT 1 FROM institution_memberships member WHERE member.membership_status = 'active'))`;
+}
+
 // Call only with static SQL aliases owned by this server; user input never enters SQL identifiers.
 export function materialAccessSql(materialAlias = "m", accountAlias = "account") {
   return `

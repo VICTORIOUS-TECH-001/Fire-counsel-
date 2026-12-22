@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "python3 tools/dev_server.py",
     "dev:admin": "python3 tools/admin_preview_server.py",
-    "check": "node tools/check.mjs && npm --prefix backend run check",
+    "check": "node tools/check.mjs && npm --prefix backend run check && npm run lint",
+    "lint": "eslint .",
     "test": "npm run check && npm run test:frontend && npm run test:proxy && npm --prefix backend test && npm --prefix firebase run test:local",
     "test:frontend": "node --test tests/frontend/*.test.mjs",
     "test:proxy": "python3 -m unittest discover -s tools/tests -v",
@@ -19,7 +20,10 @@
     "test:all": "npm test && npm run test:browser && npm run test:rules"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
-    "@sparticuz/chromium": "153.0.0"
+    "@sparticuz/chromium": "153.0.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.1"
   }
 }

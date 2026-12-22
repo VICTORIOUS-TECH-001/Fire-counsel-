@@ -481,8 +481,9 @@ export async function callOpenRouter(request, { key, models, referer, fetchImpl 
 }
 
 const estimateTokens = (text) => Math.ceil(String(text || "").length / 3.6);
+const withoutThinking = (text) => String(text || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "");
 function stripThinking(text) {
-  return String(text || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
+  return withoutThinking(text).trim();
 }
 
 function completionResult(data, { provider, label, model, key }) {
@@ -574,6 +575,8 @@ function victoriousMessages(request) {
   return messages;
 }
 
+const enginesMarkingTheEnd = new Set();
+
 export async function callVictorious(model, request, { key, baseUrl, fetchImpl = fetch, timeoutMs = 60_000, idleMs = 60_000, firstTokenMs, signal }) {
   if (!baseUrl) throw new AiError(503, "The FIRE COUNSEL AI engine URL is not configured correctly.", "AI_NOT_CONFIGURED");
   const wantsStream = typeof request.onText === "function";
@@ -601,21 +604,31 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    let raw = "";
     let text = "";
     let finished = false;
+    let finishReason = null;
     const consume = (line) => {
       if (!line.startsWith("data:")) return;
       const payload = line.slice(5).trim();
       if (!payload || payload === "[DONE]") { if (payload === "[DONE]") finished = true; return; }
       let event;
       try { event = JSON.parse(payload); } catch { return; }
-      const delta = event?.choices?.[0]?.delta?.content;
+      // An error after some words is still a failure, never a finished answer.
+      if (event?.error) throw classifyHttp(Number(event.error.code) || 503, redactProviderText(event.error.message || event.error, [key]).slice(0, 240), "FIRE COUNSEL AI");
+      const choice = event?.choices?.[0];
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      const delta = choice?.delta?.content;
       const piece = typeof delta === "string" ? delta : Array.isArray(delta) ? delta.map(part => part?.text || "").join("") : "";
-      if (piece) { text += piece; request.onText(text); }
+      if (!piece) return;
+      raw += piece;
+      // Private reasoning is never shown, including a tag still being typed.
+      const visible = withoutThinking(raw.replace(/<(?:t(?:h(?:i(?:nk?)?)?)?)?$/i, "")).trimStart();
+      if (visible !== text) { text = visible; request.onText(text); }
     };
     try {
       while (!finished) {
-        const waitMs = text ? (idleMs || 60_000) : (firstTokenMs || timeoutMs);
+        const waitMs = raw ? (idleMs || 60_000) : (firstTokenMs || timeoutMs);
         let waitTimer;
         let read;
         try {
@@ -633,8 +646,18 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
       }
       if (buffer) consume(buffer);
     } finally { try { reader.releaseLock(); } catch {} }
-    if (!text) throw new AiError(502, "FIRE COUNSEL AI returned no answer text.", "PROVIDER_INVALID_RESPONSE", { retryable: true });
-    return { text, sources: [], provider: "victorious", model, truncated: false };
+    if (["content_filter", "safety"].includes(finishReason)) throw new AiError(422, "FIRE COUNSEL AI declined this request for safety reasons.", "PROVIDER_SAFETY");
+    text = stripThinking(raw);
+    if (!text) {
+      if (finishReason === "length") throw new AiError(422, "FIRE COUNSEL AI used the output allowance before producing an answer. Increase the output/token budget or use another model.", "PROVIDER_OUTPUT_LIMIT", { retryable: true });
+      throw new AiError(502, "FIRE COUNSEL AI returned no answer text.", "PROVIDER_INVALID_RESPONSE", { retryable: true });
+    }
+    // An engine that marks the end of its answers and suddenly does not has been
+    // cut off. An engine that never marks it is only judged by its last words.
+    const marked = finished || Boolean(finishReason);
+    if (marked) enginesMarkingTheEnd.add(baseUrl);
+    const interrupted = !marked && (enginesMarkingTheEnd.has(baseUrl) || !/[.!?…:;)\]}"'”’»`*_|>-]\s*$/.test(text));
+    return { text, sources: [], provider: "victorious", model, truncated: finishReason === "length", interrupted };
   }, { provider: "FIRE COUNSEL AI", timeoutMs, idleMs, firstTokenMs, signal });
 }
 
@@ -740,17 +763,25 @@ export const SEARCH_QUOTA_MESSAGE = "Google Search grounding quota is unavailabl
 function searchQuotaError(error) {
   return new AiError(429, `${SEARCH_QUOTA_MESSAGE}${error?.message?.includes("said:") ? ` ${error.message.slice(error.message.indexOf("("))}` : ""}`, "SEARCH_QUOTA", { retryable: true });
 }
-function markSearchQuota(models, error, now = Date.now()) {
-  const marked = searchQuotaError(error);
-  for (const model of models) if (geminiGeneration(model) >= 3) markModel(healthKey(model, true), marked, now);
-  return marked;
-}
-
 const unhealthyNow = (name, now = Date.now()) => unhealthy.get(name)?.until > now;
 
-// A model may write fine but refuse Google Search on this key, so search use
-// is tracked separately ("search:<model>").
-const healthKey = (model, search) => (search ? `search:${model}` : model);
+// A long pause is only useful while another engine can take over. Students have
+// one engine, so one slow answer must not stop AI and exam marking for everyone:
+// the last usable engine is paused briefly, and only after repeated failures.
+// Failures that belong to one request (an empty or malformed reply) never count.
+const LAST_ENGINE_PAUSE_MS = 30_000;
+const LAST_ENGINE_FAILURES = 3;
+const REQUEST_FAILURES = new Set(["PROVIDER_EMPTY", "PROVIDER_OUTPUT_LIMIT", "PROVIDER_INVALID_RESPONSE", "PROVIDER_TOO_LARGE", "PROVIDER_UNSUPPORTED"]);
+const failureStreak = new Map();
+
+function markWriter(id, error, label, hasAlternative) {
+  if (hasAlternative) return markModel(id, error, Date.now(), label);
+  if (!SKIP_MS[error?.code] || REQUEST_FAILURES.has(error.code)) return;
+  const streak = (failureStreak.get(id) || 0) + 1;
+  failureStreak.set(id, streak);
+  if (streak < LAST_ENGINE_FAILURES) return;
+  unhealthy.set(id, { until: Date.now() + Math.min(SKIP_MS[error.code], LAST_ENGINE_PAUSE_MS), code: error.code, status: error.status, message: error.message, ...label });
+}
 
 // A 400 that mentions search/grounding/tools means "this model cannot search
 // on this key" — skip it for search for a few hours instead of every time.
@@ -771,7 +802,7 @@ export function providerHealth(now = Date.now()) {
     .map(([key, info]) => ({ model: info.model || key, ...(info.provider ? { provider: info.provider } : {}), code: info.code, message: info.message, retry_in_seconds: Math.ceil((info.until - now) / 1000) }));
 }
 
-export function resetProviderHealth() { unhealthy.clear(); }
+export function resetProviderHealth() { unhealthy.clear(); failureStreak.clear(); }
 
 // Explicitly retrying an exam should not be blocked by the process-local
 // cooldown created by that same writer's earlier timeout. Clear only the
@@ -784,7 +815,9 @@ export function clearWriterCooldowns(env = process.env) {
     const settings = config[provider];
     if (!settings?.configured) continue;
     for (const model of settings.models || []) {
-      if (unhealthy.delete(writerHealthKey(provider, model, settings.key))) cleared += 1;
+      const id = writerHealthKey(provider, model, settings.key);
+      failureStreak.delete(id);
+      if (unhealthy.delete(id)) cleared += 1;
     }
   }
   return cleared;
@@ -886,6 +919,7 @@ export async function generate(request, { env = process.env, fetchImpl = fetch, 
   if (!config.configured) throw new AiError(503, "Victorious Tech AI is not configured. Set AI_API_KEY (or VICTORIOUS_API_KEY), AI_BASE_URL, and AI_DEFAULT_MODEL on the API server.", "AI_NOT_CONFIGURED");
   const deadline = Date.now() + Math.min(Number(request.timeoutMs) > 0 ? Number(request.timeoutMs) : config.timeoutMs, config.timeoutMs);
   const providers = config.writerOrder.filter(provider => config[provider].configured);
+  const writerIds = providers.flatMap(provider => config[provider].models.map(model => writerHealthKey(provider, model, config[provider].key)));
   const errors = [];
   const attempts = [];
   for (const [providerIndex, provider] of providers.entries()) {
@@ -947,6 +981,7 @@ export async function generate(request, { env = process.env, fetchImpl = fetch, 
           jsonRetry += 1;
         }
         unhealthy.delete(id);
+        failureStreak.delete(id);
         attempts.push({ ...label, status: "completed", ...(jsonRetry ? { json_retries: jsonRetry } : {}) });
         return { ...result, fallback: providerIndex > 0 || model !== settings.models[0], attempts };
       } catch (error) {
@@ -954,13 +989,17 @@ export async function generate(request, { env = process.env, fetchImpl = fetch, 
         // Never route around explicit safety refusals or request validation.
         if (!(error instanceof AiError) || !error.retryable) throw error;
         errors.push(error);
-        markModel(id, error, Date.now(), label);
-        if (["PROVIDER_AUTH", "PROVIDER_TOO_LARGE", "PROVIDER_UNSUPPORTED"].includes(error.code)) {
-          // Authentication is account-scoped. Size/capability failures are
-          // request-specific and must not disable healthy models for others.
-          if (error.code === "PROVIDER_AUTH") for (const candidate of candidates) markModel(candidate.id, error, Date.now(), { provider, model: candidate.model });
-          break;
-        }
+        // A job stopped by its own deadline or by the student says nothing about
+        // the engine's health.
+        if (parentSignal?.aborted) break;
+        const refused = error.code === "PROVIDER_AUTH";
+        const affected = refused ? candidates.map(candidate => ({ ...candidate, label: { provider, model: candidate.model } })) : [{ id, label }];
+        const affectedIds = new Set(affected.map(item => item.id));
+        const hasAlternative = writerIds.some(other => !affectedIds.has(other) && !unhealthyNow(other));
+        for (const item of affected) markWriter(item.id, error, item.label, hasAlternative);
+        // Authentication is account-scoped. Size/capability failures are
+        // request-specific and must not disable healthy models for others.
+        if (refused || ["PROVIDER_TOO_LARGE", "PROVIDER_UNSUPPORTED"].includes(error.code)) break;
       }
     }
   }

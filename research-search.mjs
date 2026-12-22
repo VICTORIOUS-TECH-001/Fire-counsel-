@@ -20,7 +20,9 @@ let currentUser = null;
 let coursesLoaded = false;
 const searchScope = createRequestScope();
 const caseRecords = new Map();
-let caseSearchMode = "case";
+// Only the case search sheet (ai.html) has tabs to choose from. Any other page
+// promises every trusted source, so it shows every group of results.
+let caseSearchMode = document.querySelector(".fc-case-tabs") ? "case" : "advanced";
 let visibleCases = [];
 let activeReaderId = null;
 let activeReaderSection = "Overview";

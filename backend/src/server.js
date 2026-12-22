@@ -16,7 +16,7 @@ export function applyServerTimeouts(server) {
   return server;
 }
 
-export function createShutdownHandler(server, { closeDb = closePool, exit = (code) => process.exit(code), timeoutMs = SHUTDOWN_TIMEOUT_MS } = {}) {
+export function createShutdownHandler(server, { closeDb = closePool, exit = (code) => process.exit(code), timeoutMs = SHUTDOWN_TIMEOUT_MS, releaseJobs = () => {} } = {}) {
   let shuttingDown = false;
   return function shutdown(signal, code = 0) {
     if (shuttingDown) return;
@@ -27,8 +27,14 @@ export function createShutdownHandler(server, { closeDb = closePool, exit = (cod
       exit(1);
     }, timeoutMs);
     force.unref?.();
+    // Unfinished answers and marking jobs are handed back straight away, while
+    // the database is still open, so nobody waits for work that has stopped.
+    const released = Promise.resolve().then(() => releaseJobs()).catch((error) => {
+      console.error("Unfinished jobs could not be released:", error?.code || error?.message || error);
+    });
     server.close(async (closeError) => {
       try {
+        await released;
         await closeDb();
       } catch (dbError) {
         console.error("Error closing PostgreSQL pool:", dbError?.message || dbError);
@@ -53,7 +59,7 @@ if (!underTest) {
     app.locals.onServerReady?.();
   });
   applyServerTimeouts(server);
-  const shutdown = createShutdownHandler(server);
+  const shutdown = createShutdownHandler(server, { releaseJobs: () => app.locals.releaseJobs?.() });
   process.on("SIGTERM", () => shutdown("SIGTERM", 0));
   process.on("SIGINT", () => shutdown("SIGINT", 0));
   process.on("unhandledRejection", (reason) => {

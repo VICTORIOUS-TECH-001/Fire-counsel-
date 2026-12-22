@@ -27,6 +27,9 @@ const TAIL = /\b(?:open|go to|send|put|time|timed|timer|with a timer|for \d+|(?:
 
 const LEAD = /^(?:please\s+|can you\s+|could you\s+|i want you to\s+|i need\s+)?(?:set|create|make|prepare|generate|draft|build|arrange|conduct|design|compose|write up|put together)\s+(?:me\s+|us\s+)?(?:an?\s+|the\s+|some\s+|\d+\s+|(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+)?(?:timed\s+|mock\s+|formal\s+|practice\s+)?(?:exams?|examinations?|tests?|papers?|questions?|question paper)?\s*(?:for me\s+)?(?:in|on|about|covering|regarding|from|of)?\s*/;
 
+// "a two-hour exam on tort law" states the length before the subject.
+const LENGTH_BEFORE_PAPER = /\b(?:\d+(?:\.\d+)?|an?|half an?|one|two|three|four|five|six|fifteen|twenty|thirty|forty(?:[\s-]five)?|fifty|sixty|ninety)(?:\s+and\s+a\s+half|½|\s+1\/2)?[\s-]*(?:hours?|hrs?|h|minutes?|mins?)(?:\s+and\s+a\s+half|\s*(?:,|and)?\s*\d{1,2}[\s-]*(?:minutes?|mins?|m))?[\s-]+(?=(?:(?:timed|mock|formal|practice|long)\s+)*(?:exams?|examinations?|tests?|papers?|question papers?)\b)/;
+
 export function normalizeCourseText(value = "") {
   return String(value || "").toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9]+/g, " ").trim();
 }
@@ -43,7 +46,7 @@ function tokens(value) {
  */
 export function extractSubject(text = "") {
   let s = String(text || "").slice(0, 4000).toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
-  s = s.replace(LEAD, "");
+  s = s.replace(LENGTH_BEFORE_PAPER, "").replace(LEAD, "");
   // Drop requirement clauses so "acceptance with 10 MCQs and 30 minutes" keeps
   // "acceptance" as the subject rather than turning the format into a course.
   s = s.replace(/\s+(?:with\s+)?(?:\d+\s+)?(?:mcqs?|multiple[- ]choice(?:\s+questions?)?|objective(?:\s+questions?)?|essays?(?:\s+questions?)?|theory(?:\s+questions?)?|problems?(?:\s+questions?)?|mixed(?:\s+questions?)?)\b.*$/i, "");

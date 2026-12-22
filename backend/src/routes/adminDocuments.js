@@ -11,6 +11,7 @@ import { createAdminRequestGate } from "../middleware/adminRateLimit.js";
 import { describeAdminProviders } from "../services/documents/adminProviders.js";
 import { sniffType } from "../services/documents/extract.js";
 import { createDocumentImporter } from "../services/documents/importer.js";
+import { storageBudgetBytes, storageUsedBytes } from "../services/storageBudget.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PURPOSES = new Set(["material", "case", "past_questions", "material_version"]);
@@ -50,18 +51,16 @@ export function createAdminDocumentsRouter({
   const router = express.Router();
   const jobs = importer || createDocumentImporter({ poolProvider, env });
   const maxFileBytes = Math.min(Math.max(Number(env.DOCUMENT_MAX_FILE_MB) || 25, 1), 60) * 1024 * 1024;
-  const budgetBytes = Math.max(Number(env.FILE_STORAGE_LIMIT_MB) || 350, 1) * 1024 * 1024;
+  const budgetBytes = storageBudgetBytes(env);
   let staleChecked = 0;
 
   router.use(verifyToken, adminGate, requestGate);
   router.use((_req, res, next) => (configured() ? next() : fail(res, 503, "Neon is not configured on this server.", "DATABASE_NOT_CONFIGURED")));
 
   async function usedBytes(db) {
-    const { rows } = await db.query(
-      `SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM uploaded_files WHERE data IS NOT NULL)::bigint
-            + (SELECT COALESCE(SUM(size_bytes), 0) FROM site_images)::bigint AS used,
-              (SELECT COUNT(*) FROM uploaded_files WHERE data IS NOT NULL)::int AS files`);
-    return { used: Number(rows[0].used), files: rows[0].files };
+    const used = await storageUsedBytes(db);
+    const { rows } = await db.query("SELECT COUNT(*)::int AS files FROM uploaded_files WHERE data IS NOT NULL");
+    return { used, files: rows[0].files };
   }
 
   async function sweepStale(db) {

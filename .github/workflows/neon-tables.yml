@@ -1,22 +1,23 @@
 name: Neon table check (read-only)
 
-# Connects to Neon with the DATABASE_URL repository secret and lists the public
-# tables. Read-only: the session runs with default_transaction_read_only = on.
-# Add the secret at: Settings -> Secrets and variables -> Actions -> New secret
-#   Name: DATABASE_URL   Value: the full pooled connection string from Neon
+# Compares the live Neon tables with the documented schema and with the admin
+# panel. Read-only. This repository is public, so anyone can read a run: the
+# scripts report only what is missing here, never row counts, sizes or the
+# database address. Run "npm run db:tables" in backend/ for the full list.
+#
+# Starts only by hand and only from main: a push to another branch must not be
+# able to run its own version of these scripts against the live database. It uses
+# the DATABASE_URL secret of the "neon-production" environment (DEPLOYMENT.md).
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - backend/scripts/list-tables.js
-      - backend/scripts/check-admin-schema.js
-      - .github/workflows/neon-tables.yml
 
 permissions:
   contents: read
 
 jobs:
   list-tables:
+    if: github.ref == 'refs/heads/main'
+    environment: neon-production
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,8 +27,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      - run: npm --prefix backend ci
-      - name: List Neon tables
+      - run: npm --prefix backend ci --omit=dev
+      - name: Compare the Neon tables with the documented schema (read-only)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm --prefix backend run db:tables

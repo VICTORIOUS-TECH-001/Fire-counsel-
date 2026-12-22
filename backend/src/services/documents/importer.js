@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import { getPool } from "../../config/database.js";
 import { ensureAdminUser } from "../../routes/adminDatabase.js";
+import { storageBudgetBytes, storageUsedBytes } from "../storageBudget.js";
 import { parseJsonReply } from "../ai/providers.js";
 import { adminExtractionEnv, adminProviderConfig, generateAdmin as defaultGenerate } from "./adminProviders.js";
 import { chunkPages, extractDocument, pagesToText, textToPages } from "./extract.js";
@@ -356,10 +357,7 @@ export function createDocumentImporter({
           if (row.uploaded_by !== actor.uid || row.status !== "saved") throw new ImportError("That approval cannot be reused.", "APPROVAL_CONFLICT", 409);
           return { upload_id: id, ...row.result, already_saved: true };
         }
-        const budget = Math.max(Number(env.FILE_STORAGE_LIMIT_MB) || 350, 1) * 1024 * 1024;
-        const usage = await client.query(`SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM uploaded_files WHERE data IS NOT NULL)::bigint
-          + (SELECT COALESCE(SUM(size_bytes), 0) FROM site_images)::bigint AS used`);
-        if (Number(usage.rows[0].used) + buffer.length > budget) throw new ImportError("Neon file storage is full. Download the TXT and free space before saving.", "STORAGE_FULL", 507);
+        if (await storageUsedBytes(client) + buffer.length > storageBudgetBytes(env)) throw new ImportError("Neon file storage is full. Download the TXT and free space before saving.", "STORAGE_FULL", 507);
         const storedOptions = { ...options, _actor: actor, source: "counsel_working_station" };
         const inserted = await client.query(
           `INSERT INTO uploaded_files (id, purpose, file_name, mime_type, size_bytes, sha256, data, status, method, extracted_text, characters, options, uploaded_by, uploaded_by_email)

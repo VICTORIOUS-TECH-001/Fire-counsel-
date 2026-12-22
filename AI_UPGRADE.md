@@ -17,7 +17,7 @@ This branch adds an **additive** learning-intelligence layer on top of the exist
 - **Tutor exchanges are continuity, not marks.** A successful chat answer is stored as unassessed session evidence; the awareness block gives the next answer the current topic, weak areas, misconceptions and last session without sending the whole history.
 - **Authorities stay honest.** A student submission is only a candidate. Approval requires an administrator-confirmed source; AI/name matching is a duplicate/conflict signal. Approved authorities are shared; contributors are not exposed.
 - **Cross-user insights are aggregates only** (`COUNT(DISTINCT uid) >= 2`), never answers, questions, UIDs or training data.
-- **Student control:** the AI Studio drawer shows the evidence profile and has an explicit “Erase my learning data” action. Exam results and conversations are outside that erasure and are called out in the confirmation.
+- **Student control:** `DELETE /api/v1/intelligence/data` erases the learning data; exam results and conversations are outside that erasure. The panel for it in the AI drawer was removed on 20 December 2026, so no page offers it at present.
 
 **Verification at implementation time:** `npm --prefix backend test` passed **442/442**, including 15 new PGlite learning tests; the pre-existing frontend/syntax suites are rerun in the final PR check.
 
@@ -84,9 +84,10 @@ This branch adds an **additive** learning-intelligence layer on top of the exist
   the student did not type, and no sensitive categories exist.
 - Facts are injected as short **background** ("never list these back") so answers
   stay natural.
-- The student can see and delete everything: `GET /api/v1/ai/memory`,
-  `DELETE /api/v1/ai/memory/:key`, `DELETE /api/v1/ai/memory`, and a "What Fire
-  remembers" panel in the AI drawer with a Forget button per fact.
+- The API lists and deletes everything: `GET /api/v1/ai/memory`,
+  `DELETE /api/v1/ai/memory/:key`, `DELETE /api/v1/ai/memory`. The "What Fire
+  remembers" panel in the AI drawer was removed on 20 December 2026, so no page
+  offers it at present.
 - Administrators can switch the whole feature off with `AI_LEARNER_MEMORY=false`.
 - A first name also personalises the AI home greeting ("Hi Ada! I'm Fire Counsel").
 
@@ -286,9 +287,9 @@ time-to-first-result (`took_ms` is already returned), and memory deletions
 ## 7. Running the checks
 
 ```bash
-npm run check                 # syntax (root + backend)
-npm run test:frontend         # 184 frontend tests
-npm --prefix backend test     # 427 backend tests
+npm run check                 # syntax and lint (root + backend)
+npm run test:frontend
+npm --prefix backend test
 npm run test:browser          # Playwright (needs browsers installed)
 ```
 
@@ -325,7 +326,7 @@ The new tests use PGlite, so they run with no database and no API keys.
 - `ai.html`, `study.html`, `research-search.mjs`, `integrations.css` — advanced
   filters, suggestions, safe snippet rendering.
 - `ai-studio.mjs`, `ai.html`, `ai-page.css` — personalised greeting, follow-up
-  chips, "What Fire remembers" panel, Take exam time chooser.
+  chips, Take exam time chooser.
 - `exam-results.{html,mjs,css}` — post-exam feedback to the administrator.
 - `admin.html`, `admin.css` — Student feedback inbox.
 - `backend/src/services/{examFormat.js,exams/draftFromMessage.js,intelligence/examPhases.js}`,

@@ -26,7 +26,7 @@ async function fixture(t, { dbError = null } = {}) {
     if (/FROM exam_results WHERE session_id/i.test(sql) && /SELECT status, job_id/i.test(sql)) return { rows: params[1] === OWNER ? [{ status: "processing", job_id: "job-1", job_state: "MARKING", current_stage: "Marking answers", attempt_count: 1, safe_error: null, score: null, total_marks: 70, report: "", marked_at: null, stage_updated_at: reportRow.stage_updated_at }] : [], rowCount: 1 };
     if (/SELECT r\.id AS result_id/i.test(sql)) return { rows: params[1] === OWNER ? [reportRow] : [], rowCount: params[1] === OWNER ? 1 : 0 };
     if (/FROM exam_results WHERE session_id/i.test(sql)) return { rows: params[1] === OWNER ? [reportRow] : [], rowCount: params[1] === OWNER ? 1 : 0 };
-    if (/FROM exam_answers/i.test(sql)) return { rows: [{ question_id: "q-1", question_number: 1, question_content: "Question text", answer_text: "Submitted answer", max_marks: 24, marking_guide: "Saved guide" }], rowCount: 1 };
+    if (/FROM exam_selections/i.test(sql)) return { rows: [{ question_id: "q-1", question_number: 1, question_content: "Question text", answer_text: "Submitted answer", max_marks: 24, marking_guide: "Saved guide" }], rowCount: 1 };
     if (/FROM exam_uploads u JOIN exam_results/i.test(sql)) return { rows: params[2] === OWNER ? [{ file_name: "page.png", mime_type: "image/png", data: Buffer.from("private-page") }] : [], rowCount: 1 };
     if (/FROM exam_uploads u WHERE/i.test(sql)) return { rows: [{ upload_id: UPLOAD, question_id: "q-1", page_number: 1, file_name: "page.png", mime_type: "image/png", size_bytes: 12, ocr_text: null, ocr_confidence: null, ocr_status: "not_processed" }], rowCount: 1 };
     return { rows: [], rowCount: 0 };

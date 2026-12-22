@@ -52,8 +52,16 @@ const LEVEL_WORDS = {
   "200": "200 level", "2nd": "200 level", "second": "200 level",
   "300": "300 level", "3rd": "300 level", "third": "300 level",
   "400": "400 level", "4th": "400 level", "fourth": "400 level",
-  "500": "500 level", "5th": "500 level", "fifth": "500 level"
+  "500": "500 level", "5th": "500 level", "fifth": "500 level",
+  "final": "final year"
 };
+
+// Only a statement about the student says something about their level. "The
+// first year of the lease" and "a second year student sues" do not.
+const OWN_LEVEL = new RegExp("\\b(?:i(?:'m| am)|we(?:'re| are)|studying (?:in|at)|as an?)\\b"
+  + "(?:\\s+(?:now|currently|just|still|only|in|at|an?|my|the))*"
+  + `\\s+(${Object.keys(LEVEL_WORDS).join("|")})[\\s-]*(?:level|year)\\b`
+  + "(?!\\s+of\\b(?!\\s+(?:my\\s+|the\\s+)?(?:law|llb|degree|stud(?:y|ies)|university|college|school|course|programme?)\\b))", "i");
 
 const MAX_PER_MESSAGE = 4;
 
@@ -100,10 +108,8 @@ export function parsePreferredName(text = "") {
 }
 
 function parseLevel(text) {
-  const match = String(text).match(/\b(?:i(?:'m| am)(?: now)? (?:in|a|an)?\s*|studying (?:in|at)\s*)?(100|200|300|400|500|1st|2nd|3rd|4th|5th|first|second|third|fourth|fifth)[\s-]*(?:level|year)\b/i);
-  if (match) return LEVEL_WORDS[match[1].toLowerCase()] || null;
-  if (/\bfinal[\s-]?year\b/i.test(text)) return "final year";
-  return null;
+  const match = String(text).replace(/[’`]/g, "'").match(OWN_LEVEL);
+  return match ? LEVEL_WORDS[match[1].toLowerCase()] : null;
 }
 
 function parseJurisdiction(text) {

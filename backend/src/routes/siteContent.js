@@ -17,6 +17,7 @@ import { requireAdmin } from "../middleware/requireAdmin.js";
 import { createAdminRequestGate } from "../middleware/adminRateLimit.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { getFirebaseFirestore } from "../config/firebaseAdmin.js";
+import { storageBudgetBytes, storageUsedBytes } from "../services/storageBudget.js";
 import { validateSiteContent as validatePublicSiteContent } from "../../../firebase/content-schema.mjs";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -141,7 +142,7 @@ export function createAdminSiteRouter({
   env = process.env
 } = {}) {
   const router = express.Router();
-  const budgetBytes = Math.max(Number(env.FILE_STORAGE_LIMIT_MB) || 350, 1) * 1024 * 1024;
+  const budgetBytes = storageBudgetBytes(env);
   router.use(verifyToken, adminGate, requestGate);
 
   // Full 12-slide/8-link validation exceeds Firestore's 1000-expression rule
@@ -287,21 +288,7 @@ export function createAdminSiteRouter({
     try {
       await client.query("BEGIN");
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [STORAGE_LOCK_KEY]);
-      let used = 0;
-      await client.query("SAVEPOINT fc_storage_sum");
-      try {
-        const sum = await client.query(
-          `SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM uploaded_files WHERE data IS NOT NULL)::bigint
-                + (SELECT COALESCE(SUM(size_bytes), 0) FROM site_images)::bigint AS used`
-        );
-        used = Number(sum.rows[0]?.used || 0);
-        await client.query("RELEASE SAVEPOINT fc_storage_sum");
-      } catch (sumError) {
-        if (sumError?.code !== "42P01") throw sumError;
-        await client.query("ROLLBACK TO SAVEPOINT fc_storage_sum");
-        const sum = await client.query("SELECT COALESCE(SUM(size_bytes), 0)::bigint AS used FROM site_images");
-        used = Number(sum.rows[0]?.used || 0);
-      }
+      const used = await storageUsedBytes(client);
       if (used + buffer.length > budgetBytes) {
         await client.query("ROLLBACK");
         return res.status(507).json({

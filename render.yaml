@@ -18,7 +18,8 @@ services:
     # Keep an existing dashboard service's Health Check Path set to /healthz;
     # /api/health is rate-limited Neon/setup diagnostics, not the restart probe.
     healthCheckPath: /healthz
-    autoDeploy: true
+    # Deploy a commit on main only after all of its GitHub checks passed.
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: staging

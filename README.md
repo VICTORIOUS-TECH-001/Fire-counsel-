@@ -2,11 +2,11 @@
 
 “Ignite your legal intelligence.” A local-first law-study workspace with a public homepage, student tools, Google-only Firebase sign-in, editable student profiles, and a server-authorized Neon content editor.
 
-**Local tests are not live-project approval.** Firebase and Neon are not configured in this checkout. Read [STATUS.md](STATUS.md) for the latest test results, integration limits, and remaining release gates. Render Free remains **disposable staging only**, never a place for real student data, prompts or payments.
+**Local tests are not live-project approval.** The browser's public Firebase settings are in `firebase/firebase-config.mjs`; the server's credentials (Firebase Admin, Neon, AI keys) are never in this repository. Read [STATUS.md](STATUS.md) for the latest test results, integration limits, and remaining release gates. Render Free remains **disposable staging only**, never a place for real student data, prompts or payments.
 
-**Owner setup:** [Google-only access, admin usage and Neon steps](DEPLOYMENT.md), plus [Multi-AI/RAG/search setup and diagnostics](DEPLOYMENT.md#5-groqtavily-still-show-false-after-saving-keys).
+**Owner setup:** [Google-only access, admin usage and Neon steps](DEPLOYMENT.md), plus [AI and search setup and diagnostics](DEPLOYMENT.md#5-the-ai-does-not-answer-or-a-key-still-shows-false).
 
-**AI intelligence upgrade:** [AI_UPGRADE.md](AI_UPGRADE.md) covers the tutor that remembers the student (with a delete-my-memory panel), one-question clarification, saved study wisdom, the filterable search console (`/api/v1/search`) and the straight answer on whether LangGraph or pgvector is needed (it is not, for this release). The **Learning Intelligence Engine** adds evidence-based mastery, misconception tracking, revision scheduling, safe authority approval, AI-detected authorities that wait in the admin review queue, and bounded tutor awareness; see [docs/learning-intelligence.md](docs/learning-intelligence.md).
+**AI intelligence upgrade:** [AI_UPGRADE.md](AI_UPGRADE.md) covers the tutor that remembers the student, one-question clarification, saved study wisdom, the filterable search console (`/api/v1/search`) and the straight answer on whether LangGraph or pgvector is needed (it is not, for this release). The **Learning Intelligence Engine** adds evidence-based mastery, misconception tracking, revision scheduling, safe authority approval, AI-detected authorities that wait in the admin review queue, and bounded tutor awareness; see [docs/learning-intelligence.md](docs/learning-intelligence.md).
 
 ## Run the app safely
 
@@ -37,6 +37,9 @@ The website listens on `0.0.0.0:8080`; the API listens on `0.0.0.0:4000`. On you
 | Public homepage | `/` | JSON-driven content, slideshow, articles, legal-links directory |
 | Student workspace | `/study.html` | Google sign-in required; personal local files, flashcards, subjects and focus timer |
 | AI studio | `/ai.html` | Google sign-in required; AI use additionally requires admin-granted Premium (admins bypass the paywall) |
+| Examiner | `/examiner.html` | Google sign-in required; set up a paper, invite candidates, and sit the timed examination |
+| Results Centre | `/exam-results.html` | Google sign-in required; receipts, marks and examiner reports of your own examinations |
+| Student page | `/student.html` | Public page a student chose to publish; no sign-in |
 | Account access | `/auth.html` | Google-only sign-in; no email/password form or unsigned continuation |
 | My profile | `/study.html#profile` | Self-service name edits, Firebase email/password security and installation status; no courses/payments required |
 | Admin studio | `/admin.html` | Website draft → preview → publish, document uploads (PDF/Word/photos), Database data, AI settings — all server-protected |
@@ -62,7 +65,8 @@ python3 tools/dev_server.py --port 8082 --api-port 4002
 ## Repeatable checks
 
 ```bash
-npm test                    # syntax + frontend/SW + proxy + backend + study compatibility
+npm test                    # syntax + lint + frontend/SW + proxy + backend + study compatibility
+npm run lint                # ESLint only: undefined and unused names, certain mistakes
 npm run test:browser         # headless Chromium UI/offline regression tests
 npm run test:rules           # Firestore + Storage emulators, requires Java 25+
 npm run test:all             # all of the above; fails if any gate cannot run
@@ -70,7 +74,7 @@ npm run test:all             # all of the above; fails if any gate cannot run
 
 The browser suite starts isolated servers on ports 8081/4001 with backend cloud credentials blank. External browser requests are blocked; authenticated UI scenarios use synthetic users and stubbed replies. It never signs into Firebase, sends email, calls Neon, invokes AI, or reads real browser study data. Profile SQL/migration tests use in-memory PGlite with a synthetic model of known identity columns; no Neon schema is automatically migrated. Linux uses a pinned Chromium binary and supporting libraries supplied through npm; other platforms can install Playwright Chromium or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
-The GitHub Actions workflow runs local/browser checks and a **separate Java-enabled rules gate**. Both jobs have passed remotely; see [STATUS.md](STATUS.md) for the verified run and remaining release gates. Rules tests use only demo-project emulators, not the live Firebase project. No deployment is configured by that workflow. Failed browser/rules commands preserve their exit status and publish bounded diagnostics in the check annotations and step summary.
+The GitHub Actions workflow runs local/browser checks and a **separate Java-enabled rules gate**. Both jobs have passed remotely; see [STATUS.md](STATUS.md) for the verified run and remaining release gates. Rules tests use only demo-project emulators, not the live Firebase project. `main` is published only after these checks pass: GitHub Pages waits for them (`pages.yml`), and so does Render (`render.yaml`; for a service created in its dashboard see [the Render guide](backend/DEPLOY_RENDER.md)). Failed browser/rules commands preserve their exit status and publish bounded diagnostics in the check annotations and step summary.
 
 Dependency audits can be checked separately:
 
@@ -103,7 +107,7 @@ No live credentials are needed for automated tests; first-time app access requir
 2. Put the Firebase **Web** `apiKey` in `firebase/firebase-config.mjs` (Project settings → Your apps → Config). That file is what the sign-in page loads, including on the published site. The other `fire-counsel` fields are already filled in. A Web API key is public app identification, not an admin credential. Never put a service-account key, OAuth client secret, or AI/search provider key there. Google sign-in is already implemented on `/auth.html`; it stays hidden until this key is real. Add the site hostname under Authentication → Settings → Authorized domains, keep the Google provider enabled with a support email, and if the Google Cloud OAuth consent screen is in Testing, add the Google account as a test user.
 3. Enable Google and disable other sign-in providers after checking existing administrator account linking/UID continuity. Verify authorized domains, App Check, deployed rules and the intended administrator UID/claim in the actual Firebase project. A Google account, an email address or a browser-supplied role does not grant administrator permission.
 4. Pass local Firestore/Storage emulator tests and review existing deployed rules before considering any deployment. Proposed rules are not deployed by this repository's tests.
-5. Review `backend/migrations/001_student_profiles.sql` against the actual Neon schema and manually apply it only to disposable staging. Keep `STUDENT_PROFILES_ENABLED=false` until ready, then enable and test profile/installation authorization. No migration runs at startup. Optional trusted proxy IPs/CIDRs require a separate ingress/header review; the default ignores forwarded IPs.
+5. Review `backend/migrations/001_student_profiles.sql` against the actual Neon schema and manually apply it only to disposable staging. Keep `STUDENT_PROFILES_ENABLED=false` until ready, then enable and test profile/installation authorization. This migration, `001`, is never applied automatically. On `main` Render applies all the others before the API starts. Optional trusted proxy IPs/CIDRs require a separate ingress/header review; the default ignores forwarded IPs.
 6. Test real staging Google sign-in (including legacy password-session denial), account-security changes, second-installation denial, admin authorization, Neon CRUD, access scopes and retrieval end to end. Mocks and PGlite do not verify these live services. Review the lockout/recovery policy before real-user rollout.
 
 Backend endpoint/security details are in [backend/README.md](backend/README.md); the reviewed schema reference is [backend/DATABASE_SCHEMA.md](backend/DATABASE_SCHEMA.md). Firebase setup and proposed rules are documented in [firebase/README.md](firebase/README.md).
@@ -118,7 +122,7 @@ The student database deliberately retains **`lexmaster-ai-stage1`**, version **1
 - **Counsel Working Station** (admin → Upload documents): an additional chat-style document desk. Attach a PDF/TXT/photo or paste text, give processing/correction instructions, refine the editable result, compare the source and download a TXT. Only **Approve & save to Neon** writes the reviewed TXT, material/version and searchable page-numbered parts. New materials default to drafts; earlier versions are preserved. Auto processing tries ordered **admin Gemini models → Cloudflare Workers AI → optional admin Groq**, never student credentials. Configure `ADMIN_GEMINI_MODELS` and, optionally, a separate `ADMIN_GROQ_API_KEY`; each model has a pinned acceptance test. Independent quota needs a separate provider project/account where applicable. See the [flow, limits, privacy and private setup guide](backend/WORKSTATION.md).
 - **Classic upload** (the adjacent Upload documents tab) preserves raw PDF/Word/photo/TXT uploads to `/api/v1/admin/documents`, original-file storage/downloads, background extraction, review and structured case/past-question import. Digital PDFs use pdf.js without AI; scans now use **`ADMIN_GEMINI_API_KEY`** in page batches, with optional `OCR_SPACE_API_KEY` fallback. Structured past papers use complete-question batches with source/subpart validation before any transaction; all library rows and the upload's saved state commit together. Ambiguous/oversized questions stop for review, never silent truncation. The library text is quoted by student AI as `[Library: title, p. N]`. Optional limits: `FILE_STORAGE_LIMIT_MB` (default 350), `DOCUMENT_MAX_FILE_MB` (25), `DOCUMENT_OCR_MAX_PAGES`, `DOCUMENT_OCR_BATCH_PAGES`.
 - **Student reader** (`pdf-reader.mjs`): personal library files and published materials' original PDFs open in an in-page reader (pdf.js served from `backend/node_modules/pdfjs-dist` at `/vendor/pdfjs/`, allowlisted). Static copies of the site without the backend fall back to the phone's PDF viewer.
-- Run **Neon database migration (AI, website, uploads)** after merge, before using the new schema-dependent controls (migrations `002`–`015`). See [the step-by-step owner guide](DEPLOYMENT.md#3-run-the-database-migration-after-merge).
+- Run **Neon database migration (AI, website, uploads)** after merge, before using the new schema-dependent controls (every migration except `001`). See [the step-by-step owner guide](DEPLOYMENT.md#3-run-the-database-migration-after-merge).
 
 Never paste provider keys into a static page, localStorage, site JSON, Firestore documents or chat.
 

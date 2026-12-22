@@ -7,11 +7,19 @@ on:
 permissions:
   contents: read
 
+# A newer commit replaces the run of an older one on the same branch, so an older
+# commit on main can never finish last and be published over a newer one.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   local-and-browser:
     name: Local API, study data, proxy and browser checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A passing run takes about 12 minutes. A failing browser test waits for its
+    # own time limit, so leave room to finish and report every failure.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

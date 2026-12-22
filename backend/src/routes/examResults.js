@@ -1,6 +1,7 @@
 import express from "express";
 import { getPool } from "../config/database.js";
 import { recordExamResultEvidence } from "../services/learning/events.js";
+import { FEEDBACK_HELD_SQL, FEEDBACK_HELD_TEXT, heldResultData } from "../services/exams/feedbackRelease.js";
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
 function sendError(res, error) {
@@ -101,7 +102,7 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
                r.result_data, r.marked_at, r.provider, r.model, r.stage_updated_at,
                s.submitted_at, sub.receipt_code, s.started_at, s.deadline_at,
                e.title AS exam_title, e.course_name, e.course_id, e.format_snapshot,
-               sub.id AS submission_id, sub.answers_snapshot
+               sub.id AS submission_id, ${FEEDBACK_HELD_SQL} AS feedback_held
         FROM exam_results r
         JOIN exam_sessions s ON s.id = r.session_id
         JOIN exams e ON e.id = r.exam_id
@@ -110,11 +111,13 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
       if (!result.rows[0]) throw httpError(404, "RESULT_NOT_FOUND", "Examination report not found or not yours.");
       const row = result.rows[0];
       const [answersRes, uploadsRes] = await Promise.all([
-        db.query(`SELECT a.question_id, a.answer_text, a.selected_option, q.question_number,
+        // Every selected question, so one left blank is reviewed as blank.
+        db.query(`SELECT q.id AS question_id, COALESCE(a.answer_text, '') AS answer_text, a.selected_option, q.question_number,
             q.content AS question_content, q.marks AS max_marks, q.question_type,
             q.options, q.marking_guide, q.answer_key, q.source_references
-          FROM exam_answers a JOIN exam_questions q ON q.id = a.question_id
-          WHERE a.session_id = $1 ORDER BY q.question_number`, [req.params.attemptId]),
+          FROM exam_selections sel JOIN exam_questions q ON q.id = sel.question_id
+          LEFT JOIN exam_answers a ON a.session_id = sel.session_id AND a.question_id = sel.question_id
+          WHERE sel.session_id = $1 ORDER BY q.question_number`, [req.params.attemptId]),
         db.query(`SELECT u.id AS upload_id, u.question_id, u.page_number, u.file_name, u.mime_type,
             u.size_bytes, u.ocr_text, u.ocr_confidence, u.ocr_status, u.ocr_provider
           FROM exam_uploads u WHERE u.session_id = $1 AND u.expires_at > NOW()
@@ -123,9 +126,19 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
       const total = Number(row.total_marks) || 0;
       // Lazy, idempotent evidence import: opening a marked result feeds the
       // learning profile once. It never changes the result or marking report.
-      if (["marked", "needs_review"].includes(row.status)) {
+      if (["marked", "needs_review"].includes(row.status) && !row.feedback_held) {
         recordExamResultEvidence(db, uid, row, answersRes.rows).catch(() => {});
       }
+      // Marks for each question were saved with the report. Until every other
+      // candidate has finished, the guides, key and report stay sealed.
+      const held = Boolean(row.feedback_held);
+      const savedMarks = Array.isArray(row.result_data?.question_marks) ? row.result_data.question_marks : [];
+      const marksById = new Map(savedMarks.map(item => [String(item.question_id), item]));
+      const answers = answersRes.rows.map(answer => {
+        if (held) { const { marking_guide: _guide, answer_key: _key, source_references: _refs, ...own } = answer; return { ...own, feedback_held: true }; }
+        const mark = marksById.get(String(answer.question_id));
+        return mark ? { ...answer, marks_awarded: Number(mark.awarded) } : answer;
+      });
       return res.status(200).json({ data: {
         attempt_id: row.session_id, result_id: row.result_id, job_id: row.job_id, job_state: row.job_state,
         current_stage: row.current_stage, attempt_count: row.attempt_count, safe_error: row.safe_error || null,
@@ -134,9 +147,10 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
         submitted_at: row.submitted_at, receipt_code: row.receipt_code, started_at: row.started_at,
         deadline_at: row.deadline_at, status: row.status, score: row.score, total_marks: total,
         percentage: total > 0 && row.score != null ? Math.round((Number(row.score) / total) * 10000) / 100 : null,
-        marked_at: row.marked_at, stage_updated_at: row.stage_updated_at, report_text: row.report || "",
-        result_data: row.result_data || {}, provider: row.provider, model: row.model,
-        answers: answersRes.rows, uploads: uploadsRes.rows
+        marked_at: row.marked_at, stage_updated_at: row.stage_updated_at,
+        report_text: held ? FEEDBACK_HELD_TEXT : row.report || "", feedback_held: held,
+        result_data: held ? heldResultData(row.result_data) : row.result_data || {}, provider: row.provider, model: row.model,
+        answers, uploads: uploadsRes.rows
       } });
     } catch (error) { return sendError(res, error); }
   });

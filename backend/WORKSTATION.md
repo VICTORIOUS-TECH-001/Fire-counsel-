@@ -106,7 +106,7 @@ Inside the station, expand **Connections & setup**:
 
 ### Separate API allowances
 
-All protected admin routers share one verified-UID read/write limiter **after** Firebase verification and `requireAdmin`. The existing bootstrap-claim exception first checks the verified Google email against server `ADMIN_EMAILS`; request-body/header identity assertions never qualify. Student AI/presence keep their existing IP allowance and cannot spend an admin UID's allowance.
+All protected admin routers share one verified-UID read/write limiter **after** Firebase verification and `requireAdmin`. The existing bootstrap-claim exception first checks the verified Google email against server `ADMIN_EMAILS`; request-body/header identity assertions never qualify. Students have their own allowances and cannot spend an admin UID's.
 
 | Allowance | Default per 15 minutes |
 | --- | --- |
@@ -114,6 +114,9 @@ All protected admin routers share one verified-UID read/write limiter **after** 
 | Admin changes (including document creation/approval), separate from reads | 300 per verified UID |
 | Explicit admin-provider tests (also count as changes) | 6 per verified UID |
 | Pre-auth denied/unknown admin requests | 300 per connection IP |
+| Signed-in students | 600 per account; examination requests separately 900 |
+| Requests without a sign-in | 100 per connection IP; the public course list 600 |
+| Requests with an invalid sign-in | 300 per connection IP |
 
 Ordinary authorized polling and UID-throttled replies do not spend the failed-auth IP budget. The IP guard remains in front of authentication to protect token verification from anonymous/forged traffic; it is not bypassed merely by supplying an Authorization header. These process-local API limits do not change provider quotas, database budgets, student Premium or Google/admin authorization.
 

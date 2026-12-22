@@ -2,10 +2,9 @@ name: Neon database migration (AI, website, uploads, examiner)
 
 # Creates/updates the reviewed Fire Counsel Neon tables (additive and safe to re-run:
 # existing data is not replaced or deleted). The migration runner applies the files
-# listed in backend/scripts/migrate.js (currently 002–013, including the Exam Hall,
-# synchronized schedule and persistent marking-job columns). Render also runs this
-# runner before starting the API; this main-only workflow remains available for a
-# reviewed production migration.
+# listed in backend/scripts/migrate.js. Render also runs this runner before starting
+# the API; this main-only workflow remains available for a reviewed production
+# migration.
 # Run it from: Actions -> "Neon database migration..." -> Run workflow, on the main branch only.
 # Uses the DATABASE_URL secret from the "neon-production" environment, which should
 # require a reviewer (Settings -> Environments -> neon-production). Secrets from that

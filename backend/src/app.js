@@ -7,7 +7,8 @@ import { rateLimit } from "express-rate-limit";
 import { checkDatabase, databaseErrorCode } from "./config/database.js";
 import { verifyFirebaseToken } from "./middleware/verifyFirebaseToken.js";
 import { requireAdmin } from "./middleware/requireAdmin.js";
-import { createAdminAbuseGate, createAdminRequestGate, isAdminApi, rateLimitReply } from "./middleware/adminRateLimit.js";
+import { createAdminAbuseGate, createAdminRequestGate, rateLimitReply } from "./middleware/adminRateLimit.js";
+import { chain, clientKey, createAccountGate, createAnonymousGate, createFailedSignInGate, createPublicReadGate } from "./middleware/requestLimits.js";
 import { createAdminDatabaseRouter } from "./routes/adminDatabase.js";
 import { createCoursesRouter } from "./routes/courses.js";
 import { createStudentMaterialsRouter } from "./routes/studentMaterials.js";
@@ -43,8 +44,9 @@ export function adminBootstrapEmails(env) {
 // TRUSTED_PROXY_CIDRS list always wins. On Render (RENDER=true is set
 // automatically) the platform proxy connects from a private address, so trust
 // private/loopback hops only: Express then uses the first public address that
-// Render's proxy appended, which visitors cannot forge. Without this, every
-// visitor shared one rate-limit bucket and admins were throttled.
+// Render's proxy appended, which visitors cannot forge. Render puts Cloudflare
+// in front, so that address is a shared Cloudflare edge; the request limits read
+// the visitor's own address through clientAddress() in requestLimits.js.
 export function proxyTrust(env = process.env) {
   if (String(env.TRUSTED_PROXY_CIDRS || "").trim()) return trustedProxyNetworks(env.TRUSTED_PROXY_CIDRS);
   if (String(env.RENDER || "").trim().toLowerCase() === "true") return ["loopback", "linklocal", "uniquelocal"];
@@ -78,6 +80,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     limit: 600,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    keyGenerator: clientKey(env),
     validate: { xForwardedForHeader: false },
     handler: rateLimitReply("MEDIA_RATE_LIMIT", "Too many media requests. Wait briefly and try again.")
   });
@@ -90,6 +93,17 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // Optional: serve the allowlisted public website from the same origin so its
   // same-origin /api/ calls reach this server (e.g. one Render web service).
   if (serveWebsite) app.use(createWebsiteHandler({ root: env.WEBSITE_ROOT || undefined }));
+  // Examination Marking Centre page (premium results dashboard). A page load
+  // carries no sign-in token, so it is served before the API request limits: a
+  // whole class opens its results from one address when an exam closes.
+  // Resolved from this file's location, never from process.cwd(): Render and
+  // other hosts start the API from different directories.
+  app.get("/exam-results/:attemptId", websiteHeaders, (_req, res) => res.sendFile("exam-results.html", { root: REPO_ROOT }, (error) => {
+    if (!error || res.headersSent) return;
+    const notFound = error.statusCode === 404 || error.status === 404;
+    res.status(notFound ? 404 : 500).json({ error: notFound ? "Exam results page not found." : "An unexpected server error occurred." });
+  }));
+  app.get("/exam-results", (_req, res) => res.redirect("/exam-results/dashboard"));
   app.use(helmet());
   // Authenticated responses and readiness must never enter shared/browser caches.
   app.use("/api", (_req, res, next) => {
@@ -114,39 +128,37 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     res.status(200).json({ service: "FIRE COUNSEL API", status: "ok" });
   });
 
-  // AI uploads (photos/PDFs as base64) need a larger body than other routes.
+  // Request limits run BEFORE any body is read, so a refused request costs
+  // nothing to parse. Signed-in students are counted per verified account
+  // (below and inside the AI, exam, feedback and presence routers), never per
+  // address: a school or mobile network puts many of them behind one address.
+  // Admin polling has a shared verified-UID allowance across routers, separate
+  // from admin writes. Keep a pre-auth address guard for denied/unknown
+  // requests; no caller-supplied UID counts.
+  app.use(createAdminAbuseGate({ keyGenerator: clientKey(env) }));
+  const publicReadPaths = (req) => (req.method === "GET" || req.method === "HEAD") && /^\/api\/v1\/courses\/?$/.test(req.path);
+  app.use(createAnonymousGate({ env, skip: publicReadPaths }));
+  app.use(createFailedSignInGate({ env }));
+  const adminRequestGate = createAdminRequestGate();
+  const verifyAccount = chain(verifyToken, createAccountGate());
+
+  // Photos and PDFs arrive as base64 JSON and need a larger body than other
+  // routes. That larger parser runs only after the account is verified and
+  // inside its own request allowance (see `parseBody` and `requestGate` below).
   // Skip express.json on raw binary upload endpoints so express.raw owns them.
-  const rawUploadPaths = (req) => req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images");
-  app.use(["/api/v1/ai/messages", "/api/v1/exams", "/api/v1/admin/ai/extract", "/api/v1/admin/workstation/jobs"], express.json({ limit: "26mb" }));
+  const largeJson = express.json({ limit: "26mb" });
+  const adminLargeJsonGate = chain(adminRequestGate, largeJson);
+  const LARGE_JSON_PATHS = [
+    /^\/api\/v1\/ai\/messages\/?$/i,
+    /^\/api\/v1\/exams\/[^/]+\/uploads\/?$/i,
+    /^\/api\/v1\/admin\/ai\/extract(?:\/|$)/i,
+    /^\/api\/v1\/admin\/workstation\/jobs(?:\/|$)/i
+  ];
+  const parsedLater = (req) => LARGE_JSON_PATHS.some((pattern) => pattern.test(req.path))
+    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images"));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
   const defaultJson = express.json({ limit: "2mb" });
-  app.use((req, res, next) => (rawUploadPaths(req) ? next() : defaultJson(req, res, next)));
-  // Admin polling has a shared verified-UID allowance across routers, separate
-  // from admin writes and the existing student AI/presence IP allowance. Keep a
-  // pre-auth IP guard for denied/unknown requests; no caller-supplied UID counts.
-  app.use(createAdminAbuseGate());
-  const adminRequestGate = createAdminRequestGate();
-  const pollingPaths = (req) => /^\/api\/v1\/(ai|presence)(\/|$)/.test(req.path);
-  app.use(rateLimit({
-    skip: (req) => isAdminApi(req) || !pollingPaths(req),
-    windowMs: 15 * 60 * 1000,
-    limit: 1500,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    validate: { xForwardedForHeader: false },
-    handler: rateLimitReply("API_RATE_LIMIT", "API requests are temporarily limited. Wait for Retry-After; this is not a provider quota test.")
-  }));
-  app.use(rateLimit({
-    skip: (req) => isAdminApi(req) || pollingPaths(req),
-    windowMs: 15 * 60 * 1000,
-    limit: 100,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    // Empty proxy trust deliberately ignores forwarded IPs even when an ingress
-    // sends them. Only the explicit IP/CIDR list above can affect req.ip.
-    validate: { xForwardedForHeader: false },
-    handler: rateLimitReply("API_RATE_LIMIT", "API requests are temporarily limited. Wait for Retry-After; this is not a provider quota test.")
-  }));
+  app.use((req, res, next) => (parsedLater(req) ? next() : defaultJson(req, res, next)));
 
   async function runDatabaseProbe() {
     let database = "not_configured";
@@ -279,7 +291,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
 
   // Student and administrator sign-in use Firebase Auth on the client. Every API
   // request must present its Firebase ID token; role data is derived server-side.
-  app.get("/api/v1/me", verifyToken, (req, res) => {
+  app.get("/api/v1/me", verifyAccount, (req, res) => {
     res.json({
       user: {
         uid: req.user.uid,
@@ -322,25 +334,19 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   });
 
   const adminDocumentsRouter = createAdminDocumentsRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured });
-  app.use("/api/v1/courses", createCoursesRouter({ configured: databaseConfigured }));
+  app.use("/api/v1/courses", createPublicReadGate({ env }), createCoursesRouter({ configured: databaseConfigured }));
   app.use("/api/v1/presence", createPresenceRouter({ verifyToken, configured: databaseConfigured }));
-  app.use("/api/v1/ai", createAiRouter({ env, verifyToken, configured: databaseConfigured }));
-  app.use("/api/v1/exams", createExamRouter({ env, verifyToken, configured: databaseConfigured }));
-  app.use("/api/v1/exam-results", createExamResultsRouter({ env, verifyToken, configured: databaseConfigured }));
+  const aiRouter = createAiRouter({ env, verifyToken, configured: databaseConfigured, parseBody: largeJson });
+  const examRouter = createExamRouter({ env, verifyToken, configured: databaseConfigured, parseBody: largeJson });
+  app.locals.releaseJobs = () => Promise.allSettled([aiRouter.onClose(), examRouter.onClose()]);
+  app.use("/api/v1/ai", aiRouter);
+  app.use("/api/v1/exams", examRouter);
+  app.use("/api/v1/exam-results", createExamResultsRouter({ env, verifyToken: verifyAccount, configured: databaseConfigured }));
   app.use("/api/v1/feedback", createFeedbackRouter({ verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/intelligence", createIntelligenceRouter({ verifyToken, configured: databaseConfigured }));
-  // Examination Marking Centre page (premium results dashboard)
-  // Resolved from this file's location, never from process.cwd(): Render and
-  // other hosts start the API from different directories.
-  app.get("/exam-results/:attemptId", websiteHeaders, (_req, res) => res.sendFile("exam-results.html", { root: REPO_ROOT }, (error) => {
-    if (!error || res.headersSent) return;
-    const notFound = error.statusCode === 404 || error.status === 404;
-    res.status(notFound ? 404 : 500).json({ error: notFound ? "Exam results page not found." : "An unexpected server error occurred." });
-  }));
-  app.get("/exam-results", (req, res) => res.redirect("/exam-results/dashboard"));
-  app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
+  app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminLargeJsonGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/intelligence", createAdminIntelligenceRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
-  app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
+  app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminLargeJsonGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/documents", adminDocumentsRouter);
   app.use("/api/v1/admin/site", createAdminSiteRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, onPublish: site.invalidate, env }));
 
@@ -349,7 +355,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   };
 
   const studentSetup = {
-    verifyToken,
+    verifyToken: verifyAccount,
     configured: databaseConfigured,
     enabled: () => env.STUDENT_PROFILES_ENABLED === "true"
   };

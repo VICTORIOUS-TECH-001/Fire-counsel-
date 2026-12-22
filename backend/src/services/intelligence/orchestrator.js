@@ -22,6 +22,7 @@ export const ACTIONS = Object.freeze({
 });
 
 export const EXAM_DRAFT_CARD_TEXT = "Your examination draft is saved. Open Examiner setup to review the paper and instructions, then start it when you are ready.";
+export const MOCK_EXAM_CARD_TEXT = "Your timed mock exam is ready. Open Examiner setup to sit it with the official clock.";
 export const PAPER_BLOCKED_TEXT = "That is a timed examination paper, and Fire Counsel AI does not print those in chat. Ask me to set the examination and I will save it as a draft in Examiner setup, where you review it before anything starts.";
 
 const STRONG_MARKERS = [
@@ -67,9 +68,20 @@ function courseChoiceQuestion(candidates) {
 /**
  * Plan one prompt. Returns the classifier decision plus the chosen action and
  * the resolved course, subject and timing. Never throws on ordinary input.
+ * `tool` is the study tool the student picked (Flashcards, Mark my answer, …).
+ * That choice is explicit, so the wording never re-routes the request: "make
+ * flashcards for my tort exam" stays flashcards, and a photo sent to a tool
+ * needs no instruction.
  */
-export function planRequest(text = "", { attachments = [], courses = [] } = {}) {
+export function planRequest(text = "", { attachments = [], courses = [], tool = null } = {}) {
   const routing = classifyPrompt(text, { attachments });
+  if (tool) {
+    return validatePlan({
+      ...routing, action: ACTIONS.ANSWER_CHAT, destination: "AI_CHAT", tool,
+      confidenceBand: "high", explicitExamRequest: false, requiresClarification: false, clarificationQuestion: null,
+      course: null, subject: null, courseStatus: "none", durationMinutes: null, directReply: null
+    });
+  }
   const base = {
     ...routing,
     action: ACTIONS.CLARIFY,
@@ -161,6 +173,12 @@ export function validatePlan(plan) {
  */
 export function guardReply(plan, reply = {}) {
   const content = String(reply.content || "");
+  // The mock exam tool returns a paper with its answer key. The chat shows a
+  // card that opens it in the Examiner, never the paper itself.
+  if (plan.tool === "mock") return { content: MOCK_EXAM_CARD_TEXT, blocked: false, reason: "mock_exam_card" };
+  // A marking report or summary may quote "Question 1 (20 marks)" from the
+  // student's own script. That is not a paper being printed in chat.
+  if (plan.tool) return { content, blocked: false, reason: null };
   if (plan.action === ACTIONS.EXAM_DRAFT) {
     // The paper is stored with the draft. The chat only ever shows the card text.
     return { content: EXAM_DRAFT_CARD_TEXT, blocked: content !== EXAM_DRAFT_CARD_TEXT && looksLikeTimedPaper(content), reason: "exam_draft_card" };
@@ -193,6 +211,7 @@ export function planMeta(plan, extra = {}) {
     destination: plan.destination,
     confidence: plan.confidenceBand,
     course_status: plan.courseStatus || "none",
+    ...(plan.tool ? { tool: plan.tool } : {}),
     ...extra
   };
 }

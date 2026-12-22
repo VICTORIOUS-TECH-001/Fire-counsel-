@@ -61,11 +61,32 @@ function clauses(text) {
   return text.split(/[.;!?\n]+|,\s*but\s+|\bbut\b/).map(part => part.trim()).filter(Boolean);
 }
 
+const TENS = { fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty-five": 45, fifty: 50, sixty: 60, ninety: 90 };
+const AMOUNT = "\\d{1,3}(?:\\.\\d{1,2})?|forty[\\s-]five|fifteen|twenty|thirty|forty|fifty|sixty|ninety|one|two|three|four|five|six|seven|eight|nine|ten";
+const HOURS = new RegExp(`(?<![\\d.])\\b(${AMOUNT}|an?)(\\s+and\\s+(?:a\\s+)?half|½|\\s+1\\/2)?[\\s-]*(?:hours?|hrs?|h)(?![a-z])(\\s+and\\s+(?:a\\s+)?half)?(?:\\s*(?:,|and)?\\s*(\\d{1,2})[\\s-]*(?:minutes?|mins?|m)(?![a-z]))?`);
+const MINUTES = new RegExp(`(?<![\\d.])\\b(${AMOUNT})[\\s-]*(?:minutes?|mins?)\\b`);
+
+function amount(word) {
+  const key = String(word).replace(/\s+/g, "-");
+  if (/^\d/.test(key)) return Number(key);
+  return key === "a" || key === "an" ? 1 : NUMBER_WORDS[key] ?? TENS[key] ?? null;
+}
+
+/** "1.5 hours", "one and a half hours", "two-hour", "1 hour 30 minutes", "half an hour", "90 mins" in minutes. */
+export function parseDurationMinutes(text) {
+  if (/\bhalf[\s-]+(?:an[\s-]+)?hour\b/.test(text) && !/\b(?:and|one|two|three|\d)\s+(?:a\s+)?half[\s-]+hours?\b/.test(text)) return 30;
+  const hours = text.match(HOURS);
+  if (hours) {
+    const whole = amount(hours[1]);
+    if (whole != null) return Math.round((whole + (hours[2] || hours[3] ? 0.5 : 0)) * 60) + (Number(hours[4]) || 0);
+  }
+  const minutes = text.match(MINUTES);
+  return minutes ? amount(minutes[1]) : null;
+}
+
 function extractCountAndDuration(text) {
   const count = text.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:practice\s+|revision\s+|timed\s+|mock\s+)?questions?\b/);
-  const duration = text.match(/\b(\d{1,3})[\s-]*(minutes?|mins?|hours?|hrs?)\b/);
-  let durationMinutes = null;
-  if (duration) durationMinutes = /^h/.test(duration[2]) ? Number(duration[1]) * 60 : Number(duration[1]);
+  const durationMinutes = parseDurationMinutes(text);
   let questionCount = null;
   if (count) questionCount = /^\d/.test(count[1]) ? Number(count[1]) : NUMBER_WORDS[count[1]];
   return { questionCount, durationMinutes };
