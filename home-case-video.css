@@ -9,7 +9,7 @@
   margin: 0;
   padding-inline: max(24px, calc((100% - var(--max)) / 2 + 24px));
   padding-bottom: 0;
-  background: #0a0820;
+  background: transparent;
   color: #e9e8f6;
 }
 #cases #case-cta {

@@ -20,7 +20,7 @@ test("the learning section joins the hero directly, keeps our words and replaces
   await expect(section).not.toContainText(/Projexion|Outsourced data|Control Tower|Increase productivity|Stay focused|Recall more|Practise well/);
   await expect(section.locator("h2")).toHaveText("Tools for the workbehind the law.");
   await expect(page.locator("#learning-intro")).toHaveText(bundled.learning.intro);
-  await expect(section).toHaveCSS("background-color", "rgb(10, 8, 32)");
+  await expect(section).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   for (const [index, tool] of bundled.learning.cards.entries()) {
     const tab = section.getByRole("tab", { name: tool.title, exact: true });
     await tab.click();
