@@ -303,7 +303,8 @@ export function createAiRouter({
       res.status(204).end();
     } catch (error) {
       // Without migration 018 the database keeps a chat that made an examination.
-      if (error?.code === "23503") return res.status(409).json({ error: "This chat created an examination, so it cannot be deleted while that examination is kept.", code: "CHAT_HAS_EXAM" });
+      // PostgreSQL 17+ reports a RESTRICT violation as 23001 (23503 before that).
+      if (["23503", "23001"].includes(String(error?.code || ""))) return res.status(409).json({ error: "This chat created an examination, so it cannot be deleted while that examination is kept.", code: "CHAT_HAS_EXAM" });
       publicAiError(res, error);
     }
   });

@@ -1,6 +1,8 @@
 // Applies the reviewed, additive migrations listed below to DATABASE_URL.
-// Only files in APPLY are run (001_student_profiles.sql still needs separate
-// review). Each migration is idempotent and recorded in schema_migrations.
+// 000_original_tables.sql creates the 27 original tables when they are missing
+// and leaves existing tables and their rows untouched. Only files in APPLY are
+// run (001_student_profiles.sql still needs separate review). Each migration is
+// idempotent and recorded in schema_migrations.
 //
 //   cd backend && npm run db:migrate
 import "dotenv/config";
@@ -8,8 +10,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { getPool } from "../src/config/database.js";
+import { EXPECTED_TABLES } from "../src/config/schemaTables.js";
+
+export { EXPECTED_TABLES };
 
 export const APPLY = [
+  "000_original_tables.sql",
   "002_ai_studio.sql",
   "003_site_and_documents.sql",
   "004_ai_instructions.sql",
@@ -29,19 +35,6 @@ export const APPLY = [
   "018_delete_exam_chats.sql"
 ];
 
-export const EXPECTED_TABLES = [
-  "ai_settings", "ai_prompts", "ai_instructions", "ai_user_limits", "ai_usage",
-  "user_presence", "ai_conversations", "ai_messages", "schema_migrations",
-  "site_content", "site_content_versions", "site_images", "uploaded_files",
-  "exam_formats", "exams", "exam_invitations", "exam_questions", "exam_sessions", "exam_selections",
-  "exam_answers", "exam_uploads", "exam_submissions", "exam_events", "exam_results", "exam_audit_log",
-  "ai_incidents", "ai_answer_cache", "ai_learner_memory", "ai_wisdom", "student_feedback",
-  "learning_sessions", "learning_events", "topic_mastery", "skill_mastery",
-  "misconceptions", "learner_misconceptions", "review_items", "review_schedule",
-  "learning_recommendations", "legal_authorities", "legal_authority_sources",
-  "legal_authority_candidates", "authority_verification_history",
-  "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log"
-];
 
 /** Escapes special workflow command characters for GitHub Actions annotations. */
 export function escapeGithubAnnotation(value) {

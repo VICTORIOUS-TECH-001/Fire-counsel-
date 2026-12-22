@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
+
+import { ADMIN_DATABASE_CATALOG } from "../src/config/databaseCatalog.js";
 
 const DIR = fileURLToPath(new URL("../migrations/", import.meta.url));
 
@@ -26,11 +29,27 @@ test("migration 003 still creates the index when material_chunks exists", async 
 });
 
 test("every migration in the directory runs in order on a fresh database", async () => {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { vector } });
   const files = readdirSync(DIR).filter(name => /^\d{3}_.*\.sql$/.test(name)).sort();
   for (const file of files) {
     if (file.startsWith("001_")) continue; // 001 is applied separately; see migrate.js
     await db.exec(readFileSync(`${DIR}${file}`, "utf8"));
   }
   assert.ok(files.length >= 10);
+
+  // The administrator's content editor reads these columns by name.
+  for (const { table, fields, orderBy } of Object.values(ADMIN_DATABASE_CATALOG)) {
+    const columns = fields.filter(field => !field.virtual).map(field => field.name);
+    await db.query(`SELECT id, ${columns.join(", ")} FROM ${table} ORDER BY ${orderBy}`);
+  }
+});
+
+test("migration 000 leaves tables that already exist, and their rows, as they are", async () => {
+  const db = new PGlite({ extensions: { vector } });
+  await db.exec("CREATE TABLE universities (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text); INSERT INTO universities (name) VALUES ('UNN');");
+  await db.exec(readFileSync(`${DIR}000_original_tables.sql`, "utf8"));
+  await db.exec(readFileSync(`${DIR}000_original_tables.sql`, "utf8"));
+  const { rows, fields } = await db.query("SELECT * FROM universities");
+  assert.deepEqual([rows.map(row => row.name), fields.map(field => field.name)], [["UNN"], ["id", "name"]]);
+  await db.exec("INSERT INTO faculties (university_id, name) SELECT id, 'Law' FROM universities");
 });

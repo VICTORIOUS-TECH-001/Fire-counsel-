@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { after, before, test } from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 
 import { runMigrations } from "../scripts/migrate.js";
 import { createAiRouter } from "../src/routes/ai.js";
@@ -18,23 +19,19 @@ const UNILAG = "22222222-2222-4222-8222-222222222222";
 let db;
 let pool;
 before(async () => {
-  db = new PGlite();
+  db = new PGlite({ extensions: { vector } });
   const query = (text, values) => values?.length ? db.query(text, values) : db.exec(text).then(results => results.at(-1) || { rows: [] });
   pool = { query, connect: async () => ({ query, release() {} }) };
   const { log } = console;
   console.log = () => {};
   try { await runMigrations({ pool }); } finally { console.log = log; }
-  await db.exec(`
-    CREATE TABLE app_users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), firebase_uid text UNIQUE NOT NULL);
-    CREATE TABLE materials (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text, material_type text, course_id uuid, university_id uuid,
-      approval_status text DEFAULT 'approved', publication_status text DEFAULT 'published', access_scope text, source_category text);
-    CREATE TABLE material_versions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), material_id uuid, version_number int DEFAULT 1);
-    CREATE TABLE material_chunks (id bigserial PRIMARY KEY, material_id uuid, version_id uuid, chunk_number int DEFAULT 1, page_number int DEFAULT 1, content text);
-  `);
+  await pool.query("INSERT INTO universities (id, name, slug) VALUES ($1, 'University of Nigeria', 'unn'), ($2, 'University of Lagos', 'unilag')", [UNN, UNILAG]);
+  const { rows: [admin] } = await pool.query("INSERT INTO app_users (firebase_uid, email, full_name) VALUES ('admin', 'admin@example.invalid', 'Admin') RETURNING id");
   for (const [title, university, scope] of [["Open notes", null, "platform"], ["UNN notes", UNN, "institution"], ["UNILAG notes", UNILAG, "institution"]]) {
-    const { rows: [material] } = await pool.query("INSERT INTO materials (title, material_type, university_id, access_scope) VALUES ($1, 'lecture_note', $2, $3) RETURNING id", [title, university, scope]);
-    const { rows: [version] } = await pool.query("INSERT INTO material_versions (material_id) VALUES ($1) RETURNING id", [material.id]);
-    await pool.query("INSERT INTO material_chunks (material_id, version_id, content) VALUES ($1, $2, $3)", [material.id, version.id, `Estoppel prevents a party from going back on a promise. ${title}.`]);
+    const { rows: [material] } = await pool.query(`INSERT INTO materials (title, material_type, university_id, access_scope, uploaded_by, approval_status, publication_status)
+      VALUES ($1, 'lecture_note', $2, $3, $4, 'approved', 'published') RETURNING id`, [title, university, scope, admin.id]);
+    const { rows: [version] } = await pool.query("INSERT INTO material_versions (material_id, version_number) VALUES ($1, 1) RETURNING id", [material.id]);
+    await pool.query("INSERT INTO material_chunks (material_id, version_id, chunk_number, content) VALUES ($1, $2, 0, $3)", [material.id, version.id, `Estoppel prevents a party from going back on a promise. ${title}.`]);
   }
 });
 after(() => db.close());
@@ -49,17 +46,18 @@ async function passagesFor(uid) {
 
 test("the course library serves everyone until memberships are recorded, then members only", async () => {
   const everything = { titles: ["Open notes", "UNN notes", "UNILAG notes"], membersOnly: false };
+  await db.exec("ALTER TABLE institution_memberships RENAME TO set_aside");
   assert.deepEqual(await passagesFor("ada"), everything, "a database without the membership table");
-  await db.exec("CREATE TABLE institution_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, university_id uuid, membership_status text)");
+  await db.exec("ALTER TABLE set_aside RENAME TO institution_memberships");
   assert.deepEqual(await passagesFor("ada"), everything, "a table with no memberships");
 
-  const { rows: [ada] } = await pool.query("INSERT INTO app_users (firebase_uid) VALUES ('ada') RETURNING id");
-  await pool.query("INSERT INTO app_users (firebase_uid) VALUES ('bola')");
+  const { rows: [ada] } = await pool.query("INSERT INTO app_users (firebase_uid, email, full_name) VALUES ('ada', 'ada@example.invalid', 'Ada') RETURNING id");
+  await pool.query("INSERT INTO app_users (firebase_uid, email, full_name) VALUES ('bola', 'bola@example.invalid', 'Bola')");
   await pool.query("INSERT INTO institution_memberships (user_id, university_id, membership_status) VALUES ($1, $2, 'active')", [ada.id, UNN]);
   assert.deepEqual((await passagesFor("ada")).titles, ["Open notes", "UNN notes"]);
   assert.deepEqual((await passagesFor("bola")).titles, ["Open notes", "UNILAG notes"], "UNILAG records no members yet, UNN does");
   assert.equal((await passagesFor("ada")).membersOnly, true, "an answer on members-only passages is not shared through the cache");
-  await pool.query("UPDATE institution_memberships SET membership_status = 'inactive'");
+  await pool.query("UPDATE institution_memberships SET membership_status = 'graduated'");
   assert.deepEqual((await passagesFor("ada")).titles, everything.titles);
 });
 
@@ -89,6 +87,31 @@ test("a chat that made an examination can be deleted; the examination and its re
   assert.deepEqual(exam, { source_ai_message_id: null });
   const result = await (await fetch(`${base}/results/${session.id}`)).json();
   assert.equal(result.data.report_text, "Good work.");
+});
+
+test("before 018 the database refuses the delete; the student gets 409, never a 503", async t => {
+  // The live database still has the older constraint (ON DELETE RESTRICT).
+  await db.exec("ALTER TABLE exams DROP CONSTRAINT exams_source_ai_message_id_fkey");
+  await db.exec("ALTER TABLE exams ADD CONSTRAINT exams_source_ai_message_id_fkey FOREIGN KEY (source_ai_message_id) REFERENCES ai_messages(id) ON DELETE RESTRICT");
+  t.after(() => db.exec("ALTER TABLE exams DROP CONSTRAINT exams_source_ai_message_id_fkey")
+    .then(() => db.exec("ALTER TABLE exams ADD CONSTRAINT exams_source_ai_message_id_fkey FOREIGN KEY (source_ai_message_id) REFERENCES ai_messages(id) ON DELETE SET NULL")));
+
+  const { rows: [chat] } = await pool.query("INSERT INTO ai_conversations (firebase_uid, mode, title) VALUES ('ada', 'chat', 'Kept') RETURNING id");
+  const questions = [1, 2, 3, 4, 5].map(number => ({ type: "essay", question: `Explain principle ${number}.`, marks: 14, guide: "Apply the law." }));
+  const { rows: [message] } = await pool.query("INSERT INTO ai_messages (conversation_id, role, status, content, meta) VALUES ($1, 'assistant', 'done', 'Saved.', $2::jsonb) RETURNING id",
+    [chat.id, JSON.stringify({ exam_hall: true, quiz: { title: "Tort", questions } })]);
+  await createDraftFromAiMessage(pool, "ada", String(message.id));
+
+  const verifyToken = (req, _res, next) => { req.user = { uid: "ada", email: "ada@example.invalid", emailVerified: true, admin: false }; next(); };
+  const app = express().use(express.json());
+  app.use("/ai", createAiRouter({ poolProvider: () => pool, verifyToken, env: {}, configured: () => true }));
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/ai/conversations/${chat.id}`, { method: "DELETE" });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "CHAT_HAS_EXAM");
 });
 
 test("pages students upload in an examination count towards the storage limit", async () => {

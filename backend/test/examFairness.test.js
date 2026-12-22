@@ -7,6 +7,7 @@ import { once } from "node:events";
 import test from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 
 import { runMigrations } from "../scripts/migrate.js";
 import { createExamResultsRouter } from "../src/routes/examResults.js";
@@ -26,7 +27,7 @@ const until = async (check, what) => {
 };
 
 async function hall(t, { env = {}, mark = null } = {}) {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { vector } });
   let last = Promise.resolve();
   const turn = async () => { const before = last; let done; last = new Promise(resolve => { done = resolve; }); await before; return done; };
   const run = (sql, params) => params?.length ? db.query(sql, params) : db.exec(sql).then(results => results.at(-1) || { rows: [] });

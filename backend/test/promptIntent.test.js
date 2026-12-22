@@ -29,6 +29,10 @@ const CASES = [
   ["Set five practice questions for my Constitutional Law exam", "PRACTICE_QUESTION", "high"],
   ["Create five practice questions about negligence", "PRACTICE_QUESTION", "high"],
   ["Give me five questions on contract law", "PRACTICE_QUESTION", "high"],
+  ["Set an exam on tort law with five questions, two hours", "CREATE_EXAM", "high"],
+  ["Set an exam on tort law with five questions", "CREATE_EXAM", "high"],
+  ["Give me five questions for my two-hour exam", "PRACTICE_QUESTION", "high"],
+  ["Prepare five questions for my exam", "PRACTICE_QUESTION", "high"],
   ["Test my knowledge of offer and acceptance", "PRACTICE_QUESTION", "high"],
   ["Quiz me on negligence", "GENERATE_QUIZ", "high"],
   ["Constitutional law exam", "UNKNOWN", "medium"],
@@ -80,6 +84,20 @@ test("a duration is understood the way people write it", () => {
     ["2 1/2 hours", 150], ["half an hour", 30], ["45 mins", 45], ["ninety minutes", 90], ["2 hrs", 120], ["an hour", 60],
     ["five questions on contract", null], ["set 3 questions", null]
   ]) assert.equal(parseDurationMinutes(text), minutes, text);
+});
+
+test("a question count sizes the paper the student asked for, and stays practice otherwise", () => {
+  for (const text of ["Set an exam on tort law with five questions, two hours", "set an exam on tort with five questions, 2 hours", "Set an exam on tort law with five questions"]) {
+    const plan = planRequest(text);
+    assert.equal(plan.action, ACTIONS.EXAM_DRAFT, text);
+    assert.equal(opensExaminerDraft(classifyPrompt(text)), true, text);
+  }
+  const plan = planRequest("Set an exam on tort law with five questions, two hours");
+  assert.deepEqual([plan.subject, plan.durationMinutes, plan.requestedQuestionCount], ["tort law", 120, 5]);
+  // The same count without an examination to size stays in the chat.
+  for (const text of ["Give me five questions on contract law", "Give me five questions for my two-hour exam", "Prepare five questions for my exam", "Set five practice questions for my Constitutional Law exam"]) {
+    assert.equal(opensExaminerDraft(classifyPrompt(text)), false, text);
+  }
 });
 
 test("an exam request that states its length first keeps its subject", () => {

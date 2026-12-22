@@ -523,6 +523,36 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
   assert.deepEqual(runs.map(run => run.mode), ["questions", "chat"], "practice-question requests stay in ordinary chat");
 });
 
+test("an exam that states its own count and duration is drafted in the Examiner, not practised in chat", async t => {
+  const runs = [];
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
+  const studioFactory = () => ({
+    run: async (mode, input) => {
+      runs.push({ mode, input });
+      return {
+        content: "SECRET GENERATED PAPER BODY", sources: [], provider: "test-provider", model: "test-model",
+        meta: { exam_hall: true, exam_card: { title: "Tort Law", question_count: 5, answer_count: 3, duration_minutes: 120, total_marks: 70 }, course: { label: "Tort Law" } }
+      };
+    },
+    listCourses: async () => []
+  });
+  const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
+  const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set an exam on tort law with five questions, two hours" } });
+  assert.equal(sentResponse.status, 202);
+  const sent = (await sentResponse.json()).data;
+  assert.equal(sent.messages[1].meta.exam_hall, true);
+  const done = await waitForMessage(request, sent.conversation.id);
+  assert.equal(done.status, "done");
+  assert.equal(done.meta.duration_minutes, 120);
+  assert.match(JSON.stringify(done.meta.routing), /"action":"EXAM_DRAFT"/);
+  assert.deepEqual(runs.map(run => run.mode), ["questions"], "the Question Setter builds the paper");
+  assert.deepEqual([runs[0].input.options.subject, runs[0].input.options.durationMinutes], ["tort law", 120]);
+  assert.doesNotMatch(done.content, /SECRET/, "the paper is never printed in chat");
+  assert.ok(done.meta.exam_draft_error, "the Examiner draft save is attempted and reported");
+  // The paper is not counted as practice questions.
+  assert.equal((await pool.query("SELECT feature FROM ai_usage")).rows[0].feature, "questions");
+});
+
 test("AI routes enforce verified email, limits, and do not count failed jobs", async t => {
   let fail = true;
   await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
@@ -573,7 +603,9 @@ test("admin AI studio: admin only, private prompts, default limits, per-user lim
   const status = await request("/api/v1/admin/ai/status", { token: "admin" });
   const statusText = await status.text();
   assert.equal(statusText.includes("secret-gemini"), false);
-  assert.equal(JSON.parse(statusText).data.schema_ready, true);
+  const studioStatus = JSON.parse(statusText).data;
+  assert.equal(studioStatus.schema_ready, true);
+  assert.ok(studioStatus.missing_tables.includes("learning_sessions"), "the panel names what a complete installation still lacks");
 
   await pool.query(`INSERT INTO ai_incidents (request_id, firebase_uid, mode, stage, origin, code, provider, http_status, message, detail)
     VALUES ('request-exam-1', 'user-a', 'questions', 'writing', 'validation', 'EXAM_PAPER_INVALID', 'victorious', 502,
@@ -736,6 +768,34 @@ test("explicit retry clears only the configured writer cooldown and can make a f
   assert.equal(result.text, "Score: 7 / 10");
   assert.equal(calls, 4);
   resetProviderHealth();
+});
+
+test("a failed Test AI connection never stops the student engine or search for ten minutes", async (t) => {
+  const { resetProviderHealth, providerHealth, testModels } = await import("../src/services/ai/providers.js");
+  resetProviderHealth(); t.after(resetProviderHealth);
+  const env = { AI_API_KEY: "synthetic-engine", AI_BASE_URL: "https://engine.example.test/v1", TAVILY_API_KEY: "tvly-synthetic" };
+  const down = async () => jsonResponse(503, { error: "temporarily down" });
+  const up = async (url) => url.includes("tavily")
+    ? jsonResponse(200, { results: [{ title: "Node.js", url: "https://nodejs.org", content: "x" }] })
+    : jsonResponse(200, { choices: [{ message: { content: "FIRE COUNSEL AI is connected." }, finish_reason: "stop" }] });
+
+  // One failed probe is one failed request: nothing is paused.
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  assert.deepEqual(providerHealth(), [], "one failed test leaves the engine and search alone");
+
+  // Three failed probes in a row pause them only briefly.
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  const paused = providerHealth();
+  assert.deepEqual(paused.map((item) => item.provider).sort(), ["tavily", "victorious"]);
+  for (const item of paused) assert.ok(item.retry_in_seconds <= 30, `${item.provider} paused for ${item.retry_in_seconds} s`);
+
+  // A successful test clears the pause and the failure count.
+  const rows = await testModels({ env, fetchImpl: up, search: true, deadlineMs: 3_000 });
+  assert.equal(rows.every((row) => row.ok), true);
+  assert.deepEqual(providerHealth(), [], "a successful test clears the pause");
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  assert.deepEqual(providerHealth(), [], "and also the failures before it");
 });
 
 test("admin AI test reports every model separately", async t => {

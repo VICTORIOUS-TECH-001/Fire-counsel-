@@ -44,7 +44,12 @@ const TYPOS = [
 ];
 
 const EXAM_WORD = /\b(?:exams?|examinations?|mock|mocks|timed test|test paper)\b/;
-const PRACTICE_WORD = /\b(?:practice|revision|revise|revising|mock questions?|some|few|several)\b|\b\d{1,3}\s+(?:practice\s+|revision\s+)?questions?\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:practice\s+|revision\s+)?questions?\b/;
+const PRACTICE_WORD = /\b(?:practice|revision|revise|revising|mock questions?|some|few|several)\b/;
+// A bare question count is practice wording ("give me five questions") but can
+// also state a paper's size ("set an exam on tort law with five questions"), so
+// the two are matched apart and the rule below decides per request.
+const QUESTION_COUNT_WORD = /\b\d{1,3}\s+(?:practice\s+|revision\s+)?questions?\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:practice\s+|revision\s+)?questions?\b/;
+const EXAM_CREATE_NOUN = /\b(?:exams?|examinations?|mocks?|timed test|test paper|tests?\s+(?:on|for|about))\b/;
 // Words that make a request a formal hall request even when "practice" appears.
 const HARD_EXAM_WORD = /\b(?:timed|formal|hall|examiner|scheduled|sit|sit-in|semester|final|past paper|real|full|live)\b/;
 const NEGATION_CLAUSE = /\b(?:do not|don't|dont|never|without|must not|please don't|no need to|not)\b[^.;!?\n]{0,60}?\b(?:exams?|examinations?|hall|timed|paper|test|mock)\b/;
@@ -182,8 +187,16 @@ export function classifyPrompt(text = "", { attachments = [] } = {}) {
   }
   const remaining = kept.join(". ");
   const hasExamWord = EXAM_WORD.test(remaining);
-  const hasPractice = PRACTICE_WORD.test(remaining);
+  const hasPracticeWording = PRACTICE_WORD.test(remaining);
+  const hasQuestionCount = QUESTION_COUNT_WORD.test(remaining);
+  const hasPractice = hasPracticeWording || hasQuestionCount;
   const hasHard = HARD_EXAM_WORD.test(remaining);
+  // "Set an exam on tort law with five questions, two hours" names the
+  // examination before its size, with a creation verb: the count and duration
+  // are the paper's parameters, not practice questions for the chat.
+  const countSizesPaper = hasQuestionCount && CREATE_VERB.test(remaining)
+    && remaining.search(EXAM_CREATE_NOUN) >= 0
+    && remaining.search(EXAM_CREATE_NOUN) < remaining.search(QUESTION_COUNT_WORD);
 
   const result = (intent, band, reason, extra = {}) => decision(intent, band, { ...shared, evidence: [...evidence, ...(extra.evidence || [])], reason, ...extra.fields });
 
@@ -193,8 +206,9 @@ export function classifyPrompt(text = "", { attachments = [] } = {}) {
   if (/\b(?:edit|change|update|amend)\s+(?:my |the |this |an? )?(?:exam|examination|draft|paper)\b/.test(remaining)) return result("EDIT_EXAM", "high", "Asks to edit an exam draft");
   if (/\bschedule (?:my |the |an? |this )?(?:exam|examination)\b/.test(remaining)) return result("SCHEDULE_EXAM", "high", "Asks to schedule an examination");
 
-  // 3. Practice questions beat a bare exam word unless formal-hall wording is present.
-  if (hasPractice && !hasHard && /\bquestions?\b/.test(remaining) && !/\bquiz\b/.test(remaining)) {
+  // 3. Practice questions beat a bare exam word unless formal-hall wording is
+  //    present — or the count sizes an examination the student asked to create.
+  if ((hasPracticeWording || (hasQuestionCount && !countSizesPaper)) && !hasHard && /\bquestions?\b/.test(remaining) && !/\bquiz\b/.test(remaining)) {
     return result("PRACTICE_QUESTION", "high", "Asks for practice or revision questions; not a timed hall");
   }
   if (/\b(?:test|check|quiz) my knowledge\b/.test(remaining) && !hasHard) return result("PRACTICE_QUESTION", "high", "Self-check of knowledge; not a timed hall");
@@ -217,7 +231,7 @@ export function classifyPrompt(text = "", { attachments = [] } = {}) {
   if (!questionForm && CREATE_VERB.test(remaining) && (hasExamWord || testCreate) && !/\bprepare for\b/.test(remaining)) {
     const verbAndExam = /\b(?:create|set|make|prepare|generate|draft|build|arrange|conduct|design|compose|write up|put together)\b[^.?!]{0,60}?\b(?:exams?|examinations?|mock|timed test|test paper|tests?\s+(?:on|for|about))\b/.test(remaining);
     if (verbAndExam) {
-      if (hasPractice && !hasHard) return result("PRACTICE_QUESTION", "high", "Practice questions, not a timed hall");
+      if ((hasPracticeWording || (hasQuestionCount && !countSizesPaper)) && !hasHard) return result("PRACTICE_QUESTION", "high", "Practice questions, not a timed hall");
       return result("CREATE_EXAM", timedOrMock ? "high" : "high", timedOrMock ? "Explicit examination creation" : "Creates an examination draft to review in Examiner setup");
     }
   }

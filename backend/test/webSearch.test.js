@@ -100,6 +100,28 @@ test("Tavily authentication, quota, outage, malformed JSON and empty results all
   });
 });
 
+test("one slow search service is retried at once, not paused for ten minutes", async () => {
+  providers.resetProviderHealth();
+  const env = { TAVILY_API_KEY: "tvly-synthetic", WEB_SEARCH_PROVIDER_TIMEOUT_MS: "1000", WEB_SEARCH_TIMEOUT_MS: "3000" };
+  let mode = "hang";
+  const fetchImpl = async () => {
+    if (mode === "hang") return new Promise(() => {}); // slow reply, ignores the abort signal
+    return json(200, { results: [page] });
+  };
+  const ask = () => providers.generate({ search: true, messages: [{ role: "user", text: "Supplied synthetic report" }] }, { env, fetchImpl });
+  await assert.rejects(ask(), /did not respond|time limit/);
+  assert.deepEqual(providers.providerHealth(), [], "one slow reply is not a service outage");
+  mode = "ok";
+  assert.equal((await ask()).searchProvider, "tavily");
+  assert.deepEqual(providers.providerHealth(), [], "a healthy service is used again at once");
+  mode = "hang";
+  for (let attempt = 0; attempt < 3; attempt += 1) await assert.rejects(ask());
+  const [paused] = providers.providerHealth();
+  assert.equal(paused.model, "tavily");
+  assert.ok(paused.retry_in_seconds <= 30, `the only search service is paused for ${paused.retry_in_seconds} s at most`);
+  providers.resetProviderHealth();
+});
+
 test("Brave-first order is explicit, validated, and independent of the writer configuration", async () => {
   const calls = [];
   const env = { BRAVE_API_KEY: "synthetic-brave", TAVILY_API_KEY: "tvly-synthetic", WEB_SEARCH_PROVIDER_ORDER: "brave,https://evil.example,tavily,brave" };
