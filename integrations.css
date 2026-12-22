@@ -124,78 +124,120 @@ body[data-theme="dark"] .student-profile-grid .integration-status[data-kind="ok"
 .fc-version-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #eceef3;border-radius:10px}
 .fc-version-list small{display:block;color:#6b7080;font-size:12px;overflow-wrap:anywhere}
 
-/* App sign-in gate (auth-gate.mjs) — FIRE COUNSEL black & orange design:
-   the law library background, a glowing card, the ringed flame emblem and a
-   live progress bar. Locked pages (study workspace, AI studio, examiner)
-   show only this gate until Firebase confirms a Google sign-in. */
+/* App sign-in gate (auth-gate.mjs) — the owner's 22 December 2026 design:
+   the dark law backdrop, a glass card inside a gradient orange frame, the ringed
+   flame emblem that overlaps its top edge, the big "Checking your sign-in…"
+   headline with the orange half, a grey wait line and a live orange pill bar.
+   Locked pages (study workspace, AI studio, examiner) show only this gate until
+   Firebase confirms a Google sign-in. 1em = 55 design px, so the card keeps the
+   mock-up's proportions at every width. */
 body[data-auth-gate="pending"]>*:not(.fc-preloader):not(.auth-gate),body[data-auth-gate="locked"]>*:not(.fc-preloader):not(.auth-gate){display:none}
 .auth-gate{display:none}
 body[data-auth-gate="pending"] .auth-gate,body[data-auth-gate="locked"] .auth-gate{
-  display:grid;place-items:center;position:fixed;inset:0;z-index:90;padding:22px;
-  background:#060403 url("assets/images/auth-gate-law-bg.jpg") center/cover no-repeat;
+  display:grid;place-items:center;position:fixed;inset:0;z-index:90;padding:22px;box-sizing:border-box;
+  --fc-gate-bg:url("assets/images/law-bg-dark.jpg");--fc-gate-bg-pos:50% 26%;
+  background:
+    radial-gradient(72% 54% at 50% 44%,rgba(255,96,16,.07),rgba(255,96,16,0) 72%) no-repeat 0 0/100% 100%,
+    linear-gradient(180deg,rgba(5,4,4,.32),rgba(4,3,3,.5)) no-repeat 0 0/100% 100%,
+    var(--fc-gate-bg) no-repeat var(--fc-gate-bg-pos)/cover,#060504;
+}
+/* tall screens get the portrait companion of the same backdrop */
+@media (orientation:portrait){
+  body[data-auth-gate="pending"] .auth-gate,body[data-auth-gate="locked"] .auth-gate{
+    --fc-gate-bg:url("assets/images/law-bg-dark-portrait.jpg");--fc-gate-bg-pos:50% 22%;
+  }
 }
 .auth-gate-card{
-  position:relative;display:grid;justify-items:center;gap:13px;width:min(100%,560px);
-  margin-top:58px;padding:72px 34px 34px;text-align:center;border-radius:28px;
-  border:2px solid rgba(255,124,26,.85);
-  background:linear-gradient(170deg,rgba(14,9,5,.74),rgba(9,5,3,.88));
-  box-shadow:0 0 48px rgba(255,110,20,.30),0 24px 64px rgba(0,0,0,.62),inset 0 0 38px rgba(255,110,20,.10);
+  position:relative;display:grid;justify-items:center;gap:0;width:min(86vw,560px);
+  margin-top:min(6vh,58px);padding:3.95em 1.5em 1.5em;text-align:center;box-sizing:border-box;
+  font-size:min(4.48vw,29.2px);color:#fff;overflow:visible;
+  border:.085em solid transparent;border-radius:1.18em;
+  background:
+    linear-gradient(168deg,rgba(23,20,19,.6),rgba(11,9,8,.76) 52%,rgba(9,6,4,.84)) padding-box,
+    linear-gradient(164deg,#ffc455 0%,#ff9524 22%,#f9780a 58%,#ff8d12 86%,#ffb146 100%) border-box;
+  box-shadow:0 0 3.4em rgba(255,110,20,.2),0 1.7em 3.8em rgba(0,0,0,.6),inset 0 0 2.6em rgba(255,110,20,.07);
 }
-.auth-gate-card::after{
-  content:"";position:absolute;left:50%;bottom:-26px;transform:translateX(-50%);
-  width:min(80%,420px);height:26px;border-radius:50%;
-  background:radial-gradient(ellipse at center,rgba(255,120,24,.55),transparent 70%);
-  filter:blur(6px);pointer-events:none;
+/* the hot light streak on the lower frame, and the pool of glow under the card */
+.auth-gate-card:before{
+  content:"";position:absolute;left:50%;bottom:-.18em;transform:translateX(-50%);
+  width:56%;height:.62em;border-radius:50%;pointer-events:none;filter:blur(.14em);
+  background:radial-gradient(closest-side,rgba(255,205,120,.9),rgba(255,140,30,0) 74%);
 }
+.auth-gate-card:after{
+  content:"";position:absolute;left:50%;bottom:-.86em;transform:translateX(-50%);
+  width:min(78%,13em);height:1.2em;border-radius:50%;pointer-events:none;filter:blur(.3em);
+  background:radial-gradient(ellipse at center,rgba(255,120,24,.45),rgba(255,120,24,0) 70%);
+}
+/* emblem: dark disc, orange rim, flame cut out of the supplied brand artwork */
 .auth-gate-emblem{
-  position:absolute;top:-52px;left:50%;transform:translateX(-50%);
-  width:106px;height:106px;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle at 32% 26%,#2b1a0e,#120b07 72%);
-  border:3px solid rgba(255,142,44,.92);
-  box-shadow:0 0 36px rgba(255,120,24,.6),inset 0 0 20px rgba(255,140,40,.38);
+  position:absolute;top:-1.62em;left:50%;transform:translateX(-50%);
+  width:4.72em;height:4.72em;border-radius:50%;display:grid;place-items:center;box-sizing:border-box;
+  background:
+    radial-gradient(56% 40% at 50% 76%,rgba(255,110,20,.3),rgba(255,110,20,0) 72%),
+    radial-gradient(circle at 50% 40%,#0d0a09,#050404 76%);
+  border:.1em solid rgba(255,146,42,.92);
+  box-shadow:0 0 1.5em rgba(255,120,20,.55),0 0 4em rgba(255,110,20,.22),inset 0 0 1.1em rgba(255,120,20,.2);
 }
-.auth-gate-emblem::before{
-  content:"";position:absolute;inset:-13px;border-radius:50%;
-  background:conic-gradient(from 210deg,rgba(255,142,44,.95) 0 44deg,transparent 44deg 128deg,rgba(255,118,20,.92) 128deg 180deg,transparent 180deg 360deg);
-  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));
-  mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));
-  animation:auth-gate-ring-spin 2.8s linear infinite;
+/* the spinner arc that wraps the disc */
+.auth-gate-emblem:before{
+  content:"";position:absolute;inset:-.98em;border-radius:50%;
+  background:conic-gradient(from 118deg,#ff9630 0 96deg,rgba(255,110,20,.14) 96deg 128deg,rgba(255,132,26,.9) 128deg 250deg,rgba(255,120,20,0) 250deg 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - .3em),#000 calc(100% - .28em));
+  mask:radial-gradient(farthest-side,transparent calc(100% - .3em),#000 calc(100% - .28em));
+  filter:drop-shadow(0 0 .3em rgba(255,120,20,.6));
+  animation:auth-gate-ring-spin 3.4s linear infinite;
+}
+/* a fainter outer ring, the second halo of the design */
+.auth-gate-emblem:after{
+  content:"";position:absolute;inset:-1.62em;border-radius:50%;
+  background:conic-gradient(from 20deg,rgba(255,140,36,.5) 0 64deg,rgba(255,140,36,0) 64deg 300deg,rgba(255,160,60,.42) 300deg 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - .12em),#000 calc(100% - .1em));
+  mask:radial-gradient(farthest-side,transparent calc(100% - .12em),#000 calc(100% - .1em));
+  animation:auth-gate-ring-spin 6.6s linear infinite reverse;
 }
 @keyframes auth-gate-ring-spin{to{transform:rotate(360deg)}}
 body[data-auth-gate] .auth-gate-card .auth-gate-brand{
-  width:60px;height:60px;max-width:none;object-fit:contain;border:0;border-radius:0;background:transparent;box-shadow:none;
+  position:relative;z-index:1;top:-.3em;width:4.6em;height:5.49em;max-width:none;object-fit:contain;object-position:center;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  -webkit-mask-image:url("assets/images/flame-shape-mask.png");mask-image:url("assets/images/flame-shape-mask.png");
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;
+  filter:drop-shadow(0 0 .45em rgba(255,120,20,.8));
 }
-.auth-gate-card h1{margin:0;font-size:clamp(25px,5.8vw,38px);font-weight:800;letter-spacing:-.025em;line-height:1.12;color:#fff}
-.auth-gate-card p{margin:0;color:#a8a19a;font-size:12.5px;line-height:1.7}
-.auth-gate-status{color:#fff;font-size:clamp(25px,5.8vw,38px);font-weight:800;letter-spacing:-.025em;line-height:1.12}
-.auth-gate-status strong{color:#ff8a2a;font-weight:800}
-.auth-gate-wait{display:none;color:#a8a19a;font-size:14px}
+.auth-gate-card h1{margin:0;font-size:1.1em;font-weight:800;letter-spacing:-.02em;line-height:1.16;color:#fff}
+.auth-gate-card p{margin:0;color:#ada9a6;font-size:.6em;line-height:1.7;font-weight:500}
+#auth-gate-message{max-width:26em}
+.auth-gate-status{color:#fff;font-size:1.1em;font-weight:800;line-height:1.18;letter-spacing:-.012em;
+  text-shadow:0 .06em .5em rgba(0,0,0,.55)}
+.auth-gate-status strong{color:#ff9221;font-weight:800;text-shadow:0 0 .6em rgba(255,120,20,.5)}
+.auth-gate-wait{display:none;margin:.62em 0 0;color:#ada9a6;font-size:.57em;font-weight:600;letter-spacing:.012em}
 .auth-gate-progress{
-  display:none;width:min(100%,420px);height:14px;border-radius:999px;overflow:hidden;
-  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);
+  display:none;width:10.2em;max-width:82%;height:.6em;margin-top:.9em;border-radius:999px;overflow:hidden;
+  background:#191716;border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 .05em .22em rgba(0,0,0,.5);
 }
 .auth-gate-progress i{
-  display:block;height:100%;width:56%;border-radius:999px;
-  background:linear-gradient(90deg,#ff7a18,#ffa24a);
-  box-shadow:0 0 18px rgba(255,130,30,.8);
-  animation:auth-gate-load 1.7s ease-in-out infinite alternate;
+  display:block;height:100%;width:59%;border-radius:999px;
+  background:linear-gradient(90deg,#ff7a05,#ffa324);
+  box-shadow:0 0 1.1em rgba(255,130,20,.8);
+  animation:auth-gate-load 1.9s ease-in-out infinite alternate;
 }
-@keyframes auth-gate-load{from{width:32%}to{width:72%}}
+@keyframes auth-gate-load{from{width:34%}to{width:74%}}
 body[data-auth-gate="pending"] .auth-gate-wait,body[data-auth-gate="pending"] .auth-gate-progress{display:block}
 .auth-gate-lock{
-  display:grid;place-items:center;width:42px;height:42px;border-radius:13px;
-  background:rgba(255,124,26,.14);border:1px solid rgba(255,138,40,.4);color:#ff9a45;
+  display:grid;place-items:center;width:1.5em;height:1.5em;margin-top:1em;border-radius:.5em;
+  background:rgba(255,124,26,.14);border:1px solid rgba(255,138,40,.42);color:#ff9a45;
 }
-.auth-gate-lock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.auth-gate-lock svg{width:.78em;height:.78em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .auth-gate-signin{
-  display:inline-flex;align-items:center;justify-content:center;margin-top:7px;padding:12px 20px;border-radius:11px;
-  background:linear-gradient(90deg,#ff8124,#f2650f);color:#fff;font-size:12px;font-weight:800;text-decoration:none;
-  box-shadow:0 10px 26px rgba(255,110,20,.34);
+  display:inline-flex;align-items:center;justify-content:center;margin-top:1.1em;padding:.5em .95em;border-radius:.45em;
+  background:linear-gradient(90deg,#ff8124,#f2650f);color:#fff;font-size:.62em;font-weight:800;text-decoration:none;
+  box-shadow:0 .38em 1em rgba(255,110,20,.34);
 }
 .auth-gate-signin:hover{filter:brightness(1.05)}
-.auth-gate-home{color:#ffb27a;font-size:11px;font-weight:700;text-decoration:none}
+.auth-gate-home{margin-top:.65em;color:#ffb27a;font-size:.55em;font-weight:700;text-decoration:none}
 .auth-gate-home:hover{text-decoration:underline}
 .auth-gate-status:empty{display:none}
+body[data-auth-gate="pending"] .auth-gate-card{padding-top:3.95em}
+body[data-auth-gate="locked"] .auth-gate-card{padding:3.85em 1.5em 1.7em;gap:.2em}
 body[data-auth-gate="pending"] .auth-gate-lock,body[data-auth-gate="pending"] .auth-gate-card h1,body[data-auth-gate="pending"] #auth-gate-message,body[data-auth-gate="pending"] .auth-gate-signin,body[data-auth-gate="pending"] .auth-gate-home{display:none}
 
 /* Search console: advanced filters for the one-pass library search. */

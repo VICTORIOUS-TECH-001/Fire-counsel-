@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v61";
+const CACHE_NAME = "fire-counsel-shell-v62";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 const APP_SHELL = [
   "./", "./index.html", "./study.html", "./ai.html", "./examiner.html",
@@ -10,6 +10,8 @@ const APP_SHELL = [
   "./data/site-content.json", "./manifest.webmanifest",
   "./assets/fire-counsel-192.png", "./assets/fire-counsel-512.png",
   "./assets/images/fire-counsel-flame.png", "./assets/images/pexels-law-judge.jpg",
+  "./assets/images/law-bg-dark.jpg", "./assets/images/law-bg-dark-portrait.jpg",
+  "./assets/images/flame-shape-mask.png",
   "./assets/images/workspace-hero.jpg", "./assets/images/workspace-quote.jpg"
 ];
 const SHELL_PATHS = new Set(APP_SHELL.map(path => new URL(path, self.location.href).pathname));
