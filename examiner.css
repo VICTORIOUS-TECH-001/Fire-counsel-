@@ -853,21 +853,10 @@ body.fc-examiner .ex-brand-copy small {
 .ex-toast[data-show="true"] { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 /* ------------------------------------------------------- auth gate (scoped) */
-body.fc-examiner[data-auth-gate] .auth-gate {
-  background:
-    radial-gradient(circle at 50% 18%, rgba(255, 138, 0, .14), transparent 30rem),
-    #050505;
-}
+/* The shared black & orange law-library gate (integrations.css) applies here
+   too; the examiner only darkens the glass card slightly. */
 body.fc-examiner .auth-gate-card {
-  border-color: rgba(255, 138, 0, .26);
-  background: linear-gradient(160deg, #151518 0%, #101012 55%, #0B0B0D 100%);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .5);
-}
-body.fc-examiner .auth-gate-brand { border-color: rgba(255, 138, 0, .28); }
-body.fc-examiner .auth-gate-lock {
-  border-color: rgba(255, 138, 0, .28);
-  background: rgba(255, 138, 0, .1);
-  color: var(--highlight);
+  background: linear-gradient(170deg, rgba(13, 12, 14, .82), rgba(9, 8, 10, .92));
 }
 body.fc-examiner .auth-gate-card h1 { color: var(--text); }
 body.fc-examiner .auth-gate-card p { color: var(--muted); }

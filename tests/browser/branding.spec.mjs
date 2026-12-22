@@ -37,6 +37,24 @@ async function sideLogo(page, imageSelector, areaSelector, copySelector) {
   }
 }
 
+async function stackedEmblem(page) {
+  const image = page.locator(".auth-gate-brand");
+  await image.scrollIntoViewIfNeeded();
+  await expect(image).toBeVisible();
+  await expect(image).toBeInViewport();
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0), { message: "the gate loads the supplied flame artwork" }).toBe(true);
+  const [logo, card, copy] = await Promise.all([
+    image.boundingBox(),
+    page.locator(".auth-gate-card").boundingBox(),
+    page.locator(".auth-gate-card h1").boundingBox()
+  ]);
+  expect(logo.width, "the emblem retains a compact, readable size").toBeGreaterThanOrEqual(40);
+  expect(Math.abs((logo.x + logo.width / 2) - (card.x + card.width / 2)), "the emblem is centred on the card, as in the design").toBeLessThanOrEqual(12);
+  expect(copy.y, "the wordmark sits below the emblem, exactly as in the design").toBeGreaterThanOrEqual(logo.y + logo.height - 2);
+  expect(await image.evaluate(img => getComputedStyle(img).objectFit), "show the supplied flame without cropping it").toBe("contain");
+  await expect(image).toHaveAttribute("src", /\/assets\/images\/fire-counsel-flame\.png$/);
+}
+
 test("homepage and dynamic footer logos keep the original side-by-side layout at every viewport", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#learning-cards > *")).toHaveCount(4);
@@ -204,7 +222,7 @@ test("signed-out workspace and AI gates show the full brand artwork on the side"
     await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
     for (const width of widths) {
       await page.setViewportSize({ width, height: 844 });
-      await sideLogo(page, ".auth-gate-brand", ".auth-gate-card");
+      await stackedEmblem(page);
       await expectNoHorizontalOverflow(page);
     }
   }

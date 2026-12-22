@@ -55,7 +55,14 @@ function boot() {
       const detail = document.getElementById("connection-detail");
       if (detail) detail.textContent = MESSAGES.offlineUnlocked;
     }
-    status.textContent = state === "pending" ? "Checking Google sign-in…" : "";
+    status.textContent = "";
+    if (state === "pending") {
+      // Fixed copy built from DOM nodes (never innerHTML): "Checking your sign-in…"
+      status.append("Checking your ");
+      const strong = document.createElement("strong");
+      strong.textContent = "sign-in\u2026";
+      status.append(strong);
+    }
   }
 
   function remember(user) {

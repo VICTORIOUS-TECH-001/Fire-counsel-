@@ -220,7 +220,7 @@ test("every page shows the FIRE COUNSEL fire preloader first, and the student wo
     assert.match(head, /<link[^>]*href="\.\/preloader\.css"/, `${page} loads the preloader styles in <head>`);
     const body = html.slice(html.indexOf("<body"));
     assert.ok(body.indexOf('id="fc-preloader"') < 300, `${page}: the preloader is the first thing in <body>`);
-    assert.match(body, /class="fc-pre-fire"/, `${page}: the burning flame is shown`);
+    assert.match(body, /class="fc-pre-flame"[^>]*fire-counsel-flame\.png/, `${page}: the brand flame from the AI chat is shown`);
     assert.match(body, /<script src="\.\/preloader\.js"><\/script>/, `${page}: the preloader script runs`);
   }
   const css = read("preloader.css");
