@@ -1,0 +1,64 @@
+/* Student Administration Suite — built on the admin studio design language
+   (dark chrome, warm accents) with an orange-forward action colour. */
+.sas-panel .admin-heading h1 { font-size: clamp(24px, 3.4vw, 34px); }
+.sas-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }
+.sas-chart { min-height: 190px; display: grid; place-items: center; }
+.sas-chart svg { width: 100%; height: auto; display: block; }
+.sas-chart .sas-empty { color: #8b8791; font-size: 10px; padding: 28px 12px; text-align: center; }
+.sas-filters { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 13px; }
+.sas-filters input, .sas-filters select {
+  height: 38px; min-width: 160px; padding: 0 11px; border: 1px solid #e6e2e9;
+  border-radius: 9px; background: #fff; color: #413b4a; font-size: 10px;
+}
+.sas-filters input { flex: 1 1 260px; }
+.sas-table-wrap { overflow-x: auto; }
+.sas-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+.sas-table th {
+  padding: 9px 10px; border-bottom: 1px solid #e7e3eb; color: #8a8295;
+  font-size: 8px; font-weight: 850; letter-spacing: 0.08em; text-align: left; white-space: nowrap;
+}
+.sas-table td { padding: 10px; border-bottom: 1px solid #f0edf3; color: #413b4a; vertical-align: middle; }
+.sas-table tbody tr { cursor: pointer; }
+.sas-table tbody tr:hover { background: #faf8fd; }
+.sas-table .sas-muted { color: #8b8791; }
+.sas-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+  border-radius: 999px; font-size: 8px; font-weight: 800; letter-spacing: 0.05em;
+}
+.sas-pill.ok { background: #e4f5ec; color: #17694d; }
+.sas-pill.warn { background: #fdf1dc; color: #8e5c15; }
+.sas-pill.off { background: #f1eff3; color: #77727e; }
+.sas-pill.hot { background: #ffe9d9; color: #b34b0e; }
+.sas-mini { padding: 5px 9px; border: 1px solid #e5e1eb; border-radius: 8px; background: #fff; font-size: 8px; font-weight: 800; cursor: pointer; }
+.sas-mini:hover { border-color: #f2a65a; color: #b34b0e; }
+.sas-mini.danger { color: #b53c32; }
+.sas-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 11px; margin: 12px 0; }
+.sas-detail-grid div { padding: 11px; border: 1px solid #ece8f0; border-radius: 10px; background: #faf9fc; }
+.sas-detail-grid span { display: block; color: #8a8295; font-size: 8px; font-weight: 850; letter-spacing: 0.08em; margin-bottom: 4px; }
+.sas-detail-grid strong { font-size: 10px; overflow-wrap: anywhere; }
+.sas-defs p { margin: 0 0 11px; color: #5d5766; font-size: 10px; line-height: 1.75; }
+.sas-defs strong { color: #292333; }
+.sas-dialog {
+  width: min(560px, calc(100vw - 28px)); padding: 0; border: 0; border-radius: 16px;
+  background: #fff; color: #292333; box-shadow: 0 30px 80px rgba(20, 15, 30, 0.35);
+}
+.sas-dialog::backdrop { background: rgba(16, 14, 22, 0.62); }
+.sas-dialog form { padding: 22px; }
+.sas-dialog h2 { margin: 0 0 6px; font-size: 17px; letter-spacing: -0.03em; }
+.sas-dialog-target { margin: 0 0 13px; color: #77727e; font-size: 10px; }
+.sas-dialog-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sas-dialog-grid label { display: grid; gap: 5px; color: #6f6b77; font-size: 9px; font-weight: 750; }
+.sas-dialog-grid input, .sas-dialog-grid select {
+  height: 37px; padding: 0 10px; border: 1px solid #e6e2e9; border-radius: 8px;
+  background: #f8f7f9; color: #413b4a; font-size: 10px;
+}
+.sas-dialog-result { margin: 13px 0; padding: 11px 13px; border: 1px solid #f0d6ac; border-radius: 10px; background: #fff8ed; color: #746857; font-size: 10px; }
+.sas-dialog-result strong { color: #b34b0e; }
+.sas-dialog .editor-actions { justify-content: flex-end; margin-top: 6px; }
+.sas-gate[hidden] { display: none !important; }
+@media (max-width: 960px) { .sas-two { grid-template-columns: 1fr; } }
+@media (max-width: 680px) {
+  .sas-dialog-grid { grid-template-columns: 1fr; }
+  .sas-filters input, .sas-filters select { min-width: 0; width: 100%; flex: 1 1 100%; }
+  .sas-table { font-size: 9px; }
+}

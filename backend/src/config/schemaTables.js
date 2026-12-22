@@ -20,5 +20,6 @@ export const EXPECTED_TABLES = Object.freeze([
   "misconceptions", "learner_misconceptions", "review_items", "review_schedule",
   "learning_recommendations", "legal_authorities", "legal_authority_sources",
   "legal_authority_candidates", "authority_verification_history",
-  "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log"
+  "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log",
+  "institution_sources", "premium_admin_actions", "sas_audit_logs", "sas_settings"
 ]);

@@ -69,7 +69,12 @@ export async function getAllowance(db, uid, { env = process.env, isAdmin = false
     const count = used[key] || 0;
     features[key] = { label: feature.label, limit, used: count, remaining: limit == null ? null : Math.max(limit - count, 0), custom: Number.isInteger(custom) };
   }
-  return { paused: !isAdmin && override.paused === true, premium: isAdmin || override.premium === true, unlimited: isAdmin, timezone: timezone(env), features };
+  // A premium entitlement whose expiry has passed no longer counts; a premium
+  // row without an expiry stays active forever (legacy behaviour). The premium
+  // columns are additive, so a schema without them simply reads as undefined.
+  const premiumActive = override.premium === true
+    && (override.premium_until == null || new Date(override.premium_until).getTime() > Date.now());
+  return { paused: !isAdmin && override.paused === true, premium: isAdmin || premiumActive, unlimited: isAdmin, timezone: timezone(env), features };
 }
 
 const PREMIUM_MESSAGE = "Fire Counsel AI is a premium feature. Ask the FIRE COUNSEL administrator to enable premium on this account.";

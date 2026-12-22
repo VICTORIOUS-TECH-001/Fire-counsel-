@@ -10,6 +10,7 @@ import { requireAdmin } from "./middleware/requireAdmin.js";
 import { createAdminAbuseGate, createAdminRequestGate, rateLimitReply } from "./middleware/adminRateLimit.js";
 import { chain, clientKey, createAccountGate, createAnonymousGate, createFailedSignInGate, createPublicReadGate } from "./middleware/requestLimits.js";
 import { createAdminDatabaseRouter } from "./routes/adminDatabase.js";
+import { createSasRouter } from "./routes/sas.js";
 import { createCoursesRouter } from "./routes/courses.js";
 import { createStudentMaterialsRouter } from "./routes/studentMaterials.js";
 import { createResearchSearchRouter } from "./routes/researchSearch.js";
@@ -361,6 +362,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   };
   // Strictly allowlisted CRUD for administrator-managed Neon content.
   app.use("/api/v1/admin/database", createAdminDatabaseRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
+  app.use("/api/v1/sas", createSasRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/profile", createStudentProfileRouter(studentSetup));
   app.use("/api/v1/materials", createStudentMaterialsRouter(studentSetup));
   app.use("/api/v1/research", createResearchSearchRouter(studentSetup));

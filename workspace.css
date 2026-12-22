@@ -359,3 +359,14 @@ body.ws .site-footer .brand-copy small{color:var(--ws-sky)}
 .fc-reader-foot{position:sticky;bottom:0;display:flex;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(8,9,11,.97);border-top:1px solid rgba(255,255,255,.1)}
 .fc-reader-foot button:last-child{background:#ff7a1a;color:#17100a}
 .fc-reader-foot button:disabled{opacity:.45}
+
+/* Student registration + plan badge (Student Administration Suite) */
+.plan-badge{flex:none;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.12);color:#f6d38f;font-size:8px;font-weight:850;letter-spacing:.12em}
+.plan-badge[data-plan="premium"]{background:rgba(242,133,31,.22);color:#ffb26b}
+.student-registration-card{grid-column:1/-1}
+.registration-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px;margin:6px 0 14px}
+.registration-extra{margin:11px 0}
+.registration-extra input[type="text"]{width:100%;height:38px;margin:7px 0 4px;padding:0 11px;border:1px solid #e6e2e9;border-radius:9px}
+.registration-error{margin:11px 0;color:#b53c32;font-size:11px;font-weight:700}
+.database-field.is-error input,.database-field.is-error select{border-color:#d9857c;background:#fdf1f0}
+@media(max-width:680px){.registration-grid{grid-template-columns:1fr}}
