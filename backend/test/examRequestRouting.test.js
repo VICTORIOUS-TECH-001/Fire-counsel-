@@ -176,7 +176,7 @@ test("a short unmatched exam topic asks for the format, count and time instead o
   assert.equal(reply.status, "done");
   assert.match(reply.content, /format do you need/);
   assert.match(reply.content, /how many questions and how long/);
-  assert.match(reply.content, /send the whole request again/);
+  assert.match(reply.content, /reply here with those details/i);
   assert.equal(await draftCount(), 0);
   assert.equal(runs.length, 0, "no model call is spent asking for requirements");
 });
@@ -220,4 +220,43 @@ test("an explanation request is answered in chat and never prints a paper", asyn
   assert.equal(reply.meta.routing.action, "ANSWER_CHAT");
   assert.equal(await draftCount(), 0);
   assert.doesNotMatch(reply.content, /SECRET|PAPER BODY/);
+});
+
+test("the planner asks how long, suggests a time, and the student's answer decides", async t => {
+  const base = await startServer(t);
+  await db.exec(`INSERT INTO courses (university_id, course_code, title, is_published) VALUES ('${UNIVERSITY}', 'LAW 271', 'Constitutional Law', true)`);
+
+  // No time stated: the planner asks first and offers a suggestion.
+  const sent = await send(base, "Set exam for me in constitutional law on the supremacy of the constitution");
+  assert.equal(sent.immediate, true, "asking for the time is a direct reply");
+  const question = await settled(base, sent.conversation.id, sent);
+  assert.match(question.content, /How long should this/);
+  assert.match(question.content, /I suggest about \d+ minutes/);
+  assert.match(question.content, /3 minutes to 2 hours/);
+  assert.ok(question.meta.routing.suggested_duration_minutes > 0, "the suggestion travels with the question");
+  assert.equal(await draftCount(), 0, "no paper is drafted before the student answers");
+
+  // Their answer decides the time.
+  const answered = await send(base, "for 45 minutes", { conversation_id: sent.conversation.id });
+  const reply = await settled(base, sent.conversation.id, answered);
+  assert.equal(reply.content, EXAM_DRAFT_CARD_TEXT);
+  assert.equal(await draftCount(), 1);
+  assert.equal(runs[0].input.options.durationMinutes, 45, "the time they answered with is used");
+
+  // Accepting the suggestion uses the suggested time.
+  const sent2 = await send(base, "Set exam for me in constitutional law on federalism");
+  const question2 = await settled(base, sent2.conversation.id, sent2);
+  const suggested = question2.meta.routing.suggested_duration_minutes;
+  const accepted = await send(base, "use your suggestion", { conversation_id: sent2.conversation.id });
+  const reply2 = await settled(base, sent2.conversation.id, accepted);
+  assert.equal(reply2.content, EXAM_DRAFT_CARD_TEXT);
+  assert.equal(runs[1].input.options.durationMinutes, suggested, "accepting the suggestion uses it");
+
+  // A time outside 3 minutes – 2 hours is not silently accepted.
+  const sent3 = await send(base, "Set exam for me in constitutional law on revenue allocation");
+  await settled(base, sent3.conversation.id, sent3);
+  const reasked = await send(base, "300 minutes", { conversation_id: sent3.conversation.id });
+  const question3 = await settled(base, sent3.conversation.id, reasked);
+  assert.match(question3.content, /3 minutes to 2 hours/);
+  assert.equal(await draftCount(), 2);
 });

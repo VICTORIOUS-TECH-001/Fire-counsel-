@@ -490,7 +490,7 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
     listCourses: async () => []
   });
   const request = await serve(t, app => app.use("/api/v1/ai", createAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env: { AI_API_KEY: "test-victorious-key" }, studioFactory, configured: () => true })));
-  const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set exam for me in constitutional law", options: { webSearch: true } } });
+  const sentResponse = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "Set exam for me in constitutional law for 45 minutes", options: { webSearch: true } } });
   assert.equal(sentResponse.status, 202);
   const sent = (await sentResponse.json()).data;
   assert.equal(sent.messages[1].meta.exam_hall, true);
@@ -510,6 +510,7 @@ test("explicit exam requests in chat use the Question Setter, charge the questio
   assert.equal(done.meta.quiz, undefined, "answer keys and marking guides stay private");
   assert.deepEqual(runs.map(run => run.mode), ["questions"]);
   assert.match(runs[0].input.text, /Set exam for me/);
+  assert.equal(runs[0].input.options.durationMinutes, 45, "the stated time reaches the paper");
   const stored = await pool.query("SELECT content, meta FROM ai_messages WHERE role='assistant' AND status='done'");
   assert.doesNotMatch(stored.rows[0].content, /SECRET GENERATED PAPER BODY/, "chat content holds no paper body");
   assert.match(JSON.stringify(stored.rows[0].meta), /SECRET MARKING GUIDE/, "the structured paper stays in server-side meta");

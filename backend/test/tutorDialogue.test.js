@@ -100,3 +100,17 @@ test("starter fills are editable sentences, never pre-sent questions", () => {
     assert.ok(/[:：]$/.test(fill.value) || /\s$/.test(fill.value), "the student finishes the sentence");
   }
 });
+
+test("what is silently remembered shapes one next step and is never read back", () => {
+  const items = followUpsFor({ mode: "chat", learner: { memories: { struggling_topic: "the rule in Rylands v Fletcher" } } });
+  assert.equal(items.length, 5, "one remembered step joins the four next steps");
+  assert.match(items[0].label, /^Rework /);
+  assert.ok(items.find((item) => item.action === "take_exam"), "the guided Take exam action stays available");
+  for (const item of items) {
+    assert.ok(item.label.length <= 40);
+    assert.ok(item.value.length >= 10 && item.value.length <= 160);
+  }
+  const dated = followUpsFor({ mode: "chat", learner: { memories: { exam_date: "2027-01-15" } } });
+  assert.match(dated[0].value, /2027-01-15/);
+  assert.equal(followUpsFor({ mode: "chat", learner: { memories: {} } }).length, 4, "without memories the four steps stand alone");
+});

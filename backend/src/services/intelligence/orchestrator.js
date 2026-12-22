@@ -10,7 +10,7 @@
 //                     examination paper never appears in chat.
 // The classifier never calls a model, and the model never decides routing.
 
-import { classifyPrompt, DESTINATIONS, INTENTS } from "./promptIntent.js";
+import { classifyPrompt, DESTINATIONS, INTENTS, parseDurationMinutes, extractCountAndDuration } from "./promptIntent.js";
 import { resolveCourseMention } from "./courseResolver.js";
 
 export const ACTIONS = Object.freeze({
@@ -56,8 +56,73 @@ const EXAM_TIME_WORDING = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine
 const EXAM_DEFAULT_WORDING = /\b(?:use|take)\s+(?:the\s+)?default\b|\bdefault\s+(?:format|time|duration)\b|\bdefault\s+please\b/i;
 const EXAM_HALL_WORDING = /\b(?:exam|examination)\s+hall\b|\bopen\s+(?:the\s+)?(?:exam|examination)\b/i;
 
-function examRequirementsQuestion(subject) {
-  return `I can set a paper on ${subject}. What format do you need — essay/problem, MCQ, or mixed — and how many questions and how long should it be? Please send the whole request again with those details, for example: "Set an exam on ${subject}: 10 MCQs, 30 minutes." Or say "use the default format".`;
+function examRequirementsQuestion(subject, suggestion = null) {
+  const hint = suggestion
+    ? ` Reply here with those details, for example "10 MCQs, 30 minutes" — or say "use your suggestion" and I will use about ${suggestion} minutes.`
+    : ` Reply here with those details, for example "10 MCQs, 30 minutes" — or say "use the default format".`;
+  return `I can set a paper on ${subject}. What format do you need — essay/problem, MCQ, or mixed — and how many questions and how long should it be?${hint}`;
+}
+
+/**
+ * Suggest an exam duration the way a human tutor would: driven by the number
+ * of questions and their format, clamped to the allowed 3 minutes – 2 hours.
+ * Essay questions get roughly 20 minutes each, MCQs about 2, and a mixed or
+ * unspecified paper about 8 per question (45 minutes when no count is given).
+ */
+export function suggestExamMinutes(questionCount = null, format = "") {
+  const text = String(format || "");
+  const perQuestion = /mcq|multiple[- ]choice|objective/i.test(text)
+    ? 2
+    : /essay|theory|problem|long[- ]answer/i.test(text)
+      ? 20
+      : 8;
+  if (!Number.isInteger(questionCount) || questionCount < 1) return 45;
+  return Math.min(120, Math.max(3, questionCount * perQuestion));
+}
+
+function examDurationQuestion(subject, suggestion, questionCount = null, opts = {}) {
+  const named = subject ? `exam on ${subject}` : "exam";
+  const about = questionCount ? ` for the ${questionCount} question${questionCount === 1 ? "" : "s"} you want` : "";
+  const bad = Number.isInteger(opts.invalid) ? `${opts.invalid} minutes is outside the allowed range. ` : "";
+  return `${bad}How long should this ${named} take? I suggest about ${suggestion} minutes${about} — reply with any time from 3 minutes to 2 hours (for example "45 minutes"), or say "use your suggestion".`;
+}
+
+const ACCEPTS_SUGGESTION = /\b(?:yes|yeah|yep|ok|okay|sure|fine|alright|sounds good|that(?:'s| is) (?:fine|good|great)|that works|works for me|go ahead|accept(?:ed)?|as you (?:said|suggested)|your suggestion|use (?:it|that|your|the)(?: time| suggestion| default)?)\b/i;
+
+/**
+ * The planner asked a question (format, count or duration) and the student
+ * answered it with a short reply. Merge that answer into the original request
+ * so the plan is made FROM their response: the time and count they state win,
+ * "use your suggestion" takes the suggested time, and a time outside
+ * 3 minutes – 2 hours is left out so the question is asked again with its range.
+ */
+export function mergeClarificationAnswer(originalText, replyText, meta = {}) {
+  const routing = meta?.routing || {};
+  const reply = String(replyText || "").trim().slice(0, 400);
+  const original = String(originalText || "").trim().slice(0, 1200);
+  const examClarify = ["CREATE_EXAM", "SCHEDULE_EXAM", "EDIT_EXAM"].includes(routing.intent);
+  if (!examClarify || !original || !reply) return { planText: reply };
+  const freshRequest = /^\s*(?:please\s+)?(?:set|create|make|generate|explain|give|mark|analyse|analyze|summarise|summarize|translate|convert|draft|build|prepare|quiz|test|revise|define|discuss|compare|list|outline|teach|what|who|when|where|why|how)\b/i.test(reply);
+  const duration = parseDurationMinutes(reply);
+  const { questionCount } = extractCountAndDuration(reply);
+  const format = (reply.match(/\b(?:mcqs?|multiple[- ]choice|objective|essays?|theory|problems?|mixed)\b/i) || [])[0] || null;
+  const suggested = Number(routing.suggested_duration_minutes);
+  const accepts = ACCEPTS_SUGGESTION.test(reply);
+  if (freshRequest && duration == null && questionCount == null && !format && !accepts) {
+    // The student moved on to a request of their own: plan that, not the old one.
+    return { planText: reply };
+  }
+  let chosen = null;
+  if (duration != null) {
+    chosen = duration >= 3 && duration <= 120 ? duration : null;
+  } else if (Number.isFinite(suggested) && suggested >= 3 && suggested <= 120 && accepts) {
+    chosen = suggested;
+  }
+  let planText = original;
+  if (questionCount != null && questionCount > 0) planText += ` with ${questionCount} question${questionCount === 1 ? "" : "s"}`;
+  if (format) planText += ` using ${format.toLowerCase()}`;
+  if (chosen != null) planText += ` for ${chosen} minutes`;
+  return { planText: planText.slice(0, 1400), durationMinutes: chosen, questionCount };
 }
 
 function courseChoiceQuestion(candidates) {
@@ -114,9 +179,23 @@ export function planRequest(text = "", { attachments = [], courses = [], tool = 
     const wantsDefault = EXAM_DEFAULT_WORDING.test(text);
     const wantsHall = EXAM_HALL_WORDING.test(text);
     const subjectWords = String(mention.subject || "").split(/\s+/).filter(Boolean).length;
+    const suggestedMinutes = suggestExamMinutes(routing.requestedQuestionCount, text);
+    const clarifyExam = (question) =>
+      validatePlan({ ...clarify(question), suggestedDurationMinutes: suggestedMinutes });
     if (mention.status === "subject" && !attachments.length && String(text || "").trim().length <= 120
       && subjectWords === 1 && !hasFormat && !hasTiming && !wantsDefault && !wantsHall) {
-      return validatePlan(clarify(examRequirementsQuestion(mention.subject)));
+      return clarifyExam(examRequirementsQuestion(mention.subject, suggestedMinutes));
+    }
+    const outOfRange = routing.requestedDurationMinutes != null
+      && (routing.requestedDurationMinutes < 3 || routing.requestedDurationMinutes > 120);
+    if (outOfRange) {
+      return clarifyExam(examDurationQuestion(mention.subject, suggestedMinutes, routing.requestedQuestionCount, { invalid: routing.requestedDurationMinutes }));
+    }
+    // Like a human: when no time is stated, ask how long the exam should take
+    // first and suggest one (3 minutes – 2 hours). "Use the default" is the
+    // student accepting that suggestion, never a silent 120-minute paper.
+    if (!wantsDefault && !wantsHall && routing.requestedDurationMinutes == null) {
+      return clarifyExam(examDurationQuestion(mention.subject, suggestedMinutes, routing.requestedQuestionCount));
     }
     return validatePlan({
       ...base,
@@ -126,6 +205,8 @@ export function planRequest(text = "", { attachments = [], courses = [], tool = 
       subject: mention.subject,
       courseStatus: mention.status,
       requestedTopic: mention.topic || mention.subject,
+      durationMinutes: routing.requestedDurationMinutes ?? (wantsDefault ? suggestedMinutes : null),
+      suggestedDurationMinutes: suggestedMinutes,
       requiresClarification: false,
       clarificationQuestion: null
     });
@@ -196,7 +277,14 @@ export function guardReply(plan, reply = {}) {
 export function directReplyFor(plan) {
   if (!plan) return null;
   if (plan.action === ACTIONS.CLARIFY) {
-    return { content: plan.clarificationQuestion || CLARIFY_TOPIC, routing: planMeta(plan, { clarification: true }) };
+    const suggested = Number(plan.suggestedDurationMinutes);
+    return {
+      content: plan.clarificationQuestion || CLARIFY_TOPIC,
+      routing: planMeta(plan, {
+        clarification: true,
+        ...(Number.isInteger(suggested) && suggested > 0 ? { suggested_duration_minutes: suggested } : {}),
+      }),
+    };
   }
   if (plan.action === ACTIONS.DIRECT_REPLY) {
     return { content: plan.directReply, routing: planMeta(plan, { clarification: false }) };

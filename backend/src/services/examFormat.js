@@ -64,7 +64,7 @@ export async function resolveExamFormat(db, institution = "") {
 /** Apply the student's chosen total time to a resolved institution format. */
 export function formatWithRequestedDuration(format, requestedMinutes) {
   const minutes = Number(requestedMinutes);
-  if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) return format;
+  if (!Number.isInteger(minutes) || minutes < 3 || minutes > 120) return format;
   const instruction = `Time allowed: ${minutes} minutes.`;
   const instructions = String(format.instructions || "").replace(/\b(?:the examination lasts|time allowed:?)\s*[^.]*\.?/gi, "").trim();
   return {

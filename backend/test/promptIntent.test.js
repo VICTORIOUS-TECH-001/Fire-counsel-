@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyPrompt, opensExaminerDraft, normalizePrompt, parseDurationMinutes } from "../src/services/intelligence/promptIntent.js";
-import { ACTIONS, guardReply, planRequest } from "../src/services/intelligence/orchestrator.js";
+import { ACTIONS, guardReply, mergeClarificationAnswer, planRequest, suggestExamMinutes } from "../src/services/intelligence/orchestrator.js";
 
 const CASES = [
   ["Crate exam for me constitutional law rule of law", "CREATE_EXAM", "high"],
@@ -87,11 +87,17 @@ test("a duration is understood the way people write it", () => {
 });
 
 test("a question count sizes the paper the student asked for, and stays practice otherwise", () => {
-  for (const text of ["Set an exam on tort law with five questions, two hours", "set an exam on tort with five questions, 2 hours", "Set an exam on tort law with five questions"]) {
+  for (const text of ["Set an exam on tort law with five questions, two hours", "set an exam on tort with five questions, 2 hours"]) {
     const plan = planRequest(text);
     assert.equal(plan.action, ACTIONS.EXAM_DRAFT, text);
     assert.equal(opensExaminerDraft(classifyPrompt(text)), true, text);
   }
+  // Without a stated time the planner asks first and suggests one — the days
+  // of a silent 120-minute default are over.
+  const asked = planRequest("Set an exam on tort law with five questions");
+  assert.equal(asked.action, ACTIONS.CLARIFY, "a paper with no time is not drafted silently");
+  assert.match(asked.clarificationQuestion, /How long should this exam on tort law take/);
+  assert.equal(asked.suggestedDurationMinutes, 40, "five unspecified questions suggest about 8 minutes each");
   const plan = planRequest("Set an exam on tort law with five questions, two hours");
   assert.deepEqual([plan.subject, plan.durationMinutes, plan.requestedQuestionCount], ["tort law", 120, 5]);
   // The same count without an examination to size stays in the chat.
@@ -109,7 +115,7 @@ test("an exam request that states its length first keeps its subject", () => {
 
 test("the study tool a student picked decides what happens, whatever the wording", () => {
   const wording = "Create flashcards for my two-hour tort law exam";
-  assert.equal(planRequest("Set a timed exam on tort law").action, ACTIONS.EXAM_DRAFT);
+  assert.equal(planRequest("Set a timed exam on tort law for 45 minutes").action, ACTIONS.EXAM_DRAFT);
   assert.equal(planRequest(wording, { tool: "flashcards" }).action, ACTIONS.ANSWER_CHAT);
   const marking = planRequest("Mark my answer", { tool: "marker" });
   const report = "Question 1 (20 marks)\nYou identified the rule.\nQuestion 2 (20 marks)\nAnswer ALL questions. Time allowed: 2 hours.";
@@ -145,4 +151,48 @@ test("an upload with no instruction gets one question and no model call", async 
   assert.ok(reply, "a reply is produced");
   assert.equal(reply.routing.clarification, true);
   assert.match(reply.content, /attached/);
+});
+
+test("the planner asks for the exam time first and then decides from the student's answer", () => {
+  const asked = planRequest("Set a timed exam on tort law");
+  assert.equal(asked.action, ACTIONS.CLARIFY);
+  assert.match(asked.clarificationQuestion, /How long should this exam on tort law take/);
+  assert.match(asked.clarificationQuestion, /3 minutes to 2 hours/);
+  assert.equal(asked.suggestedDurationMinutes, 45);
+
+  // Their own time wins.
+  const merged = mergeClarificationAnswer("Set a timed exam on tort law", "for 30 minutes", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 45 } });
+  assert.equal(planRequest(merged.planText).durationMinutes, 30);
+
+  // Accepting the suggestion uses the suggested time — never a silent 120.
+  const accepted = mergeClarificationAnswer("Set a timed exam on tort law", "use your suggestion", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 50 } });
+  assert.equal(accepted.durationMinutes, 50);
+  assert.equal(planRequest(accepted.planText).durationMinutes, 50);
+
+  // The count and format they answer with are merged too.
+  const all = mergeClarificationAnswer("Set an exam on tort law", "10 MCQs, 30 minutes", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 45 } });
+  const fullPlan = planRequest(all.planText);
+  assert.deepEqual([fullPlan.action, fullPlan.durationMinutes, fullPlan.requestedQuestionCount], [ACTIONS.EXAM_DRAFT, 30, 10]);
+
+  // Outside 3 minutes – 2 hours the range is asked again, not silently clamped.
+  const far = mergeClarificationAnswer("Set a timed exam on tort law", "300 minutes", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 45 } });
+  assert.equal(far.durationMinutes, null);
+  const reasked = planRequest(far.planText);
+  assert.equal(reasked.action, ACTIONS.CLARIFY);
+  assert.match(reasked.clarificationQuestion, /3 minutes to 2 hours/);
+
+  // A reply that is itself a fresh request plans that request instead.
+  const moved = mergeClarificationAnswer("Set a timed exam on tort law", "explain consideration instead", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 45 } });
+  assert.equal(moved.planText, "explain consideration instead");
+
+  // "Use the default" now means accepting the suggestion.
+  const defaulted = planRequest("Set a timed exam on tort law, use the default");
+  assert.equal(defaulted.action, ACTIONS.EXAM_DRAFT);
+  assert.equal(defaulted.durationMinutes, 45);
+
+  // The suggestion follows the questions and their format, inside 3–120.
+  assert.equal(suggestExamMinutes(5, "essay questions"), 100);
+  assert.equal(suggestExamMinutes(10, "mcq"), 20);
+  assert.equal(suggestExamMinutes(null), 45);
+  assert.equal(suggestExamMinutes(30), 120);
 });

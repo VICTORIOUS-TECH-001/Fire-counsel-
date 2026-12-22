@@ -1127,10 +1127,10 @@ function initStudio() {
 
   takeExamForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const choice = takeExamForm.querySelector('input[name="fc-take-exam-duration"]:checked')?.value || "120";
+    const choice = takeExamForm.querySelector('input[name="fc-take-exam-duration"]:checked')?.value || "45";
     const minutes = choice === "custom" ? Number(takeExamMinutes.value) : Number(choice);
-    if (!Number.isInteger(minutes) || minutes < 15 || minutes > 180) {
-      takeExamStatus.textContent = "Choose a time between 15 and 180 minutes.";
+    if (!Number.isInteger(minutes) || minutes < 3 || minutes > 120) {
+      takeExamStatus.textContent = "Choose a time between 3 and 120 minutes.";
       takeExamStatus.dataset.state = "error";
       takeExamMinutes.focus();
       return;
