@@ -21,7 +21,11 @@ body.home-streams::before {
   position: fixed;
   z-index: -1;
   inset: 0;
-  background: var(--fc-home-bg) no-repeat var(--fc-home-bg-pos) / cover, #060504;
+  background-color: #060504;
+  background-image: var(--fc-home-bg);
+  background-repeat: no-repeat;
+  background-position: var(--fc-home-bg-pos);
+  background-size: cover;
   pointer-events: none;
   content: "";
 }
