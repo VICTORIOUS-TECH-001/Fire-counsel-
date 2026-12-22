@@ -6,22 +6,35 @@
 }
 
 /* The owner-supplied law-books and Lady Justice artwork is the page's fixed
-   backdrop: the whole screen scrolls over it. Section fills are transparent
-   so it shows through; streams, glows, video and motion stay untouched. */
+   backdrop: the whole screen scrolls over it. The shared sharp rebuilds
+   (law-bg-dark.jpg, portrait companion on tall screens) carry the owner's
+   exact colour grade and match the preloader and sign-in gate. Section fills
+   are transparent so it shows through; streams, glows, video and motion
+   stay untouched. */
 body.home-streams {
-  background: #05040d;
+  background: #060504;
 }
 
 body.home-streams::before {
+  --fc-home-bg: url("./assets/images/law-bg-dark.jpg");
+  --fc-home-bg-pos: 50% 26%;
   position: fixed;
   z-index: -1;
   inset: 0;
-  background-color: #05040d;
-  background-image: url("./assets/images/home-law-bg.png");
-  background-size: 100% 100%;
+  background-color: #060504;
+  background-image: var(--fc-home-bg);
   background-repeat: no-repeat;
+  background-position: var(--fc-home-bg-pos);
+  background-size: cover;
   pointer-events: none;
   content: "";
+}
+
+@media (orientation: portrait) {
+  body.home-streams::before {
+    --fc-home-bg: url("./assets/images/law-bg-dark-portrait.jpg");
+    --fc-home-bg-pos: 50% 22%;
+  }
 }
 
 .home-streams .site-header {

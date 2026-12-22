@@ -69,8 +69,8 @@ test("the fixed law background and centered hero fit 320, 390, 768 and 1440 pixe
     await expect(page.locator(".hero-frame")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const backdrop = await page.evaluate(() => getComputedStyle(document.body, "::before"));
     expect(backdrop.position).toBe("fixed");
-    expect(backdrop.backgroundImage).toContain("home-law-bg.png");
-    expect(backdrop.backgroundSize).toBe("100% 100%");
+    expect(backdrop.backgroundImage).toMatch(/law-bg-dark(-portrait)?\.jpg/);
+    expect(backdrop.backgroundSize).toBe("cover");
     const bounds = await page.locator("#hero-streams").evaluate(canvas => ({
       width: canvas.width, height: canvas.height,
       cssWidth: canvas.getBoundingClientRect().width, cssHeight: canvas.getBoundingClientRect().height,
