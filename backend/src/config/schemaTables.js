@@ -1,0 +1,24 @@
+// The public tables the reviewed migrations create together: 000_original_tables
+// (the original 27-table Neon schema) and 002–018. 001_student_profiles.sql stays
+// separate and is not expected here. The migration runner reports these as
+// present/missing; the admin AI panel names anything still missing.
+export const EXPECTED_TABLES = Object.freeze([
+  "universities", "faculties", "departments", "app_users", "institution_memberships",
+  "roles", "permissions", "role_permissions", "user_roles",
+  "courses", "course_enrollments", "course_topics", "topic_learning_objectives",
+  "materials", "material_versions", "material_chunks",
+  "legal_cases", "case_mnemonics", "case_memory_summaries", "statutes", "statute_sections",
+  "material_authorities", "past_questions", "question_topic_links",
+  "marking_rubrics", "marking_criteria", "student_flash_cases",
+  "ai_settings", "ai_prompts", "ai_instructions", "ai_user_limits", "ai_usage",
+  "user_presence", "ai_conversations", "ai_messages", "schema_migrations",
+  "site_content", "site_content_versions", "site_images", "uploaded_files",
+  "exam_formats", "exams", "exam_invitations", "exam_questions", "exam_sessions", "exam_selections",
+  "exam_answers", "exam_uploads", "exam_submissions", "exam_events", "exam_results", "exam_audit_log",
+  "ai_incidents", "ai_answer_cache", "ai_learner_memory", "ai_wisdom", "student_feedback",
+  "learning_sessions", "learning_events", "topic_mastery", "skill_mastery",
+  "misconceptions", "learner_misconceptions", "review_items", "review_schedule",
+  "learning_recommendations", "legal_authorities", "legal_authority_sources",
+  "legal_authority_candidates", "authority_verification_history",
+  "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log"
+]);

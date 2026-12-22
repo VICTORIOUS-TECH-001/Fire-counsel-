@@ -1,8 +1,15 @@
 # FIRE COUNSEL — status and verification report
 
-**Latest update:** 22 December 2026 (UTC), branch `arena/6dd720d4-fire-counsel`
+**Latest update:** 22 December 2026 (UTC), branch `arena/443b5a76-fire-counsel`
 
-## Current pass — repository review fixes
+## Current pass — the database structure from the live export
+
+- **A new installation builds every table from this repository alone.** `000_original_tables.sql` (new) creates the 27 original tables. It was checked statement by statement against a full export of the live database of 22 December 2026: 138 of the export's 143 statements are identical, and the five differences are search indexes that `003` and `010` add afterwards. On an empty database the runner now creates all 73 tables; a second run changes nothing; on a copy of the live database it applies `000` and `014`–`018` without changing a row.
+- **The live database itself is missing 19 tables** — everything `014`–`017` created (study notes, feedback, learning intelligence, authority review). The migration workflow last ran on 19 December, before those files reached `main`. Until **Actions → “Neon database migration (AI, website, uploads, examiner)” → Run workflow** is run on `main`, sending feedback, the administrator's feedback list, saving a study note and deleting a chat that made an examination fail on the live site. The service `fire-counsel-2` does not run `db:migrate` at startup although `render.yaml` says so (see [backend/DEPLOY_RENDER.md](backend/DEPLOY_RENDER.md)).
+- **Four faults repaired, each with a test.** Deleting a chat that made an examination answers **409 `CHAT_HAS_EXAM`** instead of 503 (PostgreSQL 18 reports a `RESTRICT` violation as `23001`, which the code did not know; the same mapping in the admin content API turns a too-long value into 400 instead of 500). The AI panel names the missing tables instead of “READY”, and uses the migration workflow’s full name. A failed **Test AI connection** no longer pauses the student engine or web search for up to ten minutes: a lone engine/search pauses only after three failures, for at most 30 seconds, and a successful test clears the pause and the failures before it. The admin forms accept only what the database columns hold (for example `courses.semester`: 50 characters).
+- **Verification:** `npm test` passed — **230** JavaScript modules / Python tools, ESLint without findings, frontend **184/184**, proxy **15/15**, backend **483/483**, Firebase-local **13/13**. The two browser suites that run the real chat and exam API on the complete schema passed (**8/8**); the remaining browser tests were not run again in this pass.
+
+## Previous pass — repository review fixes
 
 **Examinations**
 
@@ -27,8 +34,8 @@
 
 **Still open**
 
-- The migrations do not create the 27 original Neon tables ([DEPLOYMENT.md](DEPLOYMENT.md#a-new-empty-database-needs-the-original-tables-first)). They need a schema export from the live database.
-- No page shows a student what the tutor remembers about them, or deletes it; only the API does.
+- The live database still lacks the 19 tables of `014`–`017` until the migration workflow is run on `main`; `fire-counsel-2` should also get the start command from `render.yaml` so future migrations run at startup.
+- No page shows a student what the tutor remembers about them, or deletes it; only the API does. No page offers saving a study note either (`POST /api/v1/ai/wisdom`), though the search console can list them.
 - Nothing sets `ai_wisdom.review_status`, so a shared study note is never approved. Past questions in `/api/v1/search` are not limited to an institution's members.
 
 **Verification:** `npm test` passed: **229** JavaScript modules / Python tools, ESLint without findings, frontend **184/184**, proxy **15/15**, backend **478/478**, Firebase-local **13/13**. Browser suite: **185/185**. The examination and "Try again" browser tests run the real API on an in-memory PostgreSQL. No live Firebase, Neon or AI service was used.

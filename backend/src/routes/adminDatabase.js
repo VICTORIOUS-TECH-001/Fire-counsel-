@@ -364,8 +364,9 @@ async function getRecord(db, dataset, id) {
 function normalizeDbError(error) {
   if (error instanceof HttpError) return error;
   if (error?.code === "23505") return new HttpError(409, "A record with that unique value already exists.", "CONFLICT");
-  if (error?.code === "23503") return new HttpError(409, "A linked record is missing or still has dependent records.", "RELATION_CONFLICT");
-  if (error?.code === "23514" || error?.code === "22P02" || error?.code === "22007" || error?.code === "22008" || error?.code === "22003") return new HttpError(400, "The data does not match the Neon schema constraints.", "SCHEMA_VALIDATION_ERROR");
+  // PostgreSQL 17+ reports a RESTRICT violation as 23001 (23503 before that).
+  if (error?.code === "23503" || error?.code === "23001") return new HttpError(409, "A linked record is missing or still has dependent records.", "RELATION_CONFLICT");
+  if (["23514", "22P02", "22007", "22008", "22003", "22001"].includes(String(error?.code || ""))) return new HttpError(400, "The data does not match the Neon schema constraints.", "SCHEMA_VALIDATION_ERROR");
   if (error?.message === "DATABASE_URL is not configured.") return new HttpError(503, "Neon is not configured on this server.", "DATABASE_NOT_CONFIGURED");
   console.error("Admin database request failed:", error?.code || error?.name || "unknown");
   return new HttpError(500, "The database operation could not be completed.", "DATABASE_ERROR");

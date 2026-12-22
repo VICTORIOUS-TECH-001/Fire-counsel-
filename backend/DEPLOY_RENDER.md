@@ -31,7 +31,13 @@ migration is applied. Staging only — not for real student data yet.
 On the reviewed `main` branch, the supplied Render `startCommand` runs
 `npm --prefix backend run db:migrate` before `npm --prefix backend start`, using
 the same private `DATABASE_URL` as the API. Preview branches skip this step so a
-feature deploy cannot change a shared production database. The runner applies
+feature deploy cannot change a shared production database. A service that was
+created in the dashboard keeps whatever Start Command it was given: if that
+command does not contain `npm --prefix backend run db:migrate`, new migrations
+are **never** applied when the service restarts (this is how the tables of
+`014`–`018` stayed missing in December 2026). Copy the command above into the
+service settings, or run the GitHub migration workflow / the CLI command for
+each production migration. The runner applies
 pending additive migrations and checks the actual exam tables and columns: if
 a migration name was recorded but its schema is incomplete, it safely re-runs
 the affected idempotent exam migration, including the `007` base migration when
@@ -47,7 +53,8 @@ same start command or run this before starting the API:
 The migrations are additive/idempotent and do not reset saved exam data. The
 Examiner Hall needs `007_examiner_hall.sql`, `008_exam_upload_review.sql`,
 `011_synchronized_exam_schedule.sql`, `012_synchronized_exam_host_start.sql`, and
-`013_persistent_exam_marking_jobs.sql` (all are in `backend/scripts/migrate.js`).
+`013_persistent_exam_marking_jobs.sql` (all are in `backend/scripts/migrate.js`);
+`018_delete_exam_chats.sql` lets a student delete a chat that produced an exam.
 If a migration fails, the Render start command stops rather than serving exam
 routes against a known-incomplete schema; inspect the migration log and target
 the correct database/branch. If the Examiner shows “database schema is out of

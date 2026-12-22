@@ -47,23 +47,18 @@ This is separate from the preview-branch check. It uses a PostgreSQL connection 
    - Keep `DATABASE_URL` **only** in this environment and delete a repository-level secret of the same name (**Settings → Secrets and variables → Actions**). Any workflow on any branch can read a repository-level secret, whatever the reviewers of the environment decide. The read-only **Neon table check** (`neon-tables.yml`) uses the same environment, starts only by hand from `main`, and reports only what is missing.
 3. Go to **Actions → Neon database migration (AI, website, uploads, examiner)**.
 4. Choose **Run workflow → Use workflow from: main → Run workflow**. If the button/workflow is absent, confirm the PR containing `.github/workflows/neon-migrate.yml` has been merged into the default branch and that your repository role can run Actions.
-5. Open the new run and its **migrate** job. The runner applies the reviewed migrations listed in `backend/scripts/migrate.js` (every numbered file except `001`). It is additive and idempotent, not a database reset. It checks actual tables and columns for recorded exam migrations, re-runs affected additive repairs (including the `007` base tables when a dependent table is absent), and validates the result; a PostgreSQL advisory lock serializes concurrent runs. The job reports applied/repaired/skipped files and expected tables.
+5. Open the new run and its **migrate** job. The runner applies the reviewed migrations listed in `backend/scripts/migrate.js` (every numbered file except `001`). `000_original_tables.sql` creates the 27 original tables when they are missing and leaves tables that already exist, and their rows, untouched. It is additive and idempotent, not a database reset. It checks actual tables and columns for recorded exam migrations, re-runs affected additive repairs (including the `007` base tables when a dependent table is absent), and validates the result; a PostgreSQL advisory lock serializes concurrent runs. The job reports applied/repaired/skipped files and expected tables.
 6. Deploy/redeploy the matching app/backend code. On `main`, the supplied Render `startCommand` runs this migration step before starting the API, so the Exam Hall and Results Centre use the same repaired schema; preview branches skip it to protect a shared production database. For a dashboard-managed service or an approved staging repair, configure the same main-only command or run `npm --prefix backend run db:migrate` first. Then sign in as the administrator with Google and check **Users & AI limits**. The premium checkbox requires migration `005`; the Examiner Hall requires migrations `007`, `008`, `011`, `012` and `013`; the feedback inbox requires `015`, on the same Neon database the API serves.
 
 **Not included:** `001_student_profiles.sql` still needs separate review against the actual `app_users` schema, manual application and `STUDENT_PROFILES_ENABLED=true` before private profile/material routes can be enabled. Do not assume the AI migration workflow creates or enables those student profiles.
 
 The automatic PR workflow creates a temporary preview branch; the migration workflow instead changes whichever database `DATABASE_URL` identifies. It does not automatically choose that PR branch.
 
-### A new, empty database needs the original tables first
+### A new, empty database needs only the migrations
 
-The migrations do **not** create the 27 tables of the original Neon schema (`app_users`, `courses`, `materials`, `legal_cases` and the others in [backend/DATABASE_SCHEMA.md](backend/DATABASE_SCHEMA.md)). On an empty database they succeed, but profiles, the course library and the content editor then fail. Copy the structure from the working database first, using the direct (not the pooled) connection strings:
+`000_original_tables.sql` creates the 27 tables of the original Neon schema (`app_users`, `courses`, `materials`, `legal_cases` and the others in [backend/DATABASE_SCHEMA.md](backend/DATABASE_SCHEMA.md)), verified statement by statement against a full export of the live database on 22 December 2026. On an empty database the complete list in `backend/scripts/migrate.js` therefore builds every table the site uses (73 in total, `001` aside). Where tables already exist the migration changes nothing and keeps their rows, so the same workflow is safe on the live database. Migration files add no rows; a new installation starts empty of content and the administrator fills it in.
 
-```bash
-pg_dump --schema-only --no-owner --no-privileges "$WORKING_DATABASE_URL" > schema.sql
-psql "$NEW_DATABASE_URL" -f schema.sql
-```
-
-`pg_dump` must be at least as new as the server. The file holds table definitions, no rows. Then run the migrations; they can be repeated on tables that already exist. A reviewed copy of this file in `backend/migrations/` would make a new installation possible from this repository alone.
+To copy the **content** of an existing database as well, restore a backup or use a Neon branch/restore; the migrations only build structure.
 
 ## 4. Where the administrator sees students and usage
 
@@ -75,7 +70,7 @@ Open `/admin.html`, sign in with the Google account carrying the server-issued a
 - **Change limits** lets the admin grant/revoke Premium, pause AI and set per-account daily overrides. Signing in never grants premium or administrator rights automatically.
 - Use **Refresh** to reload the list. Signing out clears it; a delayed response cannot restore another session's account data.
 
-Live prerequisites: matching Firebase Admin credentials with user-list access, the correct Neon `DATABASE_URL`, and the reviewed Neon migrations applied by `backend/scripts/migrate.js` (at minimum `002`–`005` for AI limits, `007`–`008` and `011`–`013` for the Examiner Hall/results, `009` for the AI answer cache and incident log, `015` for student feedback, `016` for the Learning Intelligence Engine and `017` for AI authority catches). The supplied Render start command applies them before listening on `main` (preview branches skip database changes); local browser/API tests use synthetic users and in-memory/stub data and do not establish that these production services are configured.
+Live prerequisites: matching Firebase Admin credentials with user-list access, the correct Neon `DATABASE_URL`, and the reviewed Neon migrations applied by `backend/scripts/migrate.js` (`000` for the original tables on a new installation, at minimum `002`–`005` for AI limits, `007`–`008` and `011`–`013` for the Examiner Hall/results, `009` for the AI answer cache and incident log, `015` for student feedback, `016` for the Learning Intelligence Engine and `017` for AI authority catches). The supplied Render start command applies them before listening on `main` (preview branches skip database changes); local browser/API tests use synthetic users and in-memory/stub data and do not establish that these production services are configured.
 
 ## 5. The AI does not answer, or a key still shows `false`
 
@@ -103,7 +98,7 @@ WEB_SEARCH_PROVIDER_TIMEOUT_MS=12000
 AI_RESEARCH_CACHE_MINUTES=0
 ```
 
-`AI_TIMEOUT_MS` limits one request in total, `AI_CHAT_WRITER_TIMEOUT_MS` one chat answer or marking, and `AI_WRITER_PROVIDER_TIMEOUT_MS` one call to the engine. A value typed into Render's Environment page overrides `render.yaml`, so check that none of them is still `60000` there. After three failures in a row the engine is left alone for at most 30 seconds; a single timeout blocks nobody else. **Test AI connection** and a retried marking clear this pause.
+`AI_TIMEOUT_MS` limits one request in total, `AI_CHAT_WRITER_TIMEOUT_MS` one chat answer or marking, and `AI_WRITER_PROVIDER_TIMEOUT_MS` one call to the engine. A value typed into Render's Environment page overrides `render.yaml`, so check that none of them is still `60000` there. After three failures in a row the engine is left alone for at most 30 seconds; a single timeout blocks nobody else, and a failed **Test AI connection** no longer pauses anything. A successful **Test AI connection** and a retried marking clear the pause. The only configured search service is treated the same way (one slow reply is retried at once instead of pausing web search for ten minutes).
 
 Every other setting is listed with its default in [backend/.env.example](backend/.env.example). See also [the connector guide](backend/AI_CONNECTORS.md).
 

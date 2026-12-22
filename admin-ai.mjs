@@ -49,6 +49,8 @@ function setEnabled(on) {
 function renderStatus(data) {
   const p = data.providers;
   const state = (ok, yes, no) => `<span class="fc-state" data-ok="${ok}">${ok ? yes : no}</span>`;
+  const missing = Array.isArray(data.missing_tables) ? data.missing_tables : [];
+  const tablesReady = Boolean(data.schema_ready) && !missing.length;
   const victoriousSetting = p.victorious?.runtime_setting;
   $("#ai-provider-status").innerHTML = `<dl class="fc-kv">
     <dt>Victorious AI (student writer)</dt><dd>${state(Boolean(p.victorious?.configured), "KEY ADDED", "NO KEY")} ${victoriousSetting ? `<small>(${escapeHTML(victoriousSetting.name)}: ${escapeHTML(victoriousSetting.state)})</small>` : ""} ${escapeHTML((p.victorious?.models || []).join(", "))}${p.victorious?.base_url ? ` <small>(${escapeHTML(p.victorious.base_url)})</small>` : ""}${p.victorious?.warning ? `<br><small class="fc-warn">⚠ ${escapeHTML(p.victorious.warning)}</small>` : ""}</dd>
@@ -64,8 +66,8 @@ function renderStatus(data) {
     <dt>Writer order</dt><dd>${escapeHTML((p.writer_order || []).join(" → ") || "See configured writers above")}</dd>
     <dt>Search failover order</dt><dd>${escapeHTML((p.search?.order || []).join(" → ") || "See configured search services above")}</dd>
     <dt>Writer deadlines</dt><dd>${p.writer_timeout_ms ? `${Math.round(p.writer_timeout_ms / 1000)}s total · ${Math.round(p.writer_provider_timeout_ms / 1000)}s maximum per provider (shared fairly with fallbacks)` : "Bounded by server settings"}</dd>
-    <dt>Database tables</dt><dd>${state(data.schema_ready, "READY", "NOT INSTALLED")}</dd>
-  </dl>${data.schema_ready ? "" : `<p class="fc-status" data-kind="error">The AI tables are not in Neon yet. On GitHub open <b>Actions → “Neon database migration (AI, website, uploads)” → Run workflow</b>.</p>`}`;
+    <dt>Database tables</dt><dd>${state(tablesReady, "READY", missing.length ? `MISSING ${missing.length}` : "NOT INSTALLED")}</dd>
+  </dl>${tablesReady ? "" : `<p class="fc-status" data-kind="error">Neon is missing ${missing.length ? `${missing.length} of the reviewed tables (<code>${escapeHTML(missing.slice(0, 10).join(", "))}${missing.length > 10 ? ", …" : ""}</code>)` : "the AI tables"}. On GitHub open <b>Actions → “Neon database migration (AI, website, uploads, examiner)” → Run workflow</b>, then reload this page.</p>`}`;
   if (data.render_service && $("#ai-render-service")) $("#ai-render-service").textContent = data.render_service;
   $("#ai-provider-status").insertAdjacentHTML("beforeend", `<p class="fc-status">KEY ADDED means the running server sees a setting, not that the provider accepted it. Use the connection test below for authentication, quota and actual source results. Web search is separate from the answer-writing model.</p>`);
   const independentSearch = Boolean(p.tavily?.configured || p.brave?.configured || p.serpapi?.configured);

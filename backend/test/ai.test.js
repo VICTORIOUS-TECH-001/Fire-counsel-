@@ -573,7 +573,9 @@ test("admin AI studio: admin only, private prompts, default limits, per-user lim
   const status = await request("/api/v1/admin/ai/status", { token: "admin" });
   const statusText = await status.text();
   assert.equal(statusText.includes("secret-gemini"), false);
-  assert.equal(JSON.parse(statusText).data.schema_ready, true);
+  const studioStatus = JSON.parse(statusText).data;
+  assert.equal(studioStatus.schema_ready, true);
+  assert.ok(studioStatus.missing_tables.includes("learning_sessions"), "the panel names what a complete installation still lacks");
 
   await pool.query(`INSERT INTO ai_incidents (request_id, firebase_uid, mode, stage, origin, code, provider, http_status, message, detail)
     VALUES ('request-exam-1', 'user-a', 'questions', 'writing', 'validation', 'EXAM_PAPER_INVALID', 'victorious', 502,
@@ -736,6 +738,34 @@ test("explicit retry clears only the configured writer cooldown and can make a f
   assert.equal(result.text, "Score: 7 / 10");
   assert.equal(calls, 4);
   resetProviderHealth();
+});
+
+test("a failed Test AI connection never stops the student engine or search for ten minutes", async (t) => {
+  const { resetProviderHealth, providerHealth, testModels } = await import("../src/services/ai/providers.js");
+  resetProviderHealth(); t.after(resetProviderHealth);
+  const env = { AI_API_KEY: "synthetic-engine", AI_BASE_URL: "https://engine.example.test/v1", TAVILY_API_KEY: "tvly-synthetic" };
+  const down = async () => jsonResponse(503, { error: "temporarily down" });
+  const up = async (url) => url.includes("tavily")
+    ? jsonResponse(200, { results: [{ title: "Node.js", url: "https://nodejs.org", content: "x" }] })
+    : jsonResponse(200, { choices: [{ message: { content: "FIRE COUNSEL AI is connected." }, finish_reason: "stop" }] });
+
+  // One failed probe is one failed request: nothing is paused.
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  assert.deepEqual(providerHealth(), [], "one failed test leaves the engine and search alone");
+
+  // Three failed probes in a row pause them only briefly.
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  const paused = providerHealth();
+  assert.deepEqual(paused.map((item) => item.provider).sort(), ["tavily", "victorious"]);
+  for (const item of paused) assert.ok(item.retry_in_seconds <= 30, `${item.provider} paused for ${item.retry_in_seconds} s`);
+
+  // A successful test clears the pause and the failure count.
+  const rows = await testModels({ env, fetchImpl: up, search: true, deadlineMs: 3_000 });
+  assert.equal(rows.every((row) => row.ok), true);
+  assert.deepEqual(providerHealth(), [], "a successful test clears the pause");
+  await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
+  assert.deepEqual(providerHealth(), [], "and also the failures before it");
 });
 
 test("admin AI test reports every model separately", async t => {

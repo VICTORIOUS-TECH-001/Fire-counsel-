@@ -12,6 +12,7 @@ import { student } from "./fixtures.mjs";
 const fromBackend = createRequire(new URL("../../backend/package.json", import.meta.url));
 const express = fromBackend("express");
 const { PGlite } = fromBackend("@electric-sql/pglite");
+const { vector } = fromBackend("@electric-sql/pglite-pgvector");
 
 const ESSAYS = [1, 2, 3, 4, 5].map(number => ({
   type: "essay", marks: number === 1 ? 24 : 23, guide: `Guide ${number}: state the rule and apply it.`,
@@ -43,7 +44,7 @@ function markedReport(request, awarded) {
 }
 
 async function newDatabase() {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { vector } });
   const pool = poolOver(db);
   const { log } = console;
   console.log = () => {}; // one "Applied …" line per migration for every test

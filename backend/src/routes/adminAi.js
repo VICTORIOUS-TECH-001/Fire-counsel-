@@ -10,6 +10,7 @@ import { INSTRUCTION_KEYS, clearInstructionCache, ensureInstructionsTable, parse
 import { FEATURES, STALE_JOB_MINUTES, getDefaultLimits, timezone, validateLimit } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
 import { ORIGIN_LABELS } from "../services/ai/incidents.js";
+import { EXPECTED_TABLES } from "../config/schemaTables.js";
 import { clearAnswerCache } from "../services/ai/answerCache.js";
 import { publicAiError } from "./ai.js";
 import { adminExtractionEnv, generateAdmin } from "../services/documents/adminProviders.js";
@@ -34,10 +35,18 @@ export function createAdminAiRouter({
 
   router.get("/status", async (req, res) => {
     const providers = describeProviders(env);
-    const data = { providers, skipped_models: providerHealth(), database: configured() ? "configured" : "not_configured", schema_ready: false, prompts: [], limits: null, today: {}, timezone: timezone(env), render_service: env.RENDER_SERVICE_NAME ? String(env.RENDER_SERVICE_NAME).slice(0, 100) : null };
+    const data = { providers, skipped_models: providerHealth(), database: configured() ? "configured" : "not_configured", schema_ready: false, missing_tables: [], prompts: [], limits: null, today: {}, timezone: timezone(env), render_service: env.RENDER_SERVICE_NAME ? String(env.RENDER_SERVICE_NAME).slice(0, 100) : null };
     if (!configured()) return res.json({ data });
     try {
       const db = poolProvider();
+      // Which reviewed tables are really installed. The migration record alone
+      // is not proof; the panel names what a complete installation still lacks.
+      const installed = await db.query(
+        `SELECT table_name FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = ANY($1::text[])`, [EXPECTED_TABLES]
+      );
+      const present = new Set(installed.rows.map((row) => row.table_name));
+      data.missing_tables = EXPECTED_TABLES.filter((name) => !present.has(name));
       const [prompts, limits, today] = await Promise.all([
         db.query("SELECT kind, char_length(content) AS length, updated_at, updated_by FROM ai_prompts"),
         getDefaultLimits(db),

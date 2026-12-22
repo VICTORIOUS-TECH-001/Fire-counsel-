@@ -295,6 +295,44 @@ test("a failed material chunk rolls back the version and releases its connection
   assert.equal(released, true);
 });
 
+test("form limits match the Neon columns, and database length/RESTRICT errors answer 400/409", async (t) => {
+  // The form refuses values longer than the column holds (universities.name: 255).
+  const pool = makeFakePool();
+  const base = await serveRouter(t, makeRouter(pool));
+  const tooLong = await fetch(`${base}/universities`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "U".repeat(300), slug: "long-name" })
+  });
+  assert.equal(tooLong.status, 400);
+  assert.equal((await tooLong.json()).code, "VALIDATION_ERROR");
+  assert.equal(pool.queries.length, 0, "rejected before the database is touched");
+
+  // A too-long value that somehow reaches Neon is a 400, not a 500.
+  const tooLongDb = makeFakePool((text) => {
+    if (text.startsWith("INSERT INTO universities")) { const error = new Error("value too long for type"); error.code = "22001"; throw error; }
+  });
+  const base2 = await serveRouter(t, makeRouter(tooLongDb));
+  const length = await fetch(`${base2}/universities`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "University of Test", slug: "test-u" })
+  });
+  assert.equal(length.status, 400);
+  assert.equal((await length.json()).code, "SCHEMA_VALIDATION_ERROR");
+
+  // A RESTRICT violation answers 409 whether PostgreSQL reports 23503 or 23001.
+  for (const code of ["23503", "23001"]) {
+    const restricted = makeFakePool((text) => {
+      if (text.startsWith("UPDATE universities SET is_active")) { const error = new Error("dependent records still exist"); error.code = code; throw error; }
+    });
+    const base3 = await serveRouter(t, makeRouter(restricted));
+    const response = await fetch(`${base3}/universities/${ROW_ID}`, {
+      method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: true })
+    });
+    assert.equal(response.status, 409, code);
+    assert.equal((await response.json()).code, "RELATION_CONFLICT");
+  }
+});
+
 test("invalid text-version input is rejected without opening a database transaction", async (t) => {
   const pool = makeFakePool();
   const base = await serveRouter(t, makeRouter(pool));

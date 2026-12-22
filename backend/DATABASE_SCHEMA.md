@@ -2,7 +2,7 @@
 
 ## Source and scope
 
-This map is based on the two user-supplied Neon exports dated 2026-11-15: public column names/types/defaults and public constraints/foreign keys. Together they describe **27 public tables and 232 columns**. They contain schema metadata, not row data. This workspace has no `DATABASE_URL` and no `backend/.env`, so this is not a live connection or a verification of the currently deployed Neon schema/data.
+This map is based on the two user-supplied Neon exports dated 2026-11-15: public column names/types/defaults and public constraints/foreign keys. Together they describe **27 public tables and 232 columns**. They contain schema metadata, not row data. `backend/migrations/000_original_tables.sql` now creates these same 27 tables (verified statement by statement against a full export of the live database on 22 December 2026; the five differences are search indexes that migrations `003` and `010` add afterwards). This workspace has no `DATABASE_URL` and no `backend/.env`, so this document is not a live connection.
 
 ## Domain structure
 
