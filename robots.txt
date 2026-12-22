@@ -1,0 +1,13 @@
+# FIRE COUNSEL — search-engine crawl policy.
+# Public marketing pages (the home page and published student pages) are open
+# to every crawler. App screens (admin, SAS, study, AI, examiner, auth) keep
+# their own "noindex" meta tags, so crawlers may read them but must not list
+# them in search results. API data, uploads and vendor code stay out entirely.
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /media/
+Disallow: /vendor/
+
+Sitemap: https://fire-counsel-2.onrender.com/sitemap.xml
