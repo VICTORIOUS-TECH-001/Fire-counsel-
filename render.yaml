@@ -29,6 +29,10 @@ services:
         value: fire-counsel
       - key: STUDENT_PROFILES_ENABLED
         value: "false"
+      # Learner memory (the tutor's silent notes: name, level, hard topics) is
+      # on by default; the Render dashboard may override this.
+      - key: AI_LEARNER_MEMORY
+        value: "true"
       # Extra allowed origins (the service's own onrender.com URL is added
       # automatically from RENDER_EXTERNAL_URL).
       - key: CORS_ORIGINS

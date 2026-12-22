@@ -89,11 +89,11 @@ export function parseDurationMinutes(text) {
   return minutes ? amount(minutes[1]) : null;
 }
 
-function extractCountAndDuration(text) {
-  const count = text.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:practice\s+|revision\s+|timed\s+|mock\s+)?questions?\b/);
+export function extractCountAndDuration(text) {
+  const count = text.match(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:practice\s+|revision\s+|timed\s+|mock\s+)?(?:questions?|mcqs?|multiple[- ]choice)\b/i);
   const durationMinutes = parseDurationMinutes(text);
   let questionCount = null;
-  if (count) questionCount = /^\d/.test(count[1]) ? Number(count[1]) : NUMBER_WORDS[count[1]];
+  if (count) questionCount = /^\d/.test(count[1]) ? Number(count[1]) : NUMBER_WORDS[count[1].toLowerCase()];
   return { questionCount, durationMinutes };
 }
 

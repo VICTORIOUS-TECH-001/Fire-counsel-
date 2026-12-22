@@ -207,10 +207,11 @@
     <form id="fc-take-exam-form">
       <fieldset class="fc-take-exam-time">
         <legend>How long should the exam be?</legend>
-        <label class="fc-take-exam-option"><input type="radio" name="fc-take-exam-duration" value="120" checked><span><strong>Default · 2 hours</strong><small>100 minutes to write, then 20 minutes to upload. Recommended.</small></span></label>
+        <label class="fc-take-exam-option"><input type="radio" name="fc-take-exam-duration" value="45" checked><span><strong>Suggested · 45 minutes</strong><small>38 minutes to write, then 7 to upload. A good fit for this conversation.</small></span></label>
+        <label class="fc-take-exam-option"><input type="radio" name="fc-take-exam-duration" value="30"><span><strong>30 minutes</strong><small>25 minutes to write, then 5 to upload.</small></span></label>
         <label class="fc-take-exam-option"><input type="radio" name="fc-take-exam-duration" value="60"><span><strong>1 hour</strong><small>50 minutes to write, then 10 minutes to upload.</small></span></label>
-        <label class="fc-take-exam-option"><input type="radio" name="fc-take-exam-duration" value="90"><span><strong>1 hour 30 minutes</strong><small>75 minutes to write, then 15 minutes to upload.</small></span></label>
-        <label class="fc-take-exam-option" for="fc-take-exam-custom"><input type="radio" name="fc-take-exam-duration" value="custom" id="fc-take-exam-custom-radio"><span><strong>My own time</strong><small>Choose between 15 and 180 minutes.</small></span><span class="fc-take-exam-custom"><input id="fc-take-exam-minutes" type="number" min="15" max="180" step="5" placeholder="e.g. 45" inputmode="numeric" disabled aria-label="Exam time in minutes"> minutes</span></label>
+        <label class="fc-take-exam-option"><input type="radio" name="fc-take-exam-duration" value="120"><span><strong>2 hours</strong><small>100 minutes to write, then 20 minutes to upload.</small></span></label>
+        <label class="fc-take-exam-option" for="fc-take-exam-custom"><input type="radio" name="fc-take-exam-duration" value="custom" id="fc-take-exam-custom-radio"><span><strong>My own time</strong><small>Choose between 3 and 120 minutes.</small></span><span class="fc-take-exam-custom"><input id="fc-take-exam-minutes" type="number" min="3" max="120" step="1" placeholder="e.g. 75" inputmode="numeric" disabled aria-label="Exam time in minutes"> minutes</span></label>
       </fieldset>
       <label class="fc-take-exam-topic" for="fc-take-exam-topic">What should it cover?<input id="fc-take-exam-topic" type="text" maxlength="300" required placeholder="The topic or question we just discussed"></label>
       <p class="fc-take-exam-hint">The questions come from this chat. Review the whole paper in Examiner setup before you start — nothing is timed until then.</p>

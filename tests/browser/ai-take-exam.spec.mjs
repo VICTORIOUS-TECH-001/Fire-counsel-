@@ -51,7 +51,8 @@ test("Take exam asks for a time and sends the chosen paper request from the chat
   const sheet = page.locator("#fc-take-exam");
   await expect(sheet).toBeVisible();
   await expect(page.locator("#fc-take-exam-topic")).toHaveValue("What is consideration in contract law?");
-  await expect(page.locator('input[name="fc-take-exam-duration"][value="120"]')).toBeChecked();
+  await expect(page.locator('input[name="fc-take-exam-duration"][value="45"]')).toBeChecked();
+  await expect(sheet).toContainText("Suggested");
 
   await page.locator('input[name="fc-take-exam-duration"][value="60"]').check();
   await page.locator("#fc-take-exam-submit").click();
@@ -62,11 +63,12 @@ test("Take exam asks for a time and sends the chosen paper request from the chat
   expect(posts[1].text).toContain("Time it 60 minutes.");
   expect(posts[1].text).toContain("Base every question on the legal topics and cases we discussed");
 
-  // A student can also set their own time; an impossible time never leaves the sheet.
+  // A student can also set their own time (3–120 minutes); an impossible time
+  // never leaves the sheet.
   await page.locator("[data-take-exam]").last().click();
   await page.locator("#fc-take-exam-topic").fill("Consideration");
   await page.locator('input[name="fc-take-exam-duration"][value="custom"]').check();
-  await page.locator("#fc-take-exam-minutes").fill("10");
+  await page.locator("#fc-take-exam-minutes").fill("2");
   await page.locator("#fc-take-exam-submit").click();
   await expect(sheet).toBeVisible();
   expect(posts.length).toBe(2);

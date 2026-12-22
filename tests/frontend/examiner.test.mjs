@@ -138,7 +138,7 @@ test("Fire Counsel AI hands the paper to the Examiner", () => {
 test("explicit exam requests render a private launch card in chat and wait for the candidate's click", () => {
   const studio = read("ai-studio.mjs");
   const route = read("backend/src/routes/ai.js");
-  assert.match(route, /planRequest\(text, \{ attachments, courses:/, "every chat prompt is planned first");
+  assert.match(route, /planRequest\((?:text|planText), \{ attachments, courses:/, "every chat prompt is planned first (its answer to a clarifying question merged into the request)");
   assert.match(route, /plan\?\.action === ACTIONS\.EXAM_DRAFT/, "only a validated exam-draft plan opens the hall");
   assert.match(route, /createDraftFromAiMessage\(db, req\.user\.uid/, "the draft is saved before the chat replies");
   assert.match(route, /destination = "EXAMINER_SETUP"/);

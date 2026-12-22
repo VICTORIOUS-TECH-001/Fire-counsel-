@@ -8,7 +8,7 @@ import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
 import { assembleAwareness, awarenessBrief } from "../services/learning/awareness.js";
 import { captureAuthorityMentions } from "../services/learning/authorities.js";
 import { recordTutorExchange } from "../services/learning/events.js";
-import { ACTIONS, EXAM_DRAFT_CARD_TEXT, PAPER_BLOCKED_TEXT, directReplyFor as planDirectReply, guardReply, looksLikeTimedPaper, planMeta, planRequest } from "../services/intelligence/orchestrator.js";
+import { ACTIONS, EXAM_DRAFT_CARD_TEXT, PAPER_BLOCKED_TEXT, directReplyFor as planDirectReply, guardReply, looksLikeTimedPaper, mergeClarificationAnswer, planMeta, planRequest } from "../services/intelligence/orchestrator.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
 import {
   MEMORY_KEYS, extractMemories, firstNameOf, forgetLearnerMemory, learnerBrief, listLearnerMemory, loadLearnerProfile, saveLearnerMemories
@@ -451,7 +451,29 @@ export function createAiRouter({
       // plan, and only then assign the function. Only a validated exam draft
       // plan reaches the Examiner pipeline.
       const routingCourseList = mode === "chat" ? await routingCourses(studioFactory, db, env) : [];
-      const plan = mode === "chat" ? planRequest(text, { attachments, courses: routingCourseList, tool: options.task || null }) : null;
+      // The planner may have asked a clarifying question (format, count, time)
+      // in the previous message. The student's short reply is the answer to it,
+      // so merge that answer into the original request: the plan is made from
+      // their response — their time wins, "use your suggestion" takes the
+      // suggestion — instead of misreading the bare reply as a new request.
+      let planText = text;
+      if (mode === "chat" && !options.task && typeof req.body?.conversation_id === "string" && req.body.conversation_id) {
+        try {
+          const pending = await db.query(
+            `SELECT m.role, m.content, m.meta FROM ai_messages m
+               JOIN ai_conversations c ON c.id = m.conversation_id
+              WHERE m.conversation_id = $1 AND c.firebase_uid = $2
+              ORDER BY m.id DESC LIMIT 2`, [req.body.conversation_id, req.user.uid]);
+          const rows = pending.rows || [];
+          const lastAssistant = rows[0]?.role === "assistant" ? rows[0] : null;
+          const lastUser = rows[1]?.role === "user" ? rows[1] : null;
+          if (lastAssistant?.meta?.routing?.clarification && lastUser) {
+            const merged = mergeClarificationAnswer(lastUser.content, text, lastAssistant.meta);
+            if (merged.planText) planText = merged.planText;
+          }
+        } catch { /* a missing table never blocks the message itself */ }
+      }
+      const plan = mode === "chat" ? planRequest(planText, { attachments, courses: routingCourseList, tool: options.task || null }) : null;
       const examHallRequest = mode === "questions" || (mode === "chat" && plan?.action === ACTIONS.EXAM_DRAFT);
       if (plan?.action === ACTIONS.EXAM_DRAFT) {
         if (plan.course?.id && !options.courseId) options.courseId = plan.course.id;
@@ -459,12 +481,13 @@ export function createAiRouter({
         // "Time it 1 hours" (or the Take exam chooser) sets this paper's own
         // total. The server still owns the marks and the synchronized clock.
         const requestedMinutes = Number(plan.durationMinutes);
-        if (Number.isInteger(requestedMinutes) && requestedMinutes >= 15 && requestedMinutes <= 360) {
+        if (Number.isInteger(requestedMinutes) && requestedMinutes >= 3 && requestedMinutes <= 120) {
           options.durationMinutes = requestedMinutes;
-        } else if (/\b(?:use|take)\s+(?:the\s+)?default\b|\bdefault\s+(?:time|duration)\b|\bdefault\s+please\b/i.test(text)) {
-          // The student accepted the offered default: two hours, even when the
-          // institution's own template is longer.
-          options.durationMinutes = 120;
+        } else if (/\b(?:use|take)\s+(?:the\s+)?default\b|\bdefault\s+(?:time|duration)\b|\bdefault\s+please\b/i.test(planText)) {
+          // The student accepted the offered suggestion. There is no silent
+          // 120-minute default: the offered time (3 minutes – 2 hours) is used.
+          const suggested = Number(plan.suggestedDurationMinutes);
+          options.durationMinutes = Number.isInteger(suggested) && suggested >= 3 && suggested <= 120 ? suggested : 45;
         }
       }
       const executionMode = examHallRequest ? "questions" : mode;
@@ -741,10 +764,12 @@ export function createAiRouter({
             ...(plan ? { routing: planMeta(plan), ...(guard.reason ? { guard: guard.reason } : {}) } : {})
           };
           // Up to four concrete next steps continue the lesson from the
-          // student's own question. They are ordinary messages, not commands.
+          // student's own question, plus one step suggested by what the tutor
+          // silently remembers (what they find hard, their exam date, their
+          // goal). They are ordinary messages, not commands.
           if (mode === "chat" && !examHallRequest) {
-            const followUps = followUpsFor({ mode, task: options.task });
-            if (followUps.length) resultMeta.suggestions = followUps.slice(0, 4);
+            const followUps = followUpsFor({ mode, task: options.task, learner: learnerProfile });
+            if (followUps.length) resultMeta.suggestions = followUps.slice(0, 5);
           }
           // An examination is saved as an Examiner draft before the chat says so,
           // so "open Examiner setup" always points at a saved draft.

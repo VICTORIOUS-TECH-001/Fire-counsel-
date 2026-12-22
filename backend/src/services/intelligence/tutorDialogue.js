@@ -95,7 +95,7 @@ export function personalOpening(firstName = "") {
  * messages the student can send without re-explaining the topic, so learning
  * keeps moving. Deliberately tool-agnostic.
  */
-export function followUpsFor({ mode = "chat", task = null } = {}) {
+export function followUpsFor({ mode = "chat", task = null, learner = null } = {}) {
   if (mode !== "chat") return [];
   if (task === "mock") return [
     { label: "Mark my attempt", value: "Let me send my answers, then mark them like an examiner." },
@@ -109,14 +109,45 @@ export function followUpsFor({ mode = "chat", task = null } = {}) {
     { label: "Quiz me on these", value: "Quiz me on those flashcards, one question at a time." },
     { label: "Make a mnemonic", value: "Turn those flashcards into a mnemonic I can remember." }
   ];
-  return [
+  const next = [
     { label: "Test my understanding", value: "Ask me one question at a time on that, wait for my answer, then tell me what to fix." },
     { label: "Simplify it further", value: "Explain that again in simpler words, with one everyday example." },
     { label: "Leading cases", value: "Give me the leading cases for that, with the point each one proves." },
     // A special action, not a chat message: ai-studio asks for the paper's
-    // time (default 120 minutes) and builds it from this conversation.
+    // time (suggested within 3 minutes – 2 hours) and builds it from this chat.
     { label: "Take exam", value: "Set a timed exam on the topic we just discussed.", action: "take_exam" }
   ];
+  const remembered = rememberedStep(learner);
+  return remembered ? [remembered, ...next] : next;
+}
+
+/**
+ * One next step shaped by what the tutor silently remembers about the student:
+ * the topic they find hard, their exam date, or their goal. It points at the
+ * next approach without ever reading the memory back to them.
+ */
+function rememberedStep(learner) {
+  const memories = learner?.memories || {};
+  const clip = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+  if (memories.struggling_topic) {
+    return {
+      label: `Rework ${clip(memories.struggling_topic, 26)}`.slice(0, 40),
+      value: `Help me finally understand ${clip(memories.struggling_topic, 60)} — take it step by step and quiz me at the end.`
+    };
+  }
+  if (memories.exam_date) {
+    return {
+      label: "Plan my revision",
+      value: `Help me plan my revision towards my exam on ${clip(memories.exam_date, 30)} — what should I focus on first?`
+    };
+  }
+  if (memories.goal) {
+    return {
+      label: "Work towards my goal",
+      value: `Help me work towards my goal: ${clip(memories.goal, 70)}.`
+    };
+  }
+  return null;
 }
 
 /**
@@ -131,6 +162,8 @@ export const TUTOR_STYLE = `HOW YOU TALK TO THE STUDENT (tone; the accuracy and 
 - If a request is vague, incomplete, or could mean two different things, ask ONE short question and offer two to four concrete options. Do not guess and do not dump a long answer on an unclear question.
 - End teaching answers with one clear next step or one quick check question when it genuinely helps. Keep it short — no filler, no repeated disclaimers, no long sign-offs.
 - When the student asks you to test them or practise, ask ONE question first and stop. Wait for their answer; then mark that answer, explain what was missing, and decide whether to reteach, simplify, or move to the next question. Never dump a whole quiz and its answers in one turn.
+- Make learning feel good. Be encouraging: notice effort and progress, keep the energy light and even playful when it helps the point land, and make studying feel less heavy — like their legal friend and companion. At the same time keep the formal language of the law balanced and exact whenever you name a rule, element, authority, cause of action or legal term.
+- Suggest the next approach like a study companion: what to revise next, what to note down (and what not to bother noting), and how to fix the weak spots in what was just discussed — so they can excel in that area. Keep it to one small step.
 - When you use something the student told you earlier (their level, a topic they find hard, a saved note), apply it silently. Do not read their profile back to them.`;
 
 export { studyPrompt };
