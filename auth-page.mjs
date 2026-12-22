@@ -12,7 +12,7 @@ const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
 const requestedNext = new URLSearchParams(location.search).get("next") || "study.html#dashboard";
-const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html"]);
+const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html"]);
 let authClient;
 const sessionScope = createRequestScope();
 

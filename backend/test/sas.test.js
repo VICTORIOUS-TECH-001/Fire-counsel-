@@ -1,0 +1,316 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { after, before, beforeEach, test } from "node:test";
+import express from "express";
+import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
+import { APPLY, EXPECTED_TABLES, runMigrations } from "../scripts/migrate.js";
+import { createSasRouter } from "../src/routes/sas.js";
+import { createStudentProfileRouter } from "../src/routes/studentProfile.js";
+import {
+  extendPremium, grantPremium, premiumCounts, premiumHistory, premiumState, revokePremium
+} from "../src/services/sas/premium.js";
+import { listInstitutions, updateInstitution } from "../src/services/sas/institutions.js";
+import { normaliseUsername, validateOrigin, validatePhone, validateUsername } from "../src/services/sas/students.js";
+import { getAllowance } from "../src/services/ai/quota.js";
+import { INSTALLATION_POLICY } from "../src/services/studentAccounts.js";
+
+const INSTALL = "a".repeat(43);
+let db;
+let pool;
+
+before(async () => {
+  // Full real schema including the SAS migrations 019 and 020. PGlite gives
+  // PostgreSQL semantics without a network; migrations are the code under test.
+  db = new PGlite({ extensions: { vector } });
+  await db.exec("CREATE TABLE material_chunks (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), content text NOT NULL DEFAULT '');");
+  let tail = Promise.resolve();
+  async function acquire() {
+    let release;
+    const previous = tail;
+    tail = new Promise(resolve => { release = resolve; });
+    await previous;
+    return release;
+  }
+  const query = (text, values) => (values?.length ? db.query(text, values) : db.exec(text).then(res => res.at(-1) || { rows: [] }));
+  pool = {
+    async query(text, values) { const release = await acquire(); try { return await query(text, values); } finally { release(); } },
+    async connect() { const release = await acquire(); return { query, release }; }
+  };
+  const migrated = await runMigrations({ pool, files: APPLY, expectedTables: EXPECTED_TABLES });
+  assert.deepEqual(migrated.missing, []);
+  // 001 is applied separately in production (it is deliberately not in APPLY
+  // because the GitHub action still runs the legacy file); tests need the
+  // installation-binding table it provides.
+  await db.exec(readFileSync(new URL("../migrations/001_student_profiles.sql", import.meta.url), "utf8"));
+});
+after(async () => { await db?.close(); });
+
+beforeEach(async () => {
+  await db.exec(`
+    TRUNCATE app_users, institution_memberships, user_roles, ai_user_limits, premium_admin_actions,
+             sas_audit_logs, student_account_installations, ai_usage, universities, institution_sources
+    CASCADE`);
+  // Restore the seeded starter directory that the TRUNCATE removed by running
+  // the idempotent seed file directly (schema_migrations already recorded it).
+  await db.exec(readFileSync(new URL("../migrations/020_seed_institutions.sql", import.meta.url), "utf8"));
+  await db.exec(`
+    INSERT INTO app_users (firebase_uid, email, full_name) VALUES
+      ('super-1', 'super@fire.invalid', 'Super Admin'),
+      ('inst-1', 'inst@fire.invalid', 'Institution Admin'),
+      ('stu-1', 's1@fire.invalid', 'Student One'),
+      ('stu-2', 's2@fire.invalid', 'Student Two')`);
+  await db.exec(`
+    INSERT INTO user_roles (user_id, role_id, university_id, assigned_by)
+    SELECT u.id, r.id, w.id, (SELECT id FROM app_users WHERE firebase_uid = 'super-1')
+      FROM app_users u, roles r, universities w
+     WHERE u.firebase_uid = 'inst-1' AND r.name = 'institution_admin' AND w.slug = 'university-of-lagos'`);
+  await db.exec(`
+    INSERT INTO institution_memberships (user_id, university_id, academic_level)
+    SELECT u.id, w.id, '300 Level' FROM app_users u, universities w
+     WHERE u.firebase_uid = 'stu-1' AND w.slug = 'university-of-lagos'`);
+  await db.exec(`
+    INSERT INTO institution_memberships (user_id, university_id, academic_level)
+    SELECT u.id, w.id, '100 Level' FROM app_users u, universities w
+     WHERE u.firebase_uid = 'stu-2' AND w.slug = 'university-of-nigeria-nsukka'`);
+});
+
+const USERS = {
+  super: { uid: "super-1", email: "super@fire.invalid", admin: true },
+  inst: { uid: "inst-1", email: "inst@fire.invalid", admin: false },
+  "stu-1": { uid: "stu-1", email: "s1@fire.invalid", admin: false },
+  "stu-2": { uid: "stu-2", email: "s2@fire.invalid", admin: false }
+};
+
+async function serve(t, { authTime } = {}) {
+  const app = express();
+  app.use(express.json({ limit: "1mb" }));
+  const verifyToken = (req, res, next) => {
+    const key = req.get("Authorization")?.replace("Bearer ", "");
+    if (!USERS[key]) return res.status(401).json({ error: "Synthetic authentication required." });
+    req.user = { ...USERS[key], authTime: authTime ?? Math.floor(Date.now() / 1000) };
+    next();
+  };
+  app.use("/sas", createSasRouter({ poolProvider: () => pool, verifyToken, configured: () => true }));
+  app.use("/profile", createStudentProfileRouter({
+    poolProvider: () => pool, verifyToken, configured: () => true,
+    enabled: () => true, identityProvider: async uid => ({ uid, email: USERS[uid].email, name: "Google Name", emailVerified: true })
+  }));
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  return async (path, { method = "GET", user = "super", body, installation = INSTALL } = {}) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${user}`,
+        ...(installation ? { "X-Fire-Counsel-Installation": installation } : {}),
+        ...(body ? { "Content-Type": "application/json" } : {})
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    return { status: response.status, body: await response.json() };
+  };
+}
+
+test("migrations 019 and 020 seed roles, permissions, settings and a real, sourced starter directory", async () => {
+  const roles = await db.query("SELECT name FROM roles ORDER BY name");
+  assert.deepEqual(roles.rows.map(r => r.name), ["institution_admin", "student", "super_admin"]);
+  const permissions = await db.query("SELECT permission_key FROM permissions WHERE permission_key LIKE 'sas.%' ORDER BY permission_key");
+  assert.equal(permissions.rows.length, 9);
+  const instPerms = await db.query(
+    `SELECT p.permission_key FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+       JOIN permissions p ON p.id = rp.permission_id
+      WHERE r.name = 'institution_admin' ORDER BY p.permission_key`);
+  assert.deepEqual(instPerms.rows.map(r => r.permission_key), ["sas.view", "sas.view_analytics", "sas.view_students"]);
+  const settings = await db.query("SELECT value FROM sas_settings WHERE key = 'registration_open'");
+  assert.equal(settings.rows[0].value, "true");
+
+  const count = await db.query("SELECT COUNT(*)::int AS n FROM universities");
+  assert.equal(count.rows[0].n, 36);
+  const sources = await db.query("SELECT COUNT(*)::int AS n FROM institution_sources");
+  assert.equal(sources.rows[0].n, 37); // one listing source per institution + the UNILAG official page
+  const unilag = await db.query("SELECT * FROM universities WHERE slug = 'university-of-lagos'");
+  assert.equal(unilag.rows[0].law_programme_status, "confirmed");
+  assert.equal(unilag.rows[0].law_faculty_url, "https://law.unilag.edu.ng/");
+  assert.equal(unilag.rows[0].verification_status, "verified");
+  const others = await db.query("SELECT COUNT(*)::int AS n FROM universities WHERE law_programme_status = 'confirmed' AND slug <> 'university-of-lagos'");
+  assert.equal(others.rows[0].n, 0, "no law programme is marked confirmed without a source");
+  const unsourced = await db.query(
+    "SELECT COUNT(*)::int AS n FROM universities w WHERE NOT EXISTS (SELECT 1 FROM institution_sources s WHERE s.university_id = w.id)");
+  assert.equal(unsourced.rows[0].n, 0);
+});
+
+test("SAS endpoints enforce permissions: a student sees nothing, an admin sees real aggregates", async t => {
+  const request = await serve(t);
+  const denied = await request("/sas/overview", { user: "stu-1" });
+  assert.equal(denied.status, 403);
+  const overview = await request("/sas/overview");
+  assert.equal(overview.status, 200);
+  assert.equal(overview.body.data.students.total, 4);
+  assert.equal(overview.body.data.institutions.total, 36);
+  assert.equal(overview.body.data.students.profile_completion_rate, 0);
+  assert.equal(overview.body.data.registration_growth.length, 1, "one month of real registrations");
+  assert.equal(overview.body.data.registration_growth[0].students, 4);
+});
+
+test("institution administrators are scoped to their own institution and cannot grant premium", async t => {
+  const request = await serve(t);
+  const students = await request("/sas/students", { user: "inst" });
+  assert.equal(students.status, 200);
+  assert.equal(students.body.data.total, 1);
+  assert.equal(students.body.data.students[0].full_name, "Student One");
+  const scopedDetail = await request("/sas/students/stu-2", { user: "inst" });
+  assert.equal(scopedDetail.status, 404);
+  const grant = await request("/sas/premium/grant", { method: "POST", user: "inst", body: { firebase_uid: "stu-1", duration_days: 30, reason: "promotion" } });
+  assert.equal(grant.status, 403);
+  const outside = await request("/sas/institutions", { user: "inst" });
+  assert.equal(outside.status, 200, "the shared directory is readable");
+});
+
+test("premium grant, extend and revoke record reasons, expiry and append-only history", async () => {
+  const actor = { uid: "super-1", email: "super@fire.invalid", role: "super_admin" };
+  const granted = await grantPremium(pool, { firebaseUid: "stu-1", days: 30, reason: "promotion", note: "Welcome", actor });
+  assert.equal(granted.plan, "premium");
+  const until = new Date(granted.until).getTime();
+  assert.ok(Math.abs(until - (Date.now() + 30 * 86400e3)) < 60e3, "30-day grant expires in ~30 days");
+
+  const state = premiumState((await db.query("SELECT premium, premium_until FROM ai_user_limits WHERE firebase_uid = 'stu-1'")).rows[0]);
+  assert.equal(state.plan, "premium");
+  const allowance = await getAllowance(pool, "stu-1", { env: {} });
+  assert.equal(allowance.premium, true);
+
+  const extended = await extendPremium(pool, { firebaseUid: "stu-1", days: 30, reason: "other", actor });
+  assert.ok(new Date(extended.until).getTime() >= until + 29 * 86400e3, "extension adds to the current expiry, not to today");
+
+  const revoked = await revokePremium(pool, { firebaseUid: "stu-1", action: "revoke", reason: "correction", note: "Granted in error", actor });
+  assert.equal(revoked.action, "revoke");
+  const after = premiumState((await db.query("SELECT premium, premium_until FROM ai_user_limits WHERE firebase_uid = 'stu-1'")).rows[0]);
+  assert.equal(after.plan, "free");
+
+  const history = await premiumHistory(pool, "stu-1");
+  assert.equal(history.length, 3);
+  assert.deepEqual(history.map(a => a.action), ["revoke", "extend", "grant"]);
+  assert.equal(history[2].reason, "promotion");
+
+  // A premium row whose expiry has passed is not active, and the UI-facing
+  // allowance agrees — expiry is enforced at the source of truth.
+  await db.query(
+    `INSERT INTO ai_user_limits (firebase_uid, premium, premium_until, premium_source) VALUES ('stu-2', true, NOW() - INTERVAL '1 day', 'legacy')
+     ON CONFLICT (firebase_uid) DO UPDATE SET premium = true, premium_until = NOW() - INTERVAL '1 day', premium_source = 'legacy'`);
+  const expired = await getAllowance(pool, "stu-2", { env: {} });
+  assert.equal(expired.premium, false);
+  const counts = await premiumCounts(pool);
+  assert.equal(counts.active_premium, 0);
+  assert.equal(counts.expired_premium, 1);
+});
+
+test("premium paid for outside the platform cannot be revoked as if it were admin-granted", async () => {
+  await db.query(
+    "INSERT INTO ai_user_limits (firebase_uid, premium, premium_until, premium_source) VALUES ('stu-2', true, NOW() + INTERVAL '30 days', 'payment')");
+  await assert.rejects(
+    () => revokePremium(pool, { firebaseUid: "stu-2", action: "revoke", reason: "other", actor: { uid: "super-1", role: "super_admin" } }),
+    error => error.status === 409 && error.code === "PAYMENT_ENTITLEMENT");
+});
+
+test("registration writes the six fields and the membership in one transaction, and enforces username rules", async t => {
+  const request = await serve(t);
+  await request("/profile", { method: "POST", user: "stu-1", body: { installation_policy: INSTALLATION_POLICY } });
+  const registration = await request("/profile/registration", {
+    method: "POST", user: "stu-1",
+    body: {
+      username: "Student.One", phone_number: "08031234567",
+      state_of_origin: "Enugu", local_government_area: "Enugu North",
+      institution_id: (await db.query("SELECT id FROM universities WHERE slug = 'university-of-lagos'")).rows[0].id,
+      level: "300 Level"
+    }
+  });
+  assert.equal(registration.status, 200);
+  assert.equal(registration.body.data.completed, true);
+  assert.deepEqual(registration.body.data.missing, []);
+  assert.equal(registration.body.data.username, "Student.One");
+  assert.equal(registration.body.data.phone_number, "+2348031234567", "Nigerian numbers normalise to E.164");
+  const account = (await db.query("SELECT * FROM app_users WHERE firebase_uid = 'stu-1'")).rows[0];
+  assert.equal(account.normalised_username, "STUDENT ONE");
+  assert.equal(account.profile_completed, true);
+  const membership = (await db.query("SELECT academic_level FROM institution_memberships WHERE user_id = $1", [account.id])).rows[0];
+  assert.equal(membership.academic_level, "300 Level");
+
+  // The profile read now reports completion state without exposing internals.
+  const profile = await request("/profile", { user: "stu-1" });
+  assert.equal(profile.body.data.registration.completed, true);
+  assert.doesNotMatch(JSON.stringify(profile.body), /installation_hash|password|firebase_uid/);
+
+  // Validation: reserved and taken usernames, bad states, LGAs, levels, phones.
+  await request("/profile", { method: "POST", user: "stu-2", body: { installation_policy: INSTALLATION_POLICY } });
+  const reserved = await request("/profile/registration", { method: "POST", user: "stu-2", body: { username: "admin" } });
+  assert.equal(reserved.status, 400);
+  const taken = await request("/profile/registration", { method: "POST", user: "stu-2", body: { username: "student_one" } });
+  assert.equal(taken.status, 409);
+  const badState = await request("/profile/registration", { method: "POST", user: "stu-2", body: { state_of_origin: "Atlantis" } });
+  assert.equal(badState.status, 400);
+  const badLevel = await request("/profile/registration", {
+    method: "POST", user: "stu-2",
+    body: { state_of_origin: "Lagos", local_government_area: "Ikeja", level: "101 Level" }
+  });
+  assert.equal(badLevel.status, 400);
+  const badPhone = await request("/profile/registration", { method: "POST", user: "stu-2", body: { phone_number: "call me" } });
+  assert.equal(badPhone.status, 400);
+  const badField = await request("/profile/registration", { method: "POST", user: "stu-2", body: { account_status: "active" } });
+  assert.equal(badField.status, 400, "no other field may ride along the registration endpoint");
+
+  // The "Other / Not listed" routes are captured as reviewable requests.
+  const otherLga = await request("/profile/registration", {
+    method: "POST", user: "stu-2",
+    body: {
+      username: "Student.Two", phone_number: "+2348031234568",
+      state_of_origin: "Abia", local_government_area: "Other / Not listed",
+      lga_request: "A new LGA carved out recently", institution_request: "Atlantic Coast University", level: "100 Level"
+    }
+  });
+  assert.equal(otherLga.status, 200);
+  assert.equal(otherLga.body.data.completed, true);
+  const flagged = (await db.query("SELECT institution_request, lga_request FROM app_users WHERE firebase_uid = 'stu-2'")).rows[0];
+  assert.equal(flagged.institution_request, "Atlantic Coast University");
+  assert.equal(flagged.lga_request, "A new LGA carved out recently");
+});
+
+test("institutions can be created, reviewed and edited with source-backed verification", async t => {
+  const request = await serve(t);
+  const created = await request("/sas/institutions", {
+    method: "POST",
+    body: {
+      official_name: "University of Testing Sciences", city: "Enugu",
+      state: "Enugu", ownership: "state", institution_type: "university",
+      website_url: "https://example.invalid/uni"
+    }
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.verification_status, "pending");
+  const duplicate = await request("/sas/institutions", {
+    method: "POST", body: { official_name: "University of Testing Sciences", state: "Enugu", ownership: "state" }
+  });
+  assert.equal(duplicate.status, 409);
+  const approved = await request(`/sas/institutions/${created.body.data.id}/review`, { method: "POST", body: { decision: "verified" } });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.data.verification_status, "verified");
+  const audit = await db.query("SELECT action, entity_type FROM sas_audit_logs ORDER BY created_at");
+  assert.deepEqual(audit.rows.map(r => r.action), ["institution_created", "institution_approved"]);
+  const changed = await updateInstitution(pool, created.body.data.id, { official_name: "University of Testing Sciences", city: "Nsukka", ownership: "state", institution_type: "university" }, { uid: "super-1", role: "super_admin" });
+  assert.deepEqual(changed.changed_fields, ["city"]);
+  const listed = await listInstitutions(pool, { q: "Testing", state: "Enugu" });
+  assert.equal(listed.total, 1);
+});
+
+test("student registration validation helpers match the form rules", () => {
+  assert.equal(normaliseUsername("John.Doe"), "JOHN DOE");
+  assert.equal(validatePhone("0803 123 4567"), "+2348031234567");
+  assert.equal(validatePhone("+44 7700 900123"), "+447700900123");
+  assert.throws(() => validateUsername("ad"), error => error.status === 400);
+  assert.throws(() => validateUsername("admin"), error => error.code === "USERNAME_RESERVED");
+  assert.throws(() => validateOrigin({ state_of_origin: "Enugu", local_government_area: "Fake LGA" }), error => error.status === 400);
+  const other = validateOrigin({ state_of_origin: "Enugu", local_government_area: "Other / Not listed", lga_request: "New LGA" });
+  assert.equal(other.lga_request, "New LGA");
+  assert.equal(other.local_government_area, null);
+});

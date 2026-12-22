@@ -30,6 +30,8 @@ async function verifyAdmin(user) {
     if (!isCurrent()) return;
     if (response.ok) {
       setStatus("verified", "Server verified administrator access", `${user.email || "Signed-in user"}. You can edit database content, AI settings, prompts and user limits.`);
+      const sasLink = document.getElementById("sas-suite-link");
+      if (sasLink) sasLink.hidden = false;
       return;
     }
     let body = {};

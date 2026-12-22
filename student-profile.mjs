@@ -151,10 +151,17 @@ function renderProfile(data) {
     unavailable: "Unavailable"
   })[data.installation.ip_source] || "Unavailable";
   consent.checked = false;
+  renderRegistration(data);
 }
 
 function renderSetup() {
   state = "create";
+  const registrationForm = document.getElementById("student-registration-form");
+  if (registrationForm) registrationForm.hidden = true;
+  const registrationCard = document.getElementById("student-registration-card");
+  const registrationStatus = document.getElementById("registration-status");
+  if (registrationStatus) registrationStatus.textContent = "Create your student profile above first.";
+  void registrationCard;
   const google = googleDetails();
   $("#student-full-name").value = google.name;
   $("#student-email").value = google.email;
@@ -343,4 +350,218 @@ try {
   accountChanged(null);
   setStatus("Firebase client configuration is not available. Your local study data is unchanged; account and profile creation need the reviewed Firebase and Neon staging setup.", "error");
   console.warn("Student profiles unavailable:", error.message);
+}
+
+
+// ---- Student registration: the six required fields -------------------------
+// Additive to the profile flow: the strict profile write is untouched; this
+// form posts only to /api/v1/profile/registration and never claims another
+// record. The lists (states, LGAs, levels, institutions) all come from the
+// server — nothing is hardcoded here.
+const registrationForm = document.getElementById("student-registration-form");
+const registrationCache = { geo: null, institutions: new Map() };
+
+function registrationEl(id) { return document.getElementById(id); }
+
+function setRegistrationStatus(text) {
+  const el = registrationEl("registration-status");
+  if (el) el.textContent = text;
+}
+
+function setRegistrationError(text, fields = null) {
+  const el = registrationEl("registration-error");
+  if (!el) return;
+  el.hidden = !text;
+  el.textContent = text || "";
+  for (const id of ["level", "institution", "username", "phone", "state", "lga"]) {
+    const input = registrationEl(`registration-${id}`);
+    if (input) input.closest("label")?.classList.toggle("is-error", Boolean(fields?.[id === "institution" ? "institution" : id] || fields?.[id === "phone" ? "phone_number" : id]));
+  }
+}
+
+async function loadRegistrationGeo() {
+  if (registrationCache.geo) return registrationCache.geo;
+  const response = await authClient.apiRequest("/api/v1/profile/geo");
+  const body = await readBody(response);
+  if (!response.ok) throw apiError(body, response);
+  registrationCache.geo = body.data;
+  return registrationCache.geo;
+}
+
+function fillLgaOptions(stateName, selected = "") {
+  const select = registrationEl("registration-lga");
+  if (!select) return;
+  const geo = registrationCache.geo;
+  const lgas = geo ? (geo.states.find((entry) => entry.state === stateName)?.lgas || []) : [];
+  select.innerHTML = "";
+  select.append(new Option("Choose your LGA…", ""));
+  for (const lga of lgas) select.append(new Option(lga, lga));
+  select.append(new Option("Other / Not listed", "Other / Not listed"));
+  select.value = selected && [...select.options].some((option) => option.value === selected) ? selected : "";
+}
+
+function unhideRequest(wrapId, show) {
+  const wrap = registrationEl(wrapId);
+  if (wrap) wrap.hidden = !show;
+}
+
+async function searchRegistrationInstitutions(query) {
+  const pick = registrationEl("registration-institution-pick");
+  const note = registrationEl("registration-institution-note");
+  if (!pick) return;
+  const clean = query.trim();
+  if (clean.length < 2) {
+    pick.hidden = true;
+    pick.innerHTML = "";
+    if (note) note.textContent = "Choose a match from the list — it must exist in the directory.";
+    return;
+  }
+  const response = await authClient.apiRequest(`/api/v1/profile/institutions?q=${encodeURIComponent(clean)}`);
+  const body = await readBody(response);
+  if (!response.ok) throw apiError(body, response);
+  pick.innerHTML = "";
+  for (const row of body.data) {
+    registrationCache.institutions.set(row.id, row);
+    const label = `${row.name}${row.state ? ` · ${row.state}` : ""}`;
+    pick.append(new Option(label, row.id));
+  }
+  pick.hidden = body.data.length === 0;
+  if (!body.data.length && note) note.textContent = "No match in the directory. If your institution is not listed, type its official name below.";
+  if (!body.data.length) unhideRequest("registration-institution-request-wrap", true);
+}
+
+function registrationSuggestions() {
+  const google = googleDetails();
+  const name = (google.name || "").trim();
+  return name ? name.split(/\s+/).slice(0, 2).join(".") : "";
+}
+
+async function renderRegistration(data) {
+  const form = registrationForm;
+  if (!form) return;
+  form.hidden = false;
+  const reg = data.registration || { completed: false, missing: [] };
+  try {
+    const geo = await loadRegistrationGeo();
+    const levelSelect = registrationEl("registration-level");
+    if (levelSelect && !levelSelect.options.length) {
+      levelSelect.append(new Option("Choose your level…", ""));
+      for (const level of geo.levels) levelSelect.append(new Option(level, level));
+    }
+    const stateSelect = registrationEl("registration-state");
+    if (stateSelect && !stateSelect.options.length) {
+      stateSelect.append(new Option("Choose your state…", ""));
+      for (const entry of geo.states) stateSelect.append(new Option(entry.state, entry.state));
+    }
+    if (levelSelect) levelSelect.value = reg.level || "";
+    if (stateSelect && reg.state_of_origin) {
+      stateSelect.value = reg.state_of_origin;
+      fillLgaOptions(reg.state_of_origin, reg.local_government_area || (reg.lga_request ? "Other / Not listed" : ""));
+      unhideRequest("registration-lga-request-wrap", Boolean(reg.lga_request));
+      const lgaRequest = registrationEl("registration-lga-request");
+      if (lgaRequest) lgaRequest.value = reg.lga_request || "";
+    } else if (stateSelect) {
+      fillLgaOptions("");
+    }
+    const username = registrationEl("registration-username");
+    if (username && !username.value) username.value = reg.username || registrationSuggestions();
+    const phone = registrationEl("registration-phone");
+    if (phone && !phone.value) phone.value = reg.phone_number || "";
+    const institutionInput = registrationEl("registration-institution");
+    const institutionId = registrationEl("registration-institution-id");
+    if (institutionId) institutionId.value = reg.institution_id || "";
+    if (institutionInput && !institutionInput.value) {
+      institutionInput.value = reg.institution_name || (reg.institution_request ? `${reg.institution_request} (requested)` : "");
+      if (reg.institution_request) {
+        unhideRequest("registration-institution-request-wrap", true);
+        const requestInput = registrationEl("registration-institution-request");
+        if (requestInput) requestInput.value = reg.institution_request;
+      }
+    }
+    if (reg.completed) {
+      setRegistrationStatus(`Registration complete${reg.level ? ` · ${reg.level}` : ""}${reg.institution_name ? ` · ${reg.institution_name}` : ""}. You can update any field below.`);
+    } else if (reg.missing?.length) {
+      setRegistrationStatus(`Complete your registration — still needed: ${reg.missing.map((field) => field.replace(/_/g, " ")).join(", ")}.`);
+    } else {
+      setRegistrationStatus("Fill in the six required fields, then save your registration.");
+    }
+  } catch (error) {
+    setRegistrationStatus("Registration lists could not load. Refresh the page to try again.");
+    void error;
+  }
+}
+
+if (registrationForm) {
+  registrationEl("registration-state")?.addEventListener("change", (event) => {
+    fillLgaOptions(event.target.value);
+    unhideRequest("registration-lga-request-wrap", false);
+    setRegistrationError("");
+  });
+  registrationEl("registration-lga")?.addEventListener("change", (event) => {
+    unhideRequest("registration-lga-request-wrap", event.target.value === "Other / Not listed");
+  });
+  let institutionTimer = 0;
+  registrationEl("registration-institution")?.addEventListener("input", (event) => {
+    registrationEl("registration-institution-id").value = "";
+    clearTimeout(institutionTimer);
+    const value = event.target.value;
+    if (/\(requested\)$/.test(value)) return;
+    institutionTimer = setTimeout(() => {
+      searchRegistrationInstitutions(value).catch(() => {
+        const note = registrationEl("registration-institution-note");
+        if (note) note.textContent = "The directory could not be searched. Try again.";
+      });
+    }, 300);
+  });
+  registrationEl("registration-institution-pick")?.addEventListener("change", (event) => {
+    const row = registrationCache.institutions.get(event.target.value);
+    if (!row) return;
+    registrationEl("registration-institution").value = row.name;
+    registrationEl("registration-institution-id").value = row.id;
+    registrationEl("registration-institution-pick").hidden = true;
+    unhideRequest("registration-institution-request-wrap", false);
+    setRegistrationError("");
+  });
+  registrationForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (state !== "ready" || !currentUser) return;
+    const isCurrent = sessionScope.capture();
+    const payload = {};
+    const level = registrationEl("registration-level")?.value;
+    const institutionId = registrationEl("registration-institution-id")?.value;
+    const institutionRequest = registrationEl("registration-institution-request")?.value.trim();
+    const username = registrationEl("registration-username")?.value.trim();
+    const phone = registrationEl("registration-phone")?.value.trim();
+    const stateOfOrigin = registrationEl("registration-state")?.value;
+    const lga = registrationEl("registration-lga")?.value;
+    const lgaRequest = registrationEl("registration-lga-request")?.value.trim();
+    if (level) payload.level = level;
+    if (institutionId) payload.institution_id = institutionId;
+    else if (institutionRequest) payload.institution_request = institutionRequest;
+    if (username) payload.username = username;
+    if (phone) payload.phone_number = phone;
+    if (stateOfOrigin) payload.state_of_origin = stateOfOrigin;
+    if (lga && lga !== "Other / Not listed") payload.local_government_area = lga;
+    else if (lgaRequest) { payload.local_government_area = "Other / Not listed"; payload.lga_request = lgaRequest; }
+    setRegistrationError("");
+    setRegistrationStatus("Saving your registration…");
+    try {
+      const response = await authClient.apiRequest("/api/v1/profile/registration", { method: "POST", body: JSON.stringify(payload) });
+      const body = await readBody(response);
+      if (!isCurrent()) return;
+      if (!response.ok) {
+        setRegistrationStatus("Your registration was not saved.");
+        setRegistrationError(body.error || "Your registration was not saved.", body.fields || null);
+        return;
+      }
+      setRegistrationError("");
+      const saved = body.data || {};
+      if (saved.completed) setRegistrationStatus("Registration complete. Welcome to FIRE COUNSEL!");
+      else setRegistrationStatus(`Saved — still needed: ${(saved.missing || []).map((field) => field.replace(/_/g, " ")).join(", ")}.`);
+    } catch (error) {
+      if (!isCurrent()) return;
+      setRegistrationStatus("Your registration was not saved.");
+      setRegistrationError(error?.message || "Your registration was not saved.");
+    }
+  });
 }

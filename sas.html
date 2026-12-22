@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121b"><meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="FIRE COUNSEL Student Administration Suite: institutions, student directory, premium accounts, institutional administrators, analytics and audit — server-authorised.">
+  <title>FIRE COUNSEL · Student Administration Suite</title>
+  <link rel="stylesheet" href="./preloader.css">
+  <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
+  <link rel="stylesheet" href="./admin.css">
+  <link rel="stylesheet" href="./sas.css">
+  <link rel="stylesheet" href="./branding.css">
+</head>
+<body>
+<div class="fc-preloader" id="fc-preloader" role="status" aria-label="FIRE COUNSEL is loading">
+<div class="fc-pre-core" aria-hidden="true"><div class="fc-pre-ring"></div><div class="fc-pre-hex"><div class="fc-pre-fire"><i class="fl fl1"></i><i class="fl fl2"></i><i class="fl fl3"></i><i class="fl fl4"></i><i class="em em1"></i><i class="em em2"></i><i class="em em3"></i><i class="em em4"></i><i class="em em5"></i></div></div></div>
+<div class="fc-pre-name">FIRE <span>COUNSEL</span></div>
+<div class="fc-pre-tag">Ignite your legal intelligence</div>
+<div class="fc-pre-bar" aria-hidden="true"><i></i></div>
+<div class="fc-pre-status">Loading the administration suite…</div>
+</div>
+<script src="./preloader.js"></script>
+  <header class="admin-topbar">
+    <a class="admin-brand fc-brand-lockup" href="./index.html"><img class="fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"><span class="fc-brand-copy"><strong>FIRE COUNSEL</strong><small>STUDENT ADMINISTRATION SUITE</small></span></a>
+    <div class="admin-top-actions"><span class="preview-chip"><i></i> SAS · SERVER AUTHORISED</span><a class="preview-site" href="./admin.html">Admin studio ↗</a></div>
+  </header>
+  <main class="admin-layout">
+    <aside class="admin-sidebar" aria-label="Student administration sections">
+      <div class="sidebar-label">STUDENT ADMINISTRATION</div>
+      <button class="admin-tab is-active" type="button" data-sas="overview"><span>⌂</span>Overview</button>
+      <button class="admin-tab" type="button" data-sas="institutions"><span>▤</span>Universities &amp; Colleges</button>
+      <button class="admin-tab" type="button" data-sas="students"><span>☰</span>Student Directory</button>
+      <button class="admin-tab" type="button" data-sas="registration"><span>✎</span>Student Registration</button>
+      <button class="admin-tab" type="button" data-sas="premium"><span>✦</span>Premium Accounts</button>
+      <button class="admin-tab" type="button" data-sas="subscriptions"><span>◷</span>Subscriptions &amp; Plans</button>
+      <button class="admin-tab" type="button" data-sas="faculties"><span>§</span>Faculties &amp; Departments</button>
+      <button class="admin-tab" type="button" data-sas="admins"><span>⚑</span>Institutional Administrators</button>
+      <button class="admin-tab" type="button" data-sas="analytics"><span>▦</span>Analytics &amp; Reports</button>
+      <button class="admin-tab" type="button" data-sas="audit"><span>≡</span>Audit Logs</button>
+      <button class="admin-tab" type="button" data-sas="settings"><span>⚙</span>SAS Settings</button>
+      <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p id="sas-who">Checking administrator authorization…</p><a href="./admin.html">← Back to Admin Studio</a></div>
+    </aside>
+    <section class="admin-main">
+      <div class="security-warning"><span class="warning-icon">!</span><div><strong>Directory, not endorsement.</strong><p>This suite lists institutions whose students use FIRE COUNSEL. A listing is not a partnership or endorsement by the institution. Every count here is computed live from the database — no numbers are invented.</p></div></div>
+
+      <section class="sas-gate" id="sas-gate">
+        <div class="admin-card next-card"><div><span class="eyebrow">FIREBASE · SERVER AUTHORIZATION</span><h2 id="sas-gate-title">Checking administrator setup…</h2><p id="sas-gate-message">This suite requires a verified administrator sign-in.</p><a class="button button-primary" id="sas-gate-link" href="./auth.html?next=sas.html" hidden>Sign in as administrator</a></div></div>
+      </section>
+
+      <div id="sas-app" hidden>
+        <!-- 1 · Overview -->
+        <section class="admin-panel is-visible sas-panel" id="sas-overview" aria-labelledby="sas-overview-title">
+          <div class="admin-heading"><div><span class="eyebrow">SAS · OVERVIEW</span><h1 id="sas-overview-title">Student administration at a glance.</h1><p>Live account, institution and plan figures — each one computed from the database.</p></div></div>
+          <div class="quota-grid" id="sas-metrics"></div>
+          <div class="sas-two">
+            <article class="editor-card"><div class="editor-toolbar"><div><strong>Registrations per month</strong><small>Student accounts, last 12 months</small></div></div><div id="sas-growth-chart" class="sas-chart"></div></article>
+            <article class="editor-card"><div class="editor-toolbar"><div><strong>Plans</strong><small>Effective premium: the flag and the expiry must both say yes</small></div></div><div id="sas-plan-chart" class="sas-chart"></div></article>
+          </div>
+          <div class="sas-two">
+            <article class="editor-card"><div class="editor-toolbar"><div><strong>Students by level</strong><small>Latest institution membership</small></div></div><div id="sas-level-chart" class="sas-chart"></div></article>
+            <article class="editor-card"><div class="editor-toolbar"><div><strong>Top institutions</strong><small>By registered students</small></div></div><div id="sas-inst-chart" class="sas-chart"></div></article>
+          </div>
+        </section>
+
+        <!-- 2 · Institutions -->
+        <section class="admin-panel sas-panel" id="sas-institutions" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · INSTITUTIONS</span><h1>Universities &amp; Colleges</h1><p>Real institutions only, with recorded sources. A listing is not a partnership.</p></div><div class="editor-actions"><button class="button button-light" id="sas-inst-export" type="button">Export CSV</button><button class="button button-primary" id="sas-inst-new" type="button">Add institution</button></div></div>
+          <div class="sas-filters">
+            <input id="sas-inst-q" type="search" placeholder="Search name, common name or abbreviation…" aria-label="Search institutions">
+            <select id="sas-inst-state" aria-label="State"><option value="">All states</option></select>
+            <select id="sas-inst-ownership" aria-label="Ownership"><option value="">All ownership</option><option value="federal">Federal</option><option value="state">State</option><option value="private">Private</option><option value="other">Other</option></select>
+            <select id="sas-inst-verification" aria-label="Verification"><option value="">All verification</option><option value="verified">Verified</option><option value="pending">Pending</option><option value="rejected">Rejected</option></select>
+            <select id="sas-inst-sort" aria-label="Sort"><option value="name">Sort: name</option><option value="state">Sort: state</option><option value="created">Sort: newest</option></select>
+          </div>
+          <div class="editor-card"><div class="sas-table-wrap"><table class="sas-table" id="sas-inst-table"><thead><tr><th>Institution</th><th>Type</th><th>Ownership</th><th>State</th><th>Law programme</th><th>Verification</th><th>Students</th><th>Actions</th></tr></thead><tbody></tbody></table></div><div class="editor-footer"><span id="sas-inst-count"></span><div class="editor-actions"><button class="button button-light" id="sas-inst-prev" type="button">← Previous</button><button class="button button-light" id="sas-inst-next" type="button">Next →</button></div></div></div>
+          <div class="editor-card" id="sas-inst-detail" hidden></div>
+        </section>
+
+        <!-- 3 · Student directory -->
+        <section class="admin-panel sas-panel" id="sas-students" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · DIRECTORY</span><h1>Student Directory</h1><p>Server-side search across real student accounts — nothing is invented or guessed.</p></div><div class="editor-actions"><button class="button button-light" id="sas-stu-export" type="button">Export CSV</button></div></div>
+          <div class="sas-filters">
+            <input id="sas-stu-q" type="search" placeholder="Search full name, email, username or UID…" aria-label="Search students">
+            <select id="sas-stu-level" aria-label="Level"><option value="">All levels</option></select>
+            <select id="sas-stu-plan" aria-label="Plan"><option value="">All plans</option><option value="premium">Premium</option><option value="free">Free</option></select>
+            <select id="sas-stu-completed" aria-label="Registration"><option value="">Any registration</option><option value="true">Complete</option><option value="false">Incomplete</option></select>
+          </div>
+          <div class="editor-card"><div class="sas-table-wrap"><table class="sas-table" id="sas-stu-table"><thead><tr><th>Student</th><th>Username</th><th>Institution</th><th>Level</th><th>Plan</th><th>Registration</th><th>Joined</th></tr></thead><tbody></tbody></table></div><div class="editor-footer"><span id="sas-stu-count"></span><div class="editor-actions"><button class="button button-light" id="sas-stu-prev" type="button">← Previous</button><button class="button button-light" id="sas-stu-next" type="button">Next →</button></div></div></div>
+          <div class="editor-card" id="sas-stu-detail" hidden></div>
+        </section>
+
+        <!-- 4 · Student registration -->
+        <section class="admin-panel sas-panel" id="sas-registration" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · REGISTRATION</span><h1>Student Registration</h1><p>Students complete six required fields on the study page. Requests for unlisted institutions and LGAs arrive here for review.</p></div></div>
+          <div class="info-card"><span class="info-mark">i</span><p>The six fields: <strong>Level · Institution · Username · Phone · State of origin · LGA</strong>. Students choose from controlled lists (36 states + FCT). An unlisted institution or LGA becomes a request below — it never creates a new institution automatically.</p></div>
+          <div class="editor-card"><div class="editor-toolbar"><div><strong>Open requests</strong><small>Institution and LGA requests awaiting review</small></div><button class="button button-light" id="sas-req-refresh" type="button">Refresh</button></div><div class="sas-table-wrap"><table class="sas-table" id="sas-req-table"><thead><tr><th>Student</th><th>Email</th><th>Institution request</th><th>LGA request</th><th>State</th><th>Requested</th></tr></thead><tbody></tbody></table></div></div>
+        </section>
+
+        <!-- 5 · Premium accounts -->
+        <section class="admin-panel sas-panel" id="sas-premium" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · PREMIUM</span><h1>Premium Accounts</h1><p>Grant, extend or revoke premium by exact account. Every action needs a reason and is recorded in the append-only history.</p></div></div>
+          <div class="info-card"><span class="info-mark">!</span><p>Find the exact student in the <strong>Student Directory</strong> first and open their record here. Premium is never granted to an approximate name match. Paid subscriptions cannot be revoked here — that is a payment matter, not an admin grant.</p></div>
+          <div class="sas-filters">
+            <input id="sas-prem-q" type="search" placeholder="Search exact name, email, username or UID…" aria-label="Search for a student">
+          </div>
+          <div class="editor-card"><div class="sas-table-wrap"><table class="sas-table" id="sas-prem-table"><thead><tr><th>Student</th><th>UID</th><th>Plan</th><th>Expires</th><th>Source</th><th>Actions</th></tr></thead><tbody></tbody></table></div><div class="editor-footer"><span id="sas-prem-count"></span><div class="editor-actions"><button class="button button-light" id="sas-prem-prev" type="button">← Previous</button><button class="button button-light" id="sas-prem-next" type="button">Next →</button></div></div></div>
+          <div class="editor-card" id="sas-prem-detail" hidden></div>
+        </section>
+
+        <!-- 6 · Subscriptions & plans -->
+        <section class="admin-panel sas-panel" id="sas-subscriptions" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · PLANS</span><h1>Subscriptions &amp; Plans</h1><p>What the plans mean and who holds them — computed live.</p></div></div>
+          <div class="quota-grid" id="sas-plan-cards"></div>
+          <div class="editor-card"><div class="editor-toolbar"><div><strong>Plan definitions</strong><small>These rules are enforced server-side</small></div></div>
+            <div class="sas-defs">
+              <p><strong>Free</strong> — the default. The daily AI allowance applies as configured in Users &amp; AI limits.</p>
+              <p><strong>Premium</strong> — the AI paywall is lifted until the expiry date. An expiry in the past means the account has fallen back to Free, even if the premium flag is still set.</p>
+              <p><strong>Admin-granted</strong> — premium granted here, with a reason. History is append-only and can be audited.</p>
+              <p><strong>Paid</strong> — premium from a payment provider. It cannot be revoked from this suite; that would be presented as a refund and is not.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7 · Faculties & departments -->
+        <section class="admin-panel sas-panel" id="sas-faculties" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · ACADEMIC STRUCTURE</span><h1>Faculties &amp; Departments</h1><p>Faculties and departments per institution, as recorded in the database.</p></div></div>
+          <div class="sas-filters"><select id="sas-fac-inst" aria-label="Institution"><option value="">Choose an institution…</option></select></div>
+          <div class="editor-card"><div class="sas-table-wrap"><table class="sas-table" id="sas-fac-table"><thead><tr><th>Faculty</th><th>Departments</th></tr></thead><tbody></tbody></table></div></div>
+          <div class="info-card"><span class="info-mark">i</span><p>Academic structures are maintained by the platform team from official sources. Institutional administrators can request changes through their FIRE COUNSEL contact; students are never asked to enter faculty or department names themselves.</p></div>
+        </section>
+
+        <!-- 8 · Institutional administrators -->
+        <section class="admin-panel sas-panel" id="sas-admins" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · ADMINS</span><h1>Institutional Administrators</h1><p>Assign a student account to administer one institution. Institution administrators see only their own institution's students.</p></div><button class="button button-primary" id="sas-admin-new" type="button">Assign administrator</button></div>
+          <div class="editor-card"><div class="sas-table-wrap"><table class="sas-table" id="sas-admin-table"><thead><tr><th>Name</th><th>Email</th><th>Institution</th><th>Assigned</th><th>Actions</th></tr></thead><tbody></tbody></table></div></div>
+        </section>
+
+        <!-- 9 · Analytics -->
+        <section class="admin-panel sas-panel" id="sas-analytics" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · ANALYTICS</span><h1>Analytics &amp; Reports</h1><p>Every figure has a definition. Empty periods show an empty state — never invented data.</p></div></div>
+          <div class="sas-two">
+            <article class="editor-card"><div class="editor-toolbar"><div><strong>Daily registrations</strong><small id="sas-trend-label">Last 30 days</small></div><select id="sas-trend-days"><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option></select></div><div id="sas-trend-chart" class="sas-chart"></div></article>
+            <article class="editor-card"><div class="editor-toolbar"><div><strong>Institutions by state</strong><small>Directory coverage</small></div></div><div id="sas-state-chart" class="sas-chart"></div></article>
+          </div>
+          <div class="editor-card"><div class="editor-toolbar"><div><strong>Definitions</strong></div></div>
+            <div class="sas-defs">
+              <p><strong>Total accounts</strong> — every row in app_users.</p>
+              <p><strong>Active students</strong> — accounts with a sign-in in the last 30 days.</p>
+              <p><strong>Registration complete</strong> — all six registration fields present.</p>
+              <p><strong>Premium active</strong> — premium flag on and the expiry is in the future or absent.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10 · Audit -->
+        <section class="admin-panel sas-panel" id="sas-audit" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · AUDIT</span><h1>Audit Logs</h1><p>Append-only history of administrator actions in this suite.</p></div></div>
+          <div class="sas-filters">
+            <input id="sas-audit-actor" type="search" placeholder="Filter by actor UID…" aria-label="Actor">
+            <select id="sas-audit-action" aria-label="Action"><option value="">All actions</option><option value="premium_granted">Premium granted</option><option value="premium_extended">Premium extended</option><option value="premium_revoked">Premium revoked</option><option value="premium_suspended">Premium suspended</option><option value="institution_created">Institution created</option><option value="institution_edited">Institution edited</option><option value="institution_approved">Institution approved</option><option value="institution_rejected">Institution rejected</option><option value="institution_admin_added">Admin assigned</option><option value="institution_admin_removed">Admin removed</option><option value="student_self_registered">Student registered</option><option value="student_profile_edited">Student edited</option><option value="sas_settings_changed">Settings changed</option></select>
+          </div>
+          <div class="editor-card"><div class="sas-table-wrap"><table class="sas-table" id="sas-audit-table"><thead><tr><th>When</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th><th>Reason</th></tr></thead><tbody></tbody></table></div><div class="editor-footer"><span id="sas-audit-count"></span><div class="editor-actions"><button class="button button-light" id="sas-audit-prev" type="button">← Previous</button><button class="button button-light" id="sas-audit-next" type="button">Next →</button></div></div></div>
+        </section>
+
+        <!-- 11 · Settings -->
+        <section class="admin-panel sas-panel" id="sas-settings" hidden>
+          <div class="admin-heading"><div><span class="eyebrow">SAS · SETTINGS</span><h1>SAS Settings</h1><p>Registration switch and the directory disclaimer shown to everyone.</p></div></div>
+          <div class="editor-card">
+            <label class="field-label" for="sas-set-open">Student registration</label>
+            <select id="sas-set-open"><option value="true">Open — students can register</option><option value="false">Closed — registration is paused</option></select>
+            <label class="field-label" for="sas-set-disclaimer">Directory disclaimer (shown on every directory view)</label>
+            <textarea id="sas-set-disclaimer" class="json-editor" style="min-height:110px"></textarea>
+            <div class="editor-actions bottom-actions"><button class="button button-primary" id="sas-set-save" type="button">Save settings</button><span class="editor-status" id="sas-set-status"></span></div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="admin-footer"><span>FIRE COUNSEL · Student Administration Suite · server-authorised</span><span>A listing is not a partnership or endorsement.</span></footer>
+    </section>
+  </main>
+
+  <!-- Premium confirmation dialog: the resulting expiry is shown before anything is granted. -->
+  <dialog class="sas-dialog" id="sas-premium-dialog">
+    <form method="dialog" id="sas-premium-form">
+      <h2 id="sas-premium-title">Grant premium</h2>
+      <p class="sas-dialog-target" id="sas-premium-target"></p>
+      <div class="sas-dialog-grid">
+        <label>Duration<select id="sas-premium-days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option><option value="custom">Custom…</option></select></label>
+        <label>Custom days<input id="sas-premium-custom" type="number" min="1" max="3650" hidden></label>
+        <label>Reason<select id="sas-premium-reason"><option value="new_grant">New grant</option><option value="promotion">Promotion</option><option value="partner_institution">Partner institution</option><option value="support_resolution">Support resolution</option><option value="trial">Trial</option><option value="correction">Correction</option><option value="other">Other</option></select></label>
+        <label>Note (optional)<input id="sas-premium-note" type="text" maxlength="500"></label>
+      </div>
+      <p class="sas-dialog-result">Resulting expiry: <strong id="sas-premium-until">—</strong></p>
+      <div class="editor-actions"><button class="button button-light" value="cancel" type="submit">Cancel</button><button class="button button-primary" id="sas-premium-confirm" value="confirm" type="submit">Confirm</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="sas-dialog" id="sas-inst-dialog">
+    <form method="dialog" id="sas-inst-form">
+      <h2 id="sas-inst-dialog-title">Add institution</h2>
+      <div class="sas-dialog-grid">
+        <label>Official name<input id="sas-inst-name" type="text" required maxlength="255"></label>
+        <label>Common name<input id="sas-inst-common" type="text" maxlength="255"></label>
+        <label>Abbreviation<input id="sas-inst-abbr" type="text" maxlength="20"></label>
+        <label>Institution type<select id="sas-inst-type"><option value="university">University</option><option value="college">College</option><option value="polytechnic">Polytechnic</option><option value="other">Other</option></select></label>
+        <label>Ownership<select id="sas-inst-own"><option value="federal">Federal</option><option value="state">State</option><option value="private">Private</option><option value="other">Other</option><option value="unknown">Unknown</option></select></label>
+        <label>State<select id="sas-inst-statefield"><option value="">Choose a state…</option></select></label>
+        <label>City<input id="sas-inst-city" type="text" maxlength="120"></label>
+        <label>Website<input id="sas-inst-website" type="url" placeholder="https://"></label>
+        <label>Source URL (evidence)<input id="sas-inst-source" type="url" placeholder="https://"></label>
+        <label>Law programme name<input id="sas-inst-lawname" type="text" maxlength="255" placeholder="Only if a source states it"></label>
+        <label>Law programme status<select id="sas-inst-lawstatus"><option value="unconfirmed">Unconfirmed</option><option value="confirmed">Confirmed</option><option value="proposed">Proposed</option><option value="suspended">Suspended</option><option value="postgraduate_only">Postgraduate only</option></select></label>
+      </div>
+      <p class="sas-dialog-result" id="sas-inst-dialog-note"></p>
+      <div class="editor-actions"><button class="button button-light" value="cancel" type="submit">Cancel</button><button class="button button-primary" id="sas-inst-confirm" value="confirm" type="submit">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="sas-dialog" id="sas-admin-dialog">
+    <form method="dialog" id="sas-admin-form">
+      <h2>Assign institutional administrator</h2>
+      <div class="sas-dialog-grid">
+        <label>Student UID (exact)<input id="sas-admin-uid" type="text" required placeholder="Firebase UID from the directory"></label>
+        <label>Institution<select id="sas-admin-inst"><option value="">Choose an institution…</option></select></label>
+      </div>
+      <p class="sas-dialog-result">This grants that account access to their institution's students only. Double-check the UID — access is granted immediately.</p>
+      <div class="editor-actions"><button class="button button-light" value="cancel" type="submit">Cancel</button><button class="button button-primary" id="sas-admin-confirm" value="confirm" type="submit">Assign</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./sas.mjs"></script>
+</body>
+</html>

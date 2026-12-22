@@ -1,6 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { getFirebaseAuth } from "../config/firebaseAdmin.js";
+import {
+  RegistrationError, missingRegistrationFields, validateLevel, validateOrigin,
+  validatePhone, validateUsername
+} from "./sas/students.js";
 
 export const INSTALLATION_HEADER = "X-Fire-Counsel-Installation";
 export const INSTALLATION_POLICY = "browser-installation-v1";
@@ -89,6 +93,25 @@ export async function readBoundStudent(db, uid, hash) {
   return account;
 }
 
+/**
+ * The registration columns added by migration 019. On a schema without them
+ * (older test fixtures) this degrades to an empty record so profile reads keep
+ * working; only the explicit registration endpoint requires the new columns.
+ */
+export async function readRegistrationFields(db, accountId) {
+  try {
+    const rows = await db.query(
+      `SELECT username, normalised_username, phone_number, state_of_origin,
+              local_government_area, lga_request, institution_request, academic_level,
+              profile_completed, profile_completed_at
+         FROM app_users WHERE id = $1`, [accountId]);
+    return rows.rows[0] || {};
+  } catch (error) {
+    if (["42P01", "42703"].includes(error?.code)) return {};
+    throw error;
+  }
+}
+
 export function profileResponse(account, identity) {
   // Explicit projection: never expose the installation hash, roles, passwords,
   // another user's profile, or any student study data.
@@ -162,7 +185,131 @@ export async function writeStudentProfile(pool, { user, identity, hash, name, ad
   }
 }
 
+/**
+ * The registration block of a profile response: what the six required fields
+ * hold and what is still missing. Computed from the account and its latest
+ * institution membership; never trusts a frontend claim of completion.
+ */
+export function registrationState(account, memberships = []) {
+  const membership = memberships[0] || null;
+  const missing = missingRegistrationFields({ account, membership });
+  return {
+    completed: account.profile_completed === true && missing.length === 0,
+    missing,
+    username: account.username || null,
+    phone_number: account.phone_number || null,
+    state_of_origin: account.state_of_origin || null,
+    local_government_area: account.local_government_area || null,
+    lga_request: account.lga_request || null,
+    institution_id: membership?.university_id || null,
+    institution_name: membership?.institution_name || null,
+    institution_request: account.institution_request || null,
+    level: membership?.academic_level || account.academic_level || null
+  };
+}
+
+/**
+ * Save the six registration fields for the signed-in student. One transaction:
+ * profile fields plus the institution membership (the academic level lives on
+ * the membership). The student can never claim another record — everything is
+ * keyed by their verified Firebase UID — and a taken username is refused.
+ */
+export async function applyRegistration(pool, { uid, input }) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const locked = await client.query(
+      "SELECT id, account_status, firebase_uid FROM app_users WHERE firebase_uid = $1 FOR UPDATE", [uid]);
+    const row = locked.rows[0];
+    if (!row) throw new StudentAccountError(404, "Create your student profile first.", "PROFILE_NOT_CREATED");
+    assertActive(row);
+
+    const values = [];
+    const sets = [];
+    const add = (column, value) => { values.push(value); sets.push(`${column} = $${values.length}`); };
+
+    if (input.username !== undefined && input.username !== null) {
+      const { username, normalised_username } = validateUsername(input.username);
+      const taken = await client.query(
+        "SELECT id FROM app_users WHERE normalised_username = $1 AND id <> $2", [normalised_username, row.id]);
+      if (taken.rows[0]) throw new RegistrationError(409, "That username is already taken.", "USERNAME_TAKEN", { username: true });
+      add("username", username);
+      add("normalised_username", normalised_username);
+    }
+    if (input.phone_number !== undefined && input.phone_number !== null) add("phone_number", validatePhone(input.phone_number));
+    if (input.state_of_origin !== undefined || input.local_government_area !== undefined || input.lga_request !== undefined) {
+      const origin = validateOrigin(input);
+      add("state_of_origin", origin.state_of_origin);
+      add("local_government_area", origin.local_government_area);
+      add("lga_request", origin.lga_request);
+    }
+    if (input.institution_request !== undefined) {
+      const request = String(input.institution_request ?? "").trim().slice(0, 200);
+      add("institution_request", request || null);
+    }
+
+    if (input.level !== undefined && input.level !== null) {
+      // The requested level is kept on the profile too, so a student whose
+      // institution is still "not listed" has not lost it.
+      add("academic_level", validateLevel(input.level));
+    }
+    if (input.institution_id) {
+      const universityId = String(input.institution_id).trim();
+      const university = await client.query("SELECT id, is_active FROM universities WHERE id = $1", [universityId]);
+      if (!university.rows[0]) throw new RegistrationError(400, "Choose an institution from the directory.", "VALIDATION_ERROR", { institution: true });
+      if (!university.rows[0].is_active) throw new RegistrationError(400, "That institution is not currently listed. Use 'Institution not listed?' instead.", "VALIDATION_ERROR", { institution: true });
+      const level = validateLevel(input.level);
+      await client.query(
+        `INSERT INTO institution_memberships (user_id, university_id, academic_level, membership_status)
+         VALUES ($1, $2, $3, 'active')
+         ON CONFLICT (user_id, university_id) DO UPDATE SET academic_level = EXCLUDED.academic_level`,
+        [row.id, universityId, level]);
+    } else if (input.level !== undefined && input.level !== null) {
+      // A level without an institution still records on the latest membership.
+      const level = validateLevel(input.level);
+      await client.query(
+        `UPDATE institution_memberships SET academic_level = $1
+          WHERE user_id = $2 AND id = (SELECT id FROM institution_memberships WHERE user_id = $2 ORDER BY joined_at DESC LIMIT 1)`,
+        [level, row.id]);
+    }
+
+    if (sets.length) {
+      values.push(row.id);
+      await client.query(
+        `UPDATE app_users SET ${sets.join(", ")}, updated_at = NOW() WHERE id = $${values.length}`, values);
+    }
+
+    const membershipRows = await client.query(
+      `SELECT m.university_id, m.academic_level, w.name AS institution_name
+         FROM institution_memberships m JOIN universities w ON w.id = m.university_id
+        WHERE m.user_id = $1 ORDER BY m.joined_at DESC`, [row.id]);
+    const fresh = (await client.query(
+      `SELECT id, firebase_uid, email, full_name, account_status, username, normalised_username, phone_number,
+              state_of_origin, local_government_area, lga_request, institution_request, academic_level,
+              profile_completed, profile_completed_at
+         FROM app_users WHERE id = $1`, [row.id])).rows[0];
+    const missing = missingRegistrationFields({ account: fresh, membership: membershipRows.rows[0] || null });
+    if (missing.length === 0) {
+      await client.query(
+        "UPDATE app_users SET profile_completed = true, profile_completed_at = COALESCE(profile_completed_at, NOW()) WHERE id = $1", [row.id]);
+      fresh.profile_completed = true;
+      fresh.profile_completed_at = fresh.profile_completed_at || new Date().toISOString();
+    }
+    await client.query("COMMIT");
+    return { account: fresh, memberships: membershipRows.rows };
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+    if (error?.code === "23505" && error?.constraint === "app_users_normalised_username_key") {
+      throw new RegistrationError(409, "That username is already taken.", "USERNAME_TAKEN", { username: true });
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export function studentAccountError(res, error) {
+  if (error instanceof RegistrationError) return res.status(error.status).json({ error: error.message, code: error.code, ...(error.fields ? { fields: error.fields } : {}) });
   if (error instanceof StudentAccountError) return res.status(error.status).json({ error: error.message, code: error.code });
   if (error?.code === "23505") return res.status(409).json({ error: "This Firebase identity conflicts with an existing profile. No accounts were linked or transferred.", code: "PROFILE_IDENTITY_CONFLICT" });
   if (["42P01", "42703"].includes(error?.code)) return res.status(503).json({ error: "The reviewed student-profile schema migration is not ready on this server.", code: "PROFILE_SCHEMA_NOT_READY" });

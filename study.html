@@ -57,7 +57,7 @@
 <button aria-label="Help and privacy" class="ws-icon-button" id="help-button" title="Help &amp; privacy" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5h.01"/></svg></button>
 <div class="ws-bell-wrap"><button aria-controls="ws-bell-panel" aria-expanded="false" aria-label="Notifications" class="ws-icon-button ws-bell" id="ws-bell" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="ws-bell-count" hidden id="ws-bell-count">0</span></button><div class="ws-bell-panel" hidden id="ws-bell-panel" role="region" aria-label="Notifications"></div></div>
 <a class="ws-signin" href="./auth.html?next=study.html" id="ws-signin">Sign in</a>
-<a class="profile ws-user" data-go="profile" href="#profile" id="student-profile-link" aria-label="Open your profile"><span class="avatar" aria-hidden="true"><span id="student-profile-avatar">FC</span><img id="student-profile-photo" width="44" height="44" alt="" referrerpolicy="no-referrer" hidden></span><span class="profile-info"><strong id="student-profile-name">Student workspace</strong><small id="profile-role">Local-first workspace</small></span><svg class="ws-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
+<a class="profile ws-user" data-go="profile" href="#profile" id="student-profile-link" aria-label="Open your profile"><span class="avatar" aria-hidden="true"><span id="student-profile-avatar">FC</span><img id="student-profile-photo" width="44" height="44" alt="" referrerpolicy="no-referrer" hidden></span><span class="profile-info"><strong id="student-profile-name">Student workspace</strong><small id="profile-role">Local-first workspace</small></span><span class="plan-badge" id="student-plan-badge" hidden></span><svg class="ws-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
 </div>
 <a class="fc-brand-lockup ws-top-brand" href="./index.html" aria-label="FIRE COUNSEL home">
   <span class="fc-brand-emblem"><img id="ws-top-logo" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72" decoding="async"></span>
@@ -201,6 +201,26 @@
     <button class="button primary" id="profile-save" type="submit">Create my student profile</button>
   </form>
   <p class="profile-privacy">Google supplies your account details. Saved student profiles, when enabled, store only account details and the installation binding on the server. Personal files, flashcards, subjects and progress stay in this browser; signing in or out never clears or uploads them. Accounts using this same browser share that local vault. Profile photos use Google&rsquo;s available image or your initials; photo uploads are not enabled.</p>
+</section>
+<section class="integration-card student-registration-card" aria-labelledby="student-registration-title" id="student-registration-card">
+  <div class="eyebrow">STUDENT REGISTRATION · SIX REQUIRED FIELDS</div>
+  <h2 id="student-registration-title">Your student registration</h2>
+  <p class="integration-status" id="registration-status" role="status" aria-live="polite">Checking your registration…</p>
+  <form id="student-registration-form" class="student-registration-form" hidden>
+    <div class="registration-grid">
+      <label class="database-field">Level<select id="registration-level" required></select></label>
+      <label class="database-field">Institution<input id="registration-institution" type="search" autocomplete="off" placeholder="Search your university or college…" required><select id="registration-institution-pick" size="4" hidden></select><input id="registration-institution-id" type="hidden"><small id="registration-institution-note">Choose a match from the list — it must exist in the directory.</small></label>
+      <label class="database-field">Username<input id="registration-username" type="text" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" required><small>3–30 characters: letters, numbers, dot, dash or underscore. Your Google name is suggested — choose another if it is taken.</small></label>
+      <label class="database-field">Phone number<input id="registration-phone" type="tel" autocomplete="tel" placeholder="0803 123 4567" required><small>Nigerian or international format. Nigerian numbers are saved in the +234 form.</small></label>
+      <label class="database-field">State of origin<select id="registration-state" required></select></label>
+      <label class="database-field">Local government area<select id="registration-lga" required></select></label>
+    </div>
+    <label class="profile-policy registration-extra" id="registration-institution-request-wrap" hidden><span><strong>My institution is not listed.</strong><input id="registration-institution-request" type="text" maxlength="200" placeholder="Type your institution's official name"><small>It is recorded as a request for review — no institution is created automatically.</small></span></label>
+    <label class="profile-policy registration-extra" id="registration-lga-request-wrap" hidden><span><strong>My LGA is not listed.</strong><input id="registration-lga-request" type="text" maxlength="200" placeholder="Type your local government area"><small>It is recorded as a request for review.</small></span></label>
+    <p class="registration-error" id="registration-error" role="alert" hidden></p>
+    <button class="button primary" id="registration-save" type="submit">Save my registration</button>
+    <p class="profile-privacy">Your registration links you to your institution and level. It never grants or implies institutional endorsement of FIRE COUNSEL.</p>
+  </form>
 </section>
 <section class="integration-card student-device-card" aria-labelledby="profile-device-title">
   <div class="eyebrow">ONE ACCOUNT · ONE BROWSER INSTALLATION</div><h2 id="profile-device-title">Your registered installation</h2>
