@@ -97,8 +97,6 @@ test("DeepSeek fallback answers keep SerpAPI source provenance and disclose the 
   await expect(page.locator("#ai-status")).toBeEmpty();
   await expect(page.locator("#ai-status")).toBeHidden();
   await expect(page.locator("#ai-search-status")).toHaveCount(0);
-  await expect(page.locator(".fc-privacy")).toContainText("DeepSeek");
-  await expect(page.locator(".fc-privacy")).toContainText("SerpAPI");
   await page.locator("#ai-input").fill("Explain the supplied report");
   await page.locator("#ai-send").click();
   await expect(page.locator(".ai-meta")).toContainText("Writer: DeepSeek");

@@ -1,8 +1,39 @@
 # FIRE COUNSEL — status and verification report
 
-**Latest update:** 20 December 2026 (UTC), branch `arena/9741b29a-fire-counsel`
+**Latest update:** 22 December 2026 (UTC), branch `arena/6dd720d4-fire-counsel`
 
-## Current pass — Exam Hall request reliability
+## Current pass — repository review fixes
+
+**Examinations**
+
+- **Answers are kept.** Request limits count per signed-in account, not per address, so a class on one network no longer locks itself out. The page saves again until the server has the answer, and says so while it has not.
+- **The page follows the server's clock.** After the writing period the answer sheet locks and uploads open; submitting works until the end. Before, nobody could submit after minute 100 of a two-hour paper.
+- **Nothing early.** Candidates get no questions before the host starts. Report, guides and key stay closed while anyone else can still write; a host who never submits keeps them closed until closing time.
+- **Marks.** Objective answers are marked from the stored key. For written answers the server adds up one mark per question, reported by the writer under a random token. A total that the script itself could have produced goes to human review.
+- **Marking queue.** Three scripts at a time (`EXAM_MARKING_CONCURRENCY`), at most five automatic attempts. A mock paper keeps its own number of questions, marks and time.
+
+**AI**
+
+- One timeout no longer stops AI for everyone: the only writer pauses after three failures in a row, for at most 30 seconds.
+- Shared cached answers never contain one student's details, and only the first message of a chat uses them.
+- Where institution memberships are recorded, AI answers use institution-only passages for members only.
+- "Try again" runs a failed question again. A planned restart closes unfinished answers at once and returns their use; after a crash this happens two minutes later. An answer cut off in mid-stream says so. A chosen study tool stays chosen.
+
+**Deployment**
+
+- GitHub Pages publishes a commit on `main` only after its checks passed; `render.yaml` asks the same of Render. The Neon table check runs only by hand from `main` and prints nothing about the live database except what is missing.
+- `npm run check` includes ESLint, which finds names that do not exist.
+- **Migration 018** lets a student delete a chat that produced an examination; the examination and its results stay.
+
+**Still open**
+
+- The migrations do not create the 27 original Neon tables ([DEPLOYMENT.md](DEPLOYMENT.md#a-new-empty-database-needs-the-original-tables-first)). They need a schema export from the live database.
+- No page shows a student what the tutor remembers about them, or deletes it; only the API does.
+- Nothing sets `ai_wisdom.review_status`, so a shared study note is never approved. Past questions in `/api/v1/search` are not limited to an institution's members.
+
+**Verification:** `npm test` passed: **229** JavaScript modules / Python tools, ESLint without findings, frontend **184/184**, proxy **15/15**, backend **478/478**, Firebase-local **13/13**. Browser suite: **185/185**. The examination and "Try again" browser tests run the real API on an in-memory PostgreSQL. No live Firebase, Neon or AI service was used.
+
+## Previous pass — Exam Hall request reliability
 
 - **Requirements before a thin paper.** A one-word exam topic with no matching catalogue course (for example, “Set exam in acceptance”) now gets one direct clarification asking for the format (essay/problem, MCQ or mixed), number of questions and time. The student is asked to resend the complete request with an example; no model call, draft or daily use is spent. Requests with a format, count, duration, uploaded notes, or explicit “use the default”/Examiner-hall wording proceed normally.
 - **No type-only failures.** The Exam Hall schema accepts the labels models actually use: `problem`, `theory`, `long/short answer` map to `essay`; `multiple-choice`/`objective` map to `mcq`. Numeric-string answer indexes are normalised too. The model prompt now says the JSON `type` must be exactly `essay` or `mcq`; a cosmetic label no longer discards a complete paper or spends the correction attempt.
@@ -370,7 +401,7 @@ The counts and preparation/deployment notes in this subsection are historical, f
 ## Previously merged Firebase publishing repair (PR #26)
 
 - Live read-only inspection of `https://fire-counsel-2.onrender.com/api/health` confirmed database `connected`, Groq/Tavily flags `false`, and service name `fire-counsel-2`. This checks runtime configuration, not provider acceptance. The source accepts nonempty unprefixed Tavily credentials; it does not require `tvly-`. The inspected response lacked the new diagnostic-version fields, so it did not prove this repair was deployed. Private Render settings/group linkage have **not** been inspected or changed.
-- Added secret-free canonical setting states (`missing` / `empty` / `present`), diagnostic version and Render commit SHA to health. The protected per-provider admin test checks actual credentials/quota. [DEPLOYMENT.md](DEPLOYMENT.md#5-groqtavily-still-show-false-after-saving-keys) separates linked groups, overriding service values, secret files, GitHub secrets and the successful **Live** commit; a new environment group is not inherently needed.
+- Added secret-free canonical setting states (`missing` / `empty` / `present`), diagnostic version and Render commit SHA to health. The protected per-provider admin test checks actual credentials/quota. [DEPLOYMENT.md](DEPLOYMENT.md#5-the-ai-does-not-answer-or-a-key-still-shows-false) separates linked groups, overriding service values, secret files, GitHub secrets and the successful **Live** commit; a new environment group is not inherently needed.
 - Fixed reproduced read-side rejection of Firestore `updatedAt`/`updatedBy` metadata. Only those two fields are stripped on reads; unknown editor sections still fail. The optional public `workspace` map is accepted and bounded by the same shared validator.
 - **Root cause and final architecture:** multiple direct-write rule implementations still exceeded Firestore's **1,000-expression limit** for the advertised **12 slides / 8 navigation links**. The last old-architecture run, [44468552181](https://github.com/VICTORIOUS-TECH-001/Fire-counsel-/actions/runs/44468552181), failed both full-size scenarios (**22/24**); it was not a deployable solution. A bounded-regex prototype also failed a UTF-16/emoji equivalence case and was removed. Instead of reducing limits or weakening validation, homepage publishing now calls **POST `/api/v1/admin/site/firebase`**. The API verifies the Google/admin token with revocation checking, fully validates the shared schema, enforces a 512 KiB UTF-8 byte cap, matches the configured project, fixes the path to `siteContent/public`, and owns timestamp/verified UID. The Admin SDK writes the document; **all browser homepage writes are denied, including Google-admin writes**. Direct student-owned pages retain their existing rules.
 - Homepage publication, version restore and workspace publication use this same primary API before Neon archiving. Both readers retain their primary/fallback/offline behavior. Confirmed primary writes with archive failures report partial success; uncertain API replies report **not confirmed**, never “nothing went live,” and never trigger an archive. Primary publication is independent of Neon. An unavailable archive no longer hides live content; workspace publishing skips archiving when it cannot read an unknown unpublished draft. The late-workspace-fallback guard and unpublished JSON draft preservation remain covered.
@@ -466,7 +497,9 @@ The current protected API publishing architecture at the top replaces this earli
 - Auth review: the error mapping moved into `firebase/auth-errors.mjs` and now also covers `auth/user-disabled`, `auth/invalid-email`/`auth/missing-email` and `auth/requires-recent-login`; `auth-client.mjs` exposes `hasAdminClaim()` for UI gating (rules remain the enforcement).
 - Local gates rerun: frontend/wiring/auth suites **35/35**, Firebase local suite (compat + content-schema) **10/10**, Python proxy suite **14/14**, syntax check 99 modules. The rules suite was extended to 8 scenarios (validated admin publish, forged metadata, unsafe slide image/link, student-page ownership/publish/immutability and list-denial) — it still needs the Java-enabled GitHub Actions emulator job; Java is absent from this sandbox. **The new rules are not deployed**, so live publishes/saves fail closed with permission errors until the owner deploys them after review.
 
-## Current integration status
+## Integration status on 15 November 2026 (historical)
+
+Kept as a record of that date. Neon, Firebase sign-in, student AI and document uploads have been set up since; see [README.md](README.md) and [DEPLOYMENT.md](DEPLOYMENT.md) for the present state.
 
 | Area | Status / remaining work |
 | --- | --- |

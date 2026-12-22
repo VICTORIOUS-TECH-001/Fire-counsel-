@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyPrompt, opensExaminerDraft, normalizePrompt } from "../src/services/intelligence/promptIntent.js";
+import { classifyPrompt, opensExaminerDraft, normalizePrompt, parseDurationMinutes } from "../src/services/intelligence/promptIntent.js";
+import { ACTIONS, guardReply, planRequest } from "../src/services/intelligence/orchestrator.js";
 
 const CASES = [
   ["Crate exam for me constitutional law rule of law", "CREATE_EXAM", "high"],
@@ -71,6 +72,31 @@ test("topics, cases, statutes, counts and durations are extracted", () => {
   assert.deepEqual(decision.requestedStatutes, ["section 36"]);
   assert.equal(decision.requestedQuestionCount, 5);
   assert.equal(decision.requestedDurationMinutes, 90);
+});
+
+test("a duration is understood the way people write it", () => {
+  for (const [text, minutes] of [
+    ["set a 1.5 hour exam", 90], ["a two-hour paper on tort", 120], ["1 hour 30 minutes", 90], ["one and a half hours", 90], ["an hour and a half", 90],
+    ["2 1/2 hours", 150], ["half an hour", 30], ["45 mins", 45], ["ninety minutes", 90], ["2 hrs", 120], ["an hour", 60],
+    ["five questions on contract", null], ["set 3 questions", null]
+  ]) assert.equal(parseDurationMinutes(text), minutes, text);
+});
+
+test("an exam request that states its length first keeps its subject", () => {
+  for (const [text, minutes] of [["Set a two-hour exam on tort law", 120], ["Set a 2 hour exam on tort law", 120], ["Create a 1.5 hour paper on tort law", 90], ["Set me a 90-minute mock exam in tort law", 90], ["Set an hour and a half exam on tort law", 90], ["Set a 1 hour 30 minutes test on tort law", 90]]) {
+    const plan = planRequest(text);
+    assert.deepEqual([plan.action, plan.subject, plan.durationMinutes], [ACTIONS.EXAM_DRAFT, "tort law", minutes], text);
+  }
+});
+
+test("the study tool a student picked decides what happens, whatever the wording", () => {
+  const wording = "Create flashcards for my two-hour tort law exam";
+  assert.equal(planRequest("Set a timed exam on tort law").action, ACTIONS.EXAM_DRAFT);
+  assert.equal(planRequest(wording, { tool: "flashcards" }).action, ACTIONS.ANSWER_CHAT);
+  const marking = planRequest("Mark my answer", { tool: "marker" });
+  const report = "Question 1 (20 marks)\nYou identified the rule.\nQuestion 2 (20 marks)\nAnswer ALL questions. Time allowed: 2 hours.";
+  assert.deepEqual(guardReply(marking, { content: report }), { content: report, blocked: false, reason: null });
+  assert.match(guardReply(planRequest("Contract", { tool: "mock" }), { content: `${report}\nAnswer key: B` }).content, /^Your timed mock exam is ready/, "a mock paper opens in the Examiner, without its key in the chat");
 });
 
 test("typo correction only changes whole words", () => {

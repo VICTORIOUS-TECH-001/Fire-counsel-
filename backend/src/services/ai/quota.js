@@ -126,7 +126,9 @@ export async function reserveUsage(pool, uid, feature, { env = process.env, isAd
 
 export async function finishUsage(db, id, status, { provider = null, model = null } = {}) {
   if (!id) return;
-  await db.query("UPDATE ai_usage SET status = $2, provider = $3, model = $4, finished_at = NOW() WHERE id = $1", [id, status, provider, model]);
+  // Only an open use can change. One already returned to the student ("it was
+  // not counted") stays returned, even if the old job finishes a moment later.
+  await db.query("UPDATE ai_usage SET status = $2, provider = $3, model = $4, finished_at = NOW() WHERE id = $1 AND status = 'started'", [id, status, provider, model]);
 }
 
 export function validateLimit(value, label) {

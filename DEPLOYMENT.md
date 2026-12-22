@@ -44,15 +44,26 @@ This is separate from the preview-branch check. It uses a PostgreSQL connection 
 2. GitHub repository → **Settings → Environments → New environment**, named `neon-production`. Add **Required reviewers** (at least yourself) and limit **Deployment branches** to `main`. Then add the secret inside that environment (**Environment secrets → Add**):
    - Name: `DATABASE_URL`
    - Value: the complete Neon PostgreSQL connection string. Preserve the SSL options. Do not share the URL; it includes a database password.
-   - Note: the read-only **Neon table check** workflow (`neon-tables.yml`) still reads a repository-level `DATABASE_URL`. A repository secret is visible to every workflow in the repository, so the reviewer gate only protects the migration while that repository secret is absent. Decide whether to keep it.
+   - Keep `DATABASE_URL` **only** in this environment and delete a repository-level secret of the same name (**Settings → Secrets and variables → Actions**). Any workflow on any branch can read a repository-level secret, whatever the reviewers of the environment decide. The read-only **Neon table check** (`neon-tables.yml`) uses the same environment, starts only by hand from `main`, and reports only what is missing.
 3. Go to **Actions → Neon database migration (AI, website, uploads, examiner)**.
 4. Choose **Run workflow → Use workflow from: main → Run workflow**. If the button/workflow is absent, confirm the PR containing `.github/workflows/neon-migrate.yml` has been merged into the default branch and that your repository role can run Actions.
-5. Open the new run and its **migrate** job. The runner applies the reviewed migrations listed in `backend/scripts/migrate.js` (currently `002`–`017`, including the Examiner Hall, synchronized schedule, persistent marking-job columns, the student-feedback inbox, the Learning Intelligence Engine and its AI authority-catch label). It is additive and idempotent, not a database reset. It checks actual tables and columns for recorded exam migrations, re-runs affected additive repairs (including the `007` base tables when a dependent table is absent), and validates the result; a PostgreSQL advisory lock serializes concurrent runs. The job reports applied/repaired/skipped files and expected tables.
+5. Open the new run and its **migrate** job. The runner applies the reviewed migrations listed in `backend/scripts/migrate.js` (every numbered file except `001`). It is additive and idempotent, not a database reset. It checks actual tables and columns for recorded exam migrations, re-runs affected additive repairs (including the `007` base tables when a dependent table is absent), and validates the result; a PostgreSQL advisory lock serializes concurrent runs. The job reports applied/repaired/skipped files and expected tables.
 6. Deploy/redeploy the matching app/backend code. On `main`, the supplied Render `startCommand` runs this migration step before starting the API, so the Exam Hall and Results Centre use the same repaired schema; preview branches skip it to protect a shared production database. For a dashboard-managed service or an approved staging repair, configure the same main-only command or run `npm --prefix backend run db:migrate` first. Then sign in as the administrator with Google and check **Users & AI limits**. The premium checkbox requires migration `005`; the Examiner Hall requires migrations `007`, `008`, `011`, `012` and `013`; the feedback inbox requires `015`, on the same Neon database the API serves.
 
 **Not included:** `001_student_profiles.sql` still needs separate review against the actual `app_users` schema, manual application and `STUDENT_PROFILES_ENABLED=true` before private profile/material routes can be enabled. Do not assume the AI migration workflow creates or enables those student profiles.
 
 The automatic PR workflow creates a temporary preview branch; the migration workflow instead changes whichever database `DATABASE_URL` identifies. It does not automatically choose that PR branch.
+
+### A new, empty database needs the original tables first
+
+The migrations do **not** create the 27 tables of the original Neon schema (`app_users`, `courses`, `materials`, `legal_cases` and the others in [backend/DATABASE_SCHEMA.md](backend/DATABASE_SCHEMA.md)). On an empty database they succeed, but profiles, the course library and the content editor then fail. Copy the structure from the working database first, using the direct (not the pooled) connection strings:
+
+```bash
+pg_dump --schema-only --no-owner --no-privileges "$WORKING_DATABASE_URL" > schema.sql
+psql "$NEW_DATABASE_URL" -f schema.sql
+```
+
+`pg_dump` must be at least as new as the server. The file holds table definitions, no rows. Then run the migrations; they can be repeated on tables that already exist. A reviewed copy of this file in `backend/migrations/` would make a new installation possible from this repository alone.
 
 ## 4. Where the administrator sees students and usage
 
@@ -64,47 +75,48 @@ Open `/admin.html`, sign in with the Google account carrying the server-issued a
 - **Change limits** lets the admin grant/revoke Premium, pause AI and set per-account daily overrides. Signing in never grants premium or administrator rights automatically.
 - Use **Refresh** to reload the list. Signing out clears it; a delayed response cannot restore another session's account data.
 
-Live prerequisites: matching Firebase Admin credentials with user-list access, the correct Neon `DATABASE_URL`, and the reviewed Neon migrations applied by `backend/scripts/migrate.js` (currently `002`–`017`; at minimum `002`–`005` for AI limits, `007`–`008` and `011`–`013` for the Examiner Hall/results, `009` for the AI answer cache and incident log, `015` for student feedback, `016` for the Learning Intelligence Engine and `017` for AI authority catches). The supplied Render start command applies them before listening on `main` (preview branches skip database changes); local browser/API tests use synthetic users and in-memory/stub data and do not establish that these production services are configured.
+Live prerequisites: matching Firebase Admin credentials with user-list access, the correct Neon `DATABASE_URL`, and the reviewed Neon migrations applied by `backend/scripts/migrate.js` (at minimum `002`–`005` for AI limits, `007`–`008` and `011`–`013` for the Examiner Hall/results, `009` for the AI answer cache and incident log, `015` for student feedback, `016` for the Learning Intelligence Engine and `017` for AI authority catches). The supplied Render start command applies them before listening on `main` (preview branches skip database changes); local browser/API tests use synthetic users and in-memory/stub data and do not establish that these production services are configured.
 
-## 5. Groq/Tavily still show `false` after saving keys
+## 5. The AI does not answer, or a key still shows `false`
 
-### Writers and online search are separate
+### Writing and online search are separate
 
-| Job | Supported services | Needed server setting |
+| Job | Service | Needed server setting |
 | --- | --- | --- |
-| Write an answer | Groq, DeepSeek, Gemini, OpenRouter | At least one of `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` |
-| Retrieve online sources | Tavily, Brave Search, SerpAPI, Gemini grounding | `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` and/or `SERPAPI_API_KEY`; Gemini grounding is another fallback only if that account/model supports it |
+| Write student answers, exam papers and exam marks | Victorious Tech AI only | `AI_API_KEY` (or `VICTORIOUS_API_KEY`) |
+| Find online sources | Tavily, then Brave Search, then SerpAPI | At least one of `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `SERPAPI_API_KEY` |
+| Admin document processing and OCR | Admin Gemini, Cloudflare, optional admin Groq, OCR.space | See [section 8](#8-counsel-working-station-separate-admin-document-ai) |
 
-**Recommended for this repair:** Groq/DeepSeek for text answers, Tavily for retrieval and Brave/SerpAPI as independent retrieval fallbacks. Gemini is **not required** for that combination. Groq alone does **not** search the web; Tavily/Brave/SerpAPI alone do **not** generate answers. The Brave browser is not the Brave Search API. No key, free quota, paid plan or live model entitlement is supplied by the code.
+A `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` does **not** make student AI work: there is no second writer. A search key alone does not write answers. The Brave browser is not the Brave Search API.
 
-Set these **non-secret** options on the API service (the supplied local and Render examples prefer Groq):
+These options are not secret. The values are those of the Render blueprint:
 
 ```dotenv
-AI_WRITER_PROVIDER_ORDER=groq,deepseek,gemini,openrouter
-DEEPSEEK_MODELS=deepseek-flash
+AI_BASE_URL=https://new-engine.victorioustechaistudio.workers.dev/v1
+AI_DEFAULT_MODEL=auto
 AI_TIMEOUT_MS=240000
 AI_CHAT_WRITER_TIMEOUT_MS=200000
 AI_WRITER_PROVIDER_TIMEOUT_MS=200000
-WEB_SEARCH_PROVIDER_ORDER=tavily,brave,serpapi,gemini
+WEB_SEARCH_PROVIDER_ORDER=tavily,brave,serpapi
 WEB_SEARCH_TIMEOUT_MS=45000
 WEB_SEARCH_PROVIDER_TIMEOUT_MS=12000
 AI_RESEARCH_CACHE_MINUTES=0
 ```
 
-The student answer writer—including Examiner marking—is pinned to Victorious; legacy writer-order settings do not enable Gemini/Groq fallback. `AI_TIMEOUT_MS` is the overall writer deadline (Render blueprint: 240 s). `AI_CHAT_WRITER_TIMEOUT_MS` bounds a chat/marking generation (Render blueprint: 200 s), and `AI_WRITER_PROVIDER_TIMEOUT_MS` caps the individual Victorious request (Render blueprint: 200 s). A service-level Render Environment value overrides `render.yaml`, so check that neither timeout remains at `60000` on the live service. A provider timeout is cooled for 10 minutes to avoid repeatedly hitting an unresponsive endpoint; an explicit owner retry clears only the configured writer cooldown before making a fresh attempt. This clearing is process-local and does not validate the endpoint or reset search-provider cooldowns. Online retrieval remains separate: the total search budget defaults to 45 seconds and provider attempts to 12 seconds (both bounded). See [the connector architecture and cost guide](backend/AI_CONNECTORS.md).
+`AI_TIMEOUT_MS` limits one request in total, `AI_CHAT_WRITER_TIMEOUT_MS` one chat answer or marking, and `AI_WRITER_PROVIDER_TIMEOUT_MS` one call to the engine. A value typed into Render's Environment page overrides `render.yaml`, so check that none of them is still `60000` there. After three failures in a row the engine is left alone for at most 30 seconds; a single timeout blocks nobody else. **Test AI connection** and a retried marking clear this pause.
 
-Optional account-specific settings: `GROQ_MODELS`, `DEEPSEEK_MODELS` (default `deepseek-flash`), `GEMINI_MODELS`, `GEMINI_SEARCH_MODELS`, `OPENROUTER_MODELS`, `GROQ_TOKENS_PER_MINUTE` (conservative default 8000, not a claim about your plan), `TAVILY_SEARCH_DEPTH=basic`, `TAVILY_MAX_RESULTS=8`, `BRAVE_MAX_RESULTS=8`, `SERPAPI_MAX_RESULTS=8`. Use the provider dashboard to confirm current model IDs, limits, API access and cost. The default Groq models and this DeepSeek connector accept text, **not photos/PDFs**; use extracted text or configure a writer/model supporting the file type. Scanned-document OCR remains a separate Gemini/OCR.space path.
+Every other setting is listed with its default in [backend/.env.example](backend/.env.example). See also [the connector guide](backend/AI_CONNECTORS.md).
 
 ### Put credentials in the running API, not in the browser
 
 For the service currently identified as **`fire-counsel-2`**:
 
-1. Open [Render](https://dashboard.render.com/) → **fire-counsel-2 → Environment**. Privately set `GROQ_API_KEY` from [Groq](https://console.groq.com/keys), `TAVILY_API_KEY` from [Tavily](https://app.tavily.com), and, for independent failover, `BRAVE_SEARCH_API_KEY` from the [Brave Search API dashboard](https://api-dashboard.search.brave.com). Add `DEEPSEEK_API_KEY` from [DeepSeek](https://platform.deepseek.com/api_keys) for another text writer and/or `SERPAPI_API_KEY` from [SerpAPI](https://serpapi.com/manage-api-key) for another retrieval fallback. DeepSeek is usage-billed; free plans have limits and any configured fallback may consume credit. Keep unused provider keys blank/absent. Enter only the key value, not code, a URL, `NAME=`, or an xAI/Grok key. Groq rejects xAI `xai-` credentials. Nonempty unprefixed Tavily keys are accepted with a format warning; only an actual API test establishes validity.
+1. Open [Render](https://dashboard.render.com/) → **fire-counsel-2 → Environment**. Privately set `AI_API_KEY` to the Victorious Tech AI key. For online search set `TAVILY_API_KEY` from [Tavily](https://app.tavily.com) and, as independent fallbacks, `BRAVE_SEARCH_API_KEY` from the [Brave Search API dashboard](https://api-dashboard.search.brave.com) and/or `SERPAPI_API_KEY` from [SerpAPI](https://serpapi.com/manage-api-key). Enter only the key, not code, a URL or `NAME=`. Free plans have limits. Never expose a key in chat, Git, browser configuration or screenshots.
 2. **A new environment group is not required.** If using an existing group, link it under this exact service's **Linked Environment Groups**. Merely creating/editing a group does not attach it. Even a project-environment-scoped group still needs linking.
 3. Check these exact names for duplicates. A service-level variable **overrides** the same name in a group, including a stale/blank service value; conflicting names in several groups have no guaranteed precedence. Keep one authoritative value for each key without deleting unrelated settings/groups. See [Render's guide](https://render.com/docs/configure-environment-variables#linking-a-group-to-a-service). Keys stored only in GitHub Actions, another service or `/etc/secrets/` files do not configure this process. This provider layer does not load key files.
 4. Deploy the reviewed **frontend and API** from the matching commit. Choose **Save and deploy** (or **Save, rebuild, and deploy**); a failed deployment can leave the previous instance serving requests. Confirm the intended deployment becomes **Live** in Events. For local development use the Git-ignored `backend/.env`; production settings belong in Render.
 5. Sign in as the administrator and open the running service's `/api/v1/admin/health` (the public `/api/health` now reports only `ok`, `status` and `database`). This code returns `config_diagnostics_version: 2`, `render_service` and `render_commit` when available. Compare the SHA with the successful Live deployment; rebuilding an old commit is not this repair.
-6. Inspect the secret-free flags: `setup.groq_key`, `setup.tavily_key`, `setup.brave_search_key`, `setup.deepseek_key`, `setup.serpapi_key`, `setup.ai_writer_key`, `setup.web_search_key`. `ai_key_check.groq.state`, `.tavily.state`, `.brave.state`, `.deepseek.state` and `.serpapi.state` describe each **canonical variable** as `missing`, `empty` or `present`. Supported aliases may make a setup flag true while its canonical name is missing. Prefer canonical names; no values, fragments, lengths or hashes are exposed.
+6. Inspect the secret-free flags. `setup.ai_writer_key` must be `true` for any student AI, and `setup.web_search_key` for online search. `ai_key_check.tavily.state`, `.brave.state` and `.serpapi.state` describe each **canonical variable** as `missing`, `empty` or `present`. `false` for `groq_key`, `deepseek_key`, `gemini_key` and `openrouter_key` is normal; student AI does not use them. Supported aliases may make a setup flag true while its canonical name is missing. Prefer canonical names; no values, fragments, lengths or hashes are exposed.
 7. Sign in as the existing Google administrator → **AI studio settings → Test AI connection**, with **also test web search (uses provider quota)** checked. Confirm a writer row is healthy **and** at least one search row reports source results. It probes configured services, including fallbacks, in parallel; it consumes their API quota and can incur plan charges. Uncheck web search for a writer-only check. Search-only diagnostics work without a writer or Neon, but student AI jobs still require the normal Firebase, Neon, Premium/admin and usage checks.
 8. In the AI studio, leave **Web search** selected and test with a non-sensitive, owner-supplied topic. The answer shows the retrieval provider and time. If all searches fail, the request fails explicitly, does not call the final writer and does not count against the student's daily allowance. It never silently becomes an unsourced answer. A non-web answer requires explicitly turning the checkbox off. This code change needs no new database migration; the existing AI tables are still required.
 
@@ -118,8 +130,8 @@ For the service currently identified as **`fire-counsel-2`**:
 | `PROVIDER_AUTH` | Check the correct provider's key **and API/plan permissions** privately. A presence flag cannot validate it. |
 | `PROVIDER_QUOTA`, `PROVIDER_MONTHLY_QUOTA`, `SEARCH_QUOTA` | Check usage/reset time and current account entitlement. Independent search falls back automatically when configured. This repair never enables billing or buys credits. |
 | `MODEL_UNAVAILABLE` / `SEARCH_UNSUPPORTED` | Choose a supported writer/grounding model in the matching model setting; a writing model need not support search. |
-| `PROVIDER_TOO_LARGE` / `PROVIDER_OUTPUT_LIMIT` | Shorten the request, choose another supported model or match `GROQ_TOKENS_PER_MINUTE` to the actual account allowance. Do not raise it beyond the plan limit. |
-| `PROVIDER_TIMEOUT`, `PROVIDER_UNAVAILABLE`, `PROVIDER_INVALID_RESPONSE` | Bounded fallback handles slow/outage/malformed responses; review each provider row rather than repeatedly submitting a long job. |
+| `PROVIDER_TOO_LARGE` / `PROVIDER_OUTPUT_LIMIT` | Shorten the request or choose another supported model. |
+| `PROVIDER_TIMEOUT`, `PROVIDER_UNAVAILABLE`, `PROVIDER_INVALID_RESPONSE` | The service was slow, down or sent a malformed reply. Search tries its next provider; the writer has none, so wait and try again. |
 | `PROVIDER_SAFETY` | Explicit safety refusal: not routed around to another model. |
 | `SEARCH_NOT_CONFIGURED` / `SEARCH_NO_RESULTS` | Configure retrieval or revise the query. A fluent model answer without source URLs is not a successful search. |
 
@@ -127,7 +139,7 @@ Search results are untrusted excerpts, not complete judgments or proof of a lega
 
 Research reuse is **off by default**. Optional `AI_RESEARCH_CACHE_MINUTES` enables bounded, account-scoped, in-memory reuse only for requests without attachments; failures are never cached and the answer retains the original retrieval time. It is not offline online-search capability. The separate shared FAQ cache is described in the next paragraph.
 
-**Shared FAQ cache (on by default).** Short, plain chat questions with no attachments, no hand-picked course and no web search can be answered from an answer cache that is **shared across student accounts** for `AI_FAQ_CACHE_MINUTES` (default `60`; `0` turns it off). Before any cached answer is shown, the account must have premium access and must not be paused; a reused answer does not use a daily allowance. Set `AI_FAQ_CACHE=off` to disable the cache, or `AI_FAQ_CACHE_URL_ANSWERS=off` to keep web-search answers out of it.
+**Shared FAQ cache (on by default).** The first question of a chat, if it is short and plain, with no attachments and no hand-picked course, can be answered from an answer cache that is **shared across student accounts** for `AI_FAQ_CACHE_MINUTES` (default `60`; `0` turns it off). Before any cached answer is shown, the account must have premium access and must not be paused; a reused answer does not use a daily allowance. Answers written around one student (their name, level or weak topics) or on passages that only members of an institution may read are never put into it. Set `AI_FAQ_CACHE=off` to disable the cache, or `AI_FAQ_CACHE_URL_ANSWERS=off` to keep web-search answers out of it.
 
 **Verification boundary:** automated API/browser tests use synthetic responses and owner-supplied material. They do not authenticate real Groq/DeepSeek/Tavily/Brave/SerpAPI keys, validate current provider quotas/models, fetch legal materials, change Render settings or deploy anything. Keep provider keys and private environment output out of chat, Git, browser storage and site JSON.
 
@@ -177,8 +189,7 @@ Owner rollout:
 
 The new desk is **Admin Studio → Upload documents → Counsel Working Station**, next to the preserved **Classic upload** tab. Deploy the matching frontend **and API**. No new migration or student-profile flag is required when the existing document-library tables are already installed.
 
-- Keep the old `GEMINI_API_KEY` for the student AI service.
-- Set a different `ADMIN_GEMINI_API_KEY` for admin processing/OCR, ideally from a **separate Google project** for independent quota. Two keys in one project can share limits. Set the ordered `ADMIN_GEMINI_MODELS` allowlist to models actually accepted by this admin project; defaults prefer `gemini-3.5-flash-lite,gemini-4-hydrogen`, not a promise of access. A plural list overrides the legacy `ADMIN_GEMINI_MODEL` preference. Test every configured model using its pinned **Connections & setup** button; shared/student diagnostics do not establish admin access.
+- Set `ADMIN_GEMINI_API_KEY` for admin processing/OCR. A plain `GEMINI_API_KEY` is used neither here nor for students; if one is still set, the two values must differ. Set the ordered `ADMIN_GEMINI_MODELS` allowlist to models actually accepted by this admin project; defaults prefer `gemini-3.5-flash-lite,gemini-4-hydrogen`, not a promise of access. A plural list overrides the legacy `ADMIN_GEMINI_MODEL` preference. Test every configured model using its pinned **Connections & setup** button; shared/student diagnostics do not establish admin access.
 - Set `ADMIN_CLOUDFLARE_ACCOUNT_ID` and `ADMIN_CLOUDFLARE_API_TOKEN` for Cloudflare **Workers AI REST inference**, optionally `ADMIN_CLOUDFLARE_MODEL`. Do not paste keys into the document chat or browser configuration.
 - Optional text-only backup: set a **distinct** `ADMIN_GROQ_API_KEY`, optional `ADMIN_GROQ_MODELS` (default `openai/gpt-oss-20b`) and `ADMIN_GROQ_TOKENS_PER_MINUTE` to its actual account limit (default 8,000). Do not reuse student Groq credentials or assume another key creates independent quota. No raw scan/PDF is sent to this text adapter.
 - Set these on the running API service, not just in GitHub. Save/deploy and confirm the Live commit. Auto tries admin Gemini models → Cloudflare → optional Groq; a provider preference changes the first writer, not a lock. The station connection summary checks presence/readiness, not provider acceptance.

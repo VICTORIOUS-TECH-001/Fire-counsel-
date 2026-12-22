@@ -199,7 +199,7 @@ verify or deploy the active Firebase project.
 
 For the exact **Firestore Database → Rules** and separate **Storage → Rules**
 console steps, admin-claim refresh, runtime AI-key diagnostics and Render group
-linkage, see [deployment troubleshooting](../DEPLOYMENT.md#5-groqtavily-still-show-false-after-saving-keys).
+linkage, see [deployment troubleshooting](../DEPLOYMENT.md#5-the-ai-does-not-answer-or-a-key-still-shows-false).
 A browser permission denial is not proof of a missing connection. **Deploy the
 matching frontend and API before publishing these rules**; the legacy direct
 browser publisher will be denied. Keep the repository root in the API deployment

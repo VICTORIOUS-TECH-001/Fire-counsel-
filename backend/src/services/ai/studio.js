@@ -10,6 +10,7 @@ import { buildEvidenceBundle, checkCitations } from "../intelligence/evidence.js
 import { learnerBrief } from "../intelligence/learnerMemory.js";
 import { awarenessBrief } from "../learning/awareness.js";
 import { retrieveWisdom, wisdomBlock } from "../intelligence/wisdom.js";
+import { aiLibraryScopeSql, membersOnlySql } from "../materialAccess.js";
 
 // Records what was retrieved and whether printed library citations match it. Never blocks an answer.
 function evidenceMeta(rows, text) {
@@ -176,7 +177,9 @@ function sourceBlock(sources) {
 }
 
 function lengthNote(result) {
-  return result.truncated ? "\n\n> ⚠ This answer reached the maximum length. Send **continue** in this conversation to get the rest." : "";
+  if (result.truncated) return "\n\n> ⚠ This answer reached the maximum length. Send **continue** in this conversation to get the rest.";
+  if (result.interrupted) return "\n\n> ⚠ The AI engine stopped before this answer was finished. Send **continue** in this conversation to get the rest.";
+  return "";
 }
 
 const STOP_WORDS = new Set("about above after again against also among another because been before being below between both cannot could does doing down during each explain from further have having here hers herself himself into itself just more most myself near once only other ought ourselves over same should some such than that their theirs them themselves then there these they this those through under until upon very what when where which while whom whose with within without would your yours yourself discuss answer question please tell give write case cases make note notes".split(" "));
@@ -231,7 +234,7 @@ async function mapLimit(items, limit, fn) {
 const RESEARCH_CACHE = new Map();
 export function clearResearchCache() { RESEARCH_CACHE.clear(); }
 
-export function createStudio({ db, env = process.env, generate = defaultGenerate, verify = defaultVerify, fetchImpl, signal = undefined, researchCache = generate === defaultGenerate, researchCacheScope = null, loadInstructions = defaultLoadInstructions } = {}) {
+export function createStudio({ db, env = process.env, generate = defaultGenerate, verify = defaultVerify, fetchImpl, signal = undefined, researchCache = generate === defaultGenerate, researchCacheScope = null, viewerUid = researchCacheScope, loadInstructions = defaultLoadInstructions } = {}) {
   // The owner's background instructions (Admin Studio → AI instructions).
   // A database problem must never stop an answer: fall back to built-in rules.
   async function instructions() {
@@ -376,20 +379,32 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   let librarySearchUnavailable = false;
   const librarySearchStatus = () => !librarySearchAttempted ? "not_searched" : librarySearchUnavailable ? "unavailable" : "searched";
 
+  // A database without the membership table records no memberships, so the
+  // whole published library is available, exactly as when the table is empty.
+  async function scopedLibraryQuery(build, values) {
+    const uidParam = `$${values.length + 1}::text`;
+    try {
+      return await db.query(build(aiLibraryScopeSql(uidParam), membersOnlySql()), [...values, viewerUid || null]);
+    } catch (error) {
+      if (error?.code !== "42P01" || !/institution_memberships/.test(String(error.message))) throw error;
+      return db.query(build("m.access_scope IN ('platform', 'institution')", "FALSE"), values);
+    }
+  }
+
   async function librarySearch(fn, value, courseId, limit, boost) {
     librarySearchAttempted = true;
     // Normalize non-UUID selectors such as "auto" to null so Postgres $2::uuid never fails with 22P02.
     const safeCourseId = typeof courseId === "string" && UUID_RE.test(courseId) ? courseId : null;
     try {
-      const result = await db.query(
-        `SELECT m.id AS material_id, m.title, m.material_type, chunk.page_number, chunk.content,
+      const result = await scopedLibraryQuery((scope, membersOnly) =>
+        `SELECT m.id AS material_id, m.title, m.material_type, chunk.page_number, chunk.content, ${membersOnly} AS members_only,
                 ts_rank_cd(to_tsvector('english', chunk.content), q.query) + CASE WHEN $2::uuid IS NOT NULL AND m.course_id = $2::uuid THEN 0.5 ELSE 0 END + $4::float AS score
            FROM material_chunks chunk
            JOIN materials m ON m.id = chunk.material_id
            CROSS JOIN (SELECT ${fn === "plainto_tsquery" ? "plainto_tsquery" : "to_tsquery"}('english', $1) AS query) q
           WHERE m.approval_status = 'approved'
             AND m.publication_status = 'published'
-            AND m.access_scope IN ('platform', 'institution')
+            AND ${scope}
             AND COALESCE(m.source_category, '') <> 'student_upload'
             AND to_tsvector('english', chunk.content) @@ q.query
             AND chunk.version_id = (SELECT v.id FROM material_versions v WHERE v.material_id = m.id ORDER BY v.version_number DESC LIMIT 1)
@@ -431,14 +446,14 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   async function materialText(materialId, maxChars = 12_000) {
     if (!materialId || !UUID_RE.test(String(materialId))) return "";
     try {
-      const result = await db.query(
+      const result = await scopedLibraryQuery((scope) =>
         `SELECT chunk.page_number, chunk.content
            FROM material_chunks chunk
            JOIN materials m ON m.id = chunk.material_id
           WHERE chunk.material_id = $1
             AND m.approval_status = 'approved'
             AND m.publication_status = 'published'
-            AND m.access_scope IN ('platform', 'institution')
+            AND ${scope}
             AND COALESCE(m.source_category, '') <> 'student_upload'
             AND chunk.version_id = (SELECT v.id FROM material_versions v WHERE v.material_id = $1 ORDER BY v.version_number DESC LIMIT 1)
           ORDER BY chunk.chunk_number LIMIT 8`, [materialId]);
@@ -547,10 +562,10 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const answer = await gen({ system, messages, maxTokens: 8192, timeoutMs: CHAT_WRITER_MS, onText: onPartial });
     onProgress("finishing");
     return {
-      content: answer.text + lengthNote(answer),
+      content: answer.text + (options.examMarking ? "" : lengthNote(answer)),
       sources: await finalSources(answer.text, checked, terms),
       provider: answer.provider, model: answer.model,
-      meta: { task: task ? options.task : null, instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, library_search: librarySearchStatus(), wisdom_used: wisdom.length, memory_used: Object.keys(learner?.memories || {}).length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { task: task ? options.task : null, truncated: Boolean(answer.truncated || answer.interrupted), instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, library_search: librarySearchStatus(), ...(library.some((row) => row.members_only) ? { members_only: true } : {}), wisdom_used: wisdom.length, memory_used: Object.keys(learner?.memories || {}).length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 

@@ -1,18 +1,16 @@
 // Read-only check that the admin "Database data" panel matches the live Neon
 // schema. For every allowlisted content table it compares the catalog fields
 // with the real columns and runs the panel's own list query inside a read-only
-// transaction. Prints only table/column names and Postgres error codes.
+// transaction. Prints only table/column names and Postgres error codes. In the
+// public GitHub Actions log it prints only the comparison, without the columns,
+// indexes and size of the live database.
 //
 //   cd backend && node scripts/check-admin-schema.js
 import "dotenv/config";
 import { getPool } from "../src/config/database.js";
 import { ADMIN_DATABASE_CATALOG } from "../src/config/databaseCatalog.js";
 
-const annotate = (title, lines) => {
-  if (process.env.GITHUB_ACTIONS !== "true") return;
-  const escaped = lines.join("\n").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-  console.log(`::notice title=${title}::${escaped}`);
-};
+const publicLog = process.env.GITHUB_ACTIONS === "true";
 
 async function main() {
   const pool = getPool();
@@ -91,14 +89,10 @@ async function main() {
     await pool.end();
   }
   console.log(report.join("\n"));
-  console.log("\n" + detail.join("\n"));
-  annotate("Admin schema check", report);
-  // Annotations are size-limited; split the column detail into several.
-  for (let i = 0; i < detail.length; i += 4) annotate(`Columns ${i / 4 + 1}`, detail.slice(i, i + 4));
+  if (!publicLog) console.log("\n" + detail.join("\n"));
 }
 
 main().catch((error) => {
-  console.error(`Schema check failed: ${error.code || ""} ${error.message}`);
-  annotate("Admin schema check failed", [`${error.code || ""} ${error.message}`]);
+  console.error(`Schema check failed: ${publicLog ? error.code || error.name : `${error.code || ""} ${error.message}`}`);
   process.exit(1);
 });

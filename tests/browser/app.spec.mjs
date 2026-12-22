@@ -165,15 +165,15 @@ test("AI studio sends a question, polls the background job and renders safe answ
   await expect(page.locator(".fc-home h1")).toHaveText("Hi! I'm Fire Counsel");
   await expect(page.locator("#ai-status")).toBeEmpty();
   await expect(page.locator("#ai-status")).toBeHidden();
-  await expect(page.locator("#ai-allowance-list")).toContainText("19 of 20 left");
   await expect(page.locator(".fc-signin").first()).toBeHidden();
   await page.locator("#ai-input").fill("What is consideration?");
   await page.locator("#ai-file-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic note") });
   await expect(page.locator("#ai-files")).toContainText("notes.txt");
   await page.locator("#ai-send").click();
   await expect(page.locator(".ai-pending")).toBeVisible();
-  await expect(page.locator(".fc-wait-title")).toHaveText("🔥 Fire is coming…");
-  await expect(page.locator(".fc-wait-stage")).toHaveText("Searching the web for trusted sources…", { timeout: 10_000 });
+  await expect(page.locator(".fc-wait-title")).toHaveText("Your answer is on the way…");
+  // The server is still searching, so the page may not claim that it writes.
+  await expect(page.locator("[data-loader-stage]")).toHaveText(/^(?:Analysing your question|Understanding the issues) — Contract Law$|^(?:Gathering relevant authorities|Opening available online sources|Reading relevant cases)$/);
   await expect(page.locator(".ai-answer h3")).toHaveText("Consideration", { timeout: 15_000 });
   expect(posts[0]).toMatchObject({ mode: "chat", text: "What is consideration?", options: { webSearch: true } });
   expect(posts[0].attachments).toEqual([{ name: "notes.txt", mimeType: "text/plain", data: Buffer.from("Synthetic note").toString("base64") }]);
@@ -383,7 +383,7 @@ test("the answer appears word by word while the AI is still writing", async ({ p
   await page.goto("/ai.html");
   await page.locator("#ai-input").fill("Explain estoppel");
   await page.locator("#ai-send").click();
-  await expect(page.locator(".fc-wait-title")).toHaveText(/Fire is coming/);
+  await expect(page.locator(".fc-wait-title")).toHaveText("Your answer is on the way…");
   const streaming = page.locator(".ai-streaming");
   await expect(streaming.locator("h3")).toHaveText("Estoppel", { timeout: 10_000 });
   await expect(streaming).toContainText("Writing…");

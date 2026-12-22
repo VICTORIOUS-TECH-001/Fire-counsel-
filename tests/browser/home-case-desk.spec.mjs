@@ -71,7 +71,7 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
   expect(await page.locator("#main-nav-links a").count()).toBe(5);
 });
 
-test("keyboard activation opens the existing AI case-analysis mode for a Google-signed-in student without starting a case job", async ({ page }) => {
+test("keyboard activation opens Case Search for a Google-signed-in student without starting an AI job", async ({ page }) => {
   await stubAuth(page, { user: student });
   const mutations = [];
   await page.route("**/api/**", route => {
@@ -89,8 +89,8 @@ test("keyboard activation opens the existing AI case-analysis mode for a Google-
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/ai\.html\?mode=case$/);
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
-  await expect(page.locator("body")).toHaveAttribute("data-mode", "case");
-  await expect(page.locator("#ai-workspace-title")).toHaveText("Case analysis");
+  await expect(page.getByRole("dialog", { name: "Case Search" })).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-mode", "chat");
   expect(mutations).toEqual([]);
 });
 

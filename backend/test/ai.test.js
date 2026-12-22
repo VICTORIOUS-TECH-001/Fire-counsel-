@@ -677,16 +677,43 @@ test("documents: footnotes, links and verification table make it into the PDF an
 
 // ---------------- reliability: model health, time limits, progress, deadlines ----------------
 
-test("student writer cooldown tracks only the Victorious engine", async () => {
+test("one slow answer never blocks the only engine; repeated failures pause it for 30 seconds at most", async () => {
   const { resetProviderHealth, providerHealth } = await import("../src/services/ai/providers.js");
   resetProviderHealth();
   let calls = 0;
   const env = { AI_API_KEY: "synthetic-engine", AI_FIRST_TOKEN_MS: "10", AI_WRITER_PROVIDER_TIMEOUT_MS: "25", AI_TIMEOUT_MS: "25" };
-  const fetchImpl = async () => { calls += 1; return new Promise(() => {}); };
-  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl }));
-  await assert.rejects(generate({ messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl }));
-  assert.equal(calls, 1, "the cooled Victorious endpoint is not retried immediately");
-  assert.ok(providerHealth().some(item => item.provider === "victorious"));
+  const hanging = async () => { calls += 1; return new Promise(() => {}); };
+  const ask = (fetchImpl = hanging, signal) => generate({ messages: [{ role: "user", text: "Q" }] }, { env, fetchImpl, signal });
+  const answers = async () => { calls += 1; return jsonResponse(200, { choices: [{ message: { content: "Answer." }, finish_reason: "stop" }] }); };
+
+  await assert.rejects(ask(), { code: "PROVIDER_TIMEOUT" });
+  assert.deepEqual(providerHealth(), [], "the next student is served at once");
+  await assert.rejects(ask());
+  assert.equal((await ask(answers)).text, "Answer.");
+  assert.equal(calls, 3);
+
+  // A good answer in between starts the count again.
+  await assert.rejects(ask());
+  await assert.rejects(ask());
+  assert.deepEqual(providerHealth(), []);
+  await assert.rejects(ask());
+  const [paused] = providerHealth();
+  assert.equal(paused.provider, "victorious");
+  assert.ok(paused.retry_in_seconds <= 30, `paused for ${paused.retry_in_seconds} s`);
+  calls = 0;
+  await assert.rejects(ask(answers));
+  assert.equal(calls, 0, "while paused the engine is left alone");
+
+  // Empty replies and jobs that were stopped say nothing about the engine.
+  resetProviderHealth();
+  for (let index = 0; index < 4; index += 1) await assert.rejects(ask(async () => jsonResponse(200, { choices: [{ message: { content: "" }, finish_reason: "stop" }] })));
+  for (let index = 0; index < 4; index += 1) {
+    const controller = new AbortController();
+    const pending = ask(hanging, controller.signal);
+    controller.abort();
+    await assert.rejects(pending);
+  }
+  assert.deepEqual(providerHealth(), []);
   resetProviderHealth();
 });
 
@@ -696,7 +723,7 @@ test("explicit retry clears only the configured writer cooldown and can make a f
   const env = { AI_API_KEY: "synthetic-engine", AI_WRITER_PROVIDER_TIMEOUT_MS: "25", AI_TIMEOUT_MS: "25" };
   let calls = 0;
   const hangingFetch = async () => { calls += 1; return new Promise(() => {}); };
-  await assert.rejects(generate({ messages: [{ role: "user", text: "Mark this answer." }] }, { env, fetchImpl: hangingFetch }), { code: "PROVIDER_TIMEOUT" });
+  for (let index = 0; index < 3; index += 1) await assert.rejects(generate({ messages: [{ role: "user", text: "Mark this answer." }] }, { env, fetchImpl: hangingFetch }), { code: "PROVIDER_TIMEOUT" });
   assert.equal(providerHealth().some(item => item.provider === "victorious" && item.code === "PROVIDER_TIMEOUT"), true);
   assert.equal(clearWriterCooldowns(env), 1);
   assert.equal(providerHealth().some(item => item.provider === "victorious"), false);
@@ -707,7 +734,7 @@ test("explicit retry clears only the configured writer cooldown and can make a f
   };
   const result = await generate({ messages: [{ role: "user", text: "Mark this answer." }] }, { env, fetchImpl: responseFetch });
   assert.equal(result.text, "Score: 7 / 10");
-  assert.equal(calls, 2);
+  assert.equal(calls, 4);
   resetProviderHealth();
 });
 

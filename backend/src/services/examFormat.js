@@ -74,6 +74,43 @@ export function formatWithRequestedDuration(format, requestedMinutes) {
   };
 }
 
+/**
+ * Total marks for one candidate's answers. The marks stored on the selected
+ * questions are the authority; before a selection exists the format gives it.
+ */
+export function examTotalMarks(format, selectedQuestions = []) {
+  const selected = selectedQuestions.reduce((sum, question) => sum + (Number(question?.marks) || 0), 0);
+  if (selected > 0) return selected;
+  if (Number(format?.total_marks) > 0) return Number(format.total_marks);
+  const answers = Number(format?.answer_count) || 0;
+  const other = Number(format?.other_question_marks) || 0;
+  return format?.required_question_number == null
+    ? other * answers
+    : (Number(format.required_question_marks) || 0) + other * (answers - 1);
+}
+
+/**
+ * A timed mock exam keeps the questions, marks and minutes the student chose.
+ * Every question is answered, so the institution's selection rule does not
+ * apply; the base format only supplies the institution name and format key.
+ */
+export function mockExamFormat(base, { questions, minutes }) {
+  const count = questions.length;
+  const total = questions.reduce((sum, question) => sum + question.marks, 0);
+  const time = Math.min(Math.max(Math.round(Number(minutes)) || 15, 2), 180);
+  return {
+    ...base,
+    question_count: count,
+    answer_count: count,
+    duration_seconds: time * 60,
+    required_question_number: null,
+    required_question_marks: questions[0].marks,
+    other_question_marks: questions[0].marks,
+    total_marks: total,
+    instructions: `Answer ${count === 1 ? "the question" : `all ${count} questions`}. The paper carries ${total} mark${total === 1 ? "" : "s"}. Time allowed: ${time} minutes.`
+  };
+}
+
 export function examFormatView(format) {
   return {
     format_key: format.format_key,
@@ -84,9 +121,7 @@ export function examFormatView(format) {
     required_question_number: format.required_question_number,
     required_question_marks: format.required_question_marks,
     other_question_marks: format.other_question_marks,
-    total_marks: format.required_question_number == null
-      ? format.other_question_marks * format.answer_count
-      : format.required_question_marks + format.other_question_marks * (format.answer_count - 1),
+    total_marks: examTotalMarks(format),
     instructions: format.instructions
   };
 }

@@ -13,6 +13,8 @@ import { classifyAiFailure, deliverAlertEmail, isDatabaseError, logAiIncident, O
 import { cacheTtlMs, clearAnswerCache, findCachedAnswer, isCacheableQuestion, saveCachedAnswer } from "../src/services/ai/answerCache.js";
 import { createAiRouter, jobDeadline, studentFailureMessage } from "../src/routes/ai.js";
 import { createStudio } from "../src/services/ai/studio.js";
+import { createLiveJobs } from "../src/services/ai/liveJobs.js";
+import { finishUsage } from "../src/services/ai/quota.js";
 
 const MIGRATION = readFileSync(new URL("../migrations/002_ai_studio.sql", import.meta.url), "utf8");
 const MIGRATION_PREMIUM = readFileSync(new URL("../migrations/005_premium.sql", import.meta.url), "utf8");
@@ -214,7 +216,129 @@ test("the same request id returns the same job and never spends a second daily u
   assert.equal((await third.json()).data.cached, true);
 });
 
+test("a failed question can be sent again with the same request id, and only the good answer is counted", async (t) => {
+  await pool0();
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
+  let runs = 0;
+  let history;
+  const request = await aiRequest(t, { studioFactory: () => ({ run: async (_mode, input) => {
+    runs += 1;
+    history = input.history;
+    if (runs === 1) throw Object.assign(new Error("slow"), { code: "PROVIDER_TIMEOUT" });
+    return { content: "Acceptance is final assent.", sources: [], provider: "victorious", model: "auto", meta: {} };
+  } }) });
+  const body = { mode: "chat", text: "What is acceptance in a contract?", options: { webSearch: false }, request_id: "req-again-001" };
+  const first = await (await request("/api/v1/ai/messages", { method: "POST", body })).json();
+  const conversation_id = first.data.conversation.id;
+  assert.equal((await waitFor(request, conversation_id)).status, "failed");
+
+  // "Try again" on the page repeats the request with the same id.
+  const retry = await request("/api/v1/ai/messages", { method: "POST", body: { ...body, conversation_id } });
+  assert.equal(retry.status, 202, "the failure is not simply returned again");
+  assert.equal((await waitFor(request, conversation_id)).content, "Acceptance is final assent.");
+  assert.equal(runs, 2);
+  assert.deepEqual(history, [], "the engine reads the repeated question once");
+  const { rows } = await pool.query("SELECT status, count(*)::int AS n FROM ai_usage GROUP BY status ORDER BY status");
+  assert.deepEqual(rows, [{ status: "completed", n: 1 }, { status: "failed", n: 1 }]);
+  assert.equal((await request("/api/v1/ai/messages", { method: "POST", body: { ...body, conversation_id } })).status, 200, "a success is never run twice");
+  assert.equal(runs, 2);
+});
+
+// ---------------------------------------------------------------- restarts and long chats
+
+async function pendingAnswer(uid, untouchedFor) {
+  const conversation = (await pool.query("INSERT INTO ai_conversations (firebase_uid, mode, title) VALUES ($1, 'chat', 'Interrupted') RETURNING id", [uid])).rows[0].id;
+  const usage = (await pool.query("INSERT INTO ai_usage (firebase_uid, feature) VALUES ($1, 'chat') RETURNING id", [uid])).rows[0].id;
+  const message = (await pool.query("INSERT INTO ai_messages (conversation_id, role, status, meta, updated_at) VALUES ($1, 'assistant', 'pending', $2::jsonb, NOW() - $3::interval) RETURNING id",
+    [conversation, JSON.stringify({ usage_id: String(usage) }), untouchedFor])).rows[0].id;
+  return { conversation, usage, message };
+}
+const statusOf = async (table, id) => (await pool.query(`SELECT status FROM ${table} WHERE id = $1`, [id])).rows[0].status;
+
+test("after a crash a chat is free again within two minutes and the use is returned", async (t) => {
+  await pool0();
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true)");
+  const request = await aiRequest(t, { studioFactory: () => ({ run: async () => ({ content: "Answer.", sources: [], provider: "victorious", model: "auto", meta: {} }) }) });
+  const lost = await pendingAnswer("user-a", "3 minutes");
+  const elsewhere = await pendingAnswer("user-a", "30 seconds");
+  const shown = (await (await request(`/api/v1/ai/conversations/${lost.conversation}`)).json()).data.messages.at(-1);
+  assert.equal(shown.status, "failed");
+  assert.match(shown.content, /interrupted.*not counted/);
+  assert.equal(shown.meta.usage_id, undefined, "internal ids stay on the server");
+  assert.equal(await statusOf("ai_usage", lost.usage), "failed");
+  const sent = await request("/api/v1/ai/messages", { method: "POST", body: { mode: "chat", text: "What is acceptance?", conversation_id: lost.conversation } });
+  assert.equal(sent.status, 202);
+
+  // Another server instance may still be writing this one.
+  await request(`/api/v1/ai/conversations/${elsewhere.conversation}`);
+  assert.equal(await statusOf("ai_messages", elsewhere.message), "pending");
+  // A job that reports in late cannot take a returned use back.
+  await finishUsage(pool, lost.usage, "completed", {});
+  assert.equal(await statusOf("ai_usage", lost.usage), "failed");
+});
+
+test("a running answer stays alive, and a planned restart closes it at once", async () => {
+  await pool0();
+  const running = await pendingAnswer("user-a", "3 minutes");
+  const jobs = createLiveJobs({ dbProvider: () => pool, heartbeatMs: 10 });
+  jobs.add(running.message);
+  await jobs.failInterrupted(pool, running.conversation);
+  assert.equal(await statusOf("ai_messages", running.message), "pending", "this server is still writing it");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const { rows } = await pool.query("SELECT updated_at > NOW() - interval '10 seconds' AS fresh FROM ai_messages WHERE id = $1", [running.message]);
+  assert.equal(rows[0].fresh, true, "other servers can see that it is alive");
+  await jobs.close();
+  assert.equal(await statusOf("ai_messages", running.message), "failed");
+  assert.equal(await statusOf("ai_usage", running.usage), "failed");
+});
+
+test("a chat with more than 200 messages shows the newest ones", async (t) => {
+  await pool0();
+  const request = await aiRequest(t, {});
+  const id = (await pool.query("INSERT INTO ai_conversations (firebase_uid, mode, title) VALUES ('user-a', 'chat', 'Long') RETURNING id")).rows[0].id;
+  await pool.query("INSERT INTO ai_messages (conversation_id, role, status, content) SELECT $1, 'user', 'done', 'message ' || n FROM generate_series(1, 250) n ORDER BY n", [id]);
+  const { messages } = (await (await request(`/api/v1/ai/conversations/${id}`)).json()).data;
+  assert.equal(messages.length, 200);
+  assert.equal(messages[0].content, "message 51");
+  assert.equal(messages.at(-1).content, "message 250");
+});
+
 // ---------------------------------------------------------------- FAQ cache
+
+test("a follow-up, or an answer written around one student, is never given to another", async (t) => {
+  await pool0();
+  await db.exec("CREATE TABLE IF NOT EXISTS app_users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), firebase_uid text UNIQUE, email text, display_name text)");
+  await pool.query("INSERT INTO ai_user_limits (firebase_uid, premium) VALUES ('user-a', true), ('user-b', true)");
+  let runs = 0;
+  let meta = {};
+  const request = await aiRequest(t, {
+    env: { AI_API_KEY: "test-victorious-key", AI_FAQ_CACHE_MINUTES: "60" },
+    studioFactory: () => ({ run: async () => { runs += 1; return { content: `Answer ${runs}.`, sources: [], provider: "victorious", model: "auto", meta }; } })
+  });
+  const ask = async (token, text, conversation_id) => {
+    const response = await request("/api/v1/ai/messages", { method: "POST", token, body: { mode: "chat", text, options: { webSearch: false }, conversation_id } });
+    const { data } = await response.json();
+    for (let i = 0; i < 100 && (await pool.query("SELECT 1 FROM ai_messages WHERE conversation_id = $1 AND status = 'pending'", [data.conversation.id])).rows.length; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return data;
+  };
+  const opened = await ask("user-a", "What is acceptance in contract law");
+  await ask("user-a", "What is an offer in contract law", opened.conversation.id);
+  assert.equal(runs, 2);
+  assert.deepEqual((await pool.query("SELECT question FROM ai_answer_cache")).rows, [{ question: "What is acceptance in contract law" }], "only the first message of the chat was kept");
+  await ask("user-b", "What is an offer in contract law");
+  assert.equal(runs, 3, "the next student gets an answer of their own");
+
+  await clearAnswerCache(pool);
+  for (const personal of [{ wisdom_used: 1 }, { members_only: true }]) {
+    meta = personal;
+    const before = runs;
+    await ask("user-a", "What is consideration in contract law");
+    assert.equal(runs, before + 1);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM ai_answer_cache")).rows[0].n, 0, `not kept: ${JSON.stringify(personal)}`);
+  }
+});
+
 
 test("only short, plain chat questions are cacheable; exams, files and web answers are not", () => {
   const base = { mode: "chat", text: "What is acceptance in a contract?", options: {}, attachments: [] };

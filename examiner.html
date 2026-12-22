@@ -251,10 +251,11 @@
       <div class="ex-stat ex-stat-course"><span>Course</span><b id="ex-stat-course">—</b></div>
       <div class="ex-stat"><span>Total marks</span><b id="ex-stat-marks">—</b></div>
       <div class="ex-stat ex-stat-time"><span>Time allowed</span><b id="ex-stat-time">—</b></div>
-      <div class="ex-clock" id="ex-clock" role="timer" aria-live="off"><div><span id="ex-clock-value">00:00</span><small>Time remaining</small></div></div>
+      <div class="ex-clock" id="ex-clock" role="timer" aria-live="off"><div><span id="ex-clock-value">00:00</span><small id="ex-clock-label">Time remaining</small></div></div>
       <div class="ex-autosave" id="ex-autosave" data-state="idle"><i aria-hidden="true"></i><span id="ex-autosave-text">Auto save on</span></div>
     </div>
-    <div class="ex-banner" id="ex-timeup-banner" hidden>Official time has ended. Editing and new uploads are locked. Review and submit answers already saved to Fire Counsel.</div>
+    <div class="ex-banner" id="ex-save-banner" role="alert" hidden></div>
+    <div class="ex-banner" id="ex-timeup-banner" role="status" hidden></div>
 
     <div class="ex-layout">
       <section class="ex-panel ex-question-panel">

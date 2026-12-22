@@ -1,6 +1,8 @@
 // Read-only Neon connection check: lists public tables, column counts and
 // estimated row counts, and compares them to the 27-table schema documented in
 // DATABASE_SCHEMA.md. Reads DATABASE_URL from backend/.env (never commit it).
+// The logs of this public repository's GitHub Actions can be read by others, so
+// a run there reports only which documented tables are missing.
 //
 //   cd backend && npm run db:tables
 import "dotenv/config";
@@ -14,6 +16,8 @@ const EXPECTED_TABLES = [
   "question_topic_links", "role_permissions", "roles", "statute_sections", "statutes",
   "student_flash_cases", "topic_learning_objectives", "universities", "user_roles"
 ];
+
+const publicLog = process.env.GITHUB_ACTIONS === "true";
 
 function describeTarget(raw) {
   try {
@@ -34,7 +38,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`Connecting to ${describeTarget(process.env.DATABASE_URL)} ...`);
+  if (!publicLog) console.log(`Connecting to ${describeTarget(process.env.DATABASE_URL)} ...`);
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -42,7 +46,7 @@ async function main() {
     const { rows: [info] } = await client.query(
       "SELECT current_database() AS db, current_user AS usr, split_part(version(), ' on ', 1) AS version"
     );
-    console.log(`Connected: database=${info.db} user=${info.usr} (${info.version})\n`);
+    if (!publicLog) console.log(`Connected: database=${info.db} user=${info.usr} (${info.version})\n`);
 
     const { rows } = await client.query(`
       SELECT t.table_name,
@@ -55,26 +59,15 @@ async function main() {
        WHERE t.table_schema = 'public' AND t.table_type = 'BASE TABLE'
        ORDER BY t.table_name`);
 
-    console.table(rows.map((r, i) => ({ "#": i + 1, table: r.table_name, columns: r.columns, est_rows: Number(r.est_rows) })));
+    if (!publicLog) console.table(rows.map((r, i) => ({ "#": i + 1, table: r.table_name, columns: r.columns, est_rows: Number(r.est_rows) })));
 
     const live = new Set(rows.map((r) => r.table_name));
     const missing = EXPECTED_TABLES.filter((t) => !live.has(t));
     const extra = [...live].filter((t) => !EXPECTED_TABLES.includes(t));
     const totalColumns = rows.reduce((sum, r) => sum + r.columns, 0);
-    console.log(`\n${rows.length} public tables, ${totalColumns} columns (documented: 27 tables, 232 columns).`);
+    if (!publicLog) console.log(`\n${rows.length} public tables, ${totalColumns} columns (documented: 27 tables, 232 columns).`);
     console.log(missing.length ? `Missing vs documented schema: ${missing.join(", ")}` : "All 27 documented tables are present.");
-    if (extra.length) console.log(`Extra tables not in documented schema: ${extra.join(", ")}`);
-
-    // In GitHub Actions, also publish the result as a run annotation so it is
-    // visible on the run summary page (no secrets are included).
-    if (process.env.GITHUB_ACTIONS === "true") {
-      const lines = rows.map((r, i) => `${i + 1}. ${r.table_name} — ${r.columns} columns, ~${Number(r.est_rows)} rows`);
-      lines.push(`${rows.length} tables, ${totalColumns} columns.`);
-      if (missing.length) lines.push(`Missing: ${missing.join(", ")}`);
-      if (extra.length) lines.push(`Extra: ${extra.join(", ")}`);
-      const escaped = lines.join("\n").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-      console.log(`::notice title=Neon tables (${info.db})::${escaped}`);
-    }
+    if (extra.length && !publicLog) console.log(`Extra tables not in documented schema: ${extra.join(", ")}`);
   } finally {
     client.release();
     await pool.end();
@@ -82,6 +75,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`Connection failed: ${error.message}`);
+  // A connection error can name the database host.
+  console.error(`Connection failed: ${publicLog ? error.code || error.name : error.message}`);
   process.exit(1);
 });

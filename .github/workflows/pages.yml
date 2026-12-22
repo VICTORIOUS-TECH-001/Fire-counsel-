@@ -1,7 +1,11 @@
 name: Publish website
 
+# The website is published only after "Local regression checks" passed for the
+# commit on main. "Run workflow" still publishes main at once, by hand.
 on:
-  push:
+  workflow_run:
+    workflows: [Local regression checks]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -10,19 +14,25 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
     name: GitHub Pages
+    # "push" excludes pull requests, whose branch may also be called main.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The commit that passed, not a newer one that is still being checked.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22

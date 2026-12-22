@@ -74,7 +74,6 @@ async function upsertTopic(tx, uid, event) {
 async function upsertSkill(tx, uid, event, skill, percentage) {
   const topic = String(event.topic || "").trim();
   const key = `${event.courseId || "none"}:${topicKey(topic) || "general"}:${skill}`;
-  const weight = eventWeight(event.eventType) || 0.5;
   const existing = await tx.query(
     `SELECT * FROM skill_mastery WHERE firebase_uid = $1 AND scope_key = $2 FOR UPDATE`,
     [uid, key]

@@ -3,6 +3,10 @@
 //
 // Safety rules, checked in isCacheableQuestion():
 //   • chat mode only, no task/attachments, no course picked by hand;
+//   • the first message of a chat only: a follow-up ("explain that again")
+//     means something different in every conversation;
+//   • answers written around one student's name, notes or progress are never
+//     stored (checked by the AI route before saving);
 //   • the question is short (a real FAQ, not a pasted case/notes dump);
 //   • answers that came from web research are only reused for a short while and
 //     are still labelled with the original retrieval time and sources;
@@ -32,11 +36,11 @@ export function cacheTtlMs(env = process.env) {
  * Decides whether a request may be answered from (or written to) the FAQ cache.
  * Returns { key, question, ttlMs } or null.
  */
-export function isCacheableQuestion({ mode, text, options = {}, attachments = [] }, env = process.env) {
+export function isCacheableQuestion({ mode, text, options = {}, attachments = [], followUp = false }, env = process.env) {
   if (env.AI_FAQ_CACHE === "off") return null;
   const ttlMs = cacheTtlMs(env);
   if (ttlMs <= 0) return null;
-  if (mode !== "chat") return null;
+  if (mode !== "chat" || followUp) return null;
   if (attachments.length) return null;
   if (options.task) return null;
   if (options.courseId && options.courseId !== "auto") return null;
@@ -46,7 +50,8 @@ export function isCacheableQuestion({ mode, text, options = {}, attachments = []
   if (/\n/.test(String(text || "").trim())) return null;
   const normalized = normalizeQuestion(question);
   const webOff = options.webSearch === false ? "off" : "default";
-  const key = createHash("sha256").update(JSON.stringify([normalized, "chat", webOff])).digest("hex");
+  // "v2": rows saved before personal answers were excluded are never reused.
+  const key = createHash("sha256").update(JSON.stringify([normalized, "chat", webOff, "v2"])).digest("hex");
   return { key, question: question.slice(0, 500), ttlMs };
 }
 

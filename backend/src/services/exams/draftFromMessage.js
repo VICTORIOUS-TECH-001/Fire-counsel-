@@ -5,7 +5,7 @@
 // POST /api/v1/exams/from-ai-message route. Idempotent per AI message: a second
 // call returns the same exam.
 
-import { formatWithRequestedDuration, resolveExamFormat } from "../examFormat.js";
+import { formatWithRequestedDuration, mockExamFormat, resolveExamFormat } from "../examFormat.js";
 import { parseExamMarkdown } from "../../../../examiner-packet.mjs";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -32,8 +32,14 @@ export async function formatPaperForMessage(db, row) {
     }
   }
   const baseFormat = await resolveExamFormat(db, institution);
-  const format = formatWithRequestedDuration(baseFormat, meta.duration_minutes);
   const raw = meta.quiz?.questions?.length ? meta.quiz : parseExamMarkdown(row.content);
+  // The Timed mock exam tool lets the student choose the number of questions,
+  // so its paper is not held to the institution's fixed count.
+  const mock = meta.task === "mock" && Array.isArray(meta.quiz?.questions) && meta.quiz.questions.length >= 1 && meta.quiz.questions.length <= 30;
+  const mockMarks = item => Math.min(Math.max(Math.round(Number(item?.marks)) || 1, 1), 100);
+  const format = mock
+    ? mockExamFormat(baseFormat, { questions: raw.questions.map(item => ({ marks: mockMarks(item) })), minutes: raw.minutes })
+    : formatWithRequestedDuration(baseFormat, meta.duration_minutes);
   if (!raw?.questions?.length || raw.questions.length !== format.question_count) {
     throw draftError(422, "EXAM_PAPER_INVALID", `The generated paper must contain exactly ${format.question_count} numbered questions with a stated duration or total marks. Ask Fire Counsel AI to generate it again.`);
   }
@@ -46,7 +52,7 @@ export async function formatPaperForMessage(db, row) {
     return {
       question_number: questionNumber,
       content: question,
-      marks: required ? format.required_question_marks : format.other_question_marks,
+      marks: mock ? mockMarks(item) : required ? format.required_question_marks : format.other_question_marks,
       question_type: options.length >= 2 ? "mcq" : "essay",
       options,
       answer_key: Number.isInteger(item.answer) ? { answer: item.answer, explanation: String(item.explanation || "").slice(0, 1500) } : null,

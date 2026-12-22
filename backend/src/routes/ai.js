@@ -2,16 +2,16 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
+import { rateLimitReply } from "../middleware/adminRateLimit.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
-import { classifyPrompt } from "../services/intelligence/promptIntent.js";
-import { assembleAwareness } from "../services/learning/awareness.js";
+import { assembleAwareness, awarenessBrief } from "../services/learning/awareness.js";
 import { captureAuthorityMentions } from "../services/learning/authorities.js";
 import { recordTutorExchange } from "../services/learning/events.js";
 import { ACTIONS, EXAM_DRAFT_CARD_TEXT, PAPER_BLOCKED_TEXT, directReplyFor as planDirectReply, guardReply, looksLikeTimedPaper, planMeta, planRequest } from "../services/intelligence/orchestrator.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
 import {
-  MEMORY_KEYS, extractMemories, firstNameOf, forgetLearnerMemory, listLearnerMemory, loadLearnerProfile, saveLearnerMemories
+  MEMORY_KEYS, extractMemories, firstNameOf, forgetLearnerMemory, learnerBrief, listLearnerMemory, loadLearnerProfile, saveLearnerMemories
 } from "../services/intelligence/learnerMemory.js";
 import { assessClarity, followUpsFor, personalOpening } from "../services/intelligence/tutorDialogue.js";
 import { WisdomError, deleteWisdom, listWisdom, normalizeWisdomInput, saveWisdom } from "../services/intelligence/wisdom.js";
@@ -40,11 +40,12 @@ export function directReplyFor(routing) {
   }
   return null;
 }
-import { FEATURES, MAX_JOB_DEADLINE_MS, STALE_JOB_MINUTES, assertAiEntitlement, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
+import { FEATURES, MAX_JOB_DEADLINE_MS, assertAiEntitlement, finishUsage, getAllowance, reserveUsage } from "../services/ai/quota.js";
 import { attachmentSummary, validateAttachments } from "../services/ai/attachments.js";
 import { buildDocx, buildPdf, documentFileName } from "../services/ai/documents.js";
 import { logAiIncident } from "../services/ai/incidents.js";
 import { findCachedAnswer, isCacheableQuestion, saveCachedAnswer } from "../services/ai/answerCache.js";
+import { createLiveJobs } from "../services/ai/liveJobs.js";
 
 const DEFAULT_FORMAT = { case: "pdf", notes: "docx", questions: "docx", chat: "pdf" };
 
@@ -66,8 +67,12 @@ export function publicAiError(res, error) {
 const PARTIAL_SAVE_MS = 800;
 const MAX_QUEUED_JOBS = 40;
 
+// The most recent messages, oldest first. A long conversation must always
+// show its newest answer.
+const LATEST_MESSAGES = "SELECT * FROM (SELECT * FROM ai_messages WHERE conversation_id = $1 ORDER BY id DESC LIMIT 200) latest ORDER BY id";
+
 export const messageRow = (row) => {
-  const meta = row.meta || {};
+  const { usage_id: _usageId, ...meta } = row.meta || {};
   if (meta.exam_hall === true) {
     const publicMeta = Object.fromEntries(["exam_hall", "exam_card", "duration_minutes", "needs_course", "candidates", "detection", "course", "past_questions", "library_passages", "library_search", "stage", "stage_detail", "queued", "exam_draft_id", "exam_draft_error", "destination", "routing", "guard" ]
       .filter(key => meta[key] !== undefined)
@@ -214,7 +219,8 @@ export function createAiRouter({
   verifyToken = verifyFirebaseToken,
   env = process.env,
   studioFactory = createStudio,
-  configured = () => Boolean(env.DATABASE_URL)
+  configured = () => Boolean(env.DATABASE_URL),
+  parseBody = (_req, _res, next) => next()
 } = {}) {
   const router = express.Router();
   const queue = createJobQueue(
@@ -222,12 +228,16 @@ export function createAiRouter({
     Math.min(Math.max(Number(env.AI_MAX_QUEUED_JOBS) || MAX_QUEUED_JOBS, 5), 200)
   );
   const activeConversations = new Set();
+  const liveJobs = createLiveJobs({ dbProvider: () => poolProvider() });
   // Administrators can switch personal memory off (AI_LEARNER_MEMORY=false).
   // Retrieval, clarifications and saved notes keep working; only the durable
   // facts are not read or written.
   const learnerMemoryEnabled = !/^\s*(?:false|0|no|off)\s*$/i.test(String(env.AI_LEARNER_MEMORY ?? "true"));
   router.use(verifyToken);
-  router.use(rateLimit({ windowMs: 15 * 60_000, limit: 600, standardHeaders: "draft-8", legacyHeaders: false, keyGenerator: (req) => `ai:${req.user.uid}`, validate: false }));
+  router.use(rateLimit({ windowMs: 15 * 60_000, limit: 600, standardHeaders: "draft-8", legacyHeaders: false, keyGenerator: (req) => `ai:${req.user.uid}`, validate: false,
+    handler: rateLimitReply("AI_RATE_LIMIT", "Too many AI requests from this account. Please wait a moment; nothing was counted.") }));
+  // Photos and PDFs are read only now: the account is verified and inside its limit.
+  router.use(parseBody);
   router.use((req, res, next) => {
     if (!configured()) return res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" });
     return next();
@@ -279,9 +289,8 @@ export function createAiRouter({
       const conversation = await db.query("SELECT id, mode, title, course_id, created_at, updated_at FROM ai_conversations WHERE id = $1 AND firebase_uid = $2", [req.params.id, req.user.uid]);
       if (!conversation.rows[0]) return res.status(404).json({ error: "Conversation not found.", code: "NOT_FOUND" });
       // A server restart can interrupt a job; never leave it spinning forever.
-      await db.query(`UPDATE ai_messages SET status = 'failed', content = 'This request was interrupted (the server restarted). Please send it again — it was not counted.', updated_at = NOW()
-                       WHERE conversation_id = $1 AND status = 'pending' AND created_at < NOW() - ($2 * interval '1 minute')`, [req.params.id, STALE_JOB_MINUTES]);
-      const messages = await db.query("SELECT * FROM ai_messages WHERE conversation_id = $1 ORDER BY id LIMIT 200", [req.params.id]);
+      await liveJobs.failInterrupted(db, req.params.id);
+      const messages = await db.query(LATEST_MESSAGES, [req.params.id]);
       res.json({ data: { conversation: conversation.rows[0], messages: messages.rows.map(messageRow) } });
     } catch (error) { publicAiError(res, error); }
   });
@@ -292,7 +301,11 @@ export function createAiRouter({
       const result = await poolProvider().query("DELETE FROM ai_conversations WHERE id = $1 AND firebase_uid = $2", [req.params.id, req.user.uid]);
       if (!result.rowCount) return res.status(404).json({ error: "Conversation not found.", code: "NOT_FOUND" });
       res.status(204).end();
-    } catch (error) { publicAiError(res, error); }
+    } catch (error) {
+      // Without migration 018 the database keeps a chat that made an examination.
+      if (error?.code === "23503") return res.status(409).json({ error: "This chat created an examination, so it cannot be deleted while that examination is kept.", code: "CHAT_HAS_EXAM" });
+      publicAiError(res, error);
+    }
   });
 
   // Download an answer as a document: case analyses default to the casebook
@@ -313,27 +326,13 @@ export function createAiRouter({
     return requestIdColumnReady;
   }
 
-  // Creates a conversation for an answer that did not need the AI engine
-  // (a cached frequently-asked answer). Recovery for a failed previous job
-  // continues in the SAME conversation; a brand-new chat starts a new one.
+  // The conversation for an answer that did not need the AI engine: the open
+  // one when the page names it, otherwise a new chat of its own.
   async function conversationForCachedAnswer({ seed, mode: conversationMode, courseId, conversationId, uid }) {
     const db = poolProvider();
     if (conversationId) {
       const found = await db.query("SELECT id, mode, title, course_id, created_at, updated_at FROM ai_conversations WHERE id = $1 AND firebase_uid = $2", [conversationId, uid]);
       if (found.rows[0]) return found.rows[0];
-    }
-    if (conversationMode === "chat") {
-      const recent = await db.query(
-        `SELECT c.id, c.mode, c.title, c.course_id, c.created_at, c.updated_at
-           FROM ai_conversations c
-           JOIN ai_messages m ON m.conversation_id = c.id AND m.role = 'assistant' AND m.status = 'failed'
-          WHERE c.firebase_uid = $1 AND c.mode = 'chat'
-          ORDER BY c.updated_at DESC LIMIT 1`, [uid]);
-      const candidate = recent.rows[0];
-      if (candidate) {
-        const pending = await db.query("SELECT 1 FROM ai_messages WHERE conversation_id = $1 AND status = 'pending' LIMIT 1", [candidate.id]);
-        if (!pending.rows.length) return candidate;
-      }
     }
     const created = await db.query(
       "INSERT INTO ai_conversations (firebase_uid, mode, title, course_id) VALUES ($1, $2, $3, $4) RETURNING id, mode, title, course_id, created_at, updated_at",
@@ -451,7 +450,7 @@ export function createAiRouter({
       // plan, and only then assign the function. Only a validated exam draft
       // plan reaches the Examiner pipeline.
       const routingCourseList = mode === "chat" ? await routingCourses(studioFactory, db, env) : [];
-      const plan = mode === "chat" ? planRequest(text, { attachments, courses: routingCourseList }) : null;
+      const plan = mode === "chat" ? planRequest(text, { attachments, courses: routingCourseList, tool: options.task || null }) : null;
       const examHallRequest = mode === "questions" || (mode === "chat" && plan?.action === ACTIONS.EXAM_DRAFT);
       if (plan?.action === ACTIONS.EXAM_DRAFT) {
         if (plan.course?.id && !options.courseId) options.courseId = plan.course.id;
@@ -477,14 +476,18 @@ export function createAiRouter({
              FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
             WHERE m.request_id = $1 AND c.firebase_uid = $2 LIMIT 1`, [requestId, req.user.uid]);
         const found = existing.rows[0];
-        if (found) {
-          const messages = await db.query("SELECT * FROM ai_messages WHERE conversation_id = $1 ORDER BY id LIMIT 200", [found.conversation_id]);
+        // "Try again" after a failure keeps the same id, so an attempt that did
+        // succeed is never charged twice. A failed one frees the id and runs.
+        if (found?.status === "failed") {
+          await db.query("UPDATE ai_messages SET request_id = NULL WHERE id = $1 AND status = 'failed'", [found.id]);
+        } else if (found) {
+          const messages = await db.query(LATEST_MESSAGES, [found.conversation_id]);
           return res.status(200).json({ data: { conversation: { id: found.conversation_id, mode }, messages: messages.rows.map(messageRow), duplicate: true } });
         }
       }
 
       // ---- Frequently asked question: reuse a fresh, already-checked answer. ----
-      const faq = isCacheableQuestion({ mode, text, options, attachments }, env);
+      const faq = isCacheableQuestion({ mode, text, options, attachments, followUp: req.body?.conversation_id != null }, env);
       if (faq && !examHallRequest) {
         // A reused answer is still AI output: the paywall and pause rules apply
         // to it exactly as to a fresh answer. Reuse does not spend a daily use.
@@ -586,14 +589,8 @@ export function createAiRouter({
         conversation = found.rows[0];
         if (!conversation) throw new AiError(404, "Conversation not found.", "NOT_FOUND");
         if (conversation.mode !== mode) throw new AiError(400, "This conversation belongs to a different AI tool.", "VALIDATION_ERROR");
-        await db.query(
-          "UPDATE ai_messages SET status = 'failed', content = 'This request was interrupted (the server restarted). Please send it again — it was not counted.', updated_at = NOW() WHERE conversation_id = $1 AND status = 'pending' AND created_at < NOW() - ($2 * interval '1 minute')",
-          [conversationId, STALE_JOB_MINUTES]
-        );
-        const busy = await db.query(
-          "SELECT 1 FROM ai_messages WHERE conversation_id = $1 AND status = 'pending' AND created_at >= NOW() - ($2 * interval '1 minute') LIMIT 1",
-          [conversationId, STALE_JOB_MINUTES]
-        );
+        await liveJobs.failInterrupted(db, conversationId);
+        const busy = await db.query("SELECT 1 FROM ai_messages WHERE conversation_id = $1 AND status = 'pending' LIMIT 1", [conversationId]);
         if (busy.rows.length) throw new AiError(409, "Fire Counsel AI is still working on your previous message in this conversation.", "BUSY");
       }
 
@@ -625,13 +622,17 @@ export function createAiRouter({
       const history = (await db.query(
         "SELECT role, content FROM ai_messages WHERE conversation_id = $1 AND status = 'done' ORDER BY id DESC LIMIT 12", [conversation.id]
       )).rows.reverse().map((row) => ({ role: row.role, text: row.content }));
+      const question = text || options.caseQuery || "";
+      // "Try again" repeats a question whose first attempt failed. The engine
+      // gets it once, not twice in a row.
+      while (history.at(-1)?.role === "user" && history.at(-1).text === question) history.pop();
       const userMessage = (await db.query(
         "INSERT INTO ai_messages (conversation_id, role, content, attachments, meta) VALUES ($1, 'user', $2, $3::jsonb, $4::jsonb) RETURNING *",
-        [conversation.id, text || options.caseQuery || "", JSON.stringify(attachmentSummary(attachments)), JSON.stringify({ options })])).rows[0];
+        [conversation.id, question, JSON.stringify(attachmentSummary(attachments)), JSON.stringify({ options })])).rows[0];
       let pending;
       const queueAhead = queue.position + (queue.running >= queue.max ? 1 : 0);
       try {
-        const pendingMeta = { queued: queueAhead > 0, queue_position: queueAhead || undefined, request_id: requestId || duplicateKey || undefined, ...(examHallRequest ? { exam_hall: true } : {}) };
+        const pendingMeta = { queued: queueAhead > 0, queue_position: queueAhead || undefined, request_id: requestId || duplicateKey || undefined, usage_id: String(usageId), ...(examHallRequest ? { exam_hall: true } : {}) };
         pending = (await db.query(
           requestId
             ? "INSERT INTO ai_messages (conversation_id, role, status, meta, request_id) VALUES ($1, 'assistant', 'pending', $2::jsonb, $3) RETURNING *"
@@ -646,6 +647,7 @@ export function createAiRouter({
       }
       await db.query("UPDATE ai_conversations SET updated_at = NOW() WHERE id = $1", [conversation.id]);
 
+      liveJobs.add(pending.id);
       const jobUsage = usageId;
       const jobConversationId = lockedConversationId;
       const jobStartedAt = pending.created_at || new Date();
@@ -790,9 +792,14 @@ export function createAiRouter({
           }
           // Asking the student to choose a course is not counted as a use.
           await finishUsage(db, jobUsage, result.needsCourse ? "failed" : "completed", { provider: result.provider, model: result.model });
-          // Only plain, general chat answers are reused for other students.
-          if (faq && !examHallRequest && !result.needsCourse) {
-            await saveCachedAnswer(db, { key: faq.key, mode, question: faq.question, result: { ...result, meta: resultMeta }, ttlMs: faq.ttlMs }, env);
+          // Only plain, general chat answers are reused for other students: never
+          // one written around this student's name, level, notes or progress, or
+          // on passages only their institution may read. What is stored is the
+          // text that was delivered, after the paper check.
+          const personal = Boolean(learnerBrief(learnerProfile) || awarenessBrief(awareness) || result.meta?.wisdom_used || result.meta?.members_only);
+          if (faq && !personal && !guard.blocked && !examHallRequest && !result.needsCourse) {
+            const { request_id: _ownRequest, ...sharedMeta } = resultMeta;
+            await saveCachedAnswer(db, { key: faq.key, mode, question: faq.question, result: { ...result, content, meta: sharedMeta }, ttlMs: faq.ttlMs }, env);
           }
         } catch (error) {
           await fail(error);
@@ -800,6 +807,7 @@ export function createAiRouter({
           clearTimeout(timer);
           clearTimeout(partialTimer);
           controller.abort();
+          liveJobs.remove(pending.id);
           if (jobConversationId) activeConversations.delete(jobConversationId);
         }
       }, () => {
@@ -808,6 +816,7 @@ export function createAiRouter({
           [pending.id, JSON.stringify({ queued: false, started: true })]).catch(() => {});
       });
       if (!accepted) {
+        liveJobs.remove(pending.id);
         await db.query("UPDATE ai_messages SET status = 'failed', content = 'Fire Counsel AI is full right now. Please try again in a moment.', updated_at = NOW() WHERE id = $1", [pending.id]).catch(() => {});
         throw new AiError(503, "Fire Counsel AI is handling many requests right now. Please try again in a moment.", "AI_QUEUE_FULL");
       }
@@ -828,5 +837,6 @@ export function createAiRouter({
     }
   });
 
+  router.onClose = () => liveJobs.close();
   return router;
 }

@@ -164,7 +164,7 @@ function initStudio() {
     // a key is missing. They may explicitly choose a non-web answer instead.
     $("#ai-web-search").disabled = false;
     if (!announce && config.configured && config.email_verified) return;
-    if (!config.configured) setStatus("The AI key has not been added on the server yet. Ask the administrator to add GROQ_API_KEY or GEMINI_API_KEY on the API server.", "error");
+    if (!config.configured) setStatus("The AI engine has not been connected on the server yet. Ask the administrator to add AI_API_KEY, AI_BASE_URL and AI_DEFAULT_MODEL on the API server.", "error");
     else if (!config.email_verified) setStatus("Verify your email address to use Fire Counsel AI: open the link we emailed you, then sign out and in again.", "error");
     else setStatus("");
   }
@@ -762,7 +762,7 @@ function initStudio() {
       const response = await authClient.apiRequest(`/api/v1/ai/messages/${encodeURIComponent(download.dataset.download)}/export?format=${encodeURIComponent(download.dataset.format)}`);
       if (!response.ok) {
         const errBody = await response.json().catch(() => null);
-        throw new Error(errBody?.message || `Download failed (${response.status}).`);
+        throw new Error(errBody?.error || `Download failed (${response.status}).`);
       }
       const blob = await response.blob();
       const name = (response.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || `fire-counsel.${download.dataset.format}`;
@@ -825,7 +825,7 @@ function initStudio() {
   $("#ai-delete-conversation").addEventListener("click", async () => {
     if (!conversationId || !window.confirm("Delete this conversation and its answers? This cannot be undone.")) return;
     try {
-      const { response, data } = await api(`/api/v1/ai/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" });
+      const { response, body } = await api(`/api/v1/ai/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" });
       if (response.ok || response.status === 404) {
         resetWaiting();
         setBusy(false);
@@ -833,7 +833,7 @@ function initStudio() {
         loadHistory().catch(() => {});
         setStatus("Conversation deleted.", "ok");
       } else {
-        setStatus(data?.message || `Could not delete conversation (${response.status}).`, "error");
+        setStatus(body.error || `Could not delete conversation (${response.status}).`, "error");
       }
     } catch (error) {
       setStatus(error?.message || "Could not delete conversation.", "error");
@@ -1080,7 +1080,6 @@ function initStudio() {
   const examKey = (id) => `fire-counsel-exam-${id}`;
   const resultKey = (id) => `fire-counsel-exam-result-${id}`;
   function examState(id) { try { return JSON.parse(localStorage.getItem(examKey(id)) || "null"); } catch { return null; } }
-  function examResult(id) { try { return localStorage.getItem(resultKey(id)); } catch { return null; } }
   function clock(ms) {
     const total = Math.max(0, Math.ceil(ms / 1000));
     const h = Math.floor(total / 3600);

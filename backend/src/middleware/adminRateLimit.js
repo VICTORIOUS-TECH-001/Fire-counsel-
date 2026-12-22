@@ -18,9 +18,9 @@ export function rateLimitReply(code, message) {
 // allowance. Failed/unknown/denied requests count; authenticated requests that
 // pass authorization are instead bounded by the UID gates below. A forged
 // Authorization/UID/body/header cannot make an anonymous request successful.
-export function createAdminAbuseGate({ limit = 300, windowMs = 15 * 60_000 } = {}) {
+export function createAdminAbuseGate({ limit = 300, windowMs = 15 * 60_000, keyGenerator } = {}) {
   return rateLimit({
-    windowMs, limit, skip: req => !isAdminApi(req),
+    windowMs, limit, skip: req => !isAdminApi(req), ...(keyGenerator ? { keyGenerator } : {}),
     standardHeaders: "draft-8", legacyHeaders: false, identifier: "admin-auth",
     skipSuccessfulRequests: true,
     requestWasSuccessful: req => req[authorizedRequest] === true,

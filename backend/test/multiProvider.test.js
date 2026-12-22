@@ -46,6 +46,30 @@ test("Victorious streams OpenAI-compatible SSE deltas to the live answer callbac
   assert.deepEqual(visible.filter(Boolean), ["The rule ", "The rule is consideration."]);
 });
 
+const streamed = (...events) => async () => new Response(new ReadableStream({ start(controller) {
+  for (const event of events) controller.enqueue(new TextEncoder().encode(`data: ${typeof event === "string" ? event : JSON.stringify(event)}\n\n`));
+  controller.close();
+} }), { status: 200, headers: { "content-type": "text/event-stream" } });
+const words = (content, finish_reason) => ({ choices: [{ delta: { content }, ...(finish_reason ? { finish_reason } : {}) }] });
+const stream = (events, onText = () => {}) => ai.generate({ ...request, onText }, { env: engine, fetchImpl: streamed(...events) });
+
+test("a streamed answer that breaks off is never passed on as complete", async () => {
+  const whole = await stream([words("Consideration is the price"), words(" of a promise.", "stop"), "[DONE]"]);
+  assert.deepEqual([whole.truncated, whole.interrupted], [false, false]);
+  const cut = await stream([words("Consideration is the price"), words(" of a promise.")]);
+  assert.equal(cut.interrupted, true, "this engine marks the end of its answers, so a missing mark means it stopped early");
+  const tooLong = await stream([words("Consideration is the"), words(" price", "length"), "[DONE]"]);
+  assert.equal(tooLong.truncated, true);
+  await assert.rejects(stream([words("Consideration is"), { error: { message: "upstream failure", code: 503 } }]), error => error.status === 503 || /upstream|failure|unavailable/i.test(error.message));
+});
+
+test("private reasoning never reaches the student, not even while it is being typed", async () => {
+  const seen = [];
+  const answer = await stream([words("<th"), words("ink>The student is wrong"), words(" about this.</think>"), words("Consideration must move "), words("from the promisee.", "stop"), "[DONE]"], text => seen.push(text));
+  assert.equal(answer.text, "Consideration must move from the promisee.");
+  assert.deepEqual(seen.filter(Boolean), ["Consideration must move ", "Consideration must move from the promisee."]);
+});
+
 test("Victorious rejects unextracted PDF input explicitly instead of silently dropping it", async () => {
   let called = false;
   await assert.rejects(ai.generate({ messages: [{ role: "user", text: "Read this PDF.", attachments: [{ name: "paper.pdf", mimeType: "application/pdf", data: "cGRm" }] }] }, {

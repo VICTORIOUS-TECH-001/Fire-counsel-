@@ -6,7 +6,7 @@ import express from "express";
 
 import {
   applyRetention, assembleAwareness, awarenessBrief, buildRecommendations, captureAuthorityMentions, completeRecommendation,
-  completeReview, consolidateUser, createReviewItem, deleteLearnerData, dueReviews, extractAuthorityMentions, learningOverview, listAudit,
+  completeReview, consolidateUser, createReviewItem, deleteLearnerData, dueReviews, extractAuthorityMentions, listAudit,
   listAuthorities, listCandidates, listEvents, listMastery, listMisconceptions,
   listOwnCandidates, listRecommendations, listSessions, masteryLevel, normalizeEventInput,
   recordEvent, recordExamResultEvidence, recordMisconception, recordTutorExchange,

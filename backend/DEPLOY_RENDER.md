@@ -17,6 +17,11 @@ because the website only calls the API on its own address.
 4. Firebase console → Authentication → Settings → Authorized domains → add
    `<service>.onrender.com` so sign-in works on the new address.
 
+Render deploys a commit on `main` only after all of its GitHub checks passed
+(`autoDeployTrigger: checksPass` in `render.yaml`). A service that was created in
+the dashboard does not read that file: choose **Settings → Auto-Deploy → After CI
+Checks Pass** there. **Manual Deploy** still works at any time.
+
 Notes: Render Free sleeps after 15 minutes idle (first visit can take ~1
 minute). Student profiles stay off (`STUDENT_PROFILES_ENABLED=false`) until the
 migration is applied. Staging only — not for real student data yet.
@@ -52,11 +57,10 @@ this migration step and that its `DATABASE_URL` is the intended database.
 ## Enable AI answers and reliable online retrieval
 
 This is not required to serve the static shell. On the **actual API service**,
-privately configure a writer key (`GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `GEMINI_API_KEY` or
-`OPENROUTER_API_KEY`) and search (`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`
-and/or `SERPAPI_API_KEY`). Groq/DeepSeek + a search connector works for text without Gemini;
-a text writer alone does not enable online retrieval in this app. The Blueprint prefers Groq and independent
-Tavily → Brave → SerpAPI → Gemini retrieval. Unused providers may remain blank.
+privately set `AI_API_KEY` (or `VICTORIOUS_API_KEY`): Victorious Tech AI is the
+only writer for students and exams, and no Groq, DeepSeek, Gemini or OpenRouter
+key replaces it. For online search add `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`
+and/or `SERPAPI_API_KEY`; they are tried in this order. Unused ones may stay blank.
 
 Use **Save and deploy**, confirm the successful **Live** commit, then inspect
 `/api/v1/admin/health` diagnostic version **2** (administrator sign-in required). Presence flags do not validate keys.
@@ -67,6 +71,6 @@ account-specific; no credits or billing activation are included. Existing AI
 tables and Premium/admin authorization remain required for student jobs.
 
 For exact variables, group/override troubleshooting, error codes and the
-limits of synthetic tests, follow [DEPLOYMENT.md section 5](../DEPLOYMENT.md#5-groqtavily-still-show-false-after-saving-keys).
+limits of synthetic tests, follow [DEPLOYMENT.md section 5](../DEPLOYMENT.md#5-the-ai-does-not-answer-or-a-key-still-shows-false).
 
-DeepSeek uses `DEEPSEEK_MODELS=deepseek-flash` by default and is a usage-billed text connector here. Total writer time is `AI_TIMEOUT_MS=240000`; `AI_WRITER_PROVIDER_TIMEOUT_MS=60000` caps each provider, with fair shares for fallbacks. Free plans have limits; any configured fallback may spend credit. See [the connector guide](AI_CONNECTORS.md) before activation.
+See [the connector guide](AI_CONNECTORS.md) before activation.
