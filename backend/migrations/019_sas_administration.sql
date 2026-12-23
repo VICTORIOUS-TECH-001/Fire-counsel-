@@ -1,4 +1,4 @@
--- FIRE COUNSEL SAS: institutional administration, student registration and
+-- FIRE COUNSEL Ai SAS: institutional administration, student registration and
 -- premium management. Additive and idempotent; existing rows are never deleted,
 -- truncated or overwritten. Safe to retry.
 --
@@ -194,7 +194,7 @@ CREATE TABLE IF NOT EXISTS sas_settings (
 );
 INSERT INTO sas_settings (key, value) VALUES
   ('registration_open', 'true'),
-  ('directory_disclaimer', 'This directory lists institutions whose students use FIRE COUNSEL. A listing is not a partnership or endorsement by the institution.')
+  ('directory_disclaimer', 'This directory lists institutions whose students use FIRE COUNSEL Ai. A listing is not a partnership or endorsement by the institution.')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO schema_migrations (name) VALUES ('019_sas_administration') ON CONFLICT (name) DO NOTHING;

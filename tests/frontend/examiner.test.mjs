@@ -1,4 +1,4 @@
-// FIRE COUNSEL EXAMINER — packet handoff, page wiring and safety regressions.
+// FIRE COUNSEL Ai EXAMINER — packet handoff, page wiring and safety regressions.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -126,7 +126,7 @@ test("Examiner redesign keeps full-width readable questions and places marks bel
     "the question paper uses the full available width");
 });
 
-test("Fire Counsel AI hands the paper to the Examiner", () => {
+test("Fire Counsel Ai hands the paper to the Examiner", () => {
   const studio = read("ai-studio.mjs");
   assert.match(studio, /data-open-examiner=/, "the mock exam card offers Open Examiner");
   assert.match(studio, /message_id=\$\{encodeURIComponent\(String\(message\.id\)\)\}/, "the server receives the stored AI message ID, not client-authored exam data");
@@ -174,7 +174,7 @@ test("auth routes accept the Examiner as a sign-in destination and preserve secu
 // the chat must show only an exam-ready card — so the markdown is parsed
 // back into a paper for the Examiner.
 
-const chatPaper = `# FIRE COUNSEL EXAM MOCK
+const chatPaper = `# FIRE COUNSEL Ai EXAM MOCK
 
 UNIVERSITY OF NIGERIA (UNN)
 

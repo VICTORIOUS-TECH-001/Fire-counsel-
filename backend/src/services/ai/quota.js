@@ -77,8 +77,8 @@ export async function getAllowance(db, uid, { env = process.env, isAdmin = false
   return { paused: !isAdmin && override.paused === true, premium: isAdmin || premiumActive, unlimited: isAdmin, timezone: timezone(env), features };
 }
 
-const PREMIUM_MESSAGE = "Fire Counsel AI is a premium feature. Ask the FIRE COUNSEL administrator to enable premium on this account.";
-const PAUSED_MESSAGE = "AI access is paused for this account. Contact the FIRE COUNSEL administrator.";
+const PREMIUM_MESSAGE = "Fire Counsel Ai is a premium feature. Ask the FIRE COUNSEL Ai administrator to enable premium on this account.";
+const PAUSED_MESSAGE = "AI access is paused for this account. Contact the FIRE COUNSEL Ai administrator.";
 
 // The single definition of the paywall and pause rules. Every path that gives a
 // student AI output (a fresh answer or a reused cached one) must pass through it.

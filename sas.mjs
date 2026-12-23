@@ -244,7 +244,7 @@ async function openStudent(uid) {
       <div><span>PLAN</span><strong>${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}</strong></div>
       <div><span>ACCOUNT</span><strong>${esc(st.account_status)}</strong></div>
       <div><span>JOINED</span><strong>${fmtDate(st.created_at)}</strong></div>
-      <div><span>FIRE COUNSEL ID</span><strong>${esc(st.firebase_uid)}</strong></div>
+      <div><span>FIRE COUNSEL Ai ID</span><strong>${esc(st.firebase_uid)}</strong></div>
     </div>`;
 }
 

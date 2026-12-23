@@ -34,9 +34,9 @@ let continueUrl = nextUrl;
 $("#manage-profile-link").hidden = wantsAdmin || wantsResults;
 if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";
 
-if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel AI. Your existing account and student profile checks still apply.";
-if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Examiner and sit the theory examination set for you.";
-if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open saved exam results for this account. No separate student profile or Fire Counsel registration is required.";
+if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel Ai. Your existing account and student profile checks still apply.";
+if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Ai Examiner and sit the theory examination set for you.";
+if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open saved exam results for this account. No separate student profile or Fire Counsel Ai registration is required.";
 
 function setMessage(text, kind = "") {
   message.textContent = text;
@@ -121,7 +121,7 @@ async function verifyServerAccess(user) {
     if (!isCurrent()) return null;
     if (response.ok && body.data) {
       setMessage(`Signed in as ${userLabel}. Your student profile is ready.`, "ok");
-          return { label: wantsAI ? "Open Fire Counsel AI" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl };
+          return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl };
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED" && wantsExaminer) {
       // The Examiner does not need a student profile. Going to profile setup
@@ -142,7 +142,7 @@ async function verifyServerAccess(user) {
     if (!isCurrent()) return null;
     setMessage(`Firebase sign-in succeeded for ${userLabel}, but its student profile could not be checked. ${error.message || "Local study remains available."}`, "error");
   }
-  return { label: wantsAI ? "Open Fire Counsel AI" : wantsExaminer ? "Open the Examiner" : "Continue to local study", url: nextUrl };
+  return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to local study", url: nextUrl };
 }
 
 function showSignedIn(user) {
@@ -187,7 +187,7 @@ if (authClient) {
       googleButton.disabled = false;
       if (mfaForm.hidden) {
         googleButton.hidden = false;
-        setMessage("Sign in with your Google account to open FIRE COUNSEL.");
+        setMessage("Sign in with your Google account to open FIRE COUNSEL Ai.");
       }
       return;
     }
@@ -200,7 +200,7 @@ if (authClient) {
       else {
         hideMfa();
         googleButton.hidden = false;
-        setMessage("This saved session did not sign in with Google. Continue with Google to open FIRE COUNSEL.", "error");
+        setMessage("This saved session did not sign in with Google. Continue with Google to open FIRE COUNSEL Ai.", "error");
       }
     } catch (error) {
       if (!isCurrent()) return;

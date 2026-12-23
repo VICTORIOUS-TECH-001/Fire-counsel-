@@ -139,7 +139,7 @@ export async function submitAuthorityCandidate(db, uid, input = {}) {
   const suppliedCaseName = cleanText(input.case_name, 300);
   const suppliedCitation = cleanText(input.citation, 200);
   const suppliedPrinciple = cleanText(input.principle, 4000);
-  if (suppliedCaseName.length < 3) throw new AuthorityError(400, "Give the case name you want Fire Counsel to check.");
+  if (suppliedCaseName.length < 3) throw new AuthorityError(400, "Give the case name you want Fire Counsel Ai to check.");
   const normalizedName = normalizeCaseName(suppliedCaseName);
   const canonical = canonicalKey(suppliedCaseName);
   const normalizedCitation = normalizeCitation(suppliedCitation);

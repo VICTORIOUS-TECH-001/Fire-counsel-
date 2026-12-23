@@ -124,7 +124,7 @@ export function createStudentProfileRouter({
         if (!["42P01", "42703"].includes(error?.code)) throw error;
       }
       if (!registrationOpen) {
-        throw new StudentAccountError(403, "Student registration is currently paused. Contact the FIRE COUNSEL administrator.", "REGISTRATION_CLOSED");
+        throw new StudentAccountError(403, "Student registration is currently paused. Contact the FIRE COUNSEL Ai administrator.", "REGISTRATION_CLOSED");
       }
       const account = await readBoundStudent(db, req.user.uid, hash);
       const result = await applyRegistration(db, { uid: req.user.uid, input: body });

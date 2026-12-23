@@ -1,4 +1,4 @@
-# Neon schema review and FIRE COUNSEL admin map
+# Neon schema review and FIRE COUNSEL Ai admin map
 
 ## Source and scope
 

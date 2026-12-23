@@ -3,15 +3,15 @@
 import { DEFAULT_CASE_VIDEO_URL } from "./homepage-media.mjs";
 
 export const DEFAULT_HERO_COPY = Object.freeze({
-  title: "Fire Counsel",
+  title: "Fire Counsel Ai",
   tagline: "Ignite your legal intelligence",
-  introduction: "Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds."
+  introduction: "Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds."
 });
 export const DEFAULT_AI_COPY = Object.freeze({
-  title: "Study Smart with Fire Counsel AI",
+  title: "Study Smart with Fire Counsel Ai",
   intro: "Your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.",
-  closing: "Let Fire Counsel AI turn the way you study law into the way you master it.",
-  buttonLabel: "Open Fire Counsel AI",
+  closing: "Let Fire Counsel Ai turn the way you study law into the way you master it.",
+  buttonLabel: "Open Fire Counsel Ai",
   chips: Object.freeze(["Hacks", "Clarity", "Legislation", "Statues", "Exam", "Cases"])
 });
 export { DEFAULT_CASE_VIDEO_URL };

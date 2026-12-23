@@ -1,4 +1,4 @@
-# FIRE COUNSEL API host — no-billing comparison
+# FIRE COUNSEL Ai API host — no-billing comparison
 
 Research snapshot: 14 November 2026. You selected Render Free for a staging prototype only. This file compares options; no account was created, no payment method was added and nothing was deployed.
 

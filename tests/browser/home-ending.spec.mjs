@@ -37,7 +37,7 @@ async function reveal(page, selector = "#exam-ready") {
   if (clockedPages.has(page)) await page.clock.runFor(64);
 }
 
-test("the closing note and footer use only Fire Counsel words, original links, logo and disclaimer", async ({ page }) => {
+test("the closing note and footer use only Fire Counsel Ai words, original links, logo and disclaimer", async ({ page }) => {
   await home(page); await reveal(page);
   await expect(page.locator("#exam-ready-title")).toHaveText("Make You Exam Ready Note");
   await expect(page.locator("#exam-ready-intro")).toHaveText("Open your local-first study space and start with one subject, one case or one focused session.");
@@ -56,7 +56,7 @@ test("the closing note and footer use only Fire Counsel words, original links, l
   ]); // Only links to the explicitly removed homepage blocks are omitted.
   await expect(page.locator(".ending-footer-card")).toHaveCount(1);
   await expect(page.locator("body")).not.toContainText(/Projexion|Construction Management|Set up a Demo|Solutions by Customer/);
-  await expect(page.locator("#home h1")).toHaveText("Fire Counsel");
+  await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
   await expect(page.locator(".home-ai-chip")).toHaveCount(6);
   await expect(page.locator("#case-video")).not.toHaveAttribute("controls");
   expect(await page.evaluate(() => window.__firestore.writes)).toEqual([]);
@@ -241,7 +241,7 @@ test("published footer words remain escaped, preserve all links and wrap long mo
   content.footer.summary = '<img src=x onerror="window.__footerInjected=true"> ' + "Study notes ".repeat(18);
   content.footer.columns[0].title = "RevisionandCasePreparation".repeat(3);
   content.footer.columns[0].items[0].label = "Openyourlegalstudynotes".repeat(4);
-  content.footer.copyright = "© 2026 FIRE COUNSEL. Powered by Victorious Tech Institute.";
+  content.footer.copyright = "© 2026 FIRE COUNSEL Ai. Powered by Victorious Tech Institute.";
   await page.setViewportSize({ width: 320, height: 1000 }); await home(page, content); await reveal(page, "#site-footer");
   await expect(page.locator(".footer-brand > p")).toHaveText(content.footer.summary);
   await expect(page.locator("#footer-main img")).toHaveCount(1);

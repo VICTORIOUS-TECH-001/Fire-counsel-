@@ -1,4 +1,4 @@
-// FIRE COUNSEL AI studio pipelines. Online retrieval and answer generation
+// FIRE COUNSEL Ai studio pipelines. Online retrieval and answer generation
 // are independent; requested web research must return real source URLs.
 // Source/link checks are not proof of a legal holding or citation's accuracy.
 import { createHash } from "node:crypto";
@@ -48,10 +48,10 @@ export const CHAT_TASKS = {
   explain: { label: "Explain simply", instruction: "TASK — EXPLAIN SIMPLY: Explain the topic or the uploaded notes/photo step by step in simple language for a law student, with one everyday example, the leading authorities, and a 3-question quick check at the end." },
   marker: { label: "Mark my answer", instruction: "TASK — MARK MY ANSWER: You are a strict but encouraging Nigerian university law lecturer marking an exam script. The student's message (or attached photo of a handwritten script) contains the question and their answer; it may also include marking points. Respond with: 1) **Score: X / Y** — use the marks stated in the question, otherwise mark out of 20 — and the grade band (A–F); 2) **What you did well**; 3) **What was missing or wrong** — issues not spotted, rules misstated, and the cases and statutes that should have been cited; 4) **Structure and technique** (IRAC for problem questions, argument flow for essays, use of authority, time management); 5) **Model answer outline** the student can learn from; 6) **Three specific tips** for the next attempt. Be fair and specific. If no answer is given, say so and ask for it instead of inventing one." },
   mock: { label: "Mock exam", instruction: "TASK — MOCK EXAM (JSON)." },
-  library: { label: "Course library", instruction: "TASK — COURSE LIBRARY ANSWER: Answer mainly from the FIRE COUNSEL LIBRARY passages supplied, citing each point as [Library: title, p. N]. If the library does not cover something, say so clearly before adding general knowledge." }
+  library: { label: "Course library", instruction: "TASK — COURSE LIBRARY ANSWER: Answer mainly from the FIRE COUNSEL Ai LIBRARY passages supplied, citing each point as [Library: title, p. N]. If the library does not cover something, say so clearly before adding general knowledge." }
 };
 
-const MOCK_SETTER = `You set timed mock examinations for Nigerian law students. Use the student's notes, topic or uploaded pages (and any FIRE COUNSEL LIBRARY passages supplied) to set fair, exam-standard questions. Respond with JSON only:
+const MOCK_SETTER = `You set timed mock examinations for Nigerian law students. Use the student's notes, topic or uploaded pages (and any FIRE COUNSEL Ai LIBRARY passages supplied) to set fair, exam-standard questions. Respond with JSON only:
 {"title":"short exam title","instructions":"one or two lines of rubric","questions":[
  {"type":"mcq","question":"...","options":["...","...","...","..."],"answer":0,"explanation":"why this is right, citing the case or section","marks":1},
  {"type":"essay","question":"essay or problem question (with facts for problem questions)","marks":10,"guide":"marking points: issues, rules and authorities a strong answer must cover"}
@@ -469,7 +469,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
 
   function libraryBlock(excerpts) {
     if (!excerpts.length) return "";
-    return `FIRE COUNSEL LIBRARY (course materials uploaded by the administrators). Use these where relevant and cite them as [Library: title, p. N]:\n${excerpts.map((row) => `#### ${libraryCite(row)} (${TYPE_LABEL[row.material_type] || "material"})\n${row.content}`).join("\n\n")}`;
+    return `FIRE COUNSEL Ai LIBRARY (course materials uploaded by the administrators). Use these where relevant and cite them as [Library: title, p. N]:\n${excerpts.map((row) => `#### ${libraryCite(row)} (${TYPE_LABEL[row.material_type] || "material"})\n${row.content}`).join("\n\n")}`;
   }
 
   function courseLabel(course) {
@@ -516,7 +516,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const mockBackground = backgroundInstructions(saved, { intents: ["exam_generation"], text, json: true });
     const answer = await gen({ json: true, system: mockBackground ? `${mockBackground}\n\nOUTPUT FOR THIS FEATURE (JSON only, exactly this shape — put any practice-question label inside the "instructions" field, not in each question):\n${MOCK_SETTER}` : MOCK_SETTER, messages: [{ role: "user", text: brief, attachments }], maxTokens: 12000, temperature: 0.5, timeoutMs: CHAT_WRITER_MS });
     const parsed = normalizeQuiz(parseJsonReply(answer.text), { type, count, minutes: quiz.minutes ?? null });
-    if (!parsed) throw new AiError(502, "Fire Counsel AI could not build the mock exam this time. Please send it again — this was not counted.", "QUIZ_FAILED");
+    if (!parsed) throw new AiError(502, "Fire Counsel Ai could not build the mock exam this time. Please send it again — this was not counted.", "QUIZ_FAILED");
     return {
       content: quizMarkdown(parsed),
       sources: [],
@@ -622,8 +622,8 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       `STUDENT REQUEST:\n${query || "Analyse every case and authority in the attached pages."}`,
       subject ? `SUBJECT / TOPIC (from the uploaded material): ${subject}` : "",
       `EXTRACTION REGISTER (${register.length} case(s)/authorities):\n${register.map((item, i) => `${i + 1}. ${item.name}${item.citation ? ` | ${item.citation}` : ""}${item.page ? ` | page ${item.page}` : ""}${item.footnote ? ` | fn ${item.footnote}` : ""}${item.proposition ? ` | cited for: ${item.proposition}` : ""}${item.uncertain ? " | UNCONFIRMED reading" : ""}`).join("\n")}`,
-      records.length ? `FIRE COUNSEL DATABASE RECORDS (entered by administrators; respect their verification_status):\n${records.map((row) => `#### ${row.case_name}\n${caseRecordText(row)}`).join("\n\n")}` : "FIRE COUNSEL DATABASE RECORDS: none matched.",
-      judgments.length ? `JUDGMENT TEXT FROM THE FIRE COUNSEL LIBRARY (uploaded by administrators; quote it with page numbers as [Library: case name, p. N]):\n${judgments.map((j) => `#### ${j.name}\n${j.text}`).join("\n\n")}` : "",
+      records.length ? `FIRE COUNSEL Ai DATABASE RECORDS (entered by administrators; respect their verification_status):\n${records.map((row) => `#### ${row.case_name}\n${caseRecordText(row)}`).join("\n\n")}` : "FIRE COUNSEL Ai DATABASE RECORDS: none matched.",
+      judgments.length ? `JUDGMENT TEXT FROM THE FIRE COUNSEL Ai LIBRARY (uploaded by administrators; quote it with page numbers as [Library: case name, p. N]):\n${judgments.map((j) => `#### ${j.name}\n${j.text}`).join("\n\n")}` : "",
       library.length ? libraryBlock(library) : "",
       `WEB RESEARCH EXCERPTS PER CASE (provider and original retrieval time recorded below):\n${researched.map(({ item, research: r }) => `#### ${item.name}\n${r.ok ? `Provider: ${r.provider || "search"}; retrieved ${r.searchedAt}${r.cached ? " (reused)" : ""}\n${truncate(r.notes, 12000)}` : `Live web search failed (${r.error}). Mark this case UNVERIFIED and say no web source was obtained in this run.`}`).join("\n\n")}`,
       `CHECKED SOURCE LIST (server opened each link; cite only these):\n${sourceBlock(checked)}`,
@@ -668,7 +668,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       `QUESTION BANK REQUESTED: ${options.questionBank ? "YES — include it at the front" : "NO"}`,
       `EXTERNAL RESEARCH AUTHORISED: ${options.allowResearch ? "YES — research notes below; label anything not from the student's material" : "NO — use only the supplied material"}`,
       text ? `STUDENT'S TYPED NOTES / LECTURER MATERIAL:\n${truncate(text, 60000)}` : "",
-      questions.length ? `PAST EXAMINATION QUESTIONS SUPPLIED (from the FIRE COUNSEL database for this course):\n${formatProfile(questions).text}` : "PAST EXAMINATION PAPERS: none supplied — say so in that section; do not invent questions.",
+      questions.length ? `PAST EXAMINATION QUESTIONS SUPPLIED (from the FIRE COUNSEL Ai database for this course):\n${formatProfile(questions).text}` : "PAST EXAMINATION PAPERS: none supplied — say so in that section; do not invent questions.",
       library.length ? libraryBlock(library) : "",
       researchResult?.ok ? `RESEARCH NOTES:\n${truncate(researchResult.notes, 15000)}\n\nCHECKED SOURCES:\n${sourceBlock(checked)}` : ""
     ].filter(Boolean).join("\n\n");
@@ -784,7 +784,7 @@ Create exactly ${format.question_count} complete questions. Question ${format.re
       }
     }
     if (!parsed || parsed.questions.length !== format.question_count) {
-      throw new AiError(502, `Fire Counsel could not validate a complete examination paper after one schema correction attempt (${validationIssues.join("; ")}). Please try the request again; no paper was created.`, "EXAM_PAPER_INVALID");
+      throw new AiError(502, `Fire Counsel Ai could not validate a complete examination paper after one schema correction attempt (${validationIssues.join("; ")}). Please try the request again; no paper was created.`, "EXAM_PAPER_INVALID");
     }
     const questionsWithMarks = parsed.questions.map((question, index) => ({
       ...question,

@@ -70,7 +70,7 @@ function caseCard(item) {
   const tags = document.createElement("div");
   tags.className = "fc-case-tags";
   for (const value of [item.jurisdiction, item.court]) if (value) addText(tags, "span", value);
-  const summary = item.decision || item.ratio_decidendi || item.material_facts || "Verified case record in the Fire Counsel library.";
+  const summary = item.decision || item.ratio_decidendi || item.material_facts || "Verified case record in the Fire Counsel Ai library.";
   const excerpt = document.createElement("p");
   excerpt.className = "fc-case-excerpt";
   excerpt.textContent = summary;
@@ -284,7 +284,7 @@ async function advanceSearch(event) {
     if (!response.ok) throw new Error(body.error || `Search is unavailable (${response.status}).`);
     const count = renderConsoleResults(body.data || {});
     const took = Number(body.data?.took_ms);
-    setStatus(`${count} result${count === 1 ? "" : "s"}${Number.isFinite(took) ? ` · ${took} ms` : ""}. Every result comes from the Fire Counsel library; no AI provider was called.`);
+    setStatus(`${count} result${count === 1 ? "" : "s"}${Number.isFinite(took) ? ` · ${took} ms` : ""}. Every result comes from the Fire Counsel Ai library; no AI provider was called.`);
   } catch (error) {
     if (!isCurrent()) return;
     setStatus(error.message || "The search console could not be completed.", "error");
@@ -340,7 +340,7 @@ async function search(event) {
     if (!isCurrent()) return;
     if (!response.ok) throw new Error(body.error || `Search is unavailable (${response.status}).`);
     const count = renderSearchResults(body.data || {});
-    setStatus(`${count} source result${count === 1 ? "" : "s"}. Search was performed within FIRE COUNSEL; no prompt was sent to Gemini.`);
+    setStatus(`${count} source result${count === 1 ? "" : "s"}. Search was performed within FIRE COUNSEL Ai; no prompt was sent to Gemini.`);
   } catch (error) {
     if (!isCurrent()) return;
     setStatus(error.message || "Neon source search could not be completed.", "error");

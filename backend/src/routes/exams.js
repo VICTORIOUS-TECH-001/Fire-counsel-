@@ -153,7 +153,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
   // Per account, and generous: a two-hour paper autosaves all the way through,
   // and a refused save is a lost answer.
   router.use(rateLimit({ windowMs: 15 * 60_000, limit: 900, standardHeaders: "draft-8", legacyHeaders: false, keyGenerator: req => `exams:${req.user.uid}`, validate: false,
-    handler: rateLimitReply("EXAM_RATE_LIMIT", "Too many examination requests from this account. Your saved answers are safe; Fire Counsel will try again shortly.") }));
+    handler: rateLimitReply("EXAM_RATE_LIMIT", "Too many examination requests from this account. Your saved answers are safe; Fire Counsel Ai will try again shortly.") }));
   router.use(parseBody);
 
   async function sweepExpired() {
@@ -375,7 +375,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
   });
 
   router.post("/from-ai-message", async (req, res) => {
-    if (!req.user.emailVerified) return res.status(403).json({ error: "Verify your email before launching a Fire Counsel examination.", code: "EMAIL_NOT_VERIFIED" });
+    if (!req.user.emailVerified) return res.status(403).json({ error: "Verify your email before launching a Fire Counsel Ai examination.", code: "EMAIL_NOT_VERIFIED" });
     if (!numericId(req.body?.message_id)) return res.status(400).json({ error: "A valid completed AI paper is required.", code: "VALIDATION_ERROR" });
     try {
       const db = database();
@@ -674,7 +674,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       if (!exam.deadline_at || new Date(exam.deadline_at) <= clock()) {
         const finalized = await finalizeExpiredSession(exam.id, exam.session_id, req.user.uid, db);
         if (finalized.submission) return res.status(202).json({ data: examSubmissionData(exam, finalized.submission, { exam_status: "marking", duplicate: false, automatic: true }) });
-        throw httpError(409, "EXAM_DEADLINE_PASSED", "The server deadline has passed. Fire Counsel is finalizing answers already saved.");
+        throw httpError(409, "EXAM_DEADLINE_PASSED", "The server deadline has passed. Fire Counsel Ai is finalizing answers already saved.");
       }
       const format = safeMeta(exam.format_snapshot);
       const selected = await db.query(`SELECT q.id, q.question_number, q.content, q.marks, q.question_type, q.options, q.answer_key, q.marking_guide,
@@ -854,7 +854,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       let attachments = [];
       try {
         const claim = await db.query(`UPDATE exam_results SET status='processing', processing_started_at=NOW(),
-              job_state='QUEUED', current_stage='Queued for Fire Counsel marking', attempt_count=attempt_count+1,
+              job_state='QUEUED', current_stage='Queued for Fire Counsel Ai marking', attempt_count=attempt_count+1,
               safe_error=NULL, stage_updated_at=NOW()
             WHERE session_id=$1 AND student_uid=$2
               AND (status IN ('pending','failed') OR (status='processing' AND processing_started_at < NOW()-interval '5 minutes'))
@@ -882,7 +882,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         const token = createMarkingToken();
         const candidateWords = text => `ANSWER-${token} BEGIN\n${String(text || "").replaceAll(token, "") || "(blank)"}\nANSWER-${token} END`;
         const uploadedText = [];
-        const lines = ["Mark this submitted Fire Counsel theory examination. Mark selected questions only, using the stored question-specific guide and any relevant Fire Counsel course-library passages.",
+        const lines = ["Mark this submitted Fire Counsel Ai theory examination. Mark selected questions only, using the stored question-specific guide and any relevant Fire Counsel Ai course-library passages.",
           `EXAMINATION: ${paper.title}`, `COURSE: ${paper.course_name}`, `INSTITUTION: ${paper.institution || ""}`, `INSTRUCTIONS: ${paper.instructions}`,
           "Each question has its stored mark allocation. Do not exceed it. Return a separate mark and explanation for every selected question, verify legal authorities against the course material where possible, and flag uncertain references.",
           "For uploaded scans, preserve the distinction between what is clearly legible and what is inferred: do not invent or silently complete unclear handwriting, transcribe uncertain spans as [unclear], and explicitly flag any answer text that cannot be read reliably. Never invent or alter an OCR confidence value; use only the recorded OCR.space word-average supplied below. Low or missing OCR confidence and uncertain text are not certain evidence when marking."];

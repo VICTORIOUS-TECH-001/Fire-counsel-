@@ -87,6 +87,7 @@ export function isValidLevel(value) {
 export const RESERVED_USERNAMES = new Set([
   "admin", "administrator", "admins", "superadmin", "super_admin", "super-admin",
   "fire", "firecounsel", "fire-counsel", "fire_counsel", "fire counsel",
+  "firecounselai", "fire-counsel-ai", "fire_counsel_ai", "fire counsel ai",
   "root", "staff", "support", "moderator", "system", "official", "help",
   "security", "sas", "examiner", "registrar", "teacher", "lecturer", "owner",
   "victorious", "null", "undefined"

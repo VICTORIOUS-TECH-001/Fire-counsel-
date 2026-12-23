@@ -41,7 +41,8 @@ test("index.html carries a canonical link, social preview tags and WebSite struc
   assert.ok(html.includes(`<meta name="twitter:card" content="summary_large_image">`), "twitter card");
   assert.ok(html.includes(`<meta name="google-site-verification" content="8dNP0LSOve9jkbBq5GEAJjQC7475fgqn6Y0K5FQn-jg">`),
     "the Google Search Console verification tag stays in place");
-  const description = "FIRE COUNSEL — The AI-powered legal learning and study space for Nigerian law students, featuring intelligent study tools, timed theory and MCQ examinations, and the Fire Counsel AI tutor.";
+  const description = "All-in-one AI for law students: legal questions, case analysis, exam-ready notes, mnemonics and past-question practice.";
+  assert.ok(html.includes(`<title>FIRE COUNSEL Ai</title>`), "the site name is the page title");
   assert.ok(html.includes(`<meta name="description" content="${description}">`), "the approved search snippet");
   assert.ok(html.includes(`<meta property="og:description" content="${description}">`), "og description matches the snippet");
   assert.ok(html.includes(`<meta name="twitter:description" content="${description}">`), "twitter description matches the snippet");
@@ -54,8 +55,9 @@ test("index.html carries a canonical link, social preview tags and WebSite struc
   assert.ok(ld, "JSON-LD block present");
   const data = JSON.parse(ld[1]);
   assert.equal(data["@type"], "WebSite");
-  assert.equal(data.name, "FIRE COUNSEL");
+  assert.equal(data.name, "FIRE COUNSEL Ai");
   assert.equal(data.url, `${SITE}/`);
+  assert.equal(data.description, "It is your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.", "the about-site paragraph is what search engines read");
 });
 
 test("app screens stay out of search results with noindex meta tags", () => {

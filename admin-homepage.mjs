@@ -100,7 +100,7 @@ function sync() {
   for (const key of ["title", "intro", "closing", "buttonLabel"]) values.set(`aiSpotlight.${key}`, ai[key]);
   ai.chips.forEach((text, index) => values.set(`aiSpotlight.chips.${index}`, text));
   for (const key of ["eyebrow", "title", "accent", "intro", "previewLabel"]) {
-    values.set(`learning.${key}`, content.learning[key] ?? (key === "previewLabel" ? "FIRE COUNSEL · TOOL PREVIEW" : ""));
+    values.set(`learning.${key}`, content.learning[key] ?? (key === "previewLabel" ? "FIRE COUNSEL Ai · TOOL PREVIEW" : ""));
   }
   content.learning.cards.forEach((card, index) => {
     const path = `learning.cards.${index}`;

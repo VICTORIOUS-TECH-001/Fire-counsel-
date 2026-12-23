@@ -1,4 +1,4 @@
--- FIRE COUNSEL AI reliability: administrator incident log, frequently-asked
+-- FIRE COUNSEL Ai reliability: administrator incident log, frequently-asked
 -- answer cache and idempotency keys for duplicate submissions.
 -- Additive and idempotent so it is safe to re-run against Neon.
 BEGIN;

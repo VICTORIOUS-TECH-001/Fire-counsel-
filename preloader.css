@@ -1,6 +1,6 @@
-/* FIRE COUNSEL page preloader — the black & orange law-library splash from the
+/* FIRE COUNSEL Ai page preloader — the black & orange law-library splash from the
    owner's 22 December 2026 design: the flame-in-hexagon brand mark over the dark
-   law backdrop, the orange serif FIRE COUNSEL wordmark, the — AI — rule line,
+   law backdrop, the orange serif FIRE COUNSEL Ai wordmark, the — AI — rule line,
    the letter-spaced tagline, a dark pill bar with a live orange fill and the
    two-tone status line. Self-contained (fc-pre-* names) so it never clashes with
    page styles. Every size is an em of the splash's own scale (font-size on the
@@ -43,7 +43,7 @@
 .fc-pre-mark{position:relative;display:block;width:5.98em;height:7.13em;object-fit:contain;object-position:center;
   filter:drop-shadow(0 0 1.1em rgba(255,112,20,.55))}
 
-/* FIRE COUNSEL — orange serif wordmark */
+/* FIRE COUNSEL Ai — orange serif wordmark */
 .fc-pre-name{
   position:relative;z-index:1;max-width:100%;margin:0;
   font:700 3.5em/1.06 Georgia,"Times New Roman",serif;letter-spacing:.006em;
@@ -79,7 +79,7 @@
   border-radius:999px;background:linear-gradient(90deg,#ff8b09,var(--fc-pre-bar-fill) 18%,var(--fc-pre-bar-fill) 82%,#ff8a08);
   box-shadow:0 0 1.1em rgba(255,120,10,.8);transition:width .35s ease}
 
-/* Loading <Fire Counsel AI…> */
+/* Loading <Fire Counsel Ai…> */
 .fc-pre-status{position:relative;z-index:1;margin-top:1.36em;font-size:1.25em;font-weight:700;color:#fff;
   animation:fcPreGlow 1.6s ease-in-out infinite alternate}
 .fc-pre-status em{font-style:normal;font-weight:800;color:var(--fc-pre-orange)}

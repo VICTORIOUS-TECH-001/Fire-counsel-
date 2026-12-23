@@ -1,4 +1,4 @@
--- FIRE COUNSEL: the 27 tables of the original Neon schema. They were made by
+-- FIRE COUNSEL Ai: the 27 tables of the original Neon schema. They were made by
 -- hand before this folder existed, so no migration created them and a new
 -- installation could not be built from this repository. Taken from a structure
 -- export of the live database of 22 December 2026 (no rows).

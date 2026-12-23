@@ -36,7 +36,7 @@ test("the homepage renders a Firestore publish with required metadata instead of
   await page.goto("/");
   await expect(page.locator("#brand-name")).toHaveText("Published Firebase Brand");
   await expect(page.locator("#learning-cards > *")).toHaveCount(4);
-  await expect(page.locator("#home h1")).toHaveText("Fire Counsel");
+  await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
   expect(await page.evaluate(() => window.__firestore.document.updatedBy)).toBe("synthetic-admin");
 });
 

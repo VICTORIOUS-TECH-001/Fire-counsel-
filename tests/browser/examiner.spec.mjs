@@ -1,4 +1,4 @@
-// FIRE COUNSEL EXAMINER — the voice-guided exam hall end to end:
+// FIRE COUNSEL Ai EXAMINER — the voice-guided exam hall end to end:
 // waiting state, briefing voice, Start, countdown, answers, time-up,
 // AI marking of the script, and closing the section back to the AI.
 import { test, expect, expectNoHorizontalOverflow, stubAuth, student, json } from "./fixtures.mjs";
@@ -26,13 +26,13 @@ async function seedVoice(page) {
 
 const spoken = page => page.evaluate(() => (window.__spoken || []).join(" "));
 
-test("without a paper the Examiner shows the Fire Counsel waiting hall", async ({ page }) => {
+test("without a paper the Examiner shows the Fire Counsel Ai waiting hall", async ({ page }) => {
   await stubAuth(page, { user: student });
   await seedVoice(page);
   await page.goto("/examiner.html");
   await expect(page.locator("#ex-waiting")).toBeVisible();
   await expect(page.locator("#ex-waiting-note")).toContainText("Open Examiner");
-  await expect(page.locator(".ex-brand .fc-brand-copy strong")).toHaveText("FIRE COUNSEL");
+  await expect(page.locator(".ex-brand .fc-brand-copy strong")).toHaveText("FIRE COUNSEL Ai");
   await expect(page.locator(".ex-brand .fc-brand-copy small")).toHaveText("Examiner");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);

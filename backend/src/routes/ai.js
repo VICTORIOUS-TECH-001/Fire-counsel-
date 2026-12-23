@@ -184,10 +184,10 @@ export function studentFailureMessage(error, { stage = null } = {}) {
     return `${searchFailed}${notCounted}`;
   }
   if (["AI_DEADLINE", "PROVIDER_TIMEOUT", "TEST_TIMEOUT"].includes(code)) {
-    return `Fire Counsel AI took too long to finish this answer — the AI engine is busy or the connection was slow. Please send it again.${notCounted}`;
+    return `Fire Counsel Ai took too long to finish this answer — the AI engine is busy or the connection was slow. Please send it again.${notCounted}`;
   }
   if (["PROVIDERS_UNAVAILABLE", "PROVIDER_UNAVAILABLE", "AI_UNAVAILABLE"].includes(code)) {
-    return `Fire Counsel AI could not reach its AI engine just now. The administrator has been alerted. Please send it again in a moment.${notCounted}`;
+    return `Fire Counsel Ai could not reach its AI engine just now. The administrator has been alerted. Please send it again in a moment.${notCounted}`;
   }
   if (["PROVIDER_QUOTA", "PROVIDER_MONTHLY_QUOTA", "SEARCH_QUOTA"].includes(code)) {
     return `The AI service has reached its usage limit for the moment. The administrator has been alerted.${notCounted}`;
@@ -201,17 +201,17 @@ export function studentFailureMessage(error, { stage = null } = {}) {
   if (code === "EXAM_PAPER_INVALID") {
     return `I could not build a valid examination paper from that request. Tell me the topic, format (essay, MCQ or mixed), number of questions and time allowed together, then send it again.${notCounted}`;
   }
-  if (code === "PROVIDER_SAFETY") return "Fire Counsel AI declined this request for safety reasons. Please rephrase the question.";
+  if (code === "PROVIDER_SAFETY") return "Fire Counsel Ai declined this request for safety reasons. Please rephrase the question.";
   if (code === "PROVIDER_TOO_LARGE" || code === "PROVIDER_UNSUPPORTED") {
     return `This request was too large or too complex for the AI engine. Try a shorter message or fewer pages.${notCounted}`;
   }
   if (["PROVIDER_EMPTY", "PROVIDER_OUTPUT_LIMIT", "PROVIDER_INVALID_RESPONSE", "QUIZ_FAILED"].includes(code)) {
-    return `Fire Counsel AI could not produce a complete answer this time. Please send it again.${notCounted}`;
+    return `Fire Counsel Ai could not produce a complete answer this time. Please send it again.${notCounted}`;
   }
   if (["AI_SCHEMA_NOT_READY", "DATABASE_NOT_CONFIGURED"].includes(code)) {
-    return `Fire Counsel AI is not fully set up on the server right now. The administrator has been alerted.${notCounted}`;
+    return `Fire Counsel Ai is not fully set up on the server right now. The administrator has been alerted.${notCounted}`;
   }
-  return `Fire Counsel AI could not finish this answer. Please send it again.${notCounted}`;
+  return `Fire Counsel Ai could not finish this answer. Please send it again.${notCounted}`;
 }
 
 export function createAiRouter({
@@ -433,8 +433,8 @@ export function createAiRouter({
     let learnerProfile = null;
     try {
       if (!aiConfig(env).configured) throw new AiError(503, "The AI key is not configured on the server yet.", "AI_NOT_CONFIGURED");
-      if (!req.user.emailVerified) throw new AiError(403, "Verify your email address before using Fire Counsel AI (check your inbox, then sign in again).", "EMAIL_NOT_VERIFIED");
-      if (queue.full) throw new AiError(503, "Fire Counsel AI is handling many requests right now. Please try again in a moment.", "AI_QUEUE_FULL");
+      if (!req.user.emailVerified) throw new AiError(403, "Verify your email address before using Fire Counsel Ai (check your inbox, then sign in again).", "EMAIL_NOT_VERIFIED");
+      if (queue.full) throw new AiError(503, "Fire Counsel Ai is handling many requests right now. Please try again in a moment.", "AI_QUEUE_FULL");
       mode = req.body?.mode;
       if (!MODES.includes(mode)) throw new AiError(400, "Choose chat, case, notes or questions.", "VALIDATION_ERROR");
       const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
@@ -606,7 +606,7 @@ export function createAiRouter({
       const conversationId = req.body?.conversation_id;
       if (conversationId != null) {
         if (typeof conversationId !== "string" || !UUID_RE.test(conversationId)) throw new AiError(404, "Conversation not found.", "NOT_FOUND");
-        if (activeConversations.has(conversationId)) throw new AiError(409, "Fire Counsel AI is still working on your previous message in this conversation.", "BUSY");
+        if (activeConversations.has(conversationId)) throw new AiError(409, "Fire Counsel Ai is still working on your previous message in this conversation.", "BUSY");
         activeConversations.add(conversationId);
         lockedConversationId = conversationId;
         const found = await db.query("SELECT id, mode, title, course_id, created_at, updated_at FROM ai_conversations WHERE id = $1 AND firebase_uid = $2", [conversationId, req.user.uid]);
@@ -615,7 +615,7 @@ export function createAiRouter({
         if (conversation.mode !== mode) throw new AiError(400, "This conversation belongs to a different AI tool.", "VALIDATION_ERROR");
         await liveJobs.failInterrupted(db, conversationId);
         const busy = await db.query("SELECT 1 FROM ai_messages WHERE conversation_id = $1 AND status = 'pending' LIMIT 1", [conversationId]);
-        if (busy.rows.length) throw new AiError(409, "Fire Counsel AI is still working on your previous message in this conversation.", "BUSY");
+        if (busy.rows.length) throw new AiError(409, "Fire Counsel Ai is still working on your previous message in this conversation.", "BUSY");
       }
 
       usageId = await reserveUsage(db, req.user.uid, executionMode, { env, isAdmin: req.user.admin });
@@ -665,7 +665,7 @@ export function createAiRouter({
       } catch (insertError) {
         if (insertError?.code === "23505") {
           await db.query("DELETE FROM ai_messages WHERE id = $1", [userMessage.id]).catch(() => {});
-          throw new AiError(409, "Fire Counsel AI is still working on your previous message in this conversation.", "BUSY");
+          throw new AiError(409, "Fire Counsel Ai is still working on your previous message in this conversation.", "BUSY");
         }
         throw insertError;
       }
@@ -843,8 +843,8 @@ export function createAiRouter({
       });
       if (!accepted) {
         liveJobs.remove(pending.id);
-        await db.query("UPDATE ai_messages SET status = 'failed', content = 'Fire Counsel AI is full right now. Please try again in a moment.', updated_at = NOW() WHERE id = $1", [pending.id]).catch(() => {});
-        throw new AiError(503, "Fire Counsel AI is handling many requests right now. Please try again in a moment.", "AI_QUEUE_FULL");
+        await db.query("UPDATE ai_messages SET status = 'failed', content = 'Fire Counsel Ai is full right now. Please try again in a moment.', updated_at = NOW() WHERE id = $1", [pending.id]).catch(() => {});
+        throw new AiError(503, "Fire Counsel Ai is handling many requests right now. Please try again in a moment.", "AI_QUEUE_FULL");
       }
       usageId = null;
       lockedConversationId = null;

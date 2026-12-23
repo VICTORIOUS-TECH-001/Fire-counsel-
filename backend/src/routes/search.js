@@ -1,4 +1,4 @@
-// /api/v1/search — the FIRE COUNSEL search console.
+// /api/v1/search — the FIRE COUNSEL Ai search console.
 //
 //   GET /            ranked, filtered search across every source a student can read
 //   GET /suggest     type-ahead titles for the search box

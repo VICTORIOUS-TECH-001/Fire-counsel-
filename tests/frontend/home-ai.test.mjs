@@ -17,9 +17,9 @@ test("the new AI section keeps the owner's exact title and two paragraphs, inclu
   const cases = updateHomepageCopy(bundled, "aiSpotlight.chips.5", "Case law");
   assert.equal(aiCopy(cases).chips[5], "Case law");
   assert.equal(validateSiteContent(cases).ok, true);
-  assert.equal(DEFAULT_AI_COPY.title, "Study Smart with Fire Counsel AI");
+  assert.equal(DEFAULT_AI_COPY.title, "Study Smart with Fire Counsel Ai");
   assert.equal(DEFAULT_AI_COPY.intro, "Your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.");
-  assert.equal(DEFAULT_AI_COPY.closing, "Let Fire Counsel AI turn the way you study law into the way you master it.");
+  assert.equal(DEFAULT_AI_COPY.closing, "Let Fire Counsel Ai turn the way you study law into the way you master it.");
   const edited = updateHomepageCopy(bundled, "aiSpotlight.chips.0", "Study ideas");
   assert.equal(aiCopy(edited).chips[0], "Study ideas");
   assert.deepEqual(edited.learning, bundled.learning);

@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v63";
+const CACHE_NAME = "fire-counsel-shell-v64";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 const APP_SHELL = [
   "./", "./index.html", "./study.html", "./ai.html", "./examiner.html",
@@ -27,7 +27,7 @@ self.addEventListener("install", event => {
 });
 
 self.addEventListener("activate", event => {
-  // Remove only older FIRE COUNSEL app-shell caches. Never clear IndexedDB or localStorage.
+  // Remove only older FIRE COUNSEL Ai app-shell caches. Never clear IndexedDB or localStorage.
   event.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(key => key.startsWith(APP_CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key))))
     .then(() => self.clients.claim()));

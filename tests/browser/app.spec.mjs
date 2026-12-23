@@ -16,7 +16,7 @@ async function finishReply(page, response) {
 
 test("public homepage renders its single hero, case desk action and mobile navigation", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#home h1")).toHaveText("Fire Counsel");
+  await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
   await expect(page.locator("#home a")).toHaveCount(1);
   await expect(page.locator("#hero-slides, #hero-count, #slide-next")).toHaveCount(0);
   await expect(page.locator("#learning-cards > *")).toHaveCount(4);
@@ -162,7 +162,7 @@ test("AI studio sends a question, polls the background job and renders safe answ
     return json(route, { error: "Not part of this fixture" }, 404);
   });
   await page.goto("/ai.html");
-  await expect(page.locator(".fc-home h1")).toHaveText("Hi! I'm Fire Counsel");
+  await expect(page.locator(".fc-home h1")).toHaveText("Hi! I'm Fire Counsel Ai");
   await expect(page.locator("#ai-status")).toBeEmpty();
   await expect(page.locator("#ai-status")).toBeHidden();
   await expect(page.locator(".fc-signin").first()).toBeHidden();
@@ -534,11 +534,11 @@ test("admin AI panel distinguishes key presence from health for all writer/searc
   };
   const models = [
     { provider: "gemini", model: "gemini-3.8-flash", role: "writer", ok: false, ms: 900, code: "PROVIDER_QUOTA", error: "Gemini rate limit or account quota reached." },
-    { provider: "groq", model: "openai/gpt-oss-120b", role: "fast backup", ok: true, ms: 420, reply: "FIRE COUNSEL AI is connected.", sources: 0 },
-    { provider: "openrouter", model: "free-model", role: "backup", ok: true, ms: 2100, reply: "FIRE COUNSEL AI is connected.", sources: 0 },
+    { provider: "groq", model: "openai/gpt-oss-120b", role: "fast backup", ok: true, ms: 420, reply: "FIRE COUNSEL Ai is connected.", sources: 0 },
+    { provider: "openrouter", model: "free-model", role: "backup", ok: true, ms: 2100, reply: "FIRE COUNSEL Ai is connected.", sources: 0 },
     { provider: "tavily", model: "tavily", role: "web search", ok: true, ms: 800, reply: "3 pages", sources: 3 },
     { provider: "brave", model: "brave", role: "web search", ok: false, ms: 700, code: "PROVIDER_AUTH", error: "Brave rejected the API key." },
-    { provider: "deepseek", model: "deepseek-flash", role: "writer", ok: true, ms: 900, reply: "FIRE COUNSEL AI is connected.", sources: 0 },
+    { provider: "deepseek", model: "deepseek-flash", role: "writer", ok: true, ms: 900, reply: "FIRE COUNSEL Ai is connected.", sources: 0 },
     { provider: "serpapi", model: "serpapi", role: "web search", ok: true, ms: 1100, sources: 3 }
   ];
   await page.route("**/api/**", async route => {
@@ -551,7 +551,7 @@ test("admin AI panel distinguishes key presence from health for all writer/searc
     if (path === "/api/v1/admin/ai/status") return json(route, { data: { providers, skipped_models: [], database: "configured", schema_ready: true, prompts: [], limits: null, today: {}, timezone: "Africa/Lagos" } });
     if (path === "/api/v1/admin/ai/test") { testRequests.push(route.request().postDataJSON()); if (delayedTest) await delayedTest; }
     if (path === "/api/v1/admin/ai/test" && gatewayTimeout) return route.fulfill({ status: 524, contentType: "text/html", body: "<html>A timeout occurred</html>" });
-    if (path === "/api/v1/admin/ai/test") return json(route, { data: { ok: true, provider: "groq", model: "openai/gpt-oss-120b", reply: "FIRE COUNSEL AI is connected.", fallback: true, search: { ok: true, provider: "tavily", model: "tavily", sources: 3 }, models } });
+    if (path === "/api/v1/admin/ai/test") return json(route, { data: { ok: true, provider: "groq", model: "openai/gpt-oss-120b", reply: "FIRE COUNSEL Ai is connected.", fallback: true, search: { ok: true, provider: "tavily", model: "tavily", sources: 3 }, models } });
     return json(route, { data: [] });
   });
   await page.setViewportSize({ width: 390, height: 844 });

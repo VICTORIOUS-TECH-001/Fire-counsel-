@@ -56,7 +56,7 @@ test("plain-text homepage fields share the protected draft, unsaved preview and 
   await field(page, "learning.intro").fill("An introduction edited without touching JSON.");
   await field(page, "learning.cards.0.text").fill("A description written by the administrator.");
   await field(page, "learning.cards.0.linkLabel").fill("Choose your course");
-  await field(page, "aiSpotlight.title").fill("Study <b>law</b> with Fire Counsel AI");
+  await field(page, "aiSpotlight.title").fill("Study <b>law</b> with Fire Counsel Ai");
   await field(page, "aiSpotlight.intro").fill("An AI introduction edited in the shared draft.");
   await field(page, "aiSpotlight.closing").fill("A closing paragraph from the administrator.");
   await field(page, "aiSpotlight.buttonLabel").fill("Open our AI study companion");

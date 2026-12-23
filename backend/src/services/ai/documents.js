@@ -20,7 +20,7 @@ const FN_OPEN = "\uE000";
 const FN_CLOSE = "\uE001";
 
 const STATUS_TEXT = {
-  verified: "Opened by FIRE COUNSEL; page mentions the case/topic",
+  verified: "Opened by FIRE COUNSEL Ai; page mentions the case/topic",
   reachable: "Opened; case name not seen on the page",
   restricted: "Site blocks automatic checks; open it yourself to confirm",
   broken: "Could not be opened; do not rely on this link"
@@ -111,8 +111,8 @@ function appendix({ footnotes, order, labels }, sources, accessDate) {
     const cell = (value) => String(value || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
     const mdHref = (url) => String(url || "").replace(/\(/g, "%28").replace(/\)/g, "%29");
     parts.push(
-      `## Verification links checked by FIRE COUNSEL (${accessDate})`,
-      "Every link below was opened automatically by the FIRE COUNSEL server on the date shown. Links marked as blocked or not opened must be checked by hand before you rely on them.",
+      `## Verification links checked by FIRE COUNSEL Ai (${accessDate})`,
+      "Every link below was opened automatically by the FIRE COUNSEL Ai server on the date shown. Links marked as blocked or not opened must be checked by hand before you rely on them.",
       ["| # | Source | Link check | Link |", "|---|---|---|---|",
         ...usable.map((source, index) => `| ${index + 1} | ${cell(source.title) || cell(new URL(source.url).hostname)} | ${STATUS_TEXT[source.status] || cell(source.status)} | [${cell(source.url)}](${mdHref(source.url)}) |`)].join("\n")
     );
@@ -454,7 +454,7 @@ function finishPdf(doc, label) {
     const bottomMargin = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
     doc.font("Serif").fontSize(10).fillColor(`#${PALETTE.muted}`)
-      .text(`FIRE COUNSEL · ${label}  |  Page ${i + 1} of ${range.count}`, doc.page.margins.left, doc.page.height - bottomMargin + 24,
+      .text(`FIRE COUNSEL Ai · ${label}  |  Page ${i + 1} of ${range.count}`, doc.page.margins.left, doc.page.height - bottomMargin + 24,
         { width: doc.page.width - doc.page.margins.left - doc.page.margins.right, align: "center", lineBreak: false });
     doc.page.margins.bottom = bottomMargin;
   }
@@ -464,7 +464,7 @@ function pdfPass(prepared, options, headingPages) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: "A4", margins: { top: 72, bottom: 72, left: 68, right: 68 }, bufferPages: true,
-      info: { Title: options.title, Author: "FIRE COUNSEL AI", Subject: options.profile.label, Creator: "FIRE COUNSEL" }, lang: "en-GB", displayTitle: true
+      info: { Title: options.title, Author: "FIRE COUNSEL Ai", Subject: options.profile.label, Creator: "FIRE COUNSEL Ai" }, lang: "en-GB", displayTitle: true
     });
     registerFonts(doc);
     const chunks = [];
@@ -492,7 +492,7 @@ export async function buildPdf({ title, markdown, sources = [], profile = "caseb
   const options = {
     profile: settings,
     title: String(title || settings.label).slice(0, 200),
-    subtitle: `Prepared by FIRE COUNSEL AI on ${accessDate}${modelNote ? ` · ${modelNote}` : ""}. Check every authority against the linked sources before relying on it.`
+    subtitle: `Prepared by FIRE COUNSEL Ai on ${accessDate}${modelNote ? ` · ${modelNote}` : ""}. Check every authority against the linked sources before relying on it.`
   };
   const draft = await pdfPass(prepared, options, settings.contents ? [{ id: "x", text: "Contents", level: 1, page: 0 }] : null);
   if (!settings.contents || !draft.headings.length) return draft.buffer;
@@ -632,12 +632,12 @@ export async function buildDocx({ title, markdown, sources = [], generatedAt = n
   const children = [
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 80 }, children: [new TextRun({ text: String(title || "Exam-ready notes").slice(0, 200), bold: true, size: 40, color: PALETTE.navy, font: HEAD_FONT })] }),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: PALETTE.orange, space: 6 } },
-      children: [new TextRun({ text: `Prepared by FIRE COUNSEL AI on ${accessDate}${modelNote ? ` · ${modelNote}` : ""}`, italics: true, size: 20, color: PALETTE.muted })] }),
+      children: [new TextRun({ text: `Prepared by FIRE COUNSEL Ai on ${accessDate}${modelNote ? ` · ${modelNote}` : ""}`, italics: true, size: 20, color: PALETTE.muted })] }),
     ...docxBlocks(prepared.tokens, state),
     ...docxBlocks(appendixTokens, state)
   ];
   const doc = new Document({
-    creator: "FIRE COUNSEL AI",
+    creator: "FIRE COUNSEL Ai",
     title: String(title || "Exam-ready notes").slice(0, 200),
     styles: {
       default: { document: { run: { font: DOCX_FONT, size: 23, color: PALETTE.text } } },
@@ -647,7 +647,7 @@ export async function buildDocx({ title, markdown, sources = [], generatedAt = n
     footnotes,
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "FIRE COUNSEL · Page ", size: 18, color: PALETTE.muted }), new TextRun({ children: [PageNumber.CURRENT], size: 18, color: PALETTE.muted }), new TextRun({ text: " of ", size: 18, color: PALETTE.muted }), new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 18, color: PALETTE.muted })] })] }) },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "FIRE COUNSEL Ai · Page ", size: 18, color: PALETTE.muted }), new TextRun({ children: [PageNumber.CURRENT], size: 18, color: PALETTE.muted }), new TextRun({ text: " of ", size: 18, color: PALETTE.muted }), new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 18, color: PALETTE.muted })] })] }) },
       children
     }]
   });

@@ -1,4 +1,4 @@
-// FIRE COUNSEL search engine.
+// FIRE COUNSEL Ai search engine.
 //
 // One ranked, filterable search across everything a student may read:
 //   1. approved course-library passages (material_chunks)

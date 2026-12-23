@@ -40,7 +40,7 @@ export function createFirebaseTokenVerifier(authProvider = getFirebaseAuth) {
       // request body/header, and do not exempt administrator accounts.
       if (decodedToken.firebase?.sign_in_provider !== "google.com") {
         return res.status(403).json({
-          error: "Sign in with Google to use FIRE COUNSEL. Other sign-in methods are not accepted.",
+          error: "Sign in with Google to use FIRE COUNSEL Ai. Other sign-in methods are not accepted.",
           code: "GOOGLE_SIGN_IN_REQUIRED"
         });
       }

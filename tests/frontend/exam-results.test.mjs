@@ -60,6 +60,6 @@ test("results sign-in skips student-profile signup and returns to the private Re
   assert.match(auth, /"exam-results\.html"/);
   assert.match(auth, /const wantsResults = nextUrl\.pathname\.endsWith\("\/exam-results\.html"\)/);
   assert.match(auth, /\$\("#manage-profile-link"\)\.hidden = wantsAdmin \|\| wantsResults/);
-  assert.match(auth, /No separate student profile or Fire Counsel registration is required/);
+  assert.match(auth, /No separate student profile or Fire Counsel Ai registration is required/);
   assert.match(auth, /if \(wantsResults\)[\s\S]*?Open Results Centre/);
 });

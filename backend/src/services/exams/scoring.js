@@ -37,7 +37,7 @@ export function markObjectiveAnswers(answers = []) {
  */
 export function marksRecordInstruction(token, questions) {
   const example = JSON.stringify({ marks: questions.map(item => ({ question: Number(item.number), awarded: 0 })) });
-  return `MARKS RECORD — begin your reply with one line in exactly this form, then write the report below it:\nMARKS-${token} ${example}\nGive one entry for every question listed (${questions.map(item => `Question ${item.number}: 0 to ${item.marks}`).join("; ")}) with the mark you actually awarded. Half marks are allowed. Fire Counsel adds the marks up, so they must match your report.`;
+  return `MARKS RECORD — begin your reply with one line in exactly this form, then write the report below it:\nMARKS-${token} ${example}\nGive one entry for every question listed (${questions.map(item => `Question ${item.number}: 0 to ${item.marks}`).join("; ")}) with the mark you actually awarded. Half marks are allowed. Fire Counsel Ai adds the marks up, so they must match your report.`;
 }
 
 function parseMarks(json, questions) {

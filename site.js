@@ -104,7 +104,7 @@
     nav.innerHTML = homepageLinks(data.navigation).map((item, index) => `<a class="${index === 0 ? "active" : ""}" href="${href(item.href)}">${esc(item.label)}</a>`).join("");
     const logo = $("#brand-image");
     if (logo) { logo.src = photo(data.brand?.markImage); logo.alt = String(data.brand?.markAlt || ""); }
-    $("#brand-name").textContent = data.brand?.name || "FIRE COUNSEL";
+    $("#brand-name").textContent = data.brand?.name || "FIRE COUNSEL Ai";
     $("#brand-tagline").textContent = data.brand?.tagline || "Ignite your legal intelligence";
   }
   function renderHeroCopy(data) {
@@ -162,7 +162,7 @@
     holder.setAttribute("aria-label", "Study tools");
     holder.setAttribute("aria-orientation", "vertical");
     holder.innerHTML = cards.map((item, index) => `<button class="learning-tool ${index === 0 ? "is-active" : ""}" id="learning-tab-${index}" data-learning-tab="${index}" type="button" role="tab" aria-label="${esc(item.title)}" aria-controls="learning-pane-${index}" aria-selected="${index === 0}" tabindex="${index === 0 ? "0" : "-1"}"><span class="learning-tool-heading"><span class="learning-tool-title">${esc(item.title)}</span><span class="learning-tool-number" aria-hidden="true">${esc(item.number || String(index + 1).padStart(2, "0"))}</span></span><span class="learning-tool-body"><span>${esc(item.text)}</span></span><i class="learning-tool-progress" aria-hidden="true"></i></button>`).join("");
-    visual.innerHTML = cards.map((item, index) => `<section class="learning-pane" id="learning-pane-${index}" role="tabpanel" aria-labelledby="learning-tab-${index}" tabindex="0" ${index ? "hidden" : ""}><span class="learning-preview-kicker">${esc(learning.previewLabel ?? "FIRE COUNSEL · TOOL PREVIEW")}</span><h3>${esc(item.title)}</h3>${learningArtwork(index, item)}<a class="learning-open" href="${href(item.href)}">${esc(item.linkLabel || `Open ${item.title || "study tool"}`)} <span aria-hidden="true">↗</span></a></section>`).join("");
+    visual.innerHTML = cards.map((item, index) => `<section class="learning-pane" id="learning-pane-${index}" role="tabpanel" aria-labelledby="learning-tab-${index}" tabindex="0" ${index ? "hidden" : ""}><span class="learning-preview-kicker">${esc(learning.previewLabel ?? "FIRE COUNSEL Ai · TOOL PREVIEW")}</span><h3>${esc(item.title)}</h3>${learningArtwork(index, item)}<a class="learning-open" href="${href(item.href)}">${esc(item.linkLabel || `Open ${item.title || "study tool"}`)} <span aria-hidden="true">↗</span></a></section>`).join("");
     const tabs = $$('[role="tab"]', holder), panes = $$(".learning-pane", visual);
     function select(index, focus = false) {
       if (!Number.isInteger(index) || index < 0 || index >= tabs.length) return;
@@ -227,7 +227,7 @@
     $$("#home-ai .home-ai-chip").forEach((link, index) => {
       (link.querySelector(".home-ai-chip-text") || link).textContent = copy.chips[index];
       link.title = copy.chips[index];
-      link.setAttribute("aria-label", `Open Fire Counsel AI: ${copy.chips[index]}`);
+      link.setAttribute("aria-label", `Open Fire Counsel Ai: ${copy.chips[index]}`);
     });
     // Only words change: the live orbit is not rebuilt and JSON cannot alter
     // its fixed, authenticated AI destination or execute markup.
@@ -251,7 +251,7 @@
     const inner = $("#footer-main");
     const columns = (footer.columns || []).map(column => ({ ...column, items: homepageLinks(column.items) }))
       .filter(column => column.items.length);
-    inner.innerHTML = `<div class="footer-brand"><a class="site-brand footer-mark fc-brand-lockup" href="#home"><span class="brand-image-wrap fc-brand-emblem"><img src="${photo(brand.markImage)}" alt="" width="72" height="72" loading="lazy"></span><span class="brand-copy fc-brand-copy"><strong>${esc(brand.name || "FIRE COUNSEL")}</strong><small>${esc(brand.tagline || "")}</small></span></a><p>${esc(footer.summary || "")}</p></div>${columns.map(column => `<div class="footer-column"><h3>${esc(column.title)}</h3>${column.items.map(link => `<a href="${href(link.href)}">${esc(link.label)}</a>`).join("")}</div>`).join("")}`;
+    inner.innerHTML = `<div class="footer-brand"><a class="site-brand footer-mark fc-brand-lockup" href="#home"><span class="brand-image-wrap fc-brand-emblem"><img src="${photo(brand.markImage)}" alt="" width="72" height="72" loading="lazy"></span><span class="brand-copy fc-brand-copy"><strong>${esc(brand.name || "FIRE COUNSEL Ai")}</strong><small>${esc(brand.tagline || "")}</small></span></a><p>${esc(footer.summary || "")}</p></div>${columns.map(column => `<div class="footer-column"><h3>${esc(column.title)}</h3>${column.items.map(link => `<a href="${href(link.href)}">${esc(link.label)}</a>`).join("")}</div>`).join("")}`;
     $("#footer-disclaimer").textContent = footer.disclaimer || "";
     $("#copyright-text").textContent = footer.copyright || "";
   }
@@ -286,7 +286,7 @@
       renderNavigation(siteData); renderHeroCopy(siteData);
       renderLearning(siteData); renderAI(siteData); renderCaseMedia(siteData); renderFooter(siteData);
     } catch (error) {
-      console.error("FIRE COUNSEL website content could not be loaded.", error);
+      console.error("FIRE COUNSEL Ai website content could not be loaded.", error);
       toast("Some page content could not be loaded. Please try refreshing.");
     }
     initNavigation(); initReveal();

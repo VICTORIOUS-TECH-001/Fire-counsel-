@@ -1,4 +1,4 @@
-// FIRE COUNSEL page preloader. Fills the bar while the page loads, then fades
+// FIRE COUNSEL Ai page preloader. Fills the bar while the page loads, then fades
 // the flame away. The first page of a visit shows it a little longer (about a
 // second) so it does not just flash; later pages only briefly. It never
 // blocks the page: it is removed when the page has loaded, or after a few

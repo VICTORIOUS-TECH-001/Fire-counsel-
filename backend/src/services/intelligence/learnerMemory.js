@@ -1,4 +1,4 @@
-// Learner memory for Fire Counsel AI.
+// Learner memory for Fire Counsel Ai.
 //
 // The tutor feels personal only when it remembers the small things a student
 // has already told it: what to call them, their level, the jurisdiction they

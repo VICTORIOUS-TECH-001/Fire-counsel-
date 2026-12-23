@@ -2,7 +2,7 @@
 // students never supply format rules or marks in their request payloads.
 export const DEFAULT_EXAM_FORMAT = Object.freeze({
   format_key: "default",
-  institution_name: "Fire Counsel examination",
+  institution_name: "Fire Counsel Ai examination",
   institution_match: ".*", 
   question_count: 5,
   answer_count: 3,

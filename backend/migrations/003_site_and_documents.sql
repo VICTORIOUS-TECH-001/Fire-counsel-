@@ -1,4 +1,4 @@
--- FIRE COUNSEL: website publishing + document uploads stored in Neon.
+-- FIRE COUNSEL Ai: website publishing + document uploads stored in Neon.
 -- Additive and idempotent (IF NOT EXISTS): existing tables and rows are never
 -- changed or deleted. Firebase Storage now needs the paid Blaze plan, so the
 -- original files and website photos are kept in Neon instead.

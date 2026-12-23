@@ -1,4 +1,4 @@
-// Saved wisdom: the "learned ideas" store for Fire Counsel AI.
+// Saved wisdom: the "learned ideas" store for Fire Counsel Ai.
 //
 // A student can keep a study insight that worked for them — a mnemonic, an exam
 // technique, a way to tell two cases apart. Those notes become reusable

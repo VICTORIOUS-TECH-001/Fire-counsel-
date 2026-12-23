@@ -1,4 +1,4 @@
-/* FIRE COUNSEL student workspace (study.html) — deep blue design.
+/* FIRE COUNSEL Ai student workspace (study.html) — deep blue design.
    Loaded after styles.css and integrations.css; everything is scoped to
    body.ws so other pages are not affected. */
 body.ws{
@@ -339,7 +339,7 @@ body.ws .site-footer .brand-copy small{color:var(--ws-sky)}
 }
 
 
-/* Verified case reader opened from the Fire Counsel source search. */
+/* Verified case reader opened from the Fire Counsel Ai source search. */
 .fc-case-reader[hidden]{display:none!important}
 .fc-case-reader{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;overflow:auto;background:#090a0c;color:#f7f5f2}
 .fc-reader-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(8,9,11,.96);border-bottom:1px solid rgba(255,255,255,.1)}

@@ -86,7 +86,7 @@ test("AI section uses the exact owner copy, reference labels and gated AI links 
   await expect(page.locator("#home-ai [data-ai-entry]")).toHaveCount(8);
   for (const link of await page.locator("#home-ai [data-ai-entry]").all()) await expect(link).toHaveAttribute("href", "./ai.html");
   await expect(page.locator("#learning + #home-ai + #cases")).toHaveCount(1);
-  await expect(page.locator("#home h1")).toHaveText("Fire Counsel");
+  await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
   await expect(page.locator("#home a")).toHaveCount(1);
   await expect(page.locator("#home a")).toHaveAttribute("href", "./auth.html");
   await expect(page.getByRole("tab")).toHaveCount(4);
@@ -221,7 +221,7 @@ test("signed-out AI button uses Google-only sign-in and safely continues to ai.h
   await expect(page.locator("#google-signin-button")).toBeVisible();
   await expect(page.locator("input[type=password]")).toHaveCount(0);
   await page.locator("#google-signin-button").click();
-  await expect(page.locator("#continue-button")).toHaveText("Open Fire Counsel AI");
+  await expect(page.locator("#continue-button")).toHaveText("Open Fire Counsel Ai");
   expect(await page.evaluate(() => window.__auth.googleCalls)).toBe(1);
   // Model Firebase persistence at the SDK boundary on the next document.
   await stubAuth(page, { user: student });
@@ -234,7 +234,7 @@ test("signed-out AI button uses Google-only sign-in and safely continues to ai.h
 for (const label of copy.chips) {
   test(`the orbit label ${label} checks authentication before opening AI`, async ({ page }) => {
     await home(page, { user: null });
-    await page.getByRole("link", { name: `Open Fire Counsel AI: ${label}`, exact: true }).click();
+    await page.getByRole("link", { name: `Open Fire Counsel Ai: ${label}`, exact: true }).click();
     await expect(page).toHaveURL(/\/auth\.html\?next=ai\.html$/);
     await expect(page.locator("#google-signin-button")).toBeVisible();
   });
@@ -377,7 +377,7 @@ test("long AI edits are safe text and cannot change destinations or overlap at r
   const content = structuredClone(bundled);
   content.aiSpotlight = {
     title: "LegalFocus".repeat(12), intro: "Keep <script>alert(1)</script> as words.",
-    closing: "Study with <b>clarity</b>.", buttonLabel: "Open <b>Fire Counsel AI</b>",
+    closing: "Study with <b>clarity</b>.", buttonLabel: "Open <b>Fire Counsel Ai</b>",
     chips: Array.from({ length: 6 }, (_item, i) => `${"Legal".repeat(6)} <b>${i}`)
   };
   await page.setViewportSize({ width: 320, height: 1000 });
@@ -391,7 +391,7 @@ test("long AI edits are safe text and cannot change destinations or overlap at r
   await expect(page.locator(".home-ai-chip")).toHaveText(content.aiSpotlight.chips);
   for (const [index, label] of content.aiSpotlight.chips.entries()) {
     await expect(page.locator(".home-ai-chip").nth(index)).toHaveAttribute("title", label);
-    await expect(page.locator(".home-ai-chip").nth(index)).toHaveAttribute("aria-label", `Open Fire Counsel AI: ${label}`);
+    await expect(page.locator(".home-ai-chip").nth(index)).toHaveAttribute("aria-label", `Open Fire Counsel Ai: ${label}`);
   }
   await expect(page.locator(".home-ai-chip-text").first()).toHaveCSS("text-overflow", "ellipsis");
   for (const width of [320, 390, 600, 601, 640, 768, 1440]) {
@@ -408,7 +408,7 @@ test.describe("touch AI entry", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test("a tap on an orbit label opens AI for a Google-authenticated student", async ({ page }) => {
     await home(page, { user: student });
-    await page.getByRole("link", { name: "Open Fire Counsel AI: Cases", exact: true }).tap();
+    await page.getByRole("link", { name: "Open Fire Counsel Ai: Cases", exact: true }).tap();
     await expect(page).toHaveURL(/\/ai\.html$/);
     await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
   });

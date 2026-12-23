@@ -1,4 +1,4 @@
-# FIRE COUNSEL — legal learning PWA
+# FIRE COUNSEL Ai — legal learning PWA
 
 “Ignite your legal intelligence.” A local-first law-study workspace with a public homepage, student tools, Google-only Firebase sign-in, editable student profiles, and a server-authorized Neon content editor.
 
@@ -147,11 +147,11 @@ This rule governs test evidence, including the new online-search regressions: us
 - If that supplied material does not support an answer, say it was not found. Do not invent a citation and do not fill the gap online.
 - Personal flashcards and local files stay in `lexmaster-ai-stage1`. Do not rename that database or migrate it in this stage.
 
-These other repositories are separate products. Do not merge their auth, tables, or pages into FIRE COUNSEL to avoid a schema conflict:
+These other repositories are separate products. Do not merge their auth, tables, or pages into FIRE COUNSEL Ai to avoid a schema conflict:
 
 | Repository | What it already is | Leave it alone because |
 | --- | --- | --- |
-| [legalhub](https://github.com/VICTORIOUS-TECH-001/legalhub) | Supabase login, `users.reg_number`, `is_admin`, a `materials` approval table, Cloudflare R2 | FIRE COUNSEL uses Firebase Auth and Neon, not Supabase or R2 |
+| [legalhub](https://github.com/VICTORIOUS-TECH-001/legalhub) | Supabase login, `users.reg_number`, `is_admin`, a `materials` approval table, Cloudflare R2 | FIRE COUNSEL Ai uses Firebase Auth and Neon, not Supabase or R2 |
 | [articles](https://github.com/VICTORIOUS-TECH-001/articles) | Static HTML question pages for 2019, 2020, 2021, 2023 and 2025 | Copy a page only after the owner marks that exact page as a supplied past question |
 | [past_questions](https://github.com/VICTORIOUS-TECH-001/past_questions) | Placeholder README | Nothing to import |
 | [Cases-package](https://github.com/VICTORIOUS-TECH-001/Cases-package) | Empty repository | Nothing to import |

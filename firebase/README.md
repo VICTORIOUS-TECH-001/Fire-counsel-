@@ -80,7 +80,7 @@ Firebase requires all of the following before an authenticator code can work:
   secret, scan the QR in Google Authenticator, then confirm a 6-digit code.
   This repository does not enroll a factor. It only finishes sign-in when
   Firebase returns `auth/multi-factor-auth-required`.
-- The code is 6 digits, changing about every 30 seconds, for the FIRE COUNSEL
+- The code is 6 digits, changing about every 30 seconds, for the FIRE COUNSEL Ai
   entry in the authenticator app.
 
 If MFA is required for every user, an account that has not enrolled cannot

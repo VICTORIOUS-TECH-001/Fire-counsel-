@@ -1,8 +1,8 @@
-// FIRE COUNSEL Examiner voice — free, limit-free spoken prompts for the exam.
+// FIRE COUNSEL Ai Examiner voice — free, limit-free spoken prompts for the exam.
 //
 // Two engines, no API keys and no usage quotas:
 //   1. Web Speech API (default): built into the phone/browser, works offline,
-//      unlimited — the same engine Fire Counsel AI's read-aloud already uses.
+//      unlimited — the same engine Fire Counsel Ai's read-aloud already uses.
 //   2. Kokoro (opt-in): the open Apache-2.0 Kokoro-82M model running 100%
 //      locally in the browser through kokoro-js. One-time voice-model download
 //      (cached by the browser), then completely offline and unlimited. If the

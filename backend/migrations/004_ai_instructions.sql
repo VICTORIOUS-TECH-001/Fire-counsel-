@@ -1,4 +1,4 @@
--- Background instructions for FIRE COUNSEL AI (master rules + specialist
+-- Background instructions for FIRE COUNSEL Ai (master rules + specialist
 -- prompts). The TEXT is private: administrators import it in the Admin Studio;
 -- it is never stored in this repository. The server also creates this table on
 -- the first save, so running this migration is optional.

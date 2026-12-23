@@ -1,4 +1,4 @@
-// Intelligence layer for Fire Counsel AI.
+// Intelligence layer for Fire Counsel Ai.
 //
 // Every prompt passes through three deterministic steps before anything is
 // generated or shown:
@@ -23,7 +23,7 @@ export const ACTIONS = Object.freeze({
 
 export const EXAM_DRAFT_CARD_TEXT = "Your examination draft is saved. Open Examiner setup to review the paper and instructions, then start it when you are ready.";
 export const MOCK_EXAM_CARD_TEXT = "Your timed mock exam is ready. Open Examiner setup to sit it with the official clock.";
-export const PAPER_BLOCKED_TEXT = "That is a timed examination paper, and Fire Counsel AI does not print those in chat. Ask me to set the examination and I will save it as a draft in Examiner setup, where you review it before anything starts.";
+export const PAPER_BLOCKED_TEXT = "That is a timed examination paper, and Fire Counsel Ai does not print those in chat. Ask me to set the examination and I will save it as a draft in Examiner setup, where you review it before anything starts.";
 
 const STRONG_MARKERS = [
   /\btime\s+allowed\b/i,

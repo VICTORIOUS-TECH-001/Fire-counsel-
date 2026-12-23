@@ -55,7 +55,7 @@ if (!underTest) {
   const host = "0.0.0.0";
   const app = createApp();
   const server = app.listen(port, host, () => {
-    console.log(`FIRE COUNSEL API listening on ${host}:${port}`);
+    console.log(`FIRE COUNSEL Ai API listening on ${host}:${port}`);
     app.locals.onServerReady?.();
   });
   applyServerTimeouts(server);

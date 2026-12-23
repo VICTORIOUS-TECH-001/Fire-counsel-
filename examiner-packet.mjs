@@ -1,4 +1,4 @@
-// FIRE COUNSEL Examiner packet — the same-device handoff between Fire Counsel
+// FIRE COUNSEL Ai Examiner packet — the same-device handoff between Fire Counsel Ai
 // AI (ai.html) and the Examiner portal (examiner.html). When the AI sets a
 // timed exam it serialises the whole paper here (course, title, questions,
 // marks, time and instructions); the Examiner reads it on open, guides the
@@ -108,7 +108,7 @@ export function clearExaminerPacket(storage = defaultStorage()) {
 
 // ---------------------------------------------------------------------------
 // Markdown exam papers.
-// In free-form chat ("set me an exam…") Fire Counsel AI writes the paper
+// In free-form chat ("set me an exam…") Fire Counsel Ai writes the paper
 // straight into the reply. The chat must never show the paper itself — only
 // an "exam ready" card — so the markdown is parsed back into a paper here
 // and handed to the Examiner exactly like a structured mock paper.
@@ -288,7 +288,7 @@ export function parseExamMarkdown(rawText) {
     const explicit = stripped.find(line => /^course\s*[:\-]/i.test(line));
     if (explicit) course = explicit.replace(/^course\s*[:\-]\s*/i, "");
     const heading = lines.find(line =>
-      /^#{1,6}\s+/.test(line) && !/answer\s*key|section\s+[a-z0-9]|fire counsel exam/i.test(stripMarkdown(line)));
+      /^#{1,6}\s+/.test(line) && !/answer\s*key|section\s+[a-z0-9]|fire counsel(?:\s+ai)? exam/i.test(stripMarkdown(line)));
     if (heading) title = stripMarkdown(heading);
   }
   if (!title) title = course || "Examination";

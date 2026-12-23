@@ -311,13 +311,13 @@ test("a judgment PDF creates a case record linked to its full text; a past paper
   let brief = "";
   const studio = createStudio({ db: pool, env: { GEMINI_API_KEY: "k" }, generate: async (request) => { if (request.search) return { text: "notes from the supplied synthetic source", provider: "gemini", model: "m", sources: [{ url: "https://example.org/synthetic-judgment", title: "Synthetic search fixture" }] }; brief = request.messages.at(-1).text; return { text: "analysis", provider: "gemini", model: "m" }; }, verify: async () => [] });
   await studio.run("case", { text: "Donoghue v Stevenson", options: {} });
-  assert.doesNotMatch(brief, /JUDGMENT TEXT FROM THE FIRE COUNSEL LIBRARY/);
+  assert.doesNotMatch(brief, /JUDGMENT TEXT FROM THE FIRE COUNSEL Ai LIBRARY/);
 
   // Once verified by an admin, case analysis quotes the stored judgment text.
   await pool.query("UPDATE legal_cases SET verification_status = 'verified' WHERE id = $1", [legalCase.id]);
   brief = "";
   await studio.run("case", { text: "Donoghue v Stevenson", options: {} });
-  assert.match(brief, /JUDGMENT TEXT FROM THE FIRE COUNSEL LIBRARY/);
+  assert.match(brief, /JUDGMENT TEXT FROM THE FIRE COUNSEL Ai LIBRARY/);
 
   assert.equal((await fetch(`${base}?purpose=past_questions&name=paper.txt`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "1. Discuss." })).status, 400, "a course is required");
   const paper = (await (await fetch(`${base}?purpose=past_questions&name=paper.txt&course_id=${courseId}`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "LAW 341 2023 First Semester. Time: 180 minutes.\n1. Discuss the neighbour principle. (25 marks)\n2. Ade bought a bottle of ginger beer... Advise Ade. (25 marks)" })).json()).data;
@@ -472,31 +472,31 @@ test("publishing updates the live homepage content immediately and can be undone
   assert.equal((await fetch(`${base}/api/v1/admin/site/publish`, json("POST", { content: { ...SITE, hero: { slides: [] } } }))).status, 400);
 
   const draft = structuredClone(SITE);
-  draft.brand.name = "FIRE COUNSEL DRAFT";
+  draft.brand.name = "FIRE COUNSEL Ai DRAFT";
   assert.equal((await fetch(`${base}/api/v1/admin/site/draft`, json("PUT", { content: draft }))).status, 200);
   assert.deepEqual(await live(), { bundled: true }, "a draft is not public");
-  assert.equal((await (await fetch(`${base}/api/v1/admin/site`)).json()).data.draft.content.brand.name, "FIRE COUNSEL DRAFT", "the preview reads the draft");
+  assert.equal((await (await fetch(`${base}/api/v1/admin/site`)).json()).data.draft.content.brand.name, "FIRE COUNSEL Ai DRAFT", "the preview reads the draft");
 
   const first = structuredClone(SITE);
-  first.brand.name = "FIRE COUNSEL LIVE";
+  first.brand.name = "FIRE COUNSEL Ai LIVE";
   const published = await (await fetch(`${base}/api/v1/admin/site/publish`, json("POST", { content: first, note: "New name" }))).json();
-  assert.equal((await live()).brand.name, "FIRE COUNSEL LIVE", "visible at once despite the cache");
+  assert.equal((await live()).brand.name, "FIRE COUNSEL Ai LIVE", "visible at once despite the cache");
 
   const second = structuredClone(SITE);
-  second.brand.name = "FIRE COUNSEL TYPO";
+  second.brand.name = "FIRE COUNSEL Ai TYPO";
   await fetch(`${base}/api/v1/admin/site/publish`, json("POST", { content: second }));
   const state = (await (await fetch(`${base}/api/v1/admin/site`)).json()).data;
   assert.equal(state.versions.length, 2);
-  assert.equal(state.draft.content.brand.name, "FIRE COUNSEL TYPO");
+  assert.equal(state.draft.content.brand.name, "FIRE COUNSEL Ai TYPO");
   const archived = await fetch(`${base}/api/v1/admin/site/versions/${published.data.version_id}`);
   assert.equal(archived.status, 200);
   assert.deepEqual((await archived.json()).data.content, first, "restore can read the exact archive before publishing to Firebase");
-  assert.equal((await live()).brand.name, "FIRE COUNSEL TYPO", "reading a version never mutates the live content");
+  assert.equal((await live()).brand.name, "FIRE COUNSEL Ai TYPO", "reading a version never mutates the live content");
   for (const id of ["bad-id", "00000000-0000-4000-8000-000000000000"]) {
     assert.equal((await fetch(`${base}/api/v1/admin/site/versions/${id}`)).status, 404);
   }
   assert.equal((await fetch(`${base}/api/v1/admin/site/versions/${published.data.version_id}/restore`, { method: "POST" })).status, 200);
-  assert.equal((await live()).brand.name, "FIRE COUNSEL LIVE");
+  assert.equal((await live()).brand.name, "FIRE COUNSEL Ai LIVE");
 
   // Slideshow photos are stored in Neon and served from /media.
   const png = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex");

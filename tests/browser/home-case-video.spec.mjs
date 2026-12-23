@@ -58,7 +58,7 @@ test("the supplied R2 clip autoplays muted and inline in the marked panel, then 
   expect(requests.every(item => item.url === DEFAULT_CASE_VIDEO_URL && item.method === "GET" && !item.headers.authorization)).toBe(true);
   await expect(page.locator("#case-status")).toHaveText(bundled.caseNotes.status);
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
-  await expect(page.locator("#home h1")).toHaveText("Fire Counsel");
+  await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
   await expect(page.locator(".home-ai-chip")).toHaveCount(6);
   expect(await page.evaluate(() => window.__firestore.writes)).toEqual([]);
 });

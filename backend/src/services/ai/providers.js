@@ -150,7 +150,7 @@ export function aiConfig(env = process.env) {
   // Explicit aliases only: DeepSeek's sk- shape is shared by other services.
   const deepseekFound = findKey(env, DEEPSEEK_KEY_NAMES);
   const deepseekKey = extractKey("deepseek", deepseekFound.value);
-  // This OpenAI-compatible FIRE COUNSEL engine is a distinct writer. Never
+  // This OpenAI-compatible FIRE COUNSEL Ai engine is a distinct writer. Never
   // discover/reuse unrelated credentials by prefix or scan browser settings.
   const directAiKey = cleanValue(env.AI_API_KEY);
   const directIsAlias = /^\$\{?VICTORIOUS_API_KEY\}?$/i.test(directAiKey);
@@ -474,7 +474,7 @@ export async function callOpenRouter(request, { key, models, referer, fetchImpl 
   if (request.json) body.response_format = { type: "json_object" };
   const data = await fetchProviderJson(OPENROUTER_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "HTTP-Referer": referer, "X-Title": "FIRE COUNSEL" },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "HTTP-Referer": referer, "X-Title": "FIRE COUNSEL Ai" },
     body: JSON.stringify(body)
   }, { provider: "OpenRouter", key, fetchImpl, timeoutMs, signal });
   return completionResult(data, { provider: "openrouter", label: "OpenRouter", model: models[0], key });
@@ -544,7 +544,7 @@ export async function callDeepSeek(model, request, { key, fetchImpl = fetch, tim
 }
 
 /** Victorious AI engine: OpenAI-compatible chat completions, with existing
- * FIRE COUNSEL prompts, Neon-retrieved evidence, deadlines and failover.
+ * FIRE COUNSEL Ai prompts, Neon-retrieved evidence, deadlines and failover.
  * Image inputs use the standard image_url data-URL shape; PDFs remain an
  * explicit unsupported format and must be extracted before reaching this API. */
 function victoriousMessages(request) {
@@ -553,7 +553,7 @@ function victoriousMessages(request) {
   for (const message of request.messages) {
     const attachments = message.attachments || [];
     if (attachments.some(file => file.mimeType === "application/pdf")) {
-      throw new AiError(422, "The configured FIRE COUNSEL AI text endpoint cannot inspect PDF files directly. Extract the document first or request examiner review.", "PROVIDER_UNSUPPORTED", { retryable: true });
+      throw new AiError(422, "The configured FIRE COUNSEL Ai text endpoint cannot inspect PDF files directly. Extract the document first or request examiner review.", "PROVIDER_UNSUPPORTED", { retryable: true });
     }
     if (!attachments.length) {
       messages.push({ role: message.role === "assistant" ? "assistant" : "user", content: message.text || "(empty)" });
@@ -567,7 +567,7 @@ function victoriousMessages(request) {
       } else if (file.mimeType === "text/plain") {
         content.push({ type: "text", text: `[${file.name || "file"}]\n${Buffer.from(file.data || "", "base64").toString("utf8")}` });
       } else {
-        throw new AiError(422, "The configured FIRE COUNSEL AI endpoint cannot inspect this attachment type.", "PROVIDER_UNSUPPORTED", { retryable: true });
+        throw new AiError(422, "The configured FIRE COUNSEL Ai endpoint cannot inspect this attachment type.", "PROVIDER_UNSUPPORTED", { retryable: true });
       }
     }
     messages.push({ role: message.role === "assistant" ? "assistant" : "user", content });
@@ -578,26 +578,26 @@ function victoriousMessages(request) {
 const enginesMarkingTheEnd = new Set();
 
 export async function callVictorious(model, request, { key, baseUrl, fetchImpl = fetch, timeoutMs = 60_000, idleMs = 60_000, firstTokenMs, signal }) {
-  if (!baseUrl) throw new AiError(503, "The FIRE COUNSEL AI engine URL is not configured correctly.", "AI_NOT_CONFIGURED");
+  if (!baseUrl) throw new AiError(503, "The FIRE COUNSEL Ai engine URL is not configured correctly.", "AI_NOT_CONFIGURED");
   const wantsStream = typeof request.onText === "function";
   const body = { model, messages: victoriousMessages(request), max_tokens: request.maxTokens || 8192,
     temperature: request.temperature ?? 0.3, ...(wantsStream ? { stream: true } : {}) };
   const init = { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, ...(wantsStream ? { Accept: "text/event-stream, application/json" } : {}) }, body: JSON.stringify(body) };
   if (!wantsStream) {
-    const data = await fetchProviderJson(`${baseUrl}/chat/completions`, init, { provider: "FIRE COUNSEL AI", key, fetchImpl, timeoutMs, signal });
-    return completionResult(data, { provider: "victorious", label: "FIRE COUNSEL AI", model, key });
+    const data = await fetchProviderJson(`${baseUrl}/chat/completions`, init, { provider: "FIRE COUNSEL Ai", key, fetchImpl, timeoutMs, signal });
+    return completionResult(data, { provider: "victorious", label: "FIRE COUNSEL Ai", model, key });
   }
   // OpenAI-compatible SSE lets the chat show actual words as soon as the
   // upstream model emits them. Some compatible gateways ignore stream=true;
   // accept their ordinary JSON response too.
   return boundedProviderCall(async (streamSignal) => {
     const response = await fetchImpl(`${baseUrl}/chat/completions`, { ...init, redirect: "error", signal: streamSignal });
-    if (!response.ok) throw classifyHttp(response.status, await readError(response, [key]), "FIRE COUNSEL AI");
+    if (!response.ok) throw classifyHttp(response.status, await readError(response, [key]), "FIRE COUNSEL Ai");
     const contentType = response.headers?.get?.("content-type") || "";
     if (!contentType.includes("text/event-stream") || !response.body?.getReader) {
       let data;
-      try { data = await response.json(); } catch { throw new AiError(502, "FIRE COUNSEL AI returned an unreadable response.", "PROVIDER_INVALID_RESPONSE", { retryable: true }); }
-      const result = completionResult(data, { provider: "victorious", label: "FIRE COUNSEL AI", model, key });
+      try { data = await response.json(); } catch { throw new AiError(502, "FIRE COUNSEL Ai returned an unreadable response.", "PROVIDER_INVALID_RESPONSE", { retryable: true }); }
+      const result = completionResult(data, { provider: "victorious", label: "FIRE COUNSEL Ai", model, key });
       request.onText(result.text);
       return result;
     }
@@ -615,7 +615,7 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
       let event;
       try { event = JSON.parse(payload); } catch { return; }
       // An error after some words is still a failure, never a finished answer.
-      if (event?.error) throw classifyHttp(Number(event.error.code) || 503, redactProviderText(event.error.message || event.error, [key]).slice(0, 240), "FIRE COUNSEL AI");
+      if (event?.error) throw classifyHttp(Number(event.error.code) || 503, redactProviderText(event.error.message || event.error, [key]).slice(0, 240), "FIRE COUNSEL Ai");
       const choice = event?.choices?.[0];
       if (choice?.finish_reason) finishReason = choice.finish_reason;
       const delta = choice?.delta?.content;
@@ -634,7 +634,7 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
         try {
           read = await Promise.race([
             reader.read(),
-            new Promise((_, reject) => { waitTimer = setTimeout(() => reject(new AiError(504, "FIRE COUNSEL AI stopped streaming before the answer was complete.", "PROVIDER_TIMEOUT", { retryable: true })), Math.max(1, waitMs)); })
+            new Promise((_, reject) => { waitTimer = setTimeout(() => reject(new AiError(504, "FIRE COUNSEL Ai stopped streaming before the answer was complete.", "PROVIDER_TIMEOUT", { retryable: true })), Math.max(1, waitMs)); })
           ]);
         } finally { clearTimeout(waitTimer); }
         const { value, done } = read;
@@ -646,11 +646,11 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
       }
       if (buffer) consume(buffer);
     } finally { try { reader.releaseLock(); } catch {} }
-    if (["content_filter", "safety"].includes(finishReason)) throw new AiError(422, "FIRE COUNSEL AI declined this request for safety reasons.", "PROVIDER_SAFETY");
+    if (["content_filter", "safety"].includes(finishReason)) throw new AiError(422, "FIRE COUNSEL Ai declined this request for safety reasons.", "PROVIDER_SAFETY");
     text = stripThinking(raw);
     if (!text) {
-      if (finishReason === "length") throw new AiError(422, "FIRE COUNSEL AI used the output allowance before producing an answer. Increase the output/token budget or use another model.", "PROVIDER_OUTPUT_LIMIT", { retryable: true });
-      throw new AiError(502, "FIRE COUNSEL AI returned no answer text.", "PROVIDER_INVALID_RESPONSE", { retryable: true });
+      if (finishReason === "length") throw new AiError(422, "FIRE COUNSEL Ai used the output allowance before producing an answer. Increase the output/token budget or use another model.", "PROVIDER_OUTPUT_LIMIT", { retryable: true });
+      throw new AiError(502, "FIRE COUNSEL Ai returned no answer text.", "PROVIDER_INVALID_RESPONSE", { retryable: true });
     }
     // An engine that marks the end of its answers and suddenly does not has been
     // cut off. An engine that never marks it is only judged by its last words.
@@ -658,7 +658,7 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
     if (marked) enginesMarkingTheEnd.add(baseUrl);
     const interrupted = !marked && (enginesMarkingTheEnd.has(baseUrl) || !/[.!?…:;)\]}"'”’»`*_|>-]\s*$/.test(text));
     return { text, sources: [], provider: "victorious", model, truncated: finishReason === "length", interrupted };
-  }, { provider: "FIRE COUNSEL AI", timeoutMs, idleMs, firstTokenMs, signal });
+  }, { provider: "FIRE COUNSEL Ai", timeoutMs, idleMs, firstTokenMs, signal });
 }
 
 // ------------------------------------------------------------ online search
@@ -732,7 +732,7 @@ export async function searchSerpApi(query, { key, fetchImpl = fetch, maxResults 
 }
 
 const SEARCH_CONNECTORS = { tavily: searchTavily, brave: searchBrave, serpapi: searchSerpApi };
-const PROVIDER_LABELS = { victorious: "FIRE COUNSEL AI", gemini: "Gemini", groq: "Groq", deepseek: "DeepSeek", openrouter: "OpenRouter", tavily: "Tavily", brave: "Brave", serpapi: "SerpAPI" };
+const PROVIDER_LABELS = { victorious: "FIRE COUNSEL Ai", gemini: "Gemini", groq: "Groq", deepseek: "DeepSeek", openrouter: "OpenRouter", tavily: "Tavily", brave: "Brave", serpapi: "SerpAPI" };
 
 function searchPhrase(request) {
   return request.searchQuery || String(request.messages?.at(-1)?.text || "").replace(/^(?:Student question(?: \([^)]*\))?|Research(?: this case(?:\/authority)?)?):\s*/i, "").split(/\n/)[0];
@@ -1042,7 +1042,7 @@ export async function generate(request, { env = process.env, fetchImpl = fetch, 
 /** Admin-only parallel probes, opt-in search; no late health mutations. */
 export async function testModels({ env = process.env, fetchImpl = fetch, search = false, timeoutMs = 25_000, searchTimeoutMs = 40_000, deadlineMs = 50_000 } = {}) {
   const config = aiConfig(env);
-  const ask = { messages: [{ role: "user", text: "Reply with exactly this sentence: FIRE COUNSEL AI is connected." }], maxTokens: 512, temperature: 0 };
+  const ask = { messages: [{ role: "user", text: "Reply with exactly this sentence: FIRE COUNSEL Ai is connected." }], maxTokens: 512, temperature: 0 };
   const jobs = [];
   const writerJobs = provider => {
     if (!config[provider].configured) return;

@@ -32,7 +32,7 @@ test("a marked result asks for feedback and records it for the administrator", a
   const card = page.locator("#exam-feedback");
   await expect(card).toBeVisible();
   await expect(card).toContainText("How did this exam feel?");
-  await expect(card).toContainText("privately to the Fire Counsel administrator");
+  await expect(card).toContainText("privately to the Fire Counsel Ai administrator");
   await expect(page.locator('input[name="exam-feedback-rating"]:checked')).toHaveCount(0);
   await page.locator('input[name="exam-feedback-rating"][value="4"]').check();
   await page.locator("#exam-feedback-comment").fill("The countdown was clear, but the upload button needs a bigger hint.");

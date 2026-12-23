@@ -92,7 +92,7 @@ test("an answer the server refused is kept, sent again, and never called saved b
   await page.locator("#ex-editor").fill("Consideration must move from the promisee.");
   await page.locator("#ex-save").click();
   await expect(page.locator("#ex-toast")).toContainText("Not saved yet");
-  await expect(page.locator("#ex-save-banner")).toContainText("has not reached Fire Counsel yet");
+  await expect(page.locator("#ex-save-banner")).toContainText("has not reached Fire Counsel Ai yet");
 
   // Moving on saves another answer; the first must not be forgotten.
   await page.locator("#ex-next").click();

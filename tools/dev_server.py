@@ -192,7 +192,7 @@ def run(handler=FireCounselDevHandler, default_port=8080):
     parser.add_argument("--api-port", type=int, default=4000)
     args = parser.parse_args()
     with create_server(args.port, args.api_port, handler) as server:
-        print(f"FIRE COUNSEL preview on port {server.server_port}; /api/*, /media/*, /healthz proxy to loopback:{args.api_port}", flush=True)
+        print(f"FIRE COUNSEL Ai preview on port {server.server_port}; /api/*, /media/*, /healthz proxy to loopback:{args.api_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

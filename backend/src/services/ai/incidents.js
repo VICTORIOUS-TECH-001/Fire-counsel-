@@ -18,7 +18,7 @@
 
 const ORIGIN_LABELS = {
   provider: "AI/search provider",
-  router: "Fire Counsel router",
+  router: "Fire Counsel Ai router",
   database: "Neon database",
   queue: "Request queue",
   validation: "Request validation",
@@ -101,7 +101,7 @@ function emailRecipients(env) {
 function incidentEmail({ origin, code, mode, stage, requestId, provider, httpStatus, message }) {
   const when = new Date().toISOString();
   const text = [
-    "FIRE COUNSEL AI — request failed",
+    "FIRE COUNSEL Ai — request failed",
     "",
     `When:       ${when}`,
     `Source:     ${ORIGIN_LABELS[origin] || origin}${origin === "provider" ? " (AI engine / search, not the student)" : ""}`,
@@ -120,9 +120,9 @@ function incidentEmail({ origin, code, mode, stage, requestId, provider, httpSta
     "Open Admin → AI Studio to review the incident log."
   ].filter((line) => line !== null).join("\n");
   return {
-    subject: `[Fire Counsel] AI ${origin} failure: ${code || "AI_FAILED"}`,
+    subject: `[Fire Counsel Ai] AI ${origin} failure: ${code || "AI_FAILED"}`,
     text,
-    html: `<h2>FIRE COUNSEL AI — request failed</h2>
+    html: `<h2>FIRE COUNSEL Ai — request failed</h2>
 <p><b>Source:</b> ${escapeHtml(ORIGIN_LABELS[origin] || origin)}</p>
 <p><b>Code:</b> ${escapeHtml(code || "AI_FAILED")} · <b>Tool:</b> ${escapeHtml(mode || "chat")}${stage ? ` · <b>Stage:</b> ${escapeHtml(stage)}` : ""}</p>
 <p><b>Request ID:</b> ${escapeHtml(requestId || "(none)")}</p>
@@ -140,7 +140,7 @@ async function sendWithResend(env, to, mail, fetchImpl) {
   const response = await fetchImpl("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.RESEND_API_KEY}` },
-    body: JSON.stringify({ from: env.AI_ALERT_FROM || "Fire Counsel <onboarding@resend.dev>", to, subject: mail.subject, text: mail.text, html: mail.html })
+    body: JSON.stringify({ from: env.AI_ALERT_FROM || "Fire Counsel Ai <onboarding@resend.dev>", to, subject: mail.subject, text: mail.text, html: mail.html })
   });
   if (!response.ok) throw new Error(`Resend rejected the alert email (HTTP ${response.status}).`);
   return true;

@@ -69,7 +69,7 @@ test("follow-up suggestions are short next steps, not commands", () => {
 
 test("the tone contract is part of every system prompt and keeps accuracy first", () => {
   const system = composeSystem("chat", null);
-  assert.match(system, /^You are FIRE COUNSEL AI/);
+  assert.match(system, /^You are FIRE COUNSEL Ai/);
   assert.ok(system.includes(TUTOR_STYLE));
   assert.match(system, /Speak directly to the student as "you"/);
   assert.match(system, /ask ONE short question/);
@@ -91,7 +91,7 @@ test("the learner brief personalises tone without reciting a profile", () => {
   assert.match(brief, /never list these facts back/);
   const system = composeSystem("chat", null, "", "", brief);
   assert.ok(system.includes(brief));
-  assert.ok(system.indexOf("You are FIRE COUNSEL AI") < system.indexOf("Their name is Ada"));
+  assert.ok(system.indexOf("You are FIRE COUNSEL Ai") < system.indexOf("Their name is Ada"));
 });
 
 test("starter fills are editable sentences, never pre-sent questions", () => {

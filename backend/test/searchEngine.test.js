@@ -1,4 +1,4 @@
-// The FIRE COUNSEL search engine: filters, ranking, snippets, access rules and
+// The FIRE COUNSEL Ai search engine: filters, ranking, snippets, access rules and
 // safe handling of hostile queries. Runs on PGlite (in-process PostgreSQL).
 import test from "node:test";
 import assert from "node:assert/strict";

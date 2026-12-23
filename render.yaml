@@ -1,4 +1,4 @@
-# FIRE COUNSEL — website + API on one Render Free web service (staging).
+# FIRE COUNSEL Ai — website + API on one Render Free web service (staging).
 # The website calls the API on its own address (/api/...), so both are served
 # by the same Express process. Secrets marked `sync: false` are typed into the
 # Render dashboard when the Blueprint is created; they are never stored in Git.
@@ -44,7 +44,7 @@ services:
       # sign-in-protected API routes such as the admin panel.
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
-      # --- Fire Counsel AI (keys never go in Git) ---
+      # --- Fire Counsel Ai (keys never go in Git) ---
       # Victorious AI engine; set AI_API_KEY directly, or provide the alias
       # and set AI_API_KEY=$VICTORIOUS_API_KEY in the API service environment.
       - key: AI_API_KEY

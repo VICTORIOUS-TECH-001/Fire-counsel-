@@ -67,7 +67,7 @@ function boot(section) {
     if (pending !== controller) return; // pagehide cancelled a stale navigation
     pending = null;
     section.removeAttribute("aria-busy");
-    status.textContent = destination === AI_SIGNIN ? "Sign in with Google to open Fire Counsel AI." : "Opening Fire Counsel AI…";
+    status.textContent = destination === AI_SIGNIN ? "Sign in with Google to open Fire Counsel Ai." : "Opening Fire Counsel Ai…";
     location.assign(destination);
   });
   window.addEventListener("pagehide", () => { pending?.abort(); pending = null; });

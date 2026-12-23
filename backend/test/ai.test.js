@@ -778,7 +778,7 @@ test("a failed Test AI connection never stops the student engine or search for t
   const down = async () => jsonResponse(503, { error: "temporarily down" });
   const up = async (url) => url.includes("tavily")
     ? jsonResponse(200, { results: [{ title: "Node.js", url: "https://nodejs.org", content: "x" }] })
-    : jsonResponse(200, { choices: [{ message: { content: "FIRE COUNSEL AI is connected." }, finish_reason: "stop" }] });
+    : jsonResponse(200, { choices: [{ message: { content: "FIRE COUNSEL Ai is connected." }, finish_reason: "stop" }] });
 
   // One failed probe is one failed request: nothing is paused.
   await testModels({ env, fetchImpl: down, search: true, deadlineMs: 3_000 });
@@ -804,8 +804,8 @@ test("admin AI test reports every model separately", async t => {
   resetProviderHealth();
   const fetchImpl = async (url) => {
     if (url.includes("/bad:")) return jsonResponse(404, { error: { message: "model gone" } });
-    if (url.includes("openrouter")) return jsonResponse(200, { model: "free-model", choices: [{ message: { content: "FIRE COUNSEL AI is connected." } }] });
-    return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "FIRE COUNSEL AI is connected." }] } }] });
+    if (url.includes("openrouter")) return jsonResponse(200, { model: "free-model", choices: [{ message: { content: "FIRE COUNSEL Ai is connected." } }] });
+    return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "FIRE COUNSEL Ai is connected." }] } }] });
   };
   const env = { GEMINI_API_KEY: "g", OPENROUTER_API_KEY: "o", GEMINI_MODELS: "bad,good" };
   const request = await serve(t, app => app.use("/api/v1/admin/ai", createAdminAiRouter({ poolProvider: () => pool, verifyToken: stubVerify, env, fetchImpl, configured: () => true })));
@@ -1010,7 +1010,7 @@ test("chat searches the library and the web at the same time and streams the ans
   assert.match(result.content, /Full answer/);
 });
 
-test("chat reports when Fire Counsel library retrieval failed instead of implying no matching material", async () => {
+test("chat reports when Fire Counsel Ai library retrieval failed instead of implying no matching material", async () => {
   const studio = createStudio({
     db: { query: async (sql) => {
       if (/material_chunks/.test(sql)) throw new Error("library query unavailable");
@@ -1023,7 +1023,7 @@ test("chat reports when Fire Counsel library retrieval failed instead of implyin
   assert.equal(result.meta.library_passages, 0);
 });
 
-test("an exam paper searches the Fire Counsel library even when no course matches", async () => {
+test("an exam paper searches the Fire Counsel Ai library even when no course matches", async () => {
   const sqls = [];
   const studio = createStudio({
     db: { query: async (sql) => { sqls.push(sql); return { rows: [] }; } },
@@ -1197,9 +1197,9 @@ test("admin AI test checks configured writers and explicitly requested search pr
     if (url.includes("groq")) {
       const model = JSON.parse(init.body).model;
       if (model === "openai/gpt-oss-20b") return jsonResponse(401, { error: { message: "Invalid API Key" } });
-      return jsonResponse(200, { model, choices: [{ message: { content: "FIRE COUNSEL AI is connected." } }] });
+      return jsonResponse(200, { model, choices: [{ message: { content: "FIRE COUNSEL Ai is connected." } }] });
     }
-    if (url.includes("openrouter")) return jsonResponse(200, { model: "free-model", choices: [{ message: { content: "FIRE COUNSEL AI is connected." } }] });
+    if (url.includes("openrouter")) return jsonResponse(200, { model: "free-model", choices: [{ message: { content: "FIRE COUNSEL Ai is connected." } }] });
     return jsonResponse(429, { error: { message: "quota" } });
   };
   const env = { GEMINI_API_KEY: "g", GEMINI_MODELS: "w1", GEMINI_SEARCH_MODELS: "w1", GROQ_API_KEY: "gsk_x", OPENROUTER_API_KEY: "o", TAVILY_API_KEY: "tvly-x" };
@@ -1224,8 +1224,8 @@ test("the admin AI test checks every service at the same time and never runs pas
     if (url.includes("/hang:")) return new Promise(() => {}); // never answers, ignores the abort signal
     await new Promise((resolve) => setTimeout(resolve, 120));
     if (url.includes("tavily")) return jsonResponse(200, { results: [{ title: "SC", url: "https://supremecourt.gov.ng/", content: "x" }] });
-    if (url.includes("groq") || url.includes("openrouter")) return jsonResponse(200, { model: "m", choices: [{ message: { content: "FIRE COUNSEL AI is connected." } }] });
-    return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "FIRE COUNSEL AI is connected." }] }, groundingMetadata: { groundingChunks: [{ web: { uri: "https://example.org/report", title: "Supplied report" } }] } }] });
+    if (url.includes("groq") || url.includes("openrouter")) return jsonResponse(200, { model: "m", choices: [{ message: { content: "FIRE COUNSEL Ai is connected." } }] });
+    return jsonResponse(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "FIRE COUNSEL Ai is connected." }] }, groundingMetadata: { groundingChunks: [{ web: { uri: "https://example.org/report", title: "Supplied report" } }] } }] });
   };
   const env = { GEMINI_API_KEY: "g", GEMINI_MODELS: "a,b,c,hang", GEMINI_SEARCH_MODELS: "gemini-2.5-flash-lite", GROQ_API_KEY: "gsk_x", OPENROUTER_API_KEY: "o", TAVILY_API_KEY: "tvly-x" };
   const started = Date.now();
@@ -1435,7 +1435,7 @@ test("protected admin diagnostics support DeepSeek/SerpAPI without Neon and only
   const request = await serve(t, app => app.use("/api/v1/admin/ai", createAdminAiRouter({ verifyToken: stubVerify, env, configured: () => false,
     fetchImpl: async url => { calls.push(new URL(url).hostname); return String(url).includes("serpapi")
       ? jsonResponse(200, { search_metadata: { status: "Success" }, organic_results: [{ link: "https://example.org/report", title: "Supplied report", snippet: "Synthetic evidence" }] })
-      : jsonResponse(200, { choices: [{ message: { content: "FIRE COUNSEL AI is connected." } }] }); }
+      : jsonResponse(200, { choices: [{ message: { content: "FIRE COUNSEL Ai is connected." } }] }); }
   })));
   assert.equal((await request("/api/v1/admin/ai/test", { token: "missing", method: "POST", body: { search: true } })).status, 401);
   assert.equal((await request("/api/v1/admin/ai/test", { token: "user-a", method: "POST", body: { search: true } })).status, 403);

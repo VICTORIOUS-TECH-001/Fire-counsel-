@@ -126,7 +126,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // this cheap GET/HEAD route independent of Firebase, Neon and AI providers.
   app.get("/healthz", (_req, res) => {
     res.set("Cache-Control", "no-store");
-    res.status(200).json({ service: "FIRE COUNSEL API", status: "ok" });
+    res.status(200).json({ service: "FIRE COUNSEL Ai API", status: "ok" });
   });
 
   // Request limits run BEFORE any body is read, so a refused request costs
@@ -249,7 +249,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
       .filter(([, info]) => info.key_name && (info.warning || !/^(GROQ_API_KEY|DEEPSEEK_API_KEY|TAVILY_API_KEY|BRAVE_SEARCH_API_KEY|SERPAPI_API_KEY)$/.test(info.key_name)))
       .map(([provider, info]) => ({ provider, setting_name: info.key_name, ...(info.warning ? { problem: info.warning } : {}) }));
     return res.status(healthy ? 200 : 503).json({
-      service: "FIRE COUNSEL API",
+      service: "FIRE COUNSEL Ai API",
       ok: healthy,
       status: healthy ? "ok" : "degraded",
       database,

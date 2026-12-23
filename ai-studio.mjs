@@ -1,4 +1,4 @@
-// FIRE COUNSEL AI studio (student side, ai.html). Talks only to this site's
+// FIRE COUNSEL Ai studio (student side, ai.html). Talks only to this site's
 // /api/v1/ai routes with the signed-in Firebase token; the server holds the AI
 // keys, checks daily allowances and runs long jobs in the background. While a
 // job runs the page shows topic-aware progress and live answer text,
@@ -25,14 +25,14 @@ function initStudio() {
   const MAX_TOTAL = 18 * 1024 * 1024;
 
   const MODES = {
-    chat: { eyebrow: "FIRE COUNSEL AI · CHAT", title: "Ask Fire Counsel AI", help: "Ask a legal question or upload notes, textbook photos or a PDF. Answers include checked links when web search is on.", placeholder: "Ask a question, or paste your notes…", feature: "chat" },
+    chat: { eyebrow: "FIRE COUNSEL Ai · CHAT", title: "Ask Fire Counsel Ai", help: "Ask a legal question or upload notes, textbook photos or a PDF. Answers include checked links when web search is on.", placeholder: "Ask a question, or paste your notes…", feature: "chat" },
     case: { eyebrow: "CASE ANALYSIS · MASTER CASE RESEARCH FORMAT", title: "Case analysis", help: "Type a case name or citation, or upload the textbook pages; every case they cite is researched. Each source is opened and checked, and you can download the result as a PDF. This can take 1–4 minutes.", placeholder: "Optional: what your lecturer or textbook says about the case, or the subject (e.g. Law of Contract)…", feature: "case" },
     notes: { eyebrow: "EXAM-READY NOTES", title: "Exam-ready notes", help: "Upload or paste your lecture notes or textbook pages. The notes use only your material unless you allow outside research. Download as Word or PDF.", placeholder: "Paste your notes here, or upload them below…", feature: "notes" },
-    questions: { eyebrow: "QUESTION SETTER · YOUR COURSE'S STYLE", title: "Set exam questions", help: "Give the notes or topic to set questions on. FIRE COUNSEL finds your course, copies its past-question format, then opens a valid paper in the Exam Hall.", placeholder: "Paste the notes or topics to be examined…", feature: "questions" }
+    questions: { eyebrow: "QUESTION SETTER · YOUR COURSE'S STYLE", title: "Set exam questions", help: "Give the notes or topic to set questions on. FIRE COUNSEL Ai finds your course, copies its past-question format, then opens a valid paper in the Exam Hall.", placeholder: "Paste the notes or topics to be examined…", feature: "questions" }
   };
   const WRITER_NAMES = { gemini: "Gemini", groq: "Groq", deepseek: "DeepSeek", openrouter: "OpenRouter" };
   const SEARCH_NAMES = { tavily: "Tavily", brave: "Brave Search", serpapi: "SerpAPI", gemini: "Google Search (Gemini)" };
-  const MODE_NAMES = { chat: "Fire Counsel", case: "Case analysis", notes: "Exam notes", questions: "Question setter" };
+  const MODE_NAMES = { chat: "Fire Counsel Ai", case: "Case analysis", notes: "Exam notes", questions: "Question setter" };
   // Quick study tools: they use the chat allowance with a special instruction.
   const TASKS = {
     mnemonics: { label: "🧠 Mnemonics", title: "Create mnemonics", help: "Type a topic, a list of elements or cases (or upload notes) and get memorable mnemonics with authorities and a quick self-test.", placeholder: "e.g. Elements of a valid contract…" },
@@ -50,7 +50,7 @@ function initStudio() {
   // Stop waiting (and offer a retry) a little after the server's own deadline.
   const MAX_WAIT_MS = { chat: 5.5 * 60_000, case: 15.5 * 60_000, notes: 13.5 * 60_000, questions: 11.5 * 60_000 };
   // Separate, rotating reassurance copy for ordinary chat and exam creation.
-  // Exam creation continues to emphasise Fire Counsel's stored materials and
+  // Exam creation continues to emphasise Fire Counsel Ai's stored materials and
   // past questions; it never suggests that web search is being used.
   const CHAT_LOADER_STEPS = [
     "Analysing your question",
@@ -71,8 +71,8 @@ function initStudio() {
   const EXAM_LOADER_STEPS = [
     "Reading your topic and instructions",
     "Understanding the course and key issues",
-    "Searching approved Fire Counsel course materials",
-    "Prioritising stored Fire Counsel past questions",
+    "Searching approved Fire Counsel Ai course materials",
+    "Prioritising stored Fire Counsel Ai past questions",
     "Gathering relevant cases and statutes from your materials",
     "Choosing suitable question types",
     "Drafting your questions",
@@ -138,7 +138,7 @@ function initStudio() {
     if (mySession !== session) return;
     if (!response.ok) {
       renderAllowance(null);
-      throw new Error(body.error || `Fire Counsel AI is unavailable (${response.status}).`);
+      throw new Error(body.error || `Fire Counsel Ai is unavailable (${response.status}).`);
     }
     config = body.data;
     renderAllowance(body.data.allowance);
@@ -147,9 +147,9 @@ function initStudio() {
     const firstName = body.data?.learner?.first_name;
     const greeting = document.querySelector("#fc-home-greeting");
     if (greeting && typeof firstName === "string" && /^[A-Za-z][A-Za-z'-]{0,23}$/.test(firstName)) {
-      greeting.textContent = `Hi ${firstName}! I'm Fire Counsel`;
+      greeting.textContent = `Hi ${firstName}! I'm Fire Counsel Ai`;
     } else if (greeting) {
-      greeting.textContent = "Hi! I'm Fire Counsel";
+      greeting.textContent = "Hi! I'm Fire Counsel Ai";
     }
     // The server enforces premium on every AI request; mirror it in the UI so
     // free-plan students see why the composer is locked instead of an error.
@@ -157,7 +157,7 @@ function initStudio() {
     input.disabled = premiumBlocked;
     setBusy(messages.some((message) => message.status === "pending" && !stalled.has(message.id)));
     if (premiumBlocked) {
-      setStatus("Fire Counsel AI is a premium feature. Your account is on the free plan — ask the FIRE COUNSEL administrator to enable premium on it.", "error");
+      setStatus("Fire Counsel Ai is a premium feature. Your account is on the free plan — ask the FIRE COUNSEL Ai administrator to enable premium on it.", "error");
       return;
     }
     // Never silently uncheck a student's online-search choice just because
@@ -165,7 +165,7 @@ function initStudio() {
     $("#ai-web-search").disabled = false;
     if (!announce && config.configured && config.email_verified) return;
     if (!config.configured) setStatus("The AI engine has not been connected on the server yet. Ask the administrator to add AI_API_KEY, AI_BASE_URL and AI_DEFAULT_MODEL on the API server.", "error");
-    else if (!config.email_verified) setStatus("Verify your email address to use Fire Counsel AI: open the link we emailed you, then sign out and in again.", "error");
+    else if (!config.email_verified) setStatus("Verify your email address to use Fire Counsel Ai: open the link we emailed you, then sign out and in again.", "error");
     else setStatus("");
   }
 
@@ -273,7 +273,7 @@ function initStudio() {
       // returns one friendly line plus a retry button, whatever layer failed.
       const code = message.meta?.code ? String(message.meta.code) : "";
       const canRetry = !["PREMIUM_REQUIRED", "AI_PAUSED", "LIMIT_REACHED", "ADMIN_ONLY"].includes(code);
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-failed">${escapeHTML(message.content || "Fire Counsel AI could not finish this answer. Please send it again.")}<div class="fc-wait-actions fc-retry">${canRetry ? `<button class="button soft" type="button" data-retry="${escapeHTML(message.id)}">↻ Try again</button>` : ""}</div></div></div>`;
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-failed">${escapeHTML(message.content || "Fire Counsel Ai could not finish this answer. Please send it again.")}<div class="fc-wait-actions fc-retry">${canRetry ? `<button class="button soft" type="button" data-retry="${escapeHTML(message.id)}">↻ Try again</button>` : ""}</div></div></div>`;
     }
     const meta = message.meta || {};
     const notes = [];
@@ -286,9 +286,9 @@ function initStudio() {
       if (meta.search_partial) notes.push("Some case searches failed; see the per-case warnings");
     }
     if (meta.web_search === false && mode === "chat") notes.push("Not web-verified");
-    if (meta.library_search === "unavailable") notes.push(meta.library_passages ? `Fire Counsel library lookup incomplete; ${meta.library_passages} excerpt${meta.library_passages === 1 ? "" : "s"} retrieved` : "Fire Counsel library lookup unavailable");
-    else if (meta.library_search === "not_searched") notes.push("Fire Counsel library not searched for this request");
-    else if (typeof meta.library_passages === "number") notes.push(meta.library_passages ? `Fire Counsel library: ${meta.library_passages} excerpt${meta.library_passages === 1 ? "" : "s"} retrieved` : "No matching Fire Counsel library excerpts retrieved");
+    if (meta.library_search === "unavailable") notes.push(meta.library_passages ? `Fire Counsel Ai library lookup incomplete; ${meta.library_passages} excerpt${meta.library_passages === 1 ? "" : "s"} retrieved` : "Fire Counsel Ai library lookup unavailable");
+    else if (meta.library_search === "not_searched") notes.push("Fire Counsel Ai library not searched for this request");
+    else if (typeof meta.library_passages === "number") notes.push(meta.library_passages ? `Fire Counsel Ai library: ${meta.library_passages} excerpt${meta.library_passages === 1 ? "" : "s"} retrieved` : "No matching Fire Counsel Ai library excerpts retrieved");
     if (meta.course?.label) notes.push(`Course: ${meta.course.label}${meta.detection ? " (detected)" : ""}`);
     if (typeof meta.past_questions === "number" && (mode === "questions" || meta.exam_hall === true)) notes.push(meta.past_questions ? `${meta.past_questions} past questions used as the format` : "No past questions stored yet for this course");
     const APPROACH = { concept_explanation: "concept explanation", case_analysis: "case analysis", legal_research: "legal research", statutory_interpretation: "statutory interpretation", case_comparison: "case comparison", exam_generation: "exam questions", answer_marking: "answer marking", law_coach: "exam coaching", legal_writing: "legal writing", socratic_tutoring: "guided tutoring" };
@@ -397,7 +397,7 @@ function initStudio() {
     const maxIndex = exam ? examStageMax[meta.stage] ?? 4 : stageMax[meta.stage] ?? 13;
     const stepIndex = Math.min(timeIndex, maxIndex);
     let line = steps[stepIndex];
-    if (!exam && userOptions.webSearch === false && stepIndex === 3) line = "Searching Fire Counsel course materials";
+    if (!exam && userOptions.webSearch === false && stepIndex === 3) line = "Searching Fire Counsel Ai course materials";
     const topic = topicForPending(message);
     if (!exam && topic !== "your question" && [0, 1, 5, 6, 7, 9, 11].includes(stepIndex)) {
       line = `${line} — ${topic}`;
@@ -610,7 +610,7 @@ function initStudio() {
   }
 
   async function send(request) {
-    if (!user || !authClient) { setStatus("Sign in first to use Fire Counsel AI.", "error"); return; }
+    if (!user || !authClient) { setStatus("Sign in first to use Fire Counsel Ai.", "error"); return; }
     const mySession = session;
     setBusy(true);
     setStatus(request.attachments.length ? "Uploading your files…" : "Sending…");
@@ -628,7 +628,7 @@ function initStudio() {
       if (mySession !== session) return;
       if (!response.ok) {
         setBusy(false);
-        setStatus(body.error || `Fire Counsel AI could not take this request (${response.status}).`, "error");
+        setStatus(body.error || `Fire Counsel Ai could not take this request (${response.status}).`, "error");
         if (response.status === 429 || response.status === 403) loadMe(mySession).catch(() => {});
         return;
       }
@@ -645,14 +645,14 @@ function initStudio() {
       files = [];
       renderFiles();
       renderThread();
-      setStatus("Fire Counsel AI is working on it…");
+      setStatus("Fire Counsel Ai is working on it…");
       loadHistory(mySession).catch(() => {});
       loadMe(mySession).catch(() => {});
       schedulePoll(mySession, conversationId, 500);
     } catch (error) {
       if (mySession !== session) return;
       setBusy(false);
-      setStatus(error.message || "Could not reach Fire Counsel AI. Check your connection and try again.", "error");
+      setStatus(error.message || "Could not reach Fire Counsel Ai. Check your connection and try again.", "error");
     }
   }
 
@@ -801,7 +801,7 @@ function initStudio() {
       o.hidden = !o.dataset.for.split(" ").includes(mode) || (o.dataset.task && o.dataset.task !== task) || (o.dataset.notTask && o.dataset.notTask === task);
     });
     const info = task ? TASKS[task] : MODES[mode];
-    $("#ai-mode-eyebrow").textContent = task ? `FIRE COUNSEL AI · ${TASKS[task].label.replace(/^\S+\s/, "").toUpperCase()}` : MODES[mode].eyebrow;
+    $("#ai-mode-eyebrow").textContent = task ? `FIRE COUNSEL Ai · ${TASKS[task].label.replace(/^\S+\s/, "").toUpperCase()}` : MODES[mode].eyebrow;
     $("#ai-workspace-title").textContent = info.title;
     $("#ai-mode-help").textContent = info.help;
     $("#fc-mode-name").textContent = task ? TASKS[task].title : MODE_NAMES[mode];
@@ -939,7 +939,7 @@ function initStudio() {
   });
 
   $("#fc-share").addEventListener("click", async () => {
-    const data = { title: "Fire Counsel AI", text: "Study law faster with Fire Counsel AI", url: new URL("./ai.html", location.href).href };
+    const data = { title: "Fire Counsel Ai", text: "Study law faster with Fire Counsel Ai", url: new URL("./ai.html", location.href).href };
     try {
       if (navigator.share) await navigator.share(data);
       else { await navigator.clipboard.writeText(data.url); setStatus("Link copied.", "ok"); }
@@ -1049,7 +1049,7 @@ function initStudio() {
     const message = messages.find(item => String(item.id) === String(id));
     const quiz = resolveQuiz(message);
     if (message?.meta?.exam_hall !== true && !quiz?.questions?.length) {
-      setStatus("This paper is no longer available. Ask Fire Counsel AI to set the exam again.", "error");
+      setStatus("This paper is no longer available. Ask Fire Counsel Ai to set the exam again.", "error");
       return;
     }
     // The server saved the draft before the chat replied, so open that exam
@@ -1248,7 +1248,7 @@ function initStudio() {
   const caseSearchRequested = params.get("research") === "cases" || params.get("mode") === "case";
   setMode(caseSearchRequested ? "chat" : MODES[params.get("mode")] ? params.get("mode") : "chat", { task: params.get("task") });
   if (caseSearchRequested) requestAnimationFrame(() => openSheet(researchSheet));
-  // A question typed in the student workspace's "Ask Fire Counsel AI" box
+  // A question typed in the student workspace's "Ask Fire Counsel Ai" box
   // arrives as ?q=… and is placed in the message box, ready to send.
   const preset = params.get("q");
   if (preset) {
@@ -1262,7 +1262,7 @@ function initStudio() {
     try {
       authClient = await import("./firebase/auth-client.mjs");
     } catch {
-      setStatus("Sign-in is not configured on this copy of the website, so Fire Counsel AI is unavailable.", "error");
+      setStatus("Sign-in is not configured on this copy of the website, so Fire Counsel Ai is unavailable.", "error");
       sendButton.disabled = true;
       return;
     }
@@ -1283,12 +1283,12 @@ function initStudio() {
       if (!user) {
         renderAllowance(null);
         historyList.innerHTML = `<p class="fc-muted">No saved conversations yet.</p>`;
-        setStatus("Sign in to use Fire Counsel AI.");
+        setStatus("Sign in to use Fire Counsel Ai.");
         renderThread();
         return;
       }
       const mySession = session;
-      setStatus("Connecting to Fire Counsel AI…");
+      setStatus("Connecting to Fire Counsel Ai…");
       loadMe(mySession, { announce: true }).catch((error) => { if (mySession === session) setStatus(error.message, "error"); });
       loadCourses(mySession).catch(() => {});
       loadHistory(mySession).catch(() => {});

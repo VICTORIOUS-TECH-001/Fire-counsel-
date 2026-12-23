@@ -1,4 +1,4 @@
-// Tutor dialogue for Fire Counsel AI.
+// Tutor dialogue for Fire Counsel Ai.
 //
 // This module makes the assistant behave like a patient tutor rather than a
 // search box:
