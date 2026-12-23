@@ -6,11 +6,18 @@
     "markAlt": "FIRE COUNSEL Ai flame logo"
   },
   "navigation": [
-    {"label": "Home", "href": "#home"},
-    {"label": "Learning", "href": "#learning"},
-    {"label": "Case notes", "href": "#cases"},
-    {"label": "Articles", "href": "#articles"},
-    {"label": "Legal links", "href": "#resources"}
+    {
+      "label": "Home",
+      "href": "#home"
+    },
+    {
+      "label": "Publications",
+      "href": "./publications"
+    },
+    {
+      "label": "Case notes",
+      "href": "#cases"
+    }
   ],
   "hero": {
     "copy": {
@@ -41,10 +48,38 @@
     "accent": "behind the law.",
     "intro": "Everything has a place: course choice, personal notes, active recall and deliberate exam practice.",
     "cards": [
-      {"number": "01", "title": "Course study", "text": "Keep subjects and your selected course in one clear study space.", "icon": "§", "href": "./study.html#subjects", "tone": "violet"},
-      {"number": "02", "title": "Personal library", "text": "Save PDFs and notes locally on this device. Nothing is uploaded in this preview.", "icon": "▤", "href": "./study.html#library", "tone": "gold"},
-      {"number": "03", "title": "Case recall", "text": "Build your own question-and-answer cards for active recall.", "icon": "✧", "href": "./study.html#memory", "tone": "teal"},
-      {"number": "04", "title": "Exam practice", "text": "Use a focus timer and work through your revision at a steady pace.", "icon": "↗", "href": "./study.html#exams", "tone": "coral"}
+      {
+        "number": "01",
+        "title": "Course study",
+        "text": "Keep subjects and your selected course in one clear study space.",
+        "icon": "\u00a7",
+        "href": "./study.html#subjects",
+        "tone": "violet"
+      },
+      {
+        "number": "02",
+        "title": "Personal library",
+        "text": "Save PDFs and notes locally on this device. Nothing is uploaded in this preview.",
+        "icon": "\u25a4",
+        "href": "./study.html#library",
+        "tone": "gold"
+      },
+      {
+        "number": "03",
+        "title": "Case recall",
+        "text": "Build your own question-and-answer cards for active recall.",
+        "icon": "\u2727",
+        "href": "./study.html#memory",
+        "tone": "teal"
+      },
+      {
+        "number": "04",
+        "title": "Exam practice",
+        "text": "Use a focus timer and work through your revision at a steady pace.",
+        "icon": "\u2197",
+        "href": "./study.html#exams",
+        "tone": "coral"
+      }
     ]
   },
   "aiSpotlight": {
@@ -52,10 +87,17 @@
     "intro": "Your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.",
     "closing": "Let Fire Counsel Ai turn the way you study law into the way you master it.",
     "buttonLabel": "Open Fire Counsel Ai",
-    "chips": ["Hacks", "Clarity", "Legislation", "Statues", "Exam", "Cases"]
+    "chips": [
+      "Hacks",
+      "Clarity",
+      "Legislation",
+      "Statues",
+      "Exam",
+      "Cases"
+    ]
   },
   "caseNotes": {
-    "eyebrow": "CASE NOTES · CURATED LEARNING",
+    "eyebrow": "CASE NOTES \u00b7 CURATED LEARNING",
     "title": "A case note should show the reasoning",
     "accent": "not just the result.",
     "intro": "The case library is being prepared for editor-reviewed notes with verified citations, court details and source links.",
@@ -78,9 +120,27 @@
     "accent": "study desk.",
     "intro": "Short, practical guides for building a steady legal-study routine. These editorial examples are not legal advice.",
     "items": [
-      {"category": "Study skills", "title": "Read a case with a question in mind", "excerpt": "Start with the issue you are trying to understand, then track how the court moves from facts to principle.", "readTime": "4 min", "body": "A useful first pass through a case is purposeful: identify the issue, the rule the court applies, and the reasoning that connects the two. Then write a short note in your own words and check it against the approved report or course material. This is a study method, not legal advice."},
-      {"category": "Exam practice", "title": "Turn revision into a repeatable routine", "excerpt": "Small sessions, active recall and a clear review plan can make revision easier to return to.", "readTime": "3 min", "body": "Choose one topic, set a short timer, close your notes and recall the main points. Afterwards, reopen the material and correct gaps. Save the next action for your next session. FIRE COUNSEL Ai stores the personal study tools in your browser in this preview."},
-      {"category": "Legal writing", "title": "Make your answer easier to follow", "excerpt": "Use a clear issue, rule, application and conclusion structure, then check each step against the course rubric.", "readTime": "5 min", "body": "A clear answer makes its reasoning visible. State the issue, identify the relevant rule from approved course material, apply the rule to the facts, and give a concise conclusion. Use the marking rubric when one is available; do not invent authority or citations."}
+      {
+        "category": "Study skills",
+        "title": "Read a case with a question in mind",
+        "excerpt": "Start with the issue you are trying to understand, then track how the court moves from facts to principle.",
+        "readTime": "4 min",
+        "body": "A useful first pass through a case is purposeful: identify the issue, the rule the court applies, and the reasoning that connects the two. Then write a short note in your own words and check it against the approved report or course material. This is a study method, not legal advice."
+      },
+      {
+        "category": "Exam practice",
+        "title": "Turn revision into a repeatable routine",
+        "excerpt": "Small sessions, active recall and a clear review plan can make revision easier to return to.",
+        "readTime": "3 min",
+        "body": "Choose one topic, set a short timer, close your notes and recall the main points. Afterwards, reopen the material and correct gaps. Save the next action for your next session. FIRE COUNSEL Ai stores the personal study tools in your browser in this preview."
+      },
+      {
+        "category": "Legal writing",
+        "title": "Make your answer easier to follow",
+        "excerpt": "Use a clear issue, rule, application and conclusion structure, then check each step against the course rubric.",
+        "readTime": "5 min",
+        "body": "A clear answer makes its reasoning visible. State the issue, identify the relevant rule from approved course material, apply the rule to the facts, and give a concise conclusion. Use the marking rubric when one is available; do not invent authority or citations."
+      }
     ]
   },
   "resources": {
@@ -93,11 +153,59 @@
   "footer": {
     "summary": "A focused legal-learning space for clearer study, stronger recall and confident practice.",
     "columns": [
-      {"title": "Explore", "items": [{"label": "Learning tools", "href": "#learning"}, {"label": "Case notes", "href": "#cases"}, {"label": "Articles", "href": "#articles"}]},
-      {"title": "Study space", "items": [{"label": "Open student workspace", "href": "./study.html#dashboard"}, {"label": "Personal library", "href": "./study.html#library"}, {"label": "Exam practice", "href": "./study.html#exams"}]},
-      {"title": "Information", "items": [{"label": "Trusted legal links", "href": "#resources"}, {"label": "Privacy-first preview", "href": "#privacy-note"}]}
+      {
+        "title": "Explore",
+        "items": [
+          {
+            "label": "Publications",
+            "href": "./publications"
+          },
+          {
+            "label": "Learning tools",
+            "href": "#learning"
+          },
+          {
+            "label": "Case notes",
+            "href": "#cases"
+          },
+          {
+            "label": "Articles",
+            "href": "#articles"
+          }
+        ]
+      },
+      {
+        "title": "Study space",
+        "items": [
+          {
+            "label": "Open student workspace",
+            "href": "./study.html#dashboard"
+          },
+          {
+            "label": "Personal library",
+            "href": "./study.html#library"
+          },
+          {
+            "label": "Exam practice",
+            "href": "./study.html#exams"
+          }
+        ]
+      },
+      {
+        "title": "Information",
+        "items": [
+          {
+            "label": "Trusted legal links",
+            "href": "#resources"
+          },
+          {
+            "label": "Privacy-first preview",
+            "href": "#privacy-note"
+          }
+        ]
+      }
     ],
     "disclaimer": "FIRE COUNSEL Ai is a study aid, not a law firm or a substitute for legal advice. Verify legal materials against their authoritative sources.",
-    "copyright": "© 2026 FIRE COUNSEL Ai. All rights reserved."
+    "copyright": "\u00a9 2026 FIRE COUNSEL Ai. All rights reserved."
   }
 }

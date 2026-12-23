@@ -42,6 +42,7 @@
       <button class="admin-tab" type="button" data-panel="feedback"><span>✎</span>Student feedback</button>
       <button class="admin-tab" type="button" data-panel="authorities"><span>⚖</span>Authority review</button>
       <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
+      <button class="admin-tab" type="button" data-panel="publications"><span>✎</span>Publications</button>
       <a class="admin-tab" id="sas-suite-link" href="./sas.html" hidden><span>⚑</span>Student Administration Suite</a>
       <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL Ai</a></div>
     </aside>
@@ -416,7 +417,71 @@
         </section>
       </section>
 
-      <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span>Server-verified admin · Neon content · AI settings</span></footer>
+      <section class="admin-panel" id="panel-publications" aria-labelledby="publications-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">PUBLIC · NO SIGN-IN TO READ</span><h1 id="publications-title">Publications.</h1><p>Write, publish and share Nigerian legal articles. Published articles get a permanent public URL, appear in the sitemap and can be shared on WhatsApp, Facebook, X, LinkedIn, Telegram and more. Featured images upload to Supabase Storage when configured.</p></div><span class="panel-status" id="publications-panel-status">SIGN IN AS ADMIN</span></div>
+        <div class="fc-row">
+          <button class="button button-primary" id="publication-new" type="button" disabled>＋ New article</button>
+          <label class="sr-only" for="publication-search">Search articles</label>
+          <input id="publication-search" type="search" placeholder="Search title, slug or author" disabled>
+          <select id="publication-status-filter" aria-label="Filter by status" disabled>
+            <option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
+          </select>
+          <button class="button button-light" id="publication-refresh" type="button" disabled>Refresh</button>
+          <span class="fc-status" id="publications-summary" role="status" aria-live="polite">Sign in as an administrator to manage publications.</span>
+        </div>
+        <div class="fc-users-wrap"><table class="fc-users"><thead><tr><th scope="col">Article</th><th scope="col">Status</th><th scope="col">Category</th><th scope="col">Views</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead><tbody id="publication-rows"><tr><td colspan="6">No articles loaded.</td></tr></tbody></table></div>
+        <section class="fc-admin-card" id="publication-analytics" hidden aria-label="Publication analytics"><span class="eyebrow">LAST 30 DAYS</span><h2>Article analytics</h2><p id="publication-analytics-summary"></p><div id="publication-analytics-detail"></div></section>
+        <form id="publication-form" hidden class="fc-admin-card">
+          <span class="eyebrow" id="publication-form-eyebrow">NEW ARTICLE</span>
+          <h2 id="publication-form-title">Write an article</h2>
+          <div class="fc-limits">
+            <label>Title *<input id="pub-title" type="text" maxlength="300" required></label>
+            <label>URL slug (auto from title)<input id="pub-slug" type="text" maxlength="130" placeholder="Generated automatically"></label>
+            <label>Category<select id="pub-category"><option>Constitution</option><option>Contract</option><option>Criminal</option><option>Evidence</option><option>Torts</option><option>Company</option><option>Family</option><option>Land</option><option>Civil Procedure</option><option>Human Rights</option><option>General</option></select></label>
+            <label>Status<select id="pub-status"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+            <label>Author<input id="pub-author" type="text" maxlength="120" value="Fire Counsel AI"></label>
+            <label>Author role<input id="pub-author-role" type="text" maxlength="120"></label>
+            <label>Jurisdiction<input id="pub-jurisdiction" type="text" maxlength="80" value="Nigeria"></label>
+            <label>Legal subject<input id="pub-legal-subject" type="text" maxlength="120"></label>
+          </div>
+          <label class="fc-course-wide">Excerpt (shown in listings and search previews)<textarea id="pub-excerpt" rows="2" maxlength="500"></textarea></label>
+          <label class="fc-course-wide">Content (Markdown — headings, paragraphs, lists)<textarea id="pub-content" rows="14" maxlength="200000" placeholder="## What is this about?&#10;&#10;Write the article here..."></textarea></label>
+          <label class="fc-course-wide">Featured image
+            <input id="pub-image" type="file" accept="image/jpeg,image/png,image/webp">
+            <span id="pub-image-status" class="fc-status"></span>
+            <input id="pub-image-url" type="url" placeholder="Image URL (filled after upload)" readonly>
+            <input id="pub-image-alt" type="text" maxlength="300" placeholder="Image alt text (describe the image for search engines)">
+          </label>
+          <fieldset><legend>SEO &amp; discovery</legend>
+            <div class="fc-limits">
+              <label>SEO title<input id="pub-seo-title" type="text" maxlength="200" placeholder="Auto-generated from title"></label>
+              <label>Meta description<input id="pub-meta-description" type="text" maxlength="320" placeholder="Auto-generated from excerpt"></label>
+              <label>Primary keyword<input id="pub-primary-keyword" type="text" maxlength="120"></label>
+              <label>Search intent<input id="pub-search-intent" type="text" maxlength="60" placeholder="e.g. informational"></label>
+              <label>Secondary keywords (comma-separated)<input id="pub-secondary-keywords" type="text"></label>
+              <label>Related search phrases (comma-separated)<input id="pub-related-phrases" type="text"></label>
+              <label>Relevant legal authorities (comma-separated)<input id="pub-authorities" type="text" placeholder="Only verified authorities"></label>
+            </div>
+            <div class="fc-row"><label><input id="pub-featured" type="checkbox"> Featured on the Publications page</label>
+            <label><input id="pub-indexable" type="checkbox" checked> Allow search engines to index</label></div>
+          </fieldset>
+          <div class="fc-row"><button class="button button-light" id="publication-preview-toggle" type="button">Preview SEO</button><span class="fc-status" id="publication-warnings" role="status" aria-live="polite"></span></div>
+          <div id="publication-preview" hidden>
+            <p><strong>Google preview</strong></p>
+            <div class="pub-google-preview"><a id="preview-url" href="#"></a><h3 id="preview-title"></h3><p id="preview-description"></p></div>
+            <p><strong>Social preview</strong></p>
+            <div class="pub-social-preview"><img id="preview-image" alt="" hidden><h3 id="preview-social-title"></h3><p id="preview-social-description"></p></div>
+          </div>
+          <div class="fc-row">
+            <button class="button button-primary" id="publication-save" type="submit">Save article</button>
+            <button class="button button-light" id="publication-cancel" type="button">Close</button>
+            <button class="button button-light" id="publication-delete" type="button" hidden>Delete article</button>
+            <span class="fc-status" id="publication-form-status" role="status" aria-live="polite"></span>
+          </div>
+        </form>
+      </section>
+
+      <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · Server-verified admin · Neon content · AI settings</span></footer>
     </section>
   </main>
   <script src="./admin.js" defer></script>
@@ -431,6 +496,7 @@
   <script type="module" src="./admin-homepage.mjs"></script>
   <script type="module" src="./admin-uploads.mjs"></script>
   <script type="module" src="./admin-workstation.mjs"></script>
+  <script type="module" src="./admin-publications.mjs"></script>
   <script type="module" src="./presence.mjs"></script>
 </body>
 </html>

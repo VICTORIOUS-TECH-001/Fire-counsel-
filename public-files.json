@@ -85,9 +85,19 @@
     "firebase/auth-errors.mjs",
     "firebase/firestore-client.mjs",
     "firebase/content-schema.mjs",
-    "firebase/firebase-config.mjs"
+    "firebase/firebase-config.mjs",
+    "publications.css",
+    "publications.mjs",
+    "admin-publications.mjs"
   ],
-  "assetExtensions": [".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"],
+  "assetExtensions": [
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".svg",
+    ".ico"
+  ],
   "redirects": {
     "/login": "/auth.html",
     "/login/": "/auth.html",

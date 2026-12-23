@@ -29,6 +29,21 @@ services:
         value: fire-counsel
       - key: STUDENT_PROFILES_ENABLED
         value: "false"
+      # Publications: canonical public origin used in canonical URLs, OG tags
+      # and the sitemap. Defaults to the service URL when unset.
+      - key: PUBLIC_BASE_URL
+        value: https://fire-counsel-2.onrender.com
+      # Publications featured images (Supabase Storage, public bucket
+      # "publication-images"). Service/secret key is server-side only.
+      - key: SUPABASE_URL
+        value: https://fmsrwpbvospdmkobvnsw.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      # Search Console / Bing verification tokens (meta tags only, no secrets).
+      - key: GOOGLE_SITE_VERIFICATION
+        sync: false
+      - key: BING_SITE_VERIFICATION
+        sync: false
       # Learner memory (the tutor's silent notes: name, level, hard topics) is
       # on by default; the Render dashboard may override this.
       - key: AI_LEARNER_MEMORY

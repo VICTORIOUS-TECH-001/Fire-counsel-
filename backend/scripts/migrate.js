@@ -34,7 +34,9 @@ export const APPLY = [
   "017_ai_authority_candidates.sql",
   "018_delete_exam_chats.sql",
   "019_sas_administration.sql",
-  "020_seed_institutions.sql"
+  "020_seed_institutions.sql",
+  "021_publications.sql",
+  "022_seed_sample_publication.sql"
 ];
 
 

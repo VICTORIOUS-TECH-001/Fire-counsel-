@@ -30,6 +30,7 @@ import { describePastedKey, firebaseAdminStatus, getFirebaseAuth } from "./confi
 import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
 import { createAdminSiteRouter, createPublicSiteHandlers } from "./routes/siteContent.js";
+import { createPublicationsRouter, createAdminPublicationsRouter, createPublicationPageHandlers } from "./routes/publications.js";
 import { describeAdminProviders } from "./services/documents/adminProviders.js";
 
 // Repository root (this file is backend/src/app.js). Static pages live there.
@@ -91,6 +92,15 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   const site = createPublicSiteHandlers({ configured: databaseConfigured });
   app.get("/media/:file", websiteHeaders, publicMediaLimiter, site.media);
   if (serveWebsite) app.get("/data/site-content.json", websiteHeaders, publicMediaLimiter, site.content);
+  // Public Publications: server-rendered pages, dynamic sitemap and robots.
+  // Registered before the static handler so article HTML (title, content,
+  // Open Graph, JSON-LD) is generated server-side from the database.
+  const publications = createPublicationPageHandlers({ configured: databaseConfigured, env });
+  app.get("/sitemap.xml", websiteHeaders, publicMediaLimiter, publications.sitemap);
+  app.get("/robots.txt", websiteHeaders, publicMediaLimiter, publications.robots);
+  app.get("/publications", websiteHeaders, publicMediaLimiter, publications.listing);
+  app.get("/publications.html", websiteHeaders, publicMediaLimiter, publications.listing);
+  app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.article);
   // Optional: serve the allowlisted public website from the same origin so its
   // same-origin /api/ calls reach this server (e.g. one Render web service).
   if (serveWebsite) app.use(createWebsiteHandler({ root: env.WEBSITE_ROOT || undefined }));
@@ -137,7 +147,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // from admin writes. Keep a pre-auth address guard for denied/unknown
   // requests; no caller-supplied UID counts.
   app.use(createAdminAbuseGate({ keyGenerator: clientKey(env) }));
-  const publicReadPaths = (req) => (req.method === "GET" || req.method === "HEAD") && /^\/api\/v1\/courses\/?$/.test(req.path);
+  const publicReadPaths = (req) => (req.method === "GET" || req.method === "HEAD") && (/^\/api\/v1\/courses\/?$/.test(req.path) || /^\/api\/v1\/publications(\/[^/]+)?\/?$/.test(req.path));
   app.use(createAnonymousGate({ env, skip: publicReadPaths }));
   app.use(createFailedSignInGate({ env }));
   const adminRequestGate = createAdminRequestGate();
@@ -156,7 +166,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     /^\/api\/v1\/admin\/workstation\/jobs(?:\/|$)/i
   ];
   const parsedLater = (req) => LARGE_JSON_PATHS.some((pattern) => pattern.test(req.path))
-    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images"));
+    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images" || req.path === "/api/v1/admin/publications/images"));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
   const defaultJson = express.json({ limit: "2mb" });
   app.use((req, res, next) => (parsedLater(req) ? next() : defaultJson(req, res, next)));
@@ -350,6 +360,8 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/admin/workstation", createAdminWorkstationRouter({ env, verifyToken, requestGate: adminLargeJsonGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/documents", adminDocumentsRouter);
   app.use("/api/v1/admin/site", createAdminSiteRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, onPublish: site.invalidate, env }));
+  app.use("/api/v1/publications", createPublicReadGate({ env }), createPublicationsRouter({ configured: databaseConfigured, env }));
+  app.use("/api/v1/admin/publications", createAdminPublicationsRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, env }));
 
   app.locals.onServerReady = () => {
     if (databaseConfigured()) adminDocumentsRouter.requeuePending?.();
