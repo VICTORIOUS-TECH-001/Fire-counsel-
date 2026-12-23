@@ -126,7 +126,7 @@ test("failures are attributed to the AI engine, this router or the Neon database
 test("incidents are stored with the request id, and the alert email goes to the administrator only", async () => {
   pool ||= makePool(db);
   const sent = [];
-  const env = { AI_ALERT_EMAIL: "owner@example.org", RESEND_API_KEY: "re_synthetic", AI_ALERT_FROM: "Fire Counsel <alerts@example.org>" };
+  const env = { AI_ALERT_EMAIL: "owner@example.org", RESEND_API_KEY: "re_synthetic", AI_ALERT_FROM: "Fire Counsel Ai <alerts@example.org>" };
   const record = await logAiIncident(pool, {
     error: Object.assign(new Error("Victorious timed out"), { code: "PROVIDER_TIMEOUT", status: 504 }),
     stage: "writing", mode: "chat", requestId: "req-12345678", uid: "user-a", env,

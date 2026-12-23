@@ -171,7 +171,7 @@ test("homepage keeps one branded introduction and fixed Google entry, not a caro
   const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
   const hero = read("index.html").match(/<section class="hero-section"[\s\S]*?<\/section>/)[0];
   const text = hero.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  assert.equal(text, "Fire Counsel Ignite your legal intelligence Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds. Sign up");
+  assert.equal(text, "Fire Counsel Ai Ignite your legal intelligence Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds. Sign up");
   assert.equal((hero.match(/<a\s/g) || []).length, 1);
   assert.match(hero, /class="button button-light hero-signup" href="\.\/auth\.html"/);
   assert.doesNotMatch(hero, /<img|hero-slides?|hero-controls|hero-dots|slide-prev|slide-next|carousel|Explore study space|Organise notes/);

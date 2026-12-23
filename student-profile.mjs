@@ -556,7 +556,7 @@ if (registrationForm) {
       }
       setRegistrationError("");
       const saved = body.data || {};
-      if (saved.completed) setRegistrationStatus("Registration complete. Welcome to FIRE COUNSEL!");
+      if (saved.completed) setRegistrationStatus("Registration complete. Welcome to FIRE COUNSEL Ai!");
       else setRegistrationStatus(`Saved — still needed: ${(saved.missing || []).map((field) => field.replace(/_/g, " ")).join(", ")}.`);
     } catch (error) {
       if (!isCurrent()) return;

@@ -60,7 +60,7 @@ export function recommendationPlan({ mastery = [], misconceptions = [], reviews 
       kind: "diagnostic",
       topic: "",
       title: "Take a short diagnostic",
-      reason: "Fire Counsel has no marked evidence yet, so a short diagnostic will establish a starting point.",
+      reason: "Fire Counsel Ai has no marked evidence yet, so a short diagnostic will establish a starting point.",
       priority: 100
     });
   }

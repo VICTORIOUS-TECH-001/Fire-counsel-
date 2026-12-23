@@ -1,6 +1,6 @@
 // Evidence bundles for database-grounded answers and papers.
 //
-// The model is given only the passages retrieved from the Fire Counsel library,
+// The model is given only the passages retrieved from the Fire Counsel Ai library,
 // each with a stable source ID. Any citation the model prints is checked against
 // that retrieved set. A citation that does not match a retrieved passage is
 // reported as unverified; it is never silently accepted.

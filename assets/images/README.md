@@ -1,4 +1,4 @@
-# FIRE COUNSEL image assets
+# FIRE COUNSEL Ai image assets
 
 - `fire-counsel-flame.png` — the flame-in-hexagon logo supplied by the owner on 19 November 2026 (`Screenshot_20261118-235318.png`). Only the surrounding black screenshot margin was trimmed/made transparent; the artwork itself is retained (135 × 161). All page logos, favicon and both PWA icons use this artwork; the old gavel image was removed. Use `object-fit: contain`. The AI welcome animates a masked copy of this same flame plus embers, without moving the hexagon; reduced-motion users see the still logo. Legacy bundled-logo paths in published/cached content resolve to this new asset locally, with no Firebase publication.
 - `law-bg-dark.jpg` — the dark law-library backdrop behind the page preloader, the sign-in gate and the home screen (owner design, 22 December 2026): law books, Lady Justice and the orange waves on near-black. Rebuilt at 1024 × 1048 by lifting the supplied artwork's detail onto the owner's exact colour grade, so it matches the reference screenshots while staying sharp on phones.

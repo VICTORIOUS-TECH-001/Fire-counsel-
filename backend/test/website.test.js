@@ -23,7 +23,7 @@ test("website serves allowlisted pages, scripts and assets with popup-safe heade
   const home = await fetch(`${base}/`);
   assert.equal(home.status, 200);
   assert.match(home.headers.get("content-type"), /text\/html/);
-  assert.match(await home.text(), /FIRE COUNSEL/i);
+  assert.match(await home.text(), /FIRE COUNSEL Ai/i);
   assert.equal(home.headers.get("cross-origin-opener-policy"), "same-origin-allow-popups");
   assert.equal(home.headers.get("cache-control"), "no-cache");
 

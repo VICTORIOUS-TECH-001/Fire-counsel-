@@ -85,7 +85,7 @@ test("Google sign-in shows the name, photo and welcome before the optional serve
   await page.locator("#menu-toggle").click();
   await page.locator("#student-nav [data-page=dashboard]").click();
   await expect(page.locator("#ws-account-welcome")).toHaveText("Welcome, Google Student!");
-  await expect(page.locator("#ws-welcome-title")).toHaveText("Welcome to FIRE COUNSEL,");
+  await expect(page.locator("#ws-welcome-title")).toHaveText("Welcome to FIRE COUNSEL Ai,");
   await expectNoHorizontalOverflow(page);
 });
 

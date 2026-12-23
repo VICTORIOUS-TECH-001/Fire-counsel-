@@ -1,4 +1,4 @@
-// Small, safe Markdown renderer for FIRE COUNSEL AI answers.
+// Small, safe Markdown renderer for FIRE COUNSEL Ai answers.
 // All text is HTML-escaped first; only http(s)/mailto links are kept and they
 // open in a new tab without referrer. No raw HTML from the AI is ever inserted.
 

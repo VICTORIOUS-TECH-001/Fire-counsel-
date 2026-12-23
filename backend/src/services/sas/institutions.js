@@ -1,5 +1,5 @@
 // The institution directory: Nigerian tertiary institutions whose students use
-// FIRE COUNSEL. A directory listing is NOT a partnership or endorsement — the
+// FIRE COUNSEL Ai. A directory listing is NOT a partnership or endorsement — the
 // UI keeps that disclaimer visible. Records are researched with sources and
 // reviewed by a Super Admin; nothing here is ever invented or silently
 // overwritten, and an inactive listing keeps its history.

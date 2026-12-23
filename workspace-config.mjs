@@ -44,25 +44,25 @@ export const DESTINATIONS = [
   ["#exams", "Examination centre (past questions, focus timer)"],
   ["#planner", "Study planner & progress"],
   ["#profile", "My profile & settings"],
-  ["./ai.html", "Fire Counsel AI — chat"],
-  ["./ai.html?mode=case", "Fire Counsel AI — case analysis"],
-  ["./ai.html?mode=notes", "Fire Counsel AI — exam-ready notes"],
-  ["./ai.html?mode=questions", "Fire Counsel AI — question setter"],
-  ["./ai.html?task=statute", "Fire Counsel AI — explain a section or statute"],
-  ["./ai.html?task=mock", "Fire Counsel AI — timed mock exam"],
-  ["./ai.html?task=marker", "Fire Counsel AI — mark my answer"],
-  ["./ai.html?task=compare", "Fire Counsel AI — compare cases"],
-  ["./ai.html?q=Define%20this%20legal%20term%20and%20give%20an%20example%3A%20", "Fire Counsel AI — legal dictionary"],
+  ["./ai.html", "Fire Counsel Ai — chat"],
+  ["./ai.html?mode=case", "Fire Counsel Ai — case analysis"],
+  ["./ai.html?mode=notes", "Fire Counsel Ai — exam-ready notes"],
+  ["./ai.html?mode=questions", "Fire Counsel Ai — question setter"],
+  ["./ai.html?task=statute", "Fire Counsel Ai — explain a section or statute"],
+  ["./ai.html?task=mock", "Fire Counsel Ai — timed mock exam"],
+  ["./ai.html?task=marker", "Fire Counsel Ai — mark my answer"],
+  ["./ai.html?task=compare", "Fire Counsel Ai — compare cases"],
+  ["./ai.html?q=Define%20this%20legal%20term%20and%20give%20an%20example%3A%20", "Fire Counsel Ai — legal dictionary"],
   ["./index.html", "Public home page"]
 ];
 
 export const STUDENT_PAGES = ["dashboard", "ai-chat", "subjects", "library", "memory", "exams", "planner", "profile"];
 
 export const DEFAULT_WORKSPACE = Object.freeze({
-  brand: { name: "FIRE COUNSEL", tagline: "Study • Research • Excel", logo: "./assets/images/fire-counsel-flame.png" },
+  brand: { name: "FIRE COUNSEL Ai", tagline: "Study • Research • Excel", logo: "./assets/images/fire-counsel-flame.png" },
   search: { placeholder: "Search cases, statutes, notes…" },
   welcome: {
-    title: "Welcome to FIRE COUNSEL,",
+    title: "Welcome to FIRE COUNSEL Ai,",
     accent: "Your Complete Law Student Workspace",
     tagline: "Study smarter. Research deeper. Achieve greater.",
     buttonLabel: "Explore Your Workspace",
@@ -100,16 +100,16 @@ export const DEFAULT_WORKSPACE = Object.freeze({
   ],
   ai: {
     show: true,
-    title: "FIRE COUNSEL AI",
+    title: "FIRE COUNSEL Ai",
     subtitle: "Your Intelligent Law Tutor",
     intro: "Ask me any legal question… I'll help you with accurate and reliable legal insights.",
     placeholder: "Type your question…",
-    footer: "Fire Counsel AI · Multi-provider"
+    footer: "Fire Counsel Ai · Multi-provider"
   },
   quote: {
     show: true,
     text: "Dream Big, Study Hard, Graduate Great!",
-    brand: "FIRE COUNSEL",
+    brand: "FIRE COUNSEL Ai",
     subline: "Your Legal Success Partner",
     image: "./assets/images/workspace-quote.jpg"
   },
@@ -132,7 +132,7 @@ export const DEFAULT_WORKSPACE = Object.freeze({
   },
   notices: [],
   courses: { show: true, title: "Continue studying" },
-  help: { show: true, title: "Need Help?", subtitle: "Chat with FIRE COUNSEL", link: "./ai.html" }
+  help: { show: true, title: "Need Help?", subtitle: "Chat with FIRE COUNSEL Ai", link: "./ai.html" }
 });
 
 export const PROGRESS_KEYS = { cards: "Flashcards created", sessions: "Focus sessions completed", files: "Notes & files saved", tasks: "Planner tasks done" };

@@ -1,4 +1,4 @@
-// Shared deterministic helpers for the Fire Counsel Learning Intelligence
+// Shared deterministic helpers for the Fire Counsel Ai Learning Intelligence
 // Engine. No model call belongs in this file: keys, weights, levels and
 // transaction handling must stay predictable and testable.
 

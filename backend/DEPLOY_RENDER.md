@@ -1,4 +1,4 @@
-# Deploy FIRE COUNSEL to Render (website + API, Free plan)
+# Deploy FIRE COUNSEL Ai to Render (website + API, Free plan)
 
 One Render web service serves both the public website and the `/api/` routes,
 because the website only calls the API on its own address.

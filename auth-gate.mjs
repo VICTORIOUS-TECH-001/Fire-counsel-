@@ -14,7 +14,7 @@ export function resolveGateAccess({ user, googleSession = false, authReady, hadS
 const AUTH_IMPORT_TIMEOUT_MS = 8_000;
 
 const MESSAGES = {
-  locked: "This page is private. Sign in with your FIRE COUNSEL Google account to open it — there is no preview without an account.",
+  locked: "This page is private. Sign in with your FIRE COUNSEL Ai Google account to open it — there is no preview without an account.",
   offlineLocked: "Sign-in is unavailable and this browser has not unlocked the app with Google before. Connect and sign in once; after that your local tools work offline.",
   offlineUnlocked: "Offline mode — your local study tools are available. Sign-in-only features wait for the connection."
 };

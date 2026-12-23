@@ -1,4 +1,4 @@
--- FIRE COUNSEL AI: learner memory + saved wisdom. Additive and idempotent.
+-- FIRE COUNSEL Ai: learner memory + saved wisdom. Additive and idempotent.
 --
 -- ai_learner_memory is the small, human-readable set of durable facts a student
 -- has shared with the tutor (preferred name, level, jurisdiction, topics they

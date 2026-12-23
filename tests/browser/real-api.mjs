@@ -128,7 +128,7 @@ export async function startExamApi({ awarded = 15 } = {}) {
       });
     },
 
-    /** A paper as Fire Counsel AI saves it: a chat message with a structured quiz. */
+    /** A paper as Fire Counsel Ai saves it: a chat message with a structured quiz. */
     async paper({ quiz = { title: "Contract law paper", questions: ESSAYS }, meta = { exam_hall: true } } = {}) {
       const conversation = await pool.query("INSERT INTO ai_conversations (firebase_uid, mode, title) VALUES ($1, 'chat', 'Paper') RETURNING id", [student.uid]);
       const message = await pool.query("INSERT INTO ai_messages (conversation_id, role, status, content, meta) VALUES ($1, 'assistant', 'done', '', $2::jsonb) RETURNING id",

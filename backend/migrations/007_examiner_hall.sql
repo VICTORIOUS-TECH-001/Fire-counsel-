@@ -1,4 +1,4 @@
--- FIRE COUNSEL Examiner Hall: production exam records, student sessions,
+-- FIRE COUNSEL Ai Examiner Hall: production exam records, student sessions,
 -- selection, autosaved answers, immutable submissions, uploads and results.
 -- Additive only. Deploy through the existing Neon migration workflow.
 BEGIN;
@@ -36,7 +36,7 @@ INSERT INTO exam_formats (
   duration_seconds, required_question_number, required_question_marks,
   other_question_marks, instructions
 ) VALUES (
-  'default', 'Fire Counsel examination', '.*', 5, 3, 7200, 1, 24, 23,
+  'default', 'Fire Counsel Ai examination', '.*', 5, 3, 7200, 1, 24, 23,
   'Answer Question 1 and any TWO other questions. Each of Questions 2–5 carries 23 marks; Question 1 carries 24 marks. The examination lasts two hours.'
 ) ON CONFLICT (format_key) DO NOTHING;
 

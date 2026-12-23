@@ -1,4 +1,4 @@
-/* FIRE COUNSEL AI — full-screen assistant page (ai.html).
+/* FIRE COUNSEL Ai — full-screen assistant page (ai.html).
    Layout copies the "Ella" assistant: dark home with a greeting, a big
    "unlock full power" card, quick-start chips, and a pill composer; a light
    "Unlock power" sheet lists every function. */
@@ -220,7 +220,7 @@ body[data-theme="light"] .fc-drawer-card{background:#f3f3f8}
 .fc-muted{color:var(--muted);font-size:12px;line-height:1.5}
 .fc-privacy strong{color:inherit}
 
-/* ------------------------------------------------------------ Fire Counsel functions sheet */
+/* ------------------------------------------------------------ Fire Counsel Ai functions sheet */
 .fc-sheet{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;overflow-y:auto;background:#f1f2f6;color:#121218;animation:fcUp .22s ease-out}
 @keyframes fcUp{from{transform:translateY(24px);opacity:.4}}
 .fc-sheet-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;padding:max(14px,env(safe-area-inset-top)) 18px 12px;background:rgba(241,242,246,.9);backdrop-filter:blur(10px)}

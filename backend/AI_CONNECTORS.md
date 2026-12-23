@@ -12,7 +12,7 @@ Set these privately on the API service that serves the website. Never put provid
 | `AI_BASE_URL` | Defaults to `https://new-engine.victorioustechaistudio.workers.dev/v1`. Must be a public HTTPS OpenAI-compatible base URL. |
 | `AI_DEFAULT_MODEL` | Defaults to `auto`. |
 
-The backend sends the model and the existing Fire Counsel prompts, evidence, and conversation messages to `/chat/completions`; the key is sent in an authorization header. A Victorious error is returned as an error; the student request never routes around it to another AI provider. A deployment missing the Victorious key does not become usable by adding Gemini/Groq/DeepSeek/OpenRouter credentials.
+The backend sends the model and the existing Fire Counsel Ai prompts, evidence, and conversation messages to `/chat/completions`; the key is sent in an authorization header. A Victorious error is returned as an error; the student request never routes around it to another AI provider. A deployment missing the Victorious key does not become usable by adding Gemini/Groq/DeepSeek/OpenRouter credentials.
 
 ## Student web retrieval
 

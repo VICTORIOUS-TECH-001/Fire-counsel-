@@ -1,4 +1,4 @@
-// Deterministic prompt classifier for Fire Counsel AI.
+// Deterministic prompt classifier for Fire Counsel Ai.
 //
 // Every student prompt is turned into one typed decision before any model call.
 // Keywords are signals, not commands: negation removes the clause it governs,

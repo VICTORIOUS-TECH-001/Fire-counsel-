@@ -1,4 +1,4 @@
--- FIRE COUNSEL LEARNING INTELLIGENCE ENGINE (additive, idempotent).
+-- FIRE COUNSEL Ai LEARNING INTELLIGENCE ENGINE (additive, idempotent).
 --
 -- Private learner evidence and shared legal knowledge are deliberately separate:
 --   * learning_* / topic_mastery / skill_mastery / misconceptions / review_* /

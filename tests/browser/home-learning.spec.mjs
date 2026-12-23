@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test, expect, expectNoHorizontalOverflow, stubFirestore } from "./fixtures.mjs";
 
 const bundled = JSON.parse(readFileSync(new URL("../../data/site-content.json", import.meta.url), "utf8"));
-const introduction = "Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.";
+const introduction = "Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.";
 
 async function readyLearning(page) {
   await page.goto("/");
@@ -79,7 +79,7 @@ test("the wider title and reference-style learning split fit four viewports with
     // 320px page) for one frame. Wait for the real responsive style before
     // applying the unchanged, strict glyph bounds and one-line assertions.
     await expect.poll(() => page.locator("#home .hero-word").first().evaluate(word => parseFloat(getComputedStyle(word).fontSize)),
-      { intervals: [100] }).toBeCloseTo(Math.min(182, Math.max(42, width * .135)), 2);
+      { intervals: [100] }).toBeCloseTo(Math.min(182, Math.max(36, width * .1125)), 2);
     await expectNoHorizontalOverflow(page);
     const hero = await page.locator("#home").boundingBox();
     const learning = await page.locator("#learning").boundingBox();

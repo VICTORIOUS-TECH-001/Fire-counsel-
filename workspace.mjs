@@ -1,7 +1,7 @@
 // Student workspace (study.html): applies the administrator's workspace
 // settings (Admin → Student workspace, live in Firestore with a Neon fallback),
 // and runs the dashboard's planner, progress, deadlines,
-// notifications and the quick "Ask Fire Counsel AI" box.
+// notifications and the quick "Ask Fire Counsel Ai" box.
 // Personal planner tasks stay in this browser (localStorage) only.
 import { mergeWorkspace, menuHTML, tilesHTML, linkAttrs, icon, escapeHTML, daysUntil, dueLabel, pageOf } from "./workspace-config.mjs";
 

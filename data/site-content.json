@@ -1,9 +1,9 @@
 {
   "brand": {
-    "name": "FIRE COUNSEL",
+    "name": "FIRE COUNSEL Ai",
     "tagline": "Ignite your legal intelligence",
     "markImage": "./assets/images/fire-counsel-flame.png",
-    "markAlt": "FIRE COUNSEL flame logo"
+    "markAlt": "FIRE COUNSEL Ai flame logo"
   },
   "navigation": [
     {"label": "Home", "href": "#home"},
@@ -14,16 +14,16 @@
   ],
   "hero": {
     "copy": {
-      "title": "Fire Counsel",
+      "title": "Fire Counsel Ai",
       "tagline": "Ignite your legal intelligence",
-      "introduction": "Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds."
+      "introduction": "Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds."
     },
     "slides": [
       {
         "eyebrow": "",
-        "title": "Fire Counsel",
+        "title": "Fire Counsel Ai",
         "accent": "Ignite your legal intelligence",
-        "body": "Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.",
+        "body": "Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.",
         "image": "./assets/images/fire-counsel-flame.png",
         "imageAlt": "",
         "imageCredit": "",
@@ -48,10 +48,10 @@
     ]
   },
   "aiSpotlight": {
-    "title": "Study Smart with Fire Counsel AI",
+    "title": "Study Smart with Fire Counsel Ai",
     "intro": "Your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.",
-    "closing": "Let Fire Counsel AI turn the way you study law into the way you master it.",
-    "buttonLabel": "Open Fire Counsel AI",
+    "closing": "Let Fire Counsel Ai turn the way you study law into the way you master it.",
+    "buttonLabel": "Open Fire Counsel Ai",
     "chips": ["Hacks", "Clarity", "Legislation", "Statues", "Exam", "Cases"]
   },
   "caseNotes": {
@@ -79,7 +79,7 @@
     "intro": "Short, practical guides for building a steady legal-study routine. These editorial examples are not legal advice.",
     "items": [
       {"category": "Study skills", "title": "Read a case with a question in mind", "excerpt": "Start with the issue you are trying to understand, then track how the court moves from facts to principle.", "readTime": "4 min", "body": "A useful first pass through a case is purposeful: identify the issue, the rule the court applies, and the reasoning that connects the two. Then write a short note in your own words and check it against the approved report or course material. This is a study method, not legal advice."},
-      {"category": "Exam practice", "title": "Turn revision into a repeatable routine", "excerpt": "Small sessions, active recall and a clear review plan can make revision easier to return to.", "readTime": "3 min", "body": "Choose one topic, set a short timer, close your notes and recall the main points. Afterwards, reopen the material and correct gaps. Save the next action for your next session. FIRE COUNSEL stores the personal study tools in your browser in this preview."},
+      {"category": "Exam practice", "title": "Turn revision into a repeatable routine", "excerpt": "Small sessions, active recall and a clear review plan can make revision easier to return to.", "readTime": "3 min", "body": "Choose one topic, set a short timer, close your notes and recall the main points. Afterwards, reopen the material and correct gaps. Save the next action for your next session. FIRE COUNSEL Ai stores the personal study tools in your browser in this preview."},
       {"category": "Legal writing", "title": "Make your answer easier to follow", "excerpt": "Use a clear issue, rule, application and conclusion structure, then check each step against the course rubric.", "readTime": "5 min", "body": "A clear answer makes its reasoning visible. State the issue, identify the relevant rule from approved course material, apply the rule to the facts, and give a concise conclusion. Use the marking rubric when one is available; do not invent authority or citations."}
     ]
   },
@@ -97,7 +97,7 @@
       {"title": "Study space", "items": [{"label": "Open student workspace", "href": "./study.html#dashboard"}, {"label": "Personal library", "href": "./study.html#library"}, {"label": "Exam practice", "href": "./study.html#exams"}]},
       {"title": "Information", "items": [{"label": "Trusted legal links", "href": "#resources"}, {"label": "Privacy-first preview", "href": "#privacy-note"}]}
     ],
-    "disclaimer": "FIRE COUNSEL is a study aid, not a law firm or a substitute for legal advice. Verify legal materials against their authoritative sources.",
-    "copyright": "© 2026 FIRE COUNSEL. All rights reserved."
+    "disclaimer": "FIRE COUNSEL Ai is a study aid, not a law firm or a substitute for legal advice. Verify legal materials against their authoritative sources.",
+    "copyright": "© 2026 FIRE COUNSEL Ai. All rights reserved."
   }
 }

@@ -22,8 +22,8 @@ test("exam-hall messages without an exam card still hide the paper", () => {
 });
 
 test("failed exam-hall messages keep their friendly error text", () => {
-  const row = messageRow({ ...base, status: "failed", content: "Fire Counsel could not finish. Try again.", meta: { exam_hall: true } });
-  assert.equal(row.content, "Fire Counsel could not finish. Try again.");
+  const row = messageRow({ ...base, status: "failed", content: "Fire Counsel Ai could not finish. Try again.", meta: { exam_hall: true } });
+  assert.equal(row.content, "Fire Counsel Ai could not finish. Try again.");
 });
 
 test("ordinary chat answers are unchanged", () => {

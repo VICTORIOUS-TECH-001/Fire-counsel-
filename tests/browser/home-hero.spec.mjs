@@ -12,13 +12,13 @@ async function readyHome(page) {
 
 async function expectSingleHero(page) {
   const hero = page.locator("#home");
-  await expect(hero.locator("h1")).toHaveText("Fire Counsel");
+  await expect(hero.locator("h1")).toHaveText("Fire Counsel Ai");
   await expect(hero.locator("h1")).toHaveCSS("font-weight", "800");
   await expect(hero.locator(".hero-tagline")).toHaveText("Ignite your legal intelligence");
   await expect(hero.locator("a")).toHaveCount(1);
   await expect(hero.getByRole("link", { name: "Sign up", exact: true })).toHaveAttribute("href", "./auth.html");
-  await expect(hero.locator(".hero-introduction")).toHaveText("Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.");
-  await expect(hero).toHaveText("Fire Counsel Ignite your legal intelligence Fire Counsel is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds. Sign up");
+  await expect(hero.locator(".hero-introduction")).toHaveText("Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.");
+  await expect(hero).toHaveText("Fire Counsel Ai Ignite your legal intelligence Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds. Sign up");
   await expect(hero.locator('img, .eyebrow, .hero-slide, .hero-controls, .hero-secondary, [aria-roledescription="carousel"]')).toHaveCount(0);
   await expect(page.locator("#slide-prev, #slide-next, #hero-dots, #hero-count")).toHaveCount(0);
 }
@@ -38,11 +38,11 @@ function legacyContent() {
   return content;
 }
 
-test("single hero shows bold Fire Counsel, its tagline and only Sign up", async ({ page }) => {
+test("single hero shows bold Fire Counsel Ai, its tagline and only Sign up", async ({ page }) => {
   await readyHome(page);
   await expectSingleHero(page);
   await expect(page.locator("#hero-streams")).toBeVisible();
-  await expect(page.locator("#brand-name")).toHaveText("FIRE COUNSEL");
+  await expect(page.locator("#brand-name")).toHaveText("FIRE COUNSEL Ai");
   await expect(page.locator("#brand-image")).toHaveAttribute("src", "./assets/images/fire-counsel-flame.png");
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
   await expect(page.locator("#case-status")).toHaveText(bundled.caseNotes.status);
@@ -199,7 +199,7 @@ test("static hero fallback retains the brand, readable copy and Google-only Sign
   await page.route("**/home-hero.mjs", route => route.abort("blockedbyclient"));
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/");
-  await expect(page.locator("#brand-name")).toHaveText("FIRE COUNSEL");
+  await expect(page.locator("#brand-name")).toHaveText("FIRE COUNSEL Ai");
   await expectSingleHero(page);
   await expectNoHorizontalOverflow(page);
   await page.locator("#home .hero-signup").click();

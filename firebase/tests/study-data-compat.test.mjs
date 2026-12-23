@@ -15,7 +15,7 @@ test("student study storage keeps its existing IndexedDB identity and stores", (
   assert.doesNotMatch(appSource, /indexedDB\.deleteDatabase|localStorage\.clear\s*\(/);
 });
 
-test("service-worker cleanup only removes old FIRE COUNSEL app-shell caches", () => {
+test("service-worker cleanup only removes old FIRE COUNSEL Ai app-shell caches", () => {
   assert.match(serviceWorkerSource, /const CACHE_NAME = "fire-counsel-shell-v\d+";/);
   assert.match(serviceWorkerSource, /key\.startsWith\(APP_CACHE_PREFIX\) && key !== CACHE_NAME/);
   assert.doesNotMatch(serviceWorkerSource, /indexedDB\.deleteDatabase|localStorage\.clear\s*\(/);

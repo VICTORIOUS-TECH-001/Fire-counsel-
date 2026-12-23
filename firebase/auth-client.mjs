@@ -141,7 +141,7 @@ export async function getApiAuthorizationHeader(forceRefresh = false) {
   await firebaseAuth.authStateReady();
   const user = currentAccount();
   if (!(await hasGoogleSession(user))) {
-    throw Object.assign(new Error("Sign in with Google to use FIRE COUNSEL."), { code: "auth/google-sign-in-required" });
+    throw Object.assign(new Error("Sign in with Google to use FIRE COUNSEL Ai."), { code: "auth/google-sign-in-required" });
   }
   const token = await user.getIdToken(forceRefresh);
   assertSameAccount(user);

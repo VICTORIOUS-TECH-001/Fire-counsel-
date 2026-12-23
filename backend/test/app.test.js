@@ -365,7 +365,7 @@ test("repeated GET/HEAD liveness probes cannot consume the ordinary API request 
     response = await fetch(`${base}${path}?probe=${index}`, { method });
     const text = await response.text();
     assert.equal(response.status, 200, `liveness probe ${index + 1} must never be throttled`);
-    if (method === "GET") assert.deepEqual(JSON.parse(text), { service: "FIRE COUNSEL API", status: "ok" });
+    if (method === "GET") assert.deepEqual(JSON.parse(text), { service: "FIRE COUNSEL Ai API", status: "ok" });
     else assert.equal(text, "");
   }
   assert.equal(response.headers.get("cache-control"), "no-store");

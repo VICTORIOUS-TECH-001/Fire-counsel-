@@ -2,7 +2,7 @@
   "name": "fire-counsel-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Node.js API foundation for FIRE COUNSEL",
+  "description": "Node.js API foundation for FIRE COUNSEL Ai",
   "type": "module",
   "engines": {
     "node": ">=22"

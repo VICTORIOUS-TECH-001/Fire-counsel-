@@ -1,4 +1,4 @@
-# FIRE COUNSEL exam and AI readiness review
+# FIRE COUNSEL Ai exam and AI readiness review
 
 **Reviewed:** 19 December 2026 (UTC)  
 **Branch:** `arena/ccfffc82-fire-counsel`

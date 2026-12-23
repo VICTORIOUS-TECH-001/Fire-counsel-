@@ -264,7 +264,7 @@ export function createAdminAiRouter({
     if (!text.trim() || text.length > 600_000) return res.status(400).json({ error: "Choose the .txt file with your instructions (up to 600 KB).", code: "VALIDATION_ERROR" });
     const found = parseInstructionFile(text);
     const keys = Object.keys(found);
-    if (!keys.length) return res.status(400).json({ error: "No instructions were found in that file. Use the Fire Counsel Master Prompts .txt file (it contains blocks such as SYSTEM_INSTRUCTIONS = r''' ... ''').", code: "NOTHING_FOUND" });
+    if (!keys.length) return res.status(400).json({ error: "No instructions were found in that file. Use the Fire Counsel Ai Master Prompts .txt file (it contains blocks such as SYSTEM_INSTRUCTIONS = r''' ... ''').", code: "NOTHING_FOUND" });
     if (!configured()) return noDatabase(res);
     const pool = poolProvider();
     const who = actor(req);

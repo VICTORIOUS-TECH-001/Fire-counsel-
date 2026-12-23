@@ -1,4 +1,4 @@
--- FIRE COUNSEL AI studio: additive tables only. Existing tables are not altered.
+-- FIRE COUNSEL Ai studio: additive tables only. Existing tables are not altered.
 -- Idempotent (IF NOT EXISTS) so it can be re-run safely by the migration workflow.
 -- Users are keyed by Firebase UID (text) so AI works without the optional
 -- student-profile migration. No API keys are stored here — keys live in Render.

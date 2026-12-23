@@ -14,7 +14,7 @@ import { createCoursesRouter } from "../src/routes/courses.js";
 // A SAMPLE file in the same layout as the owner's private prompt file. The
 // real instruction text is never stored in this public repository.
 const SAMPLE = [
-  "FIRE COUNSEL AI — SAMPLE",
+  "FIRE COUNSEL Ai — SAMPLE",
   "SYSTEM_INSTRUCTIONS = r'''",
   "You are SAMPLE MASTER. Never invent cases or citations. Apply Nigerian law by default.",
   "'''",
@@ -41,7 +41,7 @@ const SAMPLE = [
   "SAMPLE PLANNER: plan separate searches for principle, cases and legislation.",
   "'''",
   "UNKNOWN_BLOCK = r'''",
-  "This block is not a Fire Counsel instruction and must be ignored.",
+  "This block is not a Fire Counsel Ai instruction and must be ignored.",
   "'''",
   "============================================================",
   "11. RECOMMENDED DEFAULT CONFIGURATION",
@@ -97,7 +97,7 @@ test("every instruction block is read out of the owner's prompt file; unknown bl
   assert.deepEqual(Object.keys(found).sort(), ["case_analysis", "concept_explanation", "default_configuration", "document_handling_rules", "exam_generation", "legal_research", "research_query", "response_formatting_rules", "system_instructions"]);
   assert.match(found.system_instructions, /^You are SAMPLE MASTER/);
   assert.equal(found.default_configuration, "Jurisdiction: Nigeria\nProblem questions: IRAC by default");
-  assert.equal(Object.values(found).some((text) => /not a Fire Counsel instruction|Not an instruction/.test(text)), false);
+  assert.equal(Object.values(found).some((text) => /not a Fire Counsel Ai instruction|Not an instruction/.test(text)), false);
   assert.deepEqual(parseInstructionFile("no blocks here"), {});
   // Every supported name maps to exactly one instruction.
   assert.equal(new Set(Object.values(INSTRUCTION_KEYS).map((info) => info.source)).size, Object.keys(INSTRUCTION_KEYS).length);
@@ -142,8 +142,8 @@ test("background block: master rules + document rules + formatting + chosen task
   assert.match(withBackground, /CITATION LINKS: cite sources inline/);
   assert.match(withBackground, /OUTPUT FORMAT FOR THIS FEATURE[\s\S]*OWNER MASTER CASE FORMAT/);
   assert.ok(withBackground.indexOf("SAMPLE MASTER") < withBackground.indexOf("OWNER MASTER CASE FORMAT"));
-  assert.match(withBackground, /FIRE COUNSEL DATABASE ACCESS[\s\S]*backend may retrieve approved course\/library passages/);
-  assert.match(composeSystem("chat", null), /^You are FIRE COUNSEL AI/, "built-in rules until instructions are saved");
+  assert.match(withBackground, /FIRE COUNSEL Ai DATABASE ACCESS[\s\S]*backend may retrieve approved course\/library passages/);
+  assert.match(composeSystem("chat", null), /^You are FIRE COUNSEL Ai/, "built-in rules until instructions are saved");
   assert.match(composeSystem("chat", null), /You do not query the database directly/);
 });
 
@@ -172,7 +172,7 @@ test("chat answers follow the saved background instructions, and the researcher 
   // A database problem never blocks an answer: built-in rules are used.
   const fallback = createStudio({ db: { query: async () => ({ rows: [] }) }, env: {}, loadInstructions: async () => { throw new Error("down"); }, verify: async () => [], generate: async (request) => { requests.push(request); return { text: "ok", sources: [], provider: "gemini", model: "w" }; } });
   const plain = await fallback.run("chat", { text: "Explain estoppel", options: { webSearch: false } });
-  assert.match(requests.at(-1).system, /^You are FIRE COUNSEL AI/);
+  assert.match(requests.at(-1).system, /^You are FIRE COUNSEL Ai/);
   assert.deepEqual(plain.meta.instructions, []);
 });
 

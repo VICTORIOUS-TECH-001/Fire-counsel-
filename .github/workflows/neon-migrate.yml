@@ -1,6 +1,6 @@
 name: Neon database migration (AI, website, uploads, examiner)
 
-# Creates/updates the reviewed Fire Counsel Neon tables (additive and safe to re-run:
+# Creates/updates the reviewed Fire Counsel Ai Neon tables (additive and safe to re-run:
 # existing data is not replaced or deleted). The migration runner applies the files
 # listed in backend/scripts/migrate.js: 000 creates the original 27 tables when they
 # are missing (and leaves existing tables and rows alone), 001 stays out. The Render

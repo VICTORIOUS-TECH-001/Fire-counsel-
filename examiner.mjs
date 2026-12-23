@@ -1,6 +1,6 @@
-// FIRE COUNSEL EXAMINER (examiner.html) — the voice-guided theory exam hall.
+// FIRE COUNSEL Ai EXAMINER (examiner.html) — the voice-guided theory exam hall.
 //
-// Fire Counsel AI sets the paper (course, questions, marks, time, instructions)
+// Fire Counsel Ai sets the paper (course, questions, marks, time, instructions)
 // and hands it over through examiner-packet.mjs. The Examiner then:
 //   1. reads the instructions aloud and asks the student to start when ready;
 //   2. runs the AI-set countdown from the moment Start is pressed;
@@ -207,7 +207,7 @@ function initExaminer() {
     banner.hidden = !["upload", "closed"].includes(hall.phase);
     banner.textContent = hall.phase === "upload"
       ? `Writing time has ended and your saved answers are locked. Add photos or PDFs of handwritten pages until ${clockTime(hall.closesAt)}, then submit.`
-      : "Official time has ended. Editing and new uploads are locked. Fire Counsel submits the answers and pages already saved; select Submit answer to open your receipt and result.";
+      : "Official time has ended. Editing and new uploads are locked. Fire Counsel Ai submits the answers and pages already saved; select Submit answer to open your receipt and result.";
     if (state === "selection") updateSelectionCount();
     return hall;
   }
@@ -302,7 +302,7 @@ function initExaminer() {
       if (unsaved.get(id) === payload) unsaved.delete(id);
       toast(`Answer not saved: ${error.message}`);
     } else {
-      if (!saveError) toast(`Answer not saved yet: ${error.message} Fire Counsel keeps trying.`);
+      if (!saveError) toast(`Answer not saved yet: ${error.message} Fire Counsel Ai keeps trying.`);
       saveError = error;
       saveFailures += 1;
     }
@@ -333,7 +333,7 @@ function initExaminer() {
     banner.hidden = !failing;
     banner.textContent = refused.size
       ? "One answer was not accepted, so its latest version is not saved. Shorten or correct it and save again."
-      : "Your latest answer has not reached Fire Counsel yet. Keep this page open; it is being sent again.";
+      : "Your latest answer has not reached Fire Counsel Ai yet. Keep this page open; it is being sent again.";
     if (state === "review") document.querySelectorAll("[data-save-state]").forEach(node => { node.textContent = saveStateText(node.dataset.saveState); });
   }
 
@@ -349,10 +349,10 @@ function initExaminer() {
     $("#ex-top-title").textContent = "Examination invitation";
     setTopProgress(durationClock(format.duration_seconds));
     const inviteSub = $("#ex-invite-sub");
-    if (inviteSub) inviteSub.textContent = [serverExam.institution || "Fire Counsel", serverExam.examination_type || "Theory"].join(" · ");
+    if (inviteSub) inviteSub.textContent = [serverExam.institution || "Fire Counsel Ai", serverExam.examination_type || "Theory"].join(" · ");
     $("#ex-invite-title").textContent = packet.title;
     $("#ex-invite-facts").innerHTML = [
-      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Institution", serverExam.institution || "Fire Counsel Ai"),
       fact("Course", packet.course || "General law examination"),
       fact("Examination", serverExam.examination_type || "Theory"),
       fact("Duration", `${Math.ceil(format.duration_seconds / 60)} minutes`),
@@ -374,7 +374,7 @@ function initExaminer() {
     setTopProgress(`${format.answer_count} / ${format.question_count}`);
     $("#ex-launch-facts").innerHTML = [
       fact("Course", packet.course || "General law examination"),
-      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Institution", serverExam.institution || "Fire Counsel Ai"),
       fact("Duration", `${Math.ceil(format.duration_seconds / 60)} minutes`),
       fact("Selection", `${format.answer_count} of ${format.question_count} questions`),
       fact("Marks", `${format.total_marks} total`)
@@ -392,7 +392,7 @@ function initExaminer() {
     courseTag.hidden = !packet.course;
     courseTag.textContent = packet.course;
     $("#ex-brief-facts").innerHTML = [
-      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Institution", serverExam.institution || "Fire Counsel Ai"),
       fact("Course", packet.course || "General law examination"),
       fact("Duration", `${packet.minutes} minutes`),
       ...(serverExam.synchronized ? [fact("Timing", `${timePlan().writing} min writing, then ${timePlan().upload} min uploads`)] : []),
@@ -597,7 +597,7 @@ function initExaminer() {
     $("#ex-clock").dataset.done = "true";
     $("#ex-clock-value").textContent = "00:00";
     if (announce) {
-      speak("The official time has ended. New edits and uploads are locked. Fire Counsel submits the answers already saved. Select submit to open your receipt and result.");
+      speak("The official time has ended. New edits and uploads are locked. Fire Counsel Ai submits the answers already saved. Select submit to open your receipt and result.");
     }
   }
 
@@ -933,7 +933,7 @@ function initExaminer() {
     $("#ex-grade-result").hidden = true;
     $("#ex-retry-mark").hidden = true;
     $("#ex-close").hidden = true;
-    $("#ex-grade-status").textContent = "Submission received. Fire Counsel is preparing the examiner's report…";
+    $("#ex-grade-status").textContent = "Submission received. Fire Counsel Ai is preparing the examiner's report…";
     $("#ex-grade-progress").style.width = "62%";
     await pollServerResult();
   }
@@ -1004,12 +1004,12 @@ function initExaminer() {
     $("#ex-setup-title").value = serverExam.title || "";
     $("#ex-setup-instructions").value = serverExam.instructions || "";
     const setupSub = $("#ex-setup-sub");
-    if (setupSub) setupSub.textContent = [serverExam.course || "General law examination", serverExam.institution || "Fire Counsel"].join(" · ");
+    if (setupSub) setupSub.textContent = [serverExam.course || "General law examination", serverExam.institution || "Fire Counsel Ai"].join(" · ");
     const setupPreview = $("#ex-setup-instructions-preview");
     if (setupPreview) setupPreview.textContent = serverExam.instructions || format.instructions || "No candidate instructions have been added yet.";
     setTopProgress(durationClock(format.duration_seconds || 7200));
     $("#ex-setup-facts").innerHTML = [
-      fact("Institution", serverExam.institution || "Fire Counsel"),
+      fact("Institution", serverExam.institution || "Fire Counsel Ai"),
       fact("Course", serverExam.course || "General law examination"),
       fact("Duration", `${Math.ceil(Number(format.duration_seconds || 7200) / 60)} minutes`),
       fact("Total marks", String(format.total_marks || 0)),
@@ -1043,7 +1043,7 @@ function initExaminer() {
         const created = await examApi("/from-ai-message", "POST", { message_id: messageId });
         id = created.exam.id;
       }
-      if (!id) throw new Error("Open a valid examination invitation link or return to Fire Counsel AI.");
+      if (!id) throw new Error("Open a valid examination invitation link or return to Fire Counsel Ai.");
       const data = await examApi(`/${id}`);
       updateServerClock(data.server_time);
       applyServerExam(data.exam);
@@ -1090,7 +1090,7 @@ function initExaminer() {
       const schemaError = error?.code === "EXAM_SCHEMA_NOT_READY" || error?.code === "EXAM_SCHEMA_OUTDATED";
       const invitationError = String(error?.code || "").startsWith("INVITATION_");
       if (heading) heading.textContent = schemaError ? "Exam Hall setup needed" : invitationError ? (INVITATION_TITLES[error.code] || "Invitation could not be opened") : "Examination could not be opened";
-      $("#ex-waiting-note").textContent = error.message || "This paper could not be opened. Return to Fire Counsel AI and try again.";
+      $("#ex-waiting-note").textContent = error.message || "This paper could not be opened. Return to Fire Counsel Ai and try again.";
       // An invitation problem is fixed on this page (switch account, ask for a new link), not in the AI chat.
       const goButton = $("#ex-waiting .ex-btn-go");
       if (goButton) goButton.hidden = invitationError;
@@ -1421,7 +1421,7 @@ function initExaminer() {
     $("#ex-next").addEventListener("click", goNext);
     $("#ex-save").addEventListener("click", async () => {
       if (await saveEverything()) toast("Answer saved.");
-      else if (examWindow().writable && !refused.size) toast("Not saved yet. Fire Counsel keeps trying — keep this page open.");
+      else if (examWindow().writable && !refused.size) toast("Not saved yet. Fire Counsel Ai keeps trying — keep this page open.");
     });
     $("#ex-submit").addEventListener("click", renderReview);
     $("#ex-confirm-keep").addEventListener("click", closeConfirm);

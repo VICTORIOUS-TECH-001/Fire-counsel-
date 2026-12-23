@@ -314,7 +314,7 @@
     const initialPage = location.hash.replace("#", "");
     showPage(initialPage, false);
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
-      navigator.serviceWorker.register("./sw.js").then(() => console.info("FIRE COUNSEL service worker registered")).catch(error => console.warn("Service worker registration failed", error));
+      navigator.serviceWorker.register("./sw.js").then(() => console.info("FIRE COUNSEL Ai service worker registered")).catch(error => console.warn("Service worker registration failed", error));
     }
   }
 
@@ -405,7 +405,7 @@
     else startTimer();
   });
   $("#timer-reset").addEventListener("click", resetTimer);
-  $("#help-button").addEventListener("click", () => openModal("FIRE COUNSEL · Privacy & setup", `<p><strong>Student data:</strong> personal documents, recall cards, subjects, course choice and focus-session count are stored in this browser only.</p><p><strong>AI &amp; web search:</strong> the Fire Counsel AI studio sends only the messages and files you choose to the server-configured AI writers (Google Gemini, Groq, Cerebras, DeepSeek, or OpenRouter). Web-search queries go to configured search providers (Tavily, Brave Search, SerpAPI, or Gemini grounding). AI conversations are saved in Neon so you can reopen them. Provider privacy policies and free-tier terms vary, so do not upload confidential or personal details. Daily limits apply to each account. Payments are not connected.</p><p><strong>Website administration:</strong> administrators use <code>admin.html</code> after signing in.</p>`, async () => {}, "Got it"));
+  $("#help-button").addEventListener("click", () => openModal("FIRE COUNSEL Ai · Privacy & setup", `<p><strong>Student data:</strong> personal documents, recall cards, subjects, course choice and focus-session count are stored in this browser only.</p><p><strong>AI &amp; web search:</strong> the Fire Counsel Ai studio sends only the messages and files you choose to the server-configured AI writers (Google Gemini, Groq, Cerebras, DeepSeek, or OpenRouter). Web-search queries go to configured search providers (Tavily, Brave Search, SerpAPI, or Gemini grounding). AI conversations are saved in Neon so you can reopen them. Provider privacy policies and free-tier terms vary, so do not upload confidential or personal details. Daily limits apply to each account. Payments are not connected.</p><p><strong>Website administration:</strong> administrators use <code>admin.html</code> after signing in.</p>`, async () => {}, "Got it"));
   $("#global-search").addEventListener("input", event => {
     const query = event.target.value.toLowerCase().trim();
     const page = $(".page.active-page");

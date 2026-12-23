@@ -1,5 +1,5 @@
 import { classifyPrompt, opensExaminerDraft } from "../intelligence/promptIntent.js";
-// Background instructions for FIRE COUNSEL AI.
+// Background instructions for FIRE COUNSEL Ai.
 //
 // The instruction TEXT is private: an administrator imports the "Master
 // Prompts and Guides" .txt file (or types each instruction) in the Admin

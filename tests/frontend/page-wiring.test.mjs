@@ -164,8 +164,8 @@ test("student AI studio talks only to the same-origin AI API and renders answers
   const source = read("ai-studio.mjs");
   assert.doesNotMatch(source, /generativelanguage|openrouter\.ai\/api|localhost|AIza[0-9A-Za-z_-]{20}|sk-or-/i);
   assert.match(source, /\/api\/v1\/ai\/messages/);
-  assert.match(source, /Fire Counsel library:.*excerpt/);
-  assert.match(source, /Fire Counsel library lookup unavailable/);
+  assert.match(source, /Fire Counsel Ai library:.*excerpt/);
+  assert.match(source, /Fire Counsel Ai library lookup unavailable/);
   assert.match(source, /CHAT_LOADER_STEPS/);
   assert.match(source, /EXAM_LOADER_STEPS/);
   assert.match(source, /Your answer is on the way/);
@@ -213,7 +213,7 @@ test("the AI page lists every function and links back from the study space", () 
   for (const match of html.matchAll(/data-ai-task="([a-z]+)"/g)) assert.match(studio, new RegExp(`\\b${match[1]}: \\{ label:`), `${match[1]} exists on the server`);
 });
 
-test("every page shows the FIRE COUNSEL fire preloader first, and the student workspace is fully wired", () => {
+test("every page shows the FIRE COUNSEL Ai fire preloader first, and the student workspace is fully wired", () => {
   for (const page of pages) {
     const html = read(page);
     const head = html.slice(0, html.indexOf("</head>"));

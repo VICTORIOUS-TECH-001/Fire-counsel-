@@ -41,7 +41,7 @@ export async function formatPaperForMessage(db, row) {
     ? mockExamFormat(baseFormat, { questions: raw.questions.map(item => ({ marks: mockMarks(item) })), minutes: raw.minutes })
     : formatWithRequestedDuration(baseFormat, meta.duration_minutes);
   if (!raw?.questions?.length || raw.questions.length !== format.question_count) {
-    throw draftError(422, "EXAM_PAPER_INVALID", `The generated paper must contain exactly ${format.question_count} numbered questions with a stated duration or total marks. Ask Fire Counsel AI to generate it again.`);
+    throw draftError(422, "EXAM_PAPER_INVALID", `The generated paper must contain exactly ${format.question_count} numbered questions with a stated duration or total marks. Ask Fire Counsel Ai to generate it again.`);
   }
   const questions = raw.questions.map((item, index) => {
     const question = String(item.question || item.content || "").trim().slice(0, 12_000);

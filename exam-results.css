@@ -35,7 +35,7 @@ button,a{font:inherit}a{color:inherit}button{color:inherit;cursor:pointer}img,if
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media print{body{background:#fff;color:#111}.bar,.tabs,.no-print,.foot{display:none!important}.wrap{width:auto;padding:0}.card,.section,.question,.answerbox,.result-row,.report-identity,.score-grid article,.paper-page{break-inside:avoid;border-color:#bbb;background:#fff;color:#111;box-shadow:none}.muted,.card .label,.answerbox h4,.result-row p,.report-identity span,.score-grid span{color:#444}.score{color:var(--fc-orange-deep)}.qbody{display:grid}.notice{background:#fff;color:#222}}
 
-/* Premium Fire Counsel finish: restrained orange illumination, richer score hierarchy, and polished touch states. */
+/* Premium Fire Counsel Ai finish: restrained orange illumination, richer score hierarchy, and polished touch states. */
 body{background-color:var(--fc-background);background-image:radial-gradient(60rem 24rem at 100% 0%,rgba(255,121,0,.055),transparent 62%)}
 .bar{box-shadow:0 8px 24px rgba(0,0,0,.24)}
 .logo:focus-visible{outline:2px solid var(--fc-orange);outline-offset:4px;border-radius:12px}

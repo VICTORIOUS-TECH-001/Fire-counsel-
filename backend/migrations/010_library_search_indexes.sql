@@ -1,4 +1,4 @@
--- FIRE COUNSEL library search: indexes for the verified case and past-question
+-- FIRE COUNSEL Ai library search: indexes for the verified case and past-question
 -- search. Additive and idempotent. Every index is created only when its table
 -- and columns exist, so this is safe on a database that lacks the library tables.
 --

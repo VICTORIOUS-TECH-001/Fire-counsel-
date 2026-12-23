@@ -1,4 +1,4 @@
-# Fire Counsel exam marking repair — delivery report
+# Fire Counsel Ai exam marking repair — delivery report
 
 **Branch:** `arena/b1367340-fire-counsel`  
 **Date:** 17 December 2026 (UTC)

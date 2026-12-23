@@ -24,9 +24,9 @@ function linkLabel(url) {
 }
 
 function render(page) {
-  document.title = `${page.displayName} · FIRE COUNSEL`;
+  document.title = `${page.displayName} · FIRE COUNSEL Ai`;
   $("#sp-name").textContent = page.displayName;
-  $("#sp-headline").textContent = page.headline || "Law student at FIRE COUNSEL";
+  $("#sp-headline").textContent = page.headline || "Law student at FIRE COUNSEL Ai";
   $("#sp-bio").textContent = page.bio || "";
   $("#sp-bio").hidden = !page.bio;
   const focus = $("#sp-focus");

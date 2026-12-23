@@ -1,4 +1,4 @@
-# Fire Counsel AI — intelligence upgrade (review + what is now built)
+# Fire Counsel Ai — intelligence upgrade (review + what is now built)
 
 This document answers three things: what the repository already does well, what
 was improved in this branch so the tutor feels intelligent, personal and
@@ -89,7 +89,7 @@ This branch adds an **additive** learning-intelligence layer on top of the exist
   remembers" panel in the AI drawer was removed on 20 December 2026, so no page
   offers it at present.
 - Administrators can switch the whole feature off with `AI_LEARNER_MEMORY=false`.
-- A first name also personalises the AI home greeting ("Hi Ada! I'm Fire Counsel").
+- A first name also personalises the AI home greeting ("Hi Ada! I'm Fire Counsel Ai").
 
 ### 2.3 It stores and reuses wisdom (`wisdom.js`, migration 014)
 
@@ -212,7 +212,7 @@ example an autonomous "citator" that checks every case in a 40-page submission
 against several databases, with human approval gates). At that point, budget:
 a separate Python service, LangGraph + a checkpointer (Postgres), an embeddings
 provider, and someone to own it. It still would not fix hallucinations —
-verified-only retrieval and citation checks do that, and Fire Counsel already
+verified-only retrieval and citation checks do that, and Fire Counsel Ai already
 has them.
 
 **A middle path already available:** `orchestrator.js` is a small explicit state

@@ -350,7 +350,7 @@ export function createSasRouter({
     const role = (await db.query("SELECT id FROM roles WHERE name = 'institution_admin'")).rows[0];
     if (!role) throw Object.assign(new Error("The institution_admin role is not seeded on this database."), { status: 503, code: "SCHEMA_NOT_READY" });
     const account = (await db.query("SELECT id, firebase_uid, full_name, email FROM app_users WHERE firebase_uid = $1", [firebaseUid])).rows[0];
-    if (!account) throw Object.assign(new Error("No Fire Counsel account matches that student."), { status: 404, code: "NOT_FOUND" });
+    if (!account) throw Object.assign(new Error("No Fire Counsel Ai account matches that student."), { status: 404, code: "NOT_FOUND" });
     const existing = (await db.query(
       "SELECT id FROM user_roles WHERE user_id = $1 AND role_id = $2 AND university_id = $3",
       [account.id, role.id, universityId])).rows[0];

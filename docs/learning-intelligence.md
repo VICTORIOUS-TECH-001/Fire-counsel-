@@ -1,4 +1,4 @@
-# Fire Counsel Learning Intelligence Engine
+# Fire Counsel Ai Learning Intelligence Engine
 
 **Status:** implemented on `arena/9741b29a-fire-counsel`, additive to the existing Gemini/Victorious router, exam generation/marking, auth and AI-memory APIs. Migrations **016** and **017** must be applied before the routes and AI catch queue are useful.
 

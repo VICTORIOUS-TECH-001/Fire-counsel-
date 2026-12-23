@@ -3,8 +3,8 @@ import test from "node:test";
 import { formatExaminerFeedback } from "../../exam-results-format.mjs";
 
 test("examiner feedback displays Markdown headings, emphasis, dividers, and lists as formatted text", () => {
-  const rendered = formatExaminerFeedback(`# FIRE COUNSEL AI\n\n**Score: 0 / 70**\n\n### GENERAL OVERVIEW\n\nThe answer refers to *Warlow v. Harrison***.\n\n---\n\n- **Mark Awarded:** 0 / 24\n1. Give a reason.`);
-  assert.match(rendered, /<h1>FIRE COUNSEL AI<\/h1>/);
+  const rendered = formatExaminerFeedback(`# FIRE COUNSEL Ai\n\n**Score: 0 / 70**\n\n### GENERAL OVERVIEW\n\nThe answer refers to *Warlow v. Harrison***.\n\n---\n\n- **Mark Awarded:** 0 / 24\n1. Give a reason.`);
+  assert.match(rendered, /<h1>FIRE COUNSEL Ai<\/h1>/);
   assert.match(rendered, /<strong>Score: 0 \/ 70<\/strong>/);
   assert.match(rendered, /<h3>GENERAL OVERVIEW<\/h3>/);
   assert.match(rendered, /<em>Warlow v\. Harrison<\/em>/);
@@ -15,7 +15,7 @@ test("examiner feedback displays Markdown headings, emphasis, dividers, and list
 });
 
 test("examiner feedback preserves intentional title line breaks", () => {
-  assert.equal(formatExaminerFeedback("FIRE COUNSEL AI\nEXAMINATION GRADING REPORT"), "<p>FIRE COUNSEL AI<br>EXAMINATION GRADING REPORT</p>");
+  assert.equal(formatExaminerFeedback("FIRE COUNSEL Ai\nEXAMINATION GRADING REPORT"), "<p>FIRE COUNSEL Ai<br>EXAMINATION GRADING REPORT</p>");
 });
 
 test("examiner feedback escapes unsafe HTML and only creates safe external links", () => {

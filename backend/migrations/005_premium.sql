@@ -1,4 +1,4 @@
--- FIRE COUNSEL premium flag: per-account paywall for the AI features.
+-- FIRE COUNSEL Ai premium flag: per-account paywall for the AI features.
 -- Additive and idempotent. Accounts default to the free plan (premium = false);
 -- only an administrator can grant premium (Admin → Users & AI limits), and the
 -- server checks it on every AI request, so it cannot be enabled from a browser.
