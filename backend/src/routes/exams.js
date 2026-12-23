@@ -144,6 +144,20 @@ export function validateQuestionSelection(format, ids, questionRows) {
   return { ok: true, ids: unique };
 }
 
+/** Runs `work` so that all of its changes are saved, or none of them. */
+async function inTransaction(db, work) {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { /* preserve original */ }
+    throw error;
+  } finally { client.release(); }
+}
+
 export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, clock = () => new Date(), scheduleMarking = null, parseBody = (_req, _res, next) => next() } = {}) {
   const router = express.Router();
   const markingJobs = new Set();
@@ -580,20 +594,27 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       catch (error) { throw httpError(error.status || 400, error.code || "UPLOAD_INVALID", error.message); }
       const bytes = Buffer.from(validatedUpload.data, "base64");
       if (!bytes.length || bytes.length > MAX_FILE_BYTES) throw httpError(413, "UPLOAD_TOO_LARGE", "Each uploaded script file must be valid and no larger than 10 MB.");
-      const total = await db.query("SELECT COALESCE(sum(size_bytes),0)::int AS used, count(*)::int AS count FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW()", [exam.session_id]);
-      if (total.rows[0].count >= 6 || total.rows[0].used + bytes.length > MAX_TOTAL_BYTES) throw httpError(413, "UPLOAD_LIMIT", "A submission can include at most six files and 18 MB total.");
       const questionId = String(req.body?.question_id || "");
       if (!UUID_RE.test(questionId)) throw httpError(400, "UPLOAD_QUESTION_INVALID", "Choose a question from this examination.");
-      const owned = await db.query("SELECT 1 FROM exam_selections WHERE session_id=$1 AND question_id=$2", [exam.session_id, questionId]);
-      if (!owned.rowCount) throw httpError(403, "QUESTION_NOT_SELECTED", "Attach this scan to one of your selected questions.");
-      const pageResult = await db.query("SELECT COALESCE(MAX(page_number),0)::int AS last_page FROM exam_uploads WHERE session_id=$1 AND question_id=$2 AND expires_at>NOW()", [exam.session_id, questionId]);
-      const pageNumber = Number(pageResult.rows[0]?.last_page || 0) + 1;
-      if (pageNumber > 6) throw httpError(413, "QUESTION_PAGE_LIMIT", "A question can have at most six uploaded pages.");
       const hash = createHash("sha256").update(bytes).digest("hex");
-      const stored = await db.query(`INSERT INTO exam_uploads (exam_id, session_id, question_id, page_number, file_name, mime_type, size_bytes, sha256, data)
-                                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, question_id, page_number, file_name, mime_type, size_bytes, created_at`, [exam.id, exam.session_id, questionId, pageNumber, name, mimeType, bytes.length, hash, bytes]);
-      await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'upload_saved',jsonb_build_object('upload_id',$4::uuid))", [exam.id, exam.session_id, req.user.uid, stored.rows[0].id]);
-      return res.status(201).json({ data: { upload: stored.rows[0] } });
+      // The lock makes uploads for one script wait for each other (and for
+      // submission), so two at once cannot both take the last place or number.
+      const upload = await inTransaction(db, async client => {
+        const locked = await client.query("SELECT status FROM exam_sessions WHERE id=$1 AND student_uid=$2 FOR UPDATE", [exam.session_id, req.user.uid]);
+        if (locked.rows[0]?.status !== "in_progress") throw httpError(409, "EXAM_NOT_IN_PROGRESS", "Uploads are only accepted during the active examination.");
+        const total = await client.query("SELECT COALESCE(sum(size_bytes),0)::int AS used, count(*)::int AS count FROM exam_uploads WHERE session_id=$1 AND expires_at>NOW()", [exam.session_id]);
+        if (total.rows[0].count >= 6 || total.rows[0].used + bytes.length > MAX_TOTAL_BYTES) throw httpError(413, "UPLOAD_LIMIT", "A submission can include at most six files and 18 MB total.");
+        const owned = await client.query("SELECT 1 FROM exam_selections WHERE session_id=$1 AND question_id=$2", [exam.session_id, questionId]);
+        if (!owned.rowCount) throw httpError(403, "QUESTION_NOT_SELECTED", "Attach this scan to one of your selected questions.");
+        const pageResult = await client.query("SELECT COALESCE(MAX(page_number),0)::int AS last_page FROM exam_uploads WHERE session_id=$1 AND question_id=$2 AND expires_at>NOW()", [exam.session_id, questionId]);
+        const pageNumber = Number(pageResult.rows[0]?.last_page || 0) + 1;
+        if (pageNumber > 6) throw httpError(413, "QUESTION_PAGE_LIMIT", "A question can have at most six uploaded pages.");
+        const stored = await client.query(`INSERT INTO exam_uploads (exam_id, session_id, question_id, page_number, file_name, mime_type, size_bytes, sha256, data)
+                                       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, question_id, page_number, file_name, mime_type, size_bytes, created_at`, [exam.id, exam.session_id, questionId, pageNumber, name, mimeType, bytes.length, hash, bytes]);
+        await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type, details) VALUES ($1,$2,$3,'upload_saved',jsonb_build_object('upload_id',$4::uuid))", [exam.id, exam.session_id, req.user.uid, stored.rows[0].id]);
+        return stored.rows[0];
+      });
+      return res.status(201).json({ data: { upload } });
     } catch (error) { return sendError(res, error); }
   });
 
@@ -805,10 +826,18 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
   }
 
   let markingRecoveryRunning = false;
+  let finishedSessionsRepaired = false;
   async function recoverPendingMarking() {
     if (!configured() || markingRecoveryRunning) return;
     markingRecoveryRunning = true;
     try {
+      // Scripts whose report was saved before that was one transaction can still
+      // say "marking". Once per start is enough: it can no longer happen.
+      if (!finishedSessionsRepaired) {
+        await database().query(`UPDATE exam_sessions s SET status='marked', updated_at=NOW() FROM exam_results r
+                                 WHERE r.session_id=s.id AND s.status='marking' AND r.status IN ('marked','needs_review')`);
+        finishedSessionsRepaired = true;
+      }
       // A script that keeps stopping the server (for example, a huge scan) must
       // not be retried for ever. Its submission stays saved for a manual retry.
       const exhausted = safeExamMarkingFailure({ code: "EXAM_MARKING_FAILED" });
@@ -1030,15 +1059,19 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
           ...(adjudicated.reviewReason ? { review_reason: adjudicated.reviewReason } : {}) };
         const jobState = adjudicated.status === 'marked' ? 'COMPLETED' : 'NEEDS_MANUAL_REVIEW';
         const currentStage = adjudicated.status === 'marked' ? 'Report completed' : 'Examiner review required';
-        await db.query(`UPDATE exam_results SET score=$3, total_marks=$4, report=$5, result_data=$6::jsonb, status=$7, processing_started_at=NULL,
-                                                provider=$8, model=$9, job_state=$10, current_stage=$11, safe_error=NULL, stage_updated_at=NOW(),
-                                                marked_at=NOW(), expires_at=NOW()+interval '90 days'
-                         WHERE session_id=$1 AND student_uid=$2`, [sessionId, uid, adjudicated.score, adjudicated.total, `${adjudicated.report.slice(0, 60_000)}${marked.meta?.truncated ? "\n\n> The written report reached its maximum length, so its last part is missing. The score is not affected." : ""}`, JSON.stringify(resultData), adjudicated.status, marked.provider || null, marked.model || null, jobState, currentStage]);
-        await db.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]);
-        await db.query("UPDATE exams SET expires_at=GREATEST(expires_at,NOW()+interval '90 days'), updated_at=NOW() WHERE id=$1", [examId]);
-        await db.query("UPDATE exam_submissions SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
-        await db.query("UPDATE exam_uploads SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
-        await db.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) VALUES ($1,$2,$3,'marked')", [examId, sessionId, uid]);
+        // All or nothing: a report saved without its session used to leave the
+        // script "marking" for ever, with nothing to finish or retry it.
+        await inTransaction(db, async client => {
+          await client.query(`UPDATE exam_results SET score=$3, total_marks=$4, report=$5, result_data=$6::jsonb, status=$7, processing_started_at=NULL,
+                                                  provider=$8, model=$9, job_state=$10, current_stage=$11, safe_error=NULL, stage_updated_at=NOW(),
+                                                  marked_at=NOW(), expires_at=NOW()+interval '90 days'
+                           WHERE session_id=$1 AND student_uid=$2`, [sessionId, uid, adjudicated.score, adjudicated.total, `${adjudicated.report.slice(0, 60_000)}${marked.meta?.truncated ? "\n\n> The written report reached its maximum length, so its last part is missing. The score is not affected." : ""}`, JSON.stringify(resultData), adjudicated.status, marked.provider || null, marked.model || null, jobState, currentStage]);
+          await client.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]);
+          await client.query("UPDATE exams SET expires_at=GREATEST(expires_at,NOW()+interval '90 days'), updated_at=NOW() WHERE id=$1", [examId]);
+          await client.query("UPDATE exam_submissions SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
+          await client.query("UPDATE exam_uploads SET expires_at=NOW()+interval '90 days' WHERE session_id=$1", [sessionId]);
+          await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) VALUES ($1,$2,$3,'marked')", [examId, sessionId, uid]);
+        });
         // Feed the learning profile from the validated result. This is
         // idempotent, never changes the mark and never blocks completion.
         recordExamResultEvidence(db, uid, {
@@ -1058,12 +1091,15 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         const visionUnsupported = attachments?.length && error?.code === 'PROVIDER_UNSUPPORTED';
         if (visionUnsupported) {
           const reviewMessage = "The configured AI route could not inspect an uploaded image. The original submission is preserved; no score was published and examiner review is required.";
-          await db.query(`UPDATE exam_results SET status='needs_review', score=NULL, processing_started_at=NULL, report=$2,
-              result_data=jsonb_build_object('needs_review',true,'review_reason','vision_unavailable'),
-              job_state='NEEDS_MANUAL_REVIEW', current_stage='Examiner review required', safe_error=$2,
-              stage_updated_at=NOW(), marked_at=NOW()
-            WHERE session_id=$1 AND status='processing'`, [sessionId, reviewMessage]).catch(() => {});
-          await db.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]).catch(() => {});
+          // If this cannot be saved, the job stays "processing" and is picked up again.
+          await inTransaction(db, async client => {
+            await client.query(`UPDATE exam_results SET status='needs_review', score=NULL, processing_started_at=NULL, report=$2,
+                result_data=jsonb_build_object('needs_review',true,'review_reason','vision_unavailable'),
+                job_state='NEEDS_MANUAL_REVIEW', current_stage='Examiner review required', safe_error=$2,
+                stage_updated_at=NOW(), marked_at=NOW()
+              WHERE session_id=$1 AND status='processing'`, [sessionId, reviewMessage]);
+            await client.query("UPDATE exam_sessions SET status='marked', updated_at=NOW() WHERE id=$1 AND student_uid=$2", [sessionId, uid]);
+          }).catch(persistError => console.error("Exam review state could not be saved:", persistError?.code || persistError?.name || "unknown"));
           console.warn("Exam marking requires manual review:", error?.code || "vision_unavailable");
           return;
         }
