@@ -78,16 +78,17 @@ async function uniqueSlug(client, base, excludeId = null) {
 }
 
 export async function listPublished({ poolProvider, configured, q = "", category = "", page = 1, limit = 12 }) {
-  if (!configured()) return { articles: FALLBACK_ARTICLES, total: FALLBACK_ARTICLES.length, page, limit, fallback: true };
   const safeLimit = Math.min(50, Math.max(1, Number(limit) || 12));
-  const safePage = Math.max(1, Number(page) || 1);
+  const safePage = /^[1-9]\d{0,5}$/.test(String(page)) ? Number(page) : 1;
+  const offset = (safePage - 1) * safeLimit;
+  if (!configured()) return { articles: FALLBACK_ARTICLES.slice(offset, offset + safeLimit), total: FALLBACK_ARTICLES.length, page: safePage, limit: safeLimit, fallback: true };
   const params = [];
   const where = ["status = 'published'"];
   if (category) { params.push(category); where.push(`category = $${params.length}`); }
   if (q) { params.push(`%${q}%`); where.push(`(title ILIKE $${params.length} OR excerpt ILIKE $${params.length} OR primary_keyword ILIKE $${params.length})`); }
   const { rows } = await poolProvider().query(
-    `${SELECT_ARTICLE} WHERE ${where.join(" AND ")} ORDER BY featured DESC, published_at DESC NULLS LAST, created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-    [...params, safeLimit, (safePage - 1) * safeLimit]);
+    `${SELECT_ARTICLE} WHERE ${where.join(" AND ")} ORDER BY featured DESC, published_at DESC NULLS LAST, created_at DESC, id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, safeLimit, offset]);
   const { rows: countRows } = await poolProvider().query(`SELECT COUNT(*)::int AS total FROM publications WHERE ${where.join(" AND ")}`, params);
   return { articles: rows.map(normalise), total: countRows[0]?.total || 0, page: safePage, limit: safeLimit, fallback: false };
 }
@@ -148,7 +149,7 @@ export async function adminCreate({ poolProvider, input, createdBy }) {
   try {
     await client.query("BEGIN");
     const slug = await uniqueSlug(client, prepared.slug);
-    const values = COLUMNS.map((col) => (col === "slug" ? slug : prepared[col]));
+    const values = COLUMNS.map((col) => ({ ...prepared, slug, created_by: createdBy })[col]);
     const { rows } = await client.query(
       `INSERT INTO publications (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
       values);

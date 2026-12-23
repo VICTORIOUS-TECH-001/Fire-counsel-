@@ -35,8 +35,8 @@ export function createPublicationsRouter({ poolProvider = getPool, configured = 
 
   router.get("/", async (req, res) => {
     try {
-      const { articles, total } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || "") });
-      res.json({ data: { articles, total, base_url: publicBaseUrl(env) } });
+      const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), page: req.query.page });
+      res.json({ data: { articles, total, page, limit, base_url: publicBaseUrl(env) } });
     } catch (error) { dbError(res, error); }
   });
 
@@ -131,9 +131,10 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
   return {
     async listing(req, res) {
       try {
-        const { articles, total } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), limit: 24 });
+        const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), page: req.query.page, limit: 24 });
+        if (page > 1 && !articles.length) return res.status(404).type("text/html").send(renderNotFoundPage(env));
         res.set("Cache-Control", "public, max-age=60");
-        res.type("text/html").send(renderPublicationsPage({ articles, total, category: String(req.query.category || ""), q: String(req.query.q || ""), env }));
+        res.type("text/html").send(renderPublicationsPage({ articles, total, category: String(req.query.category || ""), q: String(req.query.q || ""), page, limit, env }));
       } catch (error) {
         res.status(503).type("text/html").send(renderNotFoundPage(env));
         console.error("Publications listing failed:", error?.code || error?.message);

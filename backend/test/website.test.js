@@ -72,6 +72,14 @@ test("website redirects friendly sign-in addresses to the sign-in page", async t
   }
 });
 
+test("article photos in this project's Supabase Storage are allowed, and no other host is", async t => {
+  const policy = async env => (await fetch(`${await serve(t, { SERVE_WEBSITE: "true", ...env })}/publications`)).headers.get("content-security-policy");
+  const images = csp => /img-src ([^;]+)/.exec(csp)[1].split(" ");
+  const base = images(await policy({}));
+  assert.deepEqual(images(await policy({ SUPABASE_URL: "https://proj.supabase.co/" })), [...base, "https://proj.supabase.co"]);
+  for (const SUPABASE_URL of ["", "not a url", "http://proj.supabase.co", "javascript:alert(1)"]) assert.deepEqual(images(await policy({ SUPABASE_URL })), base, SUPABASE_URL);
+});
+
 test("a Library reader link opens the document in the reader, and nothing else is redirected", async t => {
   const base = await serve(t, { SERVE_WEBSITE: "true" });
   for (const path of ["/reader/mfx1k2-ab12cd3", "/reader/mfx1k2-ab12cd3/"]) {
