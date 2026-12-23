@@ -39,6 +39,8 @@ test("index.html carries a canonical link, social preview tags and WebSite struc
   assert.ok(html.includes(`<meta property="og:url" content="${SITE}/">`), "og:url");
   assert.ok(html.includes(`<meta property="og:image" content="${SITE}/assets/images/law-bg-dark.jpg">`), "og:image on the primary host");
   assert.ok(html.includes(`<meta name="twitter:card" content="summary_large_image">`), "twitter card");
+  assert.ok(html.includes(`<meta name="google-site-verification" content="8dNP0LSOve9jkbBq5GEAJjQC7475fgqn6Y0K5FQn-jg">`),
+    "the Google Search Console verification tag stays in place");
   const description = "FIRE COUNSEL — The AI-powered legal learning and study space for Nigerian law students, featuring intelligent study tools, timed theory and MCQ examinations, and the Fire Counsel AI tutor.";
   assert.ok(html.includes(`<meta name="description" content="${description}">`), "the approved search snippet");
   assert.ok(html.includes(`<meta property="og:description" content="${description}">`), "og description matches the snippet");
