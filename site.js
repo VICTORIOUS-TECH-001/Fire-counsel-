@@ -99,9 +99,21 @@
       } catch { return true; } // The existing href sanitizer handles bad URLs.
     });
   }
+  // Publications is a first-class destination, not editable JSON: keep it
+  // visible even when a previously published navigation still lists the old
+  // "Learning" link (the same migration-by-rendering pattern as retiredHomeSections).
+  function ensurePublicationsLink(items) {
+    const links = [...(items || [])];
+    const isPublications = item => /^publications$/.test(String(item?.label || "").trim().toLowerCase()) || /(?:^|\/)publications\/?$/.test(String(item?.href || ""));
+    if (links.some(isPublications)) return links;
+    const learningIndex = links.findIndex(item => String(item?.label || "").trim().toLowerCase() === "learning" || String(item?.href || "") === "#learning");
+    if (learningIndex >= 0) links[learningIndex] = { label: "Publications", href: "./publications" };
+    else links.splice(links.length > 1 ? 1 : links.length, 0, { label: "Publications", href: "./publications" });
+    return links;
+  }
   function renderNavigation(data) {
     const nav = $("#main-nav-links");
-    nav.innerHTML = homepageLinks(data.navigation).map((item, index) => `<a class="${index === 0 ? "active" : ""}" href="${href(item.href)}">${esc(item.label)}</a>`).join("");
+    nav.innerHTML = ensurePublicationsLink(homepageLinks(data.navigation)).map((item, index) => `<a class="${index === 0 ? "active" : ""}" href="${href(item.href)}">${esc(item.label)}</a>`).join("");
     const logo = $("#brand-image");
     if (logo) { logo.src = photo(data.brand?.markImage); logo.alt = String(data.brand?.markAlt || ""); }
     $("#brand-name").textContent = data.brand?.name || "FIRE COUNSEL Ai";
@@ -250,7 +262,12 @@
     const brand = data.brand || {};
     const inner = $("#footer-main");
     const columns = (footer.columns || []).map(column => ({ ...column, items: homepageLinks(column.items) }))
-      .filter(column => column.items.length);
+      .filter(column => column.items.length)
+      .map(column => (String(column.title || "").toLowerCase() === "explore"
+        ? { ...column, items: ensurePublicationsLink(column.items) } : column));
+    if (!columns.some(column => String(column.title || "").toLowerCase() === "explore")) {
+      columns.unshift({ title: "Explore", items: [{ label: "Publications", href: "./publications" }] });
+    }
     inner.innerHTML = `<div class="footer-brand"><a class="site-brand footer-mark fc-brand-lockup" href="#home"><span class="brand-image-wrap fc-brand-emblem"><img src="${photo(brand.markImage)}" alt="" width="72" height="72" loading="lazy"></span><span class="brand-copy fc-brand-copy"><strong>${esc(brand.name || "FIRE COUNSEL Ai")}</strong><small>${esc(brand.tagline || "")}</small></span></a><p>${esc(footer.summary || "")}</p></div>${columns.map(column => `<div class="footer-column"><h3>${esc(column.title)}</h3>${column.items.map(link => `<a href="${href(link.href)}">${esc(link.label)}</a>`).join("")}</div>`).join("")}`;
     $("#footer-disclaimer").textContent = footer.disclaimer || "";
     $("#copyright-text").textContent = footer.copyright || "";

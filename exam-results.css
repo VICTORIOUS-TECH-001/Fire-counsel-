@@ -125,3 +125,9 @@ body{background-color:var(--fc-background);background-image:radial-gradient(60re
 .feedback-comment textarea:focus{outline:2px solid var(--fc-orange-bright);outline-offset:2px}
 .feedback-saved{margin:12px 0 0;padding:11px 14px;border-left:3px solid var(--fc-orange);background:var(--fc-card-inner);color:var(--fc-text-secondary);border-radius:0 10px 10px 0}
 @media print{.feedback-ask{display:none}}
+
+/* Page footer (Results Centre) */
+.fc-page-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1rem 1.25rem 1.5rem; margin-top: 2rem; border-top: 1px solid rgba(255,255,255,.12); color: #9a97a3; font-size: .85rem; }
+.fc-page-footer nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+.fc-page-footer a { color: #e8e6ee; text-decoration: none; }
+.fc-page-footer a:hover { color: #ff7a00; }

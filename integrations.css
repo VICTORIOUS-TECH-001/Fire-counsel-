@@ -260,3 +260,9 @@ body[data-theme="dark"] .research-filter-grid label{color:#cdbbdd}
 body[data-theme="dark"] .research-filter-grid select,body[data-theme="dark"] .research-filter-grid input{background:#1f1829;border-color:#4d3b5d;color:#f1e8fc}
 body[data-theme="dark"] .research-result-excerpt{color:#d9cbe8}
 body[data-theme="dark"] .research-result-excerpt mark{background:#8a6a1f;color:#fff5dc}
+
+/* Shared page footer (AI studio, Examiner) */
+.fc-page-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1rem 1.25rem 1.5rem; margin-top: 2rem; border-top: 1px solid rgba(255,255,255,.12); color: #9a97a3; font-size: .85rem; }
+.fc-page-footer nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+.fc-page-footer a { color: #e8e6ee; text-decoration: none; }
+.fc-page-footer a:hover { color: #ff7a00; }
