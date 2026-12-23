@@ -14,7 +14,7 @@ async function api(path, { method = "GET", body, raw = false } = {}) {
     headers: { ...headers, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  if (raw) return response;
+  if (raw && response.ok) return response;
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(payload.error || `Request failed (${response.status}).`);
@@ -183,8 +183,11 @@ function openInstitutionDialog(inst = null) {
 }
 
 const stuState = { offset: 0, limit: 25 };
+const studentFilters = () => ({ q: $("sas-stu-q").value.trim(), level: $("sas-stu-level").value, plan: $("sas-stu-plan").value, completed: $("sas-stu-completed").value });
+
 async function loadStudents(target = "students") {
-  const params = new URLSearchParams({ q: $("sas-stu-q").value.trim(), level: $("sas-stu-level").value, plan: $("sas-stu-plan").value, completed: $("sas-stu-completed").value, limit: stuState.limit, offset: stuState.offset });
+  const filters = target === "premium" ? { q: $("sas-prem-q").value.trim() } : studentFilters();
+  const params = new URLSearchParams({ ...filters, limit: stuState.limit, offset: stuState.offset });
   const data = await api(`/students?${params}`);
   const tbody = $("sas-stu-table").querySelector("tbody");
   tbody.innerHTML = data.students.length ? data.students.map((row) => {
@@ -192,7 +195,7 @@ async function loadStudents(target = "students") {
     return `<tr data-uid="${esc(row.firebase_uid)}">
       <td><strong>${esc(row.full_name || "—")}</strong><br><span class="sas-muted">${esc(row.email)}</span></td>
       <td>${esc(row.username || "—")}</td>
-      <td>${esc(row.institution_name || row.institution_request ? `${esc(row.institution_name || "")}${row.institution_request ? ` <em>(requested: ${esc(row.institution_request)})</em>` : ""}` : "—")}</td>
+      <td>${row.institution_name || row.institution_request ? `${esc(row.institution_name || "")}${row.institution_request ? ` <em>(requested: ${esc(row.institution_request)})</em>` : ""}` : "—"}</td>
       <td>${esc(row.academic_level || "—")}</td>
       <td>${active ? pill("Premium", "hot") : pill("Free", "off")}</td>
       <td>${row.profile_completed ? pill("Complete", "ok") : pill("Pending", "warn")}</td>
@@ -239,7 +242,7 @@ async function openStudent(uid) {
       <div><span>USERNAME</span><strong>${esc(st.username || "—")}</strong></div>
       <div><span>PHONE</span><strong>${esc(st.phone_number || "—")}</strong></div>
       <div><span>STATE · LGA</span><strong>${esc(st.state_of_origin || "—")}${st.local_government_area ? ` · ${esc(st.local_government_area)}` : ""}${st.lga_request ? ` · requested: ${esc(st.lga_request)}` : ""}</strong></div>
-      <div><span>INSTITUTION</span><strong>${esc(data.memberships[0]?.institution_name || st.institution_request || "—")}</strong></div>
+      <div><span>INSTITUTION</span><strong>${esc(data.memberships[0]?.institution_name || st.institution_request || "—")}${data.memberships[0]?.membership_status === "pending" ? ` ${pill("Not confirmed", "warn")}` : ""}</strong></div>
       <div><span>LEVEL</span><strong>${esc(data.memberships[0]?.academic_level || st.academic_level || "—")}</strong></div>
       <div><span>PLAN</span><strong>${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}</strong></div>
       <div><span>ACCOUNT</span><strong>${esc(st.account_status)}</strong></div>
@@ -249,7 +252,13 @@ async function openStudent(uid) {
 }
 
 async function loadRequests() {
-  const rows = await api("/registrations/requests");
+  const [rows, memberships] = await Promise.all([api("/registrations/requests"), api("/registrations/memberships")]);
+  $("sas-member-table").querySelector("tbody").innerHTML = memberships.length ? memberships.map((row) => {
+    const button = (status, label, kind = "") => `<button class="sas-mini ${kind}" type="button" data-member="${status}" data-uid="${esc(row.firebase_uid)}" data-university="${esc(row.university_id)}">${label}</button>`;
+    return `<tr><td><strong>${esc(row.full_name || "—")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
+    <td>${esc(row.institution_name)}</td><td>${esc(row.academic_level || "—")}</td><td class="sas-muted">${fmtDate(row.joined_at)}</td>
+    <td>${state.overview?.scope === "institution" ? "" : `${button("active", "Confirm")} ${button("suspended", "Refuse", "danger")}`}</td></tr>`;
+  }).join("") : emptyRow(6, "No memberships are waiting.");
   const tbody = $("sas-req-table").querySelector("tbody");
   tbody.innerHTML = rows.length ? rows.map((row) => `<tr>
     <td><strong>${esc(row.full_name || "—")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
@@ -523,7 +532,7 @@ for (const id of ["sas-stu-q", "sas-stu-level", "sas-stu-plan", "sas-stu-complet
 $("sas-stu-q").addEventListener("input", () => { stuState.offset = 0; loadStudents("students").catch(showError); });
 $("sas-stu-prev").addEventListener("click", () => { stuState.offset = Math.max(0, stuState.offset - stuState.limit); loadStudents("students").catch(showError); });
 $("sas-stu-next").addEventListener("click", () => { stuState.offset += stuState.limit; loadStudents("students").catch(showError); });
-$("sas-stu-export").addEventListener("click", () => downloadCsv(`/students/export?q=${encodeURIComponent($("sas-stu-q").value.trim())}`, "fire-counsel-students.csv").catch(showError));
+$("sas-stu-export").addEventListener("click", () => downloadCsv(`/students/export?${new URLSearchParams(studentFilters())}`, "fire-counsel-students.csv").catch(showError));
 $("sas-stu-table").addEventListener("click", (event) => {
   const row = event.target.closest("tr[data-uid]");
   if (row) openStudent(row.dataset.uid).catch(showError);
@@ -543,6 +552,15 @@ $("sas-premium-form").addEventListener("submit", (event) => {
   submitPremium().catch(showError);
 });
 
+$("sas-member-table").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-member]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await api(`/students/${encodeURIComponent(button.dataset.uid)}/membership`, { method: "POST", body: { university_id: button.dataset.university, status: button.dataset.member } });
+    await loadRequests();
+  } catch (error) { button.disabled = false; showError(error); }
+});
 $("sas-req-refresh").addEventListener("click", () => loadRequests().catch(showError));
 $("sas-admin-new").addEventListener("click", () => $("sas-admin-dialog").showModal());
 $("sas-admin-form").addEventListener("submit", async (event) => {

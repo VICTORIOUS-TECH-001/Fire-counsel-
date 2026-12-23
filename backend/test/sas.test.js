@@ -14,6 +14,7 @@ import {
 import { listInstitutions, updateInstitution } from "../src/services/sas/institutions.js";
 import { normaliseUsername, validateOrigin, validatePhone, validateUsername } from "../src/services/sas/students.js";
 import { getAllowance } from "../src/services/ai/quota.js";
+import { materialAccessSql } from "../src/services/materialAccess.js";
 import { INSTALLATION_POLICY } from "../src/services/studentAccounts.js";
 
 const INSTALL = "a".repeat(43);
@@ -110,7 +111,8 @@ async function serve(t, { authTime } = {}) {
       },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
-    return { status: response.status, body: await response.json() };
+    const text = await response.text();
+    return { status: response.status, body: response.headers.get("content-type")?.startsWith("text/csv") ? text : JSON.parse(text) };
   };
 }
 
@@ -167,6 +169,86 @@ test("institution administrators are scoped to their own institution and cannot 
   assert.equal(grant.status, 403);
   const outside = await request("/sas/institutions", { user: "inst" });
   assert.equal(outside.status, 200, "the shared directory is readable");
+});
+
+test("institution administrators see premium history, requests and totals for their own students only", async t => {
+  const request = await serve(t);
+  const actor = { uid: "super-1", email: "super@fire.invalid", role: "super_admin" };
+  for (const firebaseUid of ["stu-1", "stu-2"]) await grantPremium(pool, { firebaseUid, days: 30, reason: "support_resolution", note: `Private note about ${firebaseUid}`, actor });
+  await db.query("UPDATE app_users SET lga_request = 'Requested by ' || firebase_uid WHERE firebase_uid LIKE 'stu-%'");
+
+  const own = await request("/sas/premium/history?firebase_uid=stu-1", { user: "inst" });
+  assert.equal(own.body.data[0].note, "Private note about stu-1");
+  for (const uid of ["stu-2", "nobody", ""]) {
+    const other = await request(`/sas/premium/history?firebase_uid=${uid}`, { user: "inst" });
+    assert.deepEqual([other.status, other.body.code], [404, "NOT_FOUND"], uid);
+  }
+  const requests = await request("/sas/registrations/requests", { user: "inst" });
+  assert.deepEqual(requests.body.data.map(row => row.firebase_uid), ["stu-1"]);
+  const counts = { total_students: 1, free_students: 0, active_premium: 1, expired_premium: 0, admin_granted: 1, paid: 0 };
+  assert.deepEqual((await request("/sas/premium/stats", { user: "inst" })).body.data, counts);
+  assert.deepEqual((await request("/sas/overview", { user: "inst" })).body.data.premium, counts);
+
+  // The platform administrator still sees everyone.
+  assert.equal((await request("/sas/premium/history?firebase_uid=stu-2")).body.data.length, 1);
+  assert.equal((await request("/sas/registrations/requests")).body.data.length, 2);
+  assert.equal((await request("/sas/premium/stats")).body.data.total_students, 4);
+});
+
+test("the CSV exports hold every match, follow the filters and cannot run formulas", async t => {
+  const request = await serve(t);
+  await db.exec(`
+    INSERT INTO app_users (firebase_uid, email, full_name) SELECT 'bulk-' || n, 'bulk' || n || '@fire.invalid', 'Bulk ' || n FROM generate_series(1, 130) n;
+    UPDATE app_users SET full_name = '=HYPERLINK("https://evil.invalid","Click, me")' WHERE firebase_uid = 'bulk-1';
+    UPDATE app_users SET full_name = '@SUM(1)' WHERE firebase_uid = 'bulk-2';
+    INSERT INTO universities (name, slug) SELECT 'Extra University ' || n, 'extra-' || n FROM generate_series(1, 90) n;`);
+  const all = (await request("/sas/students/export")).body.split("\n");
+  assert.equal(all.length, 1 + 134);
+  const row = email => all.find(line => line.includes(`,${email},`));
+  assert.ok(row("bulk1@fire.invalid").startsWith(`"'=HYPERLINK(""https://evil.invalid"",""Click, me"")",`));
+  assert.ok(row("bulk2@fire.invalid").startsWith("'@SUM(1),"));
+  assert.match(row("s1@fire.invalid"), /,\d{4}-\d\d-\d\dT[\d:.]+Z$/, "dates sort in a spreadsheet");
+  assert.equal((await request("/sas/institutions/export")).body.split("\n").length, 1 + 36 + 90);
+  const filtered = (await request(`/sas/students/export?level=${encodeURIComponent("300 Level")}`)).body.split("\n");
+  assert.deepEqual(filtered.slice(1).map(line => line.split(",")[0]), ["Student One"]);
+  assert.equal((await request("/sas/students/export", { user: "inst" })).body.split("\n").length, 2);
+  assert.equal((await request("/sas/students?limit=1000")).body.data.students.length, 100, "the list itself stays paged");
+});
+
+test("naming an institution opens nothing until an administrator confirms the membership", async t => {
+  const request = await serve(t);
+  const lagos = (await db.query("SELECT id FROM universities WHERE slug = 'university-of-lagos'")).rows[0].id;
+  await db.query(`INSERT INTO materials (title, material_type, university_id, access_scope, approval_status, publication_status, uploaded_by)
+                  SELECT 'Lagos only', 'lecture_note', $1, 'institution', 'approved', 'published', id FROM app_users WHERE firebase_uid = 'super-1'`, [lagos]);
+  t.after(() => db.query("DELETE FROM materials"));
+  const readable = async () => (await db.query(`SELECT m.title FROM materials m JOIN app_users account ON account.firebase_uid = 'stu-2' WHERE ${materialAccessSql()}`)).rows.map(row => row.title);
+  const register = () => request("/profile/registration", { method: "POST", user: "stu-2", body: { institution_id: lagos, level: "200 Level" } });
+  await request("/profile", { method: "POST", user: "stu-2", body: { installation_policy: INSTALLATION_POLICY } });
+
+  const saved = await register();
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.data.institution_name, "University of Lagos", "the student still sees their own choice");
+  assert.deepEqual(await readable(), []);
+
+  const waiting = await request("/sas/registrations/memberships", { user: "inst" });
+  assert.deepEqual(waiting.body.data.map(row => [row.firebase_uid, row.institution_name]), [["stu-2", "University of Lagos"]]);
+  const decide = (status, user = "super", university_id = lagos) => request("/sas/students/stu-2/membership", { method: "POST", user, body: { university_id, status } });
+  assert.equal((await decide("active", "stu-2")).status, 403, "a student cannot confirm themselves");
+  assert.equal((await decide("active", "inst")).status, 403, "an institution administrator only reads");
+  assert.equal((await decide("graduated")).status, 400);
+  assert.equal((await decide("active", "super", "00000000-0000-4000-8000-000000000000")).status, 404);
+  assert.deepEqual(await readable(), []);
+
+  assert.equal((await decide("active")).status, 200);
+  assert.deepEqual(await readable(), ["Lagos only"]);
+  assert.deepEqual((await request("/sas/registrations/memberships")).body.data, []);
+
+  // Refusing sticks: registering again must not reopen it.
+  assert.equal((await decide("suspended")).status, 200);
+  await register();
+  assert.deepEqual(await readable(), []);
+  const log = await db.query("SELECT action, entity_id FROM sas_audit_logs WHERE action LIKE 'membership%' ORDER BY created_at");
+  assert.deepEqual(log.rows, [{ action: "membership_confirmed", entity_id: "stu-2" }, { action: "membership_refused", entity_id: "stu-2" }]);
 });
 
 test("premium grant, extend and revoke record reasons, expiry and append-only history", async () => {
