@@ -6,9 +6,8 @@
 //
 // The built site is standalone: library.html, library.css, library.mjs and
 // library-core.mjs, the Fire Counsel flame logo, the hero image and Cloudflare
-// _redirects / _headers. PDF rendering uses the vendored pdf.js on Render and
-// falls back to the jsDelivr CDN build on Pages; EPUB/DOCX use JSZip from the
-// same CDN. Documents stay in the visitor's IndexedDB — there is no server.
+// _redirects / _headers. Pages has no /vendor folder, so the PDF engine (pdf.js)
+// and the EPUB/Word engine (JSZip) load from jsDelivr there. Documents stay in the visitor's IndexedDB — there is no server.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

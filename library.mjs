@@ -3,18 +3,21 @@
 // is the internal "reader.to" destination: library cards link to
 // library.html?view=reader&doc=<id>.
 import {
-  escapeHtml, exportLibraryPayload, extractiveAnswer, filterDocuments,
-  formatBytes, formatFromName, formatLabel, makeFlashcardsFromText,
-  paragraphsFromText, readingStatus, readingTimeMinutes, renderMarkdown,
-  sha256Hex, splitAtOrp, splitSentences, splitWords, wordCount,
+  epubChapterPaths, escapeHtml, exportLibraryPayload, extractiveAnswer,
+  filterDocuments, formatBytes, formatFromName, formatLabel,
+  makeFlashcardsFromText, paragraphsFromText, planLibraryRestore, readingStatus,
+  readingTimeMinutes, renderMarkdown, sha256Hex, splitAtOrp, splitSentences,
+  splitWords, wordCount,
 } from "./library-core.mjs";
 
 const DB_NAME = "fire-counsel-library";
 const DB_VERSION = 1;
 const STORES = ["documents", "collections", "notes", "bookmarks", "highlights", "flashcards", "settings"];
-const PDFJS_VENDORED = "/vendor/pdfjs/build/pdf.min.mjs";
-const PDFJS_CDN = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/pdf.min.mjs";
-const JSZIP_CDN = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+// The Render server serves both engines itself, and its Content Security Policy
+// blocks every other script and worker origin. The static copies (GitHub Pages,
+// Cloudflare Pages) have no /vendor folder, so they fall through to the CDN.
+const PDFJS_SOURCES = ["/vendor/pdfjs", "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76"];
+const JSZIP_SOURCES = ["/vendor/jszip/jszip.min.js", "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"];
 const $ = (selector, root = document) => root.querySelector(selector);
 
 const state = {
@@ -111,8 +114,14 @@ async function loadAll() {
 async function save(storeName, record) {
   await dbTx([storeName], "readwrite", (stores) => put(stores[0], record));
 }
-async function remove(storeName, key) {
-  await dbTx([storeName], "readwrite", (stores) => del(stores[0], key));
+/** Deletes a document with everything attached to it, in one transaction. */
+async function purgeDocument(docId) {
+  const attached = { notes: state.notes, bookmarks: state.bookmarks, highlights: state.highlights, flashcards: state.flashcards };
+  const names = Object.keys(attached);
+  await dbTx(["documents", ...names], "readwrite", (stores) => Promise.all([
+    del(stores[0], docId),
+    ...names.flatMap((name, index) => attached[name].filter((item) => item.docId === docId).map((item) => del(stores[index + 1], item.id))),
+  ]));
 }
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -126,52 +135,124 @@ function setSetting(key, value) {
 // --- Text extraction ---------------------------------------------------------
 
 let pdfjsPromise = null;
-async function loadPdfjs() {
+function loadPdfjs() {
   if (pdfjsPromise) return pdfjsPromise;
   pdfjsPromise = (async () => {
-    try {
-      const mod = await import(/* @vite-ignore */ PDFJS_VENDORED);
-      return mod;
-    } catch {
-      return import(/* @vite-ignore */ PDFJS_CDN);
+    let failure;
+    for (const base of PDFJS_SOURCES) {
+      try {
+        const lib = await import(/* @vite-ignore */ `${base}/build/pdf.min.mjs`);
+        // The worker must be the same version as the library that starts it.
+        lib.GlobalWorkerOptions.workerSrc = `${base}/build/pdf.worker.min.mjs`;
+        return { lib, base };
+      } catch (error) { failure = error; }
     }
+    throw failure;
   })();
+  pdfjsPromise.catch(() => { pdfjsPromise = null; }); // allow a retry once online
   return pdfjsPromise;
+}
+
+async function openPdf(buffer) {
+  const { lib, base } = await loadPdfjs();
+  return lib.getDocument({
+    data: new Uint8Array(buffer),
+    cMapUrl: `${base}/cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${base}/standard_fonts/`,
+    wasmUrl: `${base}/wasm/`,
+    iccUrl: `${base}/iccs/`,
+    isEvalSupported: false,
+    enableXfa: false,
+  }).promise;
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => { script.remove(); reject(new Error(`${src} failed to load`)); };
+    document.head.append(script);
+  });
 }
 
 let jszipPromise = null;
 function loadJsZip() {
   if (jszipPromise) return jszipPromise;
-  jszipPromise = new Promise((resolve, reject) => {
-    if (window.JSZip) return resolve(window.JSZip);
-    const script = document.createElement("script");
-    script.src = JSZIP_CDN;
-    script.onload = () => (window.JSZip ? resolve(window.JSZip) : reject(new Error("JSZip failed to load")));
-    script.onerror = () => reject(new Error("JSZip failed to load"));
-    document.head.append(script);
-  });
+  jszipPromise = (async () => {
+    for (const src of JSZIP_SOURCES) {
+      if (!window.JSZip) await loadScript(src).catch(() => {});
+      if (window.JSZip) return window.JSZip;
+    }
+    throw new Error("JSZip failed to load");
+  })();
+  jszipPromise.catch(() => { jszipPromise = null; });
   return jszipPromise;
 }
 
-function stripXmlToText(xml) {
-  const doc = new DOMParser().parseFromString(String(xml || ""), "application/xml");
-  return doc.documentElement.textContent.replace(/\s+/g, " ").trim();
+const names = (list) => new Set(list.split(" "));
+const EPUB_TREE = {
+  blocks: names("p div section article aside header footer main nav blockquote figure figcaption h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table tr hr pre"),
+  breaks: names("br td th"),
+  skip: names("head script style svg"),
+  isText: () => true,
+};
+// Word keeps the visible words in <w:t>. Fallback repeats a text box for old readers.
+const DOCX_TREE = {
+  blocks: names("p"),
+  breaks: names("tab br cr"),
+  skip: names("fallback"),
+  isText: (node) => node.parentNode.localName === "t",
+};
+
+/** The paragraphs of a parsed document, so chapters do not run together. */
+function paragraphsFromTree(root, { blocks, breaks, skip, isText }) {
+  const paragraphs = [];
+  let line = "";
+  const flush = () => {
+    const clean = line.replace(/\s+/g, " ").trim();
+    if (clean) paragraphs.push(clean);
+    line = "";
+  };
+  const visit = (node) => {
+    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
+      if (isText(node)) line += node.nodeValue;
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const name = node.localName.toLowerCase();
+    if (skip.has(name)) return;
+    if (breaks.has(name)) line += " ";
+    if (blocks.has(name)) flush();
+    node.childNodes.forEach(visit);
+    if (blocks.has(name)) flush();
+  };
+  visit(root);
+  flush();
+  return paragraphs;
+}
+
+function parseXml(source, type) {
+  const doc = new DOMParser().parseFromString(source, type);
+  return doc.getElementsByTagName("parsererror").length ? null : doc;
 }
 
 async function extractPdfText(buffer) {
-  const pdfjs = await loadPdfjs();
-  if (pdfjs.GlobalWorkerOptions) {
-    pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_CDN.replace("pdf.min.mjs", "pdf.worker.min.mjs");
+  const pdf = await openPdf(buffer);
+  try {
+    const pages = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item) => item.str).join(" "));
+      page.cleanup();
+    }
+    const text = pages.join("\f");
+    return { text: text.trim() ? text : "", pageCount: pdf.numPages }; // a scan has pages but no text
+  } finally {
+    pdf.loadingTask?.destroy();
   }
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
-  const pages = [];
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
-    pages.push(content.items.map((item) => item.str).join(" "));
-    page.cleanup();
-  }
-  return { text: pages.join("\f"), pageCount: pdf.numPages };
 }
 
 async function extractEpubText(buffer) {
@@ -179,19 +260,21 @@ async function extractEpubText(buffer) {
   const zip = await JSZip.loadAsync(buffer);
   const container = await zip.file("META-INF/container.xml")?.async("text");
   if (!container) throw new Error("EPUB has no container.xml");
-  const opfPath = /full-path="([^"]+)"/.exec(container)?.[1];
+  const opfPath = /full-path\s*=\s*["']([^"']+)["']/.exec(container)?.[1];
   if (!opfPath) throw new Error("EPUB has no OPF manifest");
   const opf = await zip.file(opfPath)?.async("text");
   if (!opf) throw new Error("EPUB OPF is missing");
-  const base = opfPath.includes("/") ? opfPath.slice(0, opfPath.lastIndexOf("/") + 1) : "";
-  const spine = [...opf.matchAll(/<itemref[^>]*\bhref="([^"]+)"/g)].map((m) => m[1]);
-  const parts = [];
-  for (const href of spine) {
-    const file = zip.file(base + decodeURIComponent(href.split("#")[0]));
-    if (file) parts.push(stripXmlToText(await file.async("text")));
+  const chapters = [];
+  for (const path of epubChapterPaths(opf, opfPath)) {
+    const source = await zip.file(path)?.async("text");
+    if (!source) continue;
+    // Named entities such as &nbsp; are not valid XML, so fall back to HTML.
+    const doc = parseXml(source, "application/xhtml+xml") || new DOMParser().parseFromString(source, "text/html");
+    const paragraphs = paragraphsFromTree(doc.documentElement, EPUB_TREE);
+    if (paragraphs.length) chapters.push(paragraphs.join("\n\n"));
   }
-  if (!parts.length) throw new Error("EPUB has no readable chapters");
-  return { text: parts.join("\n\n"), pageCount: parts.length };
+  if (!chapters.length) throw new Error("EPUB has no readable chapters");
+  return { text: chapters.join("\n\n"), pageCount: chapters.length };
 }
 
 async function extractDocxText(buffer) {
@@ -199,18 +282,19 @@ async function extractDocxText(buffer) {
   const zip = await JSZip.loadAsync(buffer);
   const xml = await zip.file("word/document.xml")?.async("text");
   if (!xml) throw new Error("DOCX has no document.xml");
-  return { text: stripXmlToText(xml), pageCount: 1 };
+  const doc = parseXml(xml, "application/xml");
+  if (!doc) throw new Error("DOCX document.xml is not valid XML");
+  return { text: paragraphsFromTree(doc.documentElement, DOCX_TREE).join("\n\n"), pageCount: 1 };
 }
 
-async function extractText(file) {
-  const format = formatFromName(file.name);
+async function extractText(file, format) {
   if (format === "txt" || format === "md") {
     return { text: await file.text(), pageCount: 1 };
   }
   if (format === "pdf") return extractPdfText(await file.arrayBuffer());
   if (format === "epub") return extractEpubText(await file.arrayBuffer());
   if (format === "docx") return extractDocxText(await file.arrayBuffer());
-  throw new Error(`Unsupported file type: ${file.name}`);
+  throw new Error(`Unsupported file type: ${format}`);
 }
 
 // --- Import ------------------------------------------------------------------
@@ -234,7 +318,7 @@ async function importFiles(files) {
       }
       let extracted = null;
       try {
-        extracted = await extractText(file);
+        extracted = await extractText(file, format);
       } catch (error) {
         console.warn("Text extraction failed", error);
       }
@@ -251,10 +335,13 @@ async function importFiles(files) {
         collectionIds: [],
         pageCount: extracted?.pageCount || 0,
         text: extracted?.text || "",
+        textRead: Boolean(extracted),
         blob: file,
       };
       await save("documents", doc);
-      toast(`Added ${doc.title}`);
+      if (doc.text) toast(`Added ${doc.title}`);
+      else if (extracted) toast(`Added ${doc.title}, but it has no selectable text${format === "pdf" ? " — turn on Pages to read it" : ""}`);
+      else toast(`Added ${doc.title}, but its text could not be read. Open it to try again.`);
     } catch (error) {
       console.error(error);
       toast(`Could not import ${file.name}`);
@@ -385,7 +472,7 @@ $("#library-grid").addEventListener("click", async (event) => {
     toast(`Restored “${doc.title}”`);
   } else if (button.dataset.action === "purge") {
     if (!confirm(`Delete “${doc.title}” permanently? This cannot be undone.`)) return;
-    await remove("documents", doc.id);
+    await purgeDocument(doc.id);
   } else if (button.dataset.action === "collections") {
     await assignCollections(doc.id);
     return;
@@ -428,26 +515,37 @@ $("#backup-export").addEventListener("click", () => {
   link.download = `fire-counsel-library-backup-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   URL.revokeObjectURL(url);
-  toast("Backup exported (text documents included; file blobs stay on this device)");
+  toast("Backup exported with your documents' text, notes and progress. Original files stay on this device.");
 });
 const backupInput = $("#backup-input");
 $("#backup-import").addEventListener("click", () => backupInput.click());
 backupInput.addEventListener("change", async () => {
+  const file = backupInput.files[0];
+  if (!file) return;
   try {
-    const payload = JSON.parse(await backupInput.files[0].text());
-    if (payload.app !== "fire-counsel-library") throw new Error("Not a Fire Counsel Library backup");
-    for (const doc of payload.documents || []) {
-      if (!doc.text) continue; // blob-only documents cannot be restored from JSON
-      await save("documents", { ...doc, blob: null });
+    let plan;
+    try {
+      const payload = JSON.parse(await file.text());
+      await loadAll();
+      plan = planLibraryRestore(payload, state);
+    } catch {
+      toast("That file is not a valid Fire Counsel Library backup");
+      return;
     }
-    for (const collection of payload.collections || []) await save("collections", collection);
+    // One transaction: a failed restore changes nothing.
+    const stores = STORES.slice(0, 6);
+    await dbTx(stores, "readwrite", (targets) => Promise.all(
+      stores.flatMap((name, index) => plan[name].map((record) => put(targets[index], record)))));
     await loadAll();
     renderLibrary();
-    toast("Backup imported");
-  } catch {
-    toast("That file is not a valid Fire Counsel Library backup");
+    const items = plan.notes.length + plan.bookmarks.length + plan.highlights.length + plan.flashcards.length;
+    toast(`Backup imported: ${plan.documents.length} document(s) and ${items} saved item(s)${plan.skipped ? `. ${plan.skipped} had no text in the backup — add the original file(s), then import this backup again` : ""}`);
+  } catch (error) {
+    console.error(error);
+    toast("The backup could not be saved in this browser. Nothing was changed.");
+  } finally {
+    backupInput.value = "";
   }
-  backupInput.value = "";
 });
 
 // --- Reader ------------------------------------------------------------------
@@ -467,19 +565,33 @@ async function openReader(docId) {
     return;
   }
   state.currentDoc = doc;
+  state.currentText = "";
   state.pdf = null;
   setView("reader");
   $("#reader-title").textContent = doc.title;
   $("#reader-home-link").href = "./library.html?view=reader";
-  $("#reader-meta").textContent = `${formatLabel(doc.format)} · ${formatBytes(doc.size)} · ${doc.pageCount ? `${doc.pageCount} page(s) · ` : ""}${doc.text ? `${wordCount(doc.text)} words · ${readingTimeMinutes(doc.text)} min read` : "text extraction unavailable"}`;
-  if (doc.lastOpenedAt !== Date.now()) {
-    await save("documents", { ...doc, lastOpenedAt: Date.now() });
+  doc.lastOpenedAt = Date.now();
+  if (!doc.text && doc.blob && !doc.textRead) {
+    // The first import could not read this file (offline, or added by an older
+    // version). The original is still here, so read it now.
+    $("#paper").innerHTML = "<p>Reading this document…</p>";
+    try {
+      const extracted = await extractText(doc.blob, doc.format);
+      Object.assign(doc, { text: extracted.text, pageCount: extracted.pageCount, textRead: true });
+    } catch (error) {
+      console.warn("Text extraction failed", error);
+    }
   }
+  await save("documents", doc);
+  $("#reader-meta").textContent = `${formatLabel(doc.format)} · ${formatBytes(doc.size)} · ${doc.pageCount ? `${doc.pageCount} page(s) · ` : ""}${doc.text ? `${wordCount(doc.text)} words · ${readingTimeMinutes(doc.text)} min read` : "text extraction unavailable"}`;
   const theme = getSetting("reader-theme", "night");
   const fontSize = getSetting("reader-font", 18);
   $("#theme-select").value = theme;
   $("#font-size").value = fontSize;
   applyPaper();
+  state.currentText = doc.text || "";
+  // A scanned PDF has no text layer, so its pages are the only way to read it.
+  if (doc.format === "pdf" && doc.blob && !doc.text && doc.textRead) $("#pages-mode").checked = true;
   if ($("#pages-mode").checked && doc.format === "pdf" && doc.blob) {
     await renderPdfPages(doc);
   } else if (doc.text) {
@@ -522,17 +634,16 @@ function renderTextReader(doc) {
 
 async function renderPdfPages(doc) {
   try {
-    const pdfjs = await loadPdfjs();
-    if (pdfjs.GlobalWorkerOptions) {
-      pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_CDN.replace("pdf.min.mjs", "pdf.worker.min.mjs");
-    }
-    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await doc.blob.arrayBuffer()) }).promise;
+    const pdf = await openPdf(await doc.blob.arrayBuffer());
     state.pdf = pdf;
     const paper = $("#paper");
     paper.innerHTML = "";
+    // Undrawn pages keep the shape of page 1, so the scroll position is right.
+    const shape = (await pdf.getPage(1)).getViewport({ scale: 1 });
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const canvas = document.createElement("canvas");
       canvas.className = "lib-pdf-page";
+      canvas.style.aspectRatio = `${shape.width} / ${shape.height}`;
       canvas.dataset.page = pageNumber;
       canvas.setAttribute("aria-label", `Page ${pageNumber}`);
       paper.append(canvas);
@@ -559,6 +670,7 @@ async function drawPdfPage(pdf, pageNumber, canvas) {
     const viewport = page.getViewport({ scale: 1.6 });
     canvas.width = viewport.width;
     canvas.height = viewport.height;
+    canvas.style.aspectRatio = "";
     await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
   } catch { /* page stays blank rather than breaking the reader */ }
 }
@@ -587,11 +699,40 @@ function applyHighlights() {
   }
 }
 
+// Reading progress: how far the bottom of the screen has moved through the
+// document itself (the study panels below it do not count). It is saved while
+// scrolling, and at once when the page is hidden.
+let progressTimer = null;
+async function saveProgress() {
+  if (progressTimer === null) return; // nothing new since the last save
+  clearTimeout(progressTimer);
+  progressTimer = null;
+  const { id, progress } = state.currentDoc;
+  try {
+    // Update the stored record, not our copy: another tab may have renamed,
+    // trashed or deleted the document since it was opened here.
+    await dbTx(["documents"], "readwrite", ([store]) => new Promise((resolve, reject) => {
+      const request = store.get(id);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const stored = request.result;
+        if (stored && (stored.progress || 0) < progress) store.put({ ...stored, progress });
+        resolve();
+      };
+    }));
+  } catch (error) { console.error("Reading progress was not saved", error); }
+}
 document.addEventListener("scroll", () => {
-  if (state.view !== "reader" || !state.currentDoc) return;
-  const progress = Math.min(1, (window.scrollY + window.innerHeight) / (document.body.scrollHeight || 1));
-  state.currentDoc.progress = Math.max(state.currentDoc.progress || 0, Math.min(0.99, progress));
+  const doc = state.currentDoc;
+  if (state.view !== "reader" || !doc) return;
+  const paper = $("#paper").getBoundingClientRect();
+  if (!paper.height) return;
+  const seen = Math.min(0.99, Math.max(0, (window.innerHeight - paper.top) / paper.height));
+  if (seen <= (doc.progress || 0)) return;
+  doc.progress = seen;
+  progressTimer ??= setTimeout(saveProgress, 400);
 }, { passive: true });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveProgress(); });
 
 // Listen Vault (Web Speech)
 function stopListening() {
@@ -747,7 +888,6 @@ selectionBar.addEventListener("click", async (event) => {
   const action = button.dataset.action;
   if (action === "highlight") {
     await save("highlights", { id: uid(), docId: state.currentDoc.id, quote, createdAt: Date.now() });
-    renderTextReader(state.currentDoc);
   } else if (action === "note") {
     const text = prompt("Note on this passage:", quote);
     if (text?.trim()) await save("notes", { id: uid(), docId: state.currentDoc.id, text: text.trim(), quote, createdAt: Date.now() });
@@ -770,6 +910,7 @@ selectionBar.addEventListener("click", async (event) => {
   window.getSelection().removeAllRanges();
   selectionBar.hidden = true;
   await loadAll();
+  if (action === "highlight" && !$("#pages-mode").checked) renderTextReader(state.currentDoc);
   renderReaderItems();
   renderFlashcard();
 });
