@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const excluded = new Set([".git", "node_modules", ".firebase", "test-results", "playwright-report", "__pycache__"]);
+const excluded = new Set([".git", "node_modules", ".firebase", "test-results", "playwright-report", "__pycache__", "dist-library"]);
 function sources(directory = ".") {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     if (entry.name.startsWith(".") || excluded.has(entry.name)) return [];
