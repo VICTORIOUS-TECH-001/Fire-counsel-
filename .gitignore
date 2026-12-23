@@ -10,6 +10,10 @@ ui-debug.log
 # Web API keys identify an app; the real apiKey belongs in that committed file.
 /firebase/firebase-config.local.mjs
 
+# Generated Cloudflare Pages build for the Fire Counsel Library.
+/dist-library/
+/ai-reader-source/
+
 # Test outputs and developer-only secrets/configuration.
 /test-results/
 /playwright-report/

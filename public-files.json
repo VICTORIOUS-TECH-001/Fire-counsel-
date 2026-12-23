@@ -88,7 +88,11 @@
     "firebase/firebase-config.mjs",
     "publications.css",
     "publications.mjs",
-    "admin-publications.mjs"
+    "admin-publications.mjs",
+    "library.html",
+    "library.css",
+    "library.mjs",
+    "library-core.mjs"
   ],
   "assetExtensions": [
     ".png",
@@ -103,7 +107,11 @@
     "/login/": "/auth.html",
     "/signin": "/auth.html",
     "/sign-in": "/auth.html",
-    "/sign-in/": "/auth.html"
+    "/sign-in/": "/auth.html",
+    "/library": "/library.html",
+    "/library/": "/library.html",
+    "/reader": "/library.html?view=reader",
+    "/reader/": "/library.html?view=reader"
   },
   "pdfjsFiles": {
     "build": "^pdf(?:\\.worker)?\\.min\\.mjs$",

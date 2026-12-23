@@ -52,10 +52,10 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
   await expect(page.locator("#case-status")).toHaveText(content.caseNotes.status);
   await expect(page.locator("#case-image")).toHaveAttribute("src", content.caseNotes.image);
   expect(await page.locator("#main-nav-links a").evaluateAll(nodes => nodes.map(node => node.getAttribute("href"))))
-    .toEqual(["#home", "./publications", "#cases", "./study.html#ai-chat", "https://example.invalid/library#articles"]);
+    .toEqual(["#home", "./publications", "./library.html", "./study.html#ai-chat", "https://example.invalid/library#articles"]);
   expect(await page.locator(".footer-column h3").allTextContents()).toEqual(["Explore", "Study space", "Information"]);
   expect(await page.locator(".footer-column a").allTextContents())
-    .toEqual(["Publications", "Learning tools", "Case notes", "Open student workspace", "Personal library", "Exam practice", "Research"]);
+    .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Open student workspace", "Personal library", "Exam practice", "Research"]);
   expect(await page.locator(".footer-column a").last().getAttribute("href")).toBe("./study.html#ai-chat");
   await expect(page.locator("body")).not.toContainText("Restore old exam button");
   expect(await page.evaluate(() => window.__retiredInjected || false)).toBe(false);

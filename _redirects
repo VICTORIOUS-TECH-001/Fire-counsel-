@@ -5,3 +5,8 @@
 /signin   /auth.html  301
 /sign-in  /auth.html  301
 /sign-in/ /auth.html  301
+/library  /library.html  301
+/library/ /library.html  301
+/reader  /library.html?view=reader  301
+/reader/ /library.html?view=reader  301
+/reader/*  /library.html?view=reader&doc=:splat  301
