@@ -123,7 +123,7 @@
 
       <div class="ex-start-row">
         <button class="ex-btn ex-btn-go ex-btn-big" id="ex-setup-start" type="button">Start examination now</button>
-        <p class="ex-footnote">Starting sets one official clock on the server for you and every invited candidate. The saved paper fixes the questions and marks; the paper's time fixes the writing and upload windows.</p>
+        <p class="ex-footnote">Starting sets one official clock on the server for you and every invited candidate. The saved paper fixes the questions and marks; the paper's time fixes when writing locks and when the examination closes. Handwritten pages can be added at any time.</p>
       </div>
     </div>
   </section>
@@ -308,7 +308,7 @@
           <div class="ex-upload-head">
             <div>
               <h3>Upload answer <span>(optional)</span></h3>
-              <p>PDF, JPG or PNG · max 10 MB per page</p>
+              <p>JPG, PNG, WebP or PDF · max 10 MB per page · camera photos convert to JPG automatically</p>
             </div>
           </div>
           <div class="ex-uploads" id="ex-uploads" aria-live="polite"></div>
@@ -316,7 +316,7 @@
             <label class="ex-upload-opt">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
               <span><strong>Choose File</strong><small>JPG, PNG, WebP or PDF</small></span>
-              <input id="ex-upload-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden>
+              <input id="ex-upload-input" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" multiple hidden>
             </label>
             <label class="ex-upload-opt">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -324,7 +324,7 @@
               <input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden>
             </label>
           </div>
-          <p class="ex-upload-note" id="ex-upload-note">Attach up to 6 pages to this question. Original files are preserved. When OCR is configured, uploaded scans are sent to OCR.space for transcription; low-confidence or unreadable text is held for human review.</p>
+          <p class="ex-upload-note" id="ex-upload-note">Attach handwritten pages at any time during the examination — up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; uploaded JPG, PNG, WebP and PDF files are preserved. When OCR is configured, uploaded scans are sent to OCR.space for transcription; low-confidence or unreadable text is held for human review.</p>
         </div>
       </section>
     </div>

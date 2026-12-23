@@ -168,9 +168,12 @@ function initExaminer() {
   const serverNow = () => Date.now() - serverOffsetMs;
   const clockTime = serverMs => new Date(serverMs + serverOffsetMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-  // A synchronized examination has a writing period and then an upload period,
-  // both fixed by the host's start. An older paper with its own timer accepts
-  // answers and pages until its single deadline.
+  // A synchronized examination has a writing period and then a final period,
+  // both fixed by the host's start. Typed answers lock when writing ends, but
+  // handwritten pages can be photographed and uploaded at any time until the
+  // examination closes: a candidate writing on paper snaps each page as they
+  // finish it. An older paper with its own timer accepts answers and pages
+  // until its single deadline.
   function examWindow() {
     const now = serverNow();
     const schedule = serverExam?.schedule;
@@ -183,7 +186,7 @@ function initExaminer() {
     const closesAt = Date.parse(schedule.closesAt);
     if (now >= closesAt) return { phase: "closed", writable: false, uploadable: false, endsAt: closesAt, writingEndsAt, closesAt };
     if (now >= writingEndsAt || writingRefused) return { phase: "upload", writable: false, uploadable: true, endsAt: closesAt, writingEndsAt, closesAt };
-    return { phase: "writing", writable: true, uploadable: false, endsAt: writingEndsAt, writingEndsAt, closesAt };
+    return { phase: "writing", writable: true, uploadable: true, endsAt: writingEndsAt, writingEndsAt, closesAt };
   }
 
   // The same five-to-one split the server applies to a synchronized examination.
@@ -395,7 +398,7 @@ function initExaminer() {
       fact("Institution", serverExam.institution || "Fire Counsel Ai"),
       fact("Course", packet.course || "General law examination"),
       fact("Duration", `${packet.minutes} minutes`),
-      ...(serverExam.synchronized ? [fact("Timing", `${timePlan().writing} min writing, then ${timePlan().upload} min uploads`)] : []),
+      ...(serverExam.synchronized ? [fact("Timing", `${timePlan().writing} min writing · handwritten pages can be added at any time, closing at ${timePlan().total} min`)] : []),
       fact("Total marks", String(packet.totalMarks)),
       fact("Available questions", String(format.question_count ?? packet.questions.length)),
       fact("Questions to answer", String(format.answer_count ?? packet.questions.length))
@@ -477,7 +480,7 @@ function initExaminer() {
         <label class="ex-option"><input type="radio" name="ex-mcq" value="${index}"${answers[qi] === index ? " checked" : ""}><span><b>${LETTERS[index]}.</b> ${escapeHTML(option)}</span></label>`).join("");
     } else {
       $("#ex-paper-sub").textContent = serverExam?.schedule
-        ? "Write your answer in the answer sheet. Photos of handwritten pages can be added after writing time ends."
+        ? "Write your answer in the answer sheet, or snap handwritten pages below at any time."
         : "Write your answer in the answer sheet — or snap your handwritten script below.";
       pane.hidden = false;
       options.innerHTML = "";
@@ -561,15 +564,15 @@ function initExaminer() {
     if (hall.phase === "closed" && !timeUp) enterTimeUp();
   }
 
-  // The writing period has ended: answers lock, uploads open, and the student
-  // is told what is left to do.
+  // The writing period has ended: typed answers lock (page uploads stay open
+  // until the examination closes), and the student is told what is left.
   function enterPhase(hall) {
     hallPhase = hall.phase;
     applyWindow();
     renderUploads();
     if (hall.phase !== "upload" || !["exam", "review", "selection"].includes(state)) return;
     const minutes = Math.max(1, Math.round((hall.endsAt - serverNow()) / 60_000));
-    speak(`Writing time has ended. Your saved answers are locked. You have ${minutes} minute${minutes === 1 ? "" : "s"} to upload photos of handwritten pages, then submit.`);
+    speak(`Writing time has ended. Your saved answers are locked. You have ${minutes} minute${minutes === 1 ? "" : "s"} left to add any remaining photos of handwritten pages, then submit.`);
   }
 
   function formatClock(ms) {
@@ -610,6 +613,13 @@ function initExaminer() {
   }
 
   // ------------------------------------------------------------- uploads
+  const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+  // Longest side of a page photo after conversion. A phone camera page at
+  // this size stays plainly legible to handwriting OCR and the marking
+  // vision model, while shrinking a 5–10 MB photo to a size that uploads
+  // reliably on a slow connection and fits the server's per-file limits.
+  const CONVERTED_MAX_EDGE = 2048;
+
   function readAsBase64(blob) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -619,18 +629,108 @@ function initExaminer() {
     });
   }
 
-  async function addFiles(fileList) {
-    // Preserve the candidate's original scan/photo bytes and MIME type. Never
-    // recompress or rewrite handwriting before it reaches the examiner.
+  // Cameras and file pickers do not always label their files: the type can
+  // be empty, the non-standard "image/jpg", or missing altogether. Fall back
+  // to the file-name extension; the server still sniffs the real bytes.
+  function resolvedFileType(file) {
+    const declared = String(file?.type || "").toLowerCase().trim();
+    if (declared === "image/jpg") return "image/jpeg";
+    if (declared) return declared;
+    const extension = String(file?.name || "").toLowerCase().split(".").pop();
+    return {
+      jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+      heic: "image/heic", heif: "image/heif", pdf: "application/pdf"
+    }[extension] || "";
+  }
+
+  // A supported file chosen from storage is uploaded with its original bytes
+  // untouched. A camera photo is always normalised to an upright JPEG:
+  // phones save HEIC by default, embed EXIF rotation the marking model may
+  // ignore, and produce files several megabytes each — all three made
+  // "Use camera" fail or mark sideways. The same rescue applies to any
+  // upload whose type the server cannot store, or that is over the limit.
+  function shouldConvertImage(mimeType, size, fromCamera) {
+    if (mimeType === "application/pdf") return false;
+    if (!mimeType.startsWith("image/") && mimeType !== "") return false;
+    if (fromCamera) return true;
+    return !SUPPORTED_IMAGE_TYPES.has(mimeType) || size > MAX_FILE_BYTES;
+  }
+
+  // Decodes an image (applying EXIF orientation) and re-encodes it as a
+  // bounded JPEG. Browsers that cannot decode the source format at all
+  // (for example HEIC outside Safari) reject here and the caller explains
+  // how to take a JPG instead, rather than failing silently.
+  async function convertImageToJpeg(file) {
+    let source = null;
+    let revoke = null;
+    try {
+      if (typeof createImageBitmap === "function") {
+        try { source = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+        catch {
+          try { source = await createImageBitmap(file); }
+          catch { source = null; } // fall through to the <img> decode below
+        }
+      }
+      if (!source) {
+        const objectUrl = URL.createObjectURL(file);
+        revoke = objectUrl;
+        source = await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error("This browser could not read the photo."));
+          image.src = objectUrl;
+        });
+      }
+      const width = source.naturalWidth || source.width;
+      const height = source.naturalHeight || source.height;
+      if (!width || !height) throw new Error("This browser could not read the photo.");
+      const scale = Math.min(1, CONVERTED_MAX_EDGE / Math.max(width, height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("This browser could not read the photo.");
+      context.fillStyle = "rgb(255, 255, 255)";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          value => (value ? resolve(value) : reject(new Error("This browser could not read the photo."))),
+          "image/jpeg", 0.88
+        );
+      });
+      const baseName = String(file.name || "camera-page").replace(/\.[^.]+$/, "") || "camera-page";
+      return new File([blob], `${baseName.slice(0, 116)}.jpg`, { type: "image/jpeg", lastModified: file.lastModified || Date.now() });
+    } finally {
+      if (typeof source?.close === "function") source.close();
+      if (revoke) URL.revokeObjectURL(revoke);
+    }
+  }
+
+  async function addFiles(fileList, { fromCamera = false } = {}) {
+    // Files picked from storage keep their original scan/photo bytes and
+    // MIME type. Only camera photos — and uploads the server would refuse
+    // outright — are normalised above, so handwriting is never rewritten
+    // without a reason.
     const files = [...fileList];
     if (!files.length) return;
     if (serverMode && !examWindow().uploadable) { toast(uploadNote()); return; }
     let total = uploads.reduce((sum, item) => sum + Number(item.size_bytes || Math.ceil((item.data?.length || 0) * .75)), 0);
-    const question = packet.questions[qi];
+    const question = packet?.questions?.[qi];
     const questionId = question?.id || String(qi);
-    for (const file of files) {
+    for (const originalFile of files) {
       if (uploads.length >= MAX_FILES) { toast(`Up to ${MAX_FILES} pages per submission.`); break; }
-      if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) { toast(`${file.name}: only JPG, PNG, WEBP photos or PDFs.`); continue; }
+      let file = originalFile;
+      if (shouldConvertImage(resolvedFileType(file), file.size, fromCamera)) {
+        try {
+          file = await convertImageToJpeg(file);
+        } catch {
+          toast(`${originalFile.name}: this photo could not be read by this browser. Take the photo again as a JPG, or upload a JPG, PNG, WebP or PDF instead.`);
+          continue;
+        }
+      }
+      const mimeType = resolvedFileType(file);
+      if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mimeType)) { toast(`${file.name}: only JPG, PNG, WEBP photos or PDFs.`); continue; }
       if (file.size > MAX_FILE_BYTES) { toast(`${file.name} is larger than 10 MB.`); continue; }
       let data = "";
       try { data = await readAsBase64(file); } catch { toast(`${file.name} could not be read.`); continue; }
@@ -638,7 +738,7 @@ function initExaminer() {
       if (total > MAX_TOTAL_BYTES) { toast("Photos are larger than 18 MB together — send fewer pages."); break; }
       const pageNumber = Math.max(0, ...uploads.filter(item => item.question_id === questionId).map(item => Number(item.page_number) || 0)) + 1;
       $("#ex-upload-note").textContent = `Uploading page ${pageNumber} for Question ${question.number || qi + 1}…`;
-      const item = { question_id: questionId, page_number: pageNumber, name: file.name.slice(0, 120), mimeType: file.type, size_bytes: file.size, data, preview: URL.createObjectURL(file) };
+      const item = { question_id: questionId, page_number: pageNumber, name: file.name.slice(0, 120), mimeType, size_bytes: file.size, data, preview: URL.createObjectURL(file) };
       if (serverMode) {
         try {
           const result = await examApi(`/${serverExam.id}/uploads`, "POST", { file_name: item.name, mime_type: item.mimeType, question_id: questionId, data: item.data });
@@ -674,7 +774,7 @@ function initExaminer() {
   // Says when pages can be added, whenever they cannot be added now.
   function uploadNote() {
     const hall = examWindow();
-    if (hall.phase === "writing") return `Photos and PDF pages can be added after writing time ends: from ${clockTime(hall.writingEndsAt)} until ${clockTime(hall.closesAt)}.`;
+    if (hall.phase === "writing") return `Photos and PDF pages can be added at any time until ${clockTime(hall.closesAt)}. Typed answers lock at ${clockTime(hall.writingEndsAt)}.`;
     return "Uploads have closed. Pages already saved are part of your submission.";
   }
 
@@ -700,8 +800,8 @@ function initExaminer() {
       return `<article class="ex-upload-chip">${preview}<span class="ex-upload-name"><strong>Question ${questionNumber} · Page ${number}</strong><small>${escapeHTML(item.name)}</small></span><span class="ex-upload-actions"><button type="button" data-move-upload="${index}" data-direction="-1" aria-label="Move page ${number} earlier"${locked || order === 0 ? " disabled" : ""}>↑</button><button type="button" data-move-upload="${index}" data-direction="1" aria-label="Move page ${number} later"${locked || order === pages.length - 1 ? " disabled" : ""}>↓</button><button type="button" data-remove-upload="${index}" aria-label="Remove Question ${questionNumber}, page ${number}"${locked ? " disabled" : ""}>×</button></span></article>`;
     }).join("");
     $("#ex-upload-note").textContent = locked ? uploadNote() : pages.length
-      ? `${pages.length} page${pages.length === 1 ? "" : "s"} for Question ${question.number || qi + 1}. Original files are preserved; scans are sent to OCR.space when configured.`
-      : "Attach up to 6 pages to this question. Original JPG, PNG, WebP and PDF files are preserved. If OCR is configured, scans are sent to OCR.space; low-confidence text needs human review.";
+      ? `${pages.length} page${pages.length === 1 ? "" : "s"} for Question ${question.number || qi + 1}. Pages can be added at any time until the examination closes; scans are sent to OCR.space when configured.`
+      : "Attach handwritten pages at any time — up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; original JPG, PNG, WebP and PDF uploads are preserved. If OCR is configured, scans are sent to OCR.space; low-confidence text needs human review.";
   }
 
   async function moveUpload(index, direction) {
@@ -1026,7 +1126,7 @@ function initExaminer() {
     if (packet) $("#ex-top-title").textContent = packet.title;
     const { total: totalMinutes, writing: writingMinutes } = timePlan();
     $("#ex-host-wait-note").textContent = host
-      ? `Students cannot enter until you start the examination. Starting it sets the official clock on the server: ${writingMinutes} minutes to write, then ${totalMinutes - writingMinutes} minutes to upload, closing at ${totalMinutes} minutes.`
+      ? `Students cannot enter until you start the examination. Starting it sets the official clock on the server: ${writingMinutes} minutes to write (handwritten pages can be added at any time), closing at ${totalMinutes} minutes.`
       : "The host has not started this examination yet. The official clock starts when the host starts it. Check again in a moment.";
     $("#ex-host-start").hidden = !host;
   }
@@ -1456,12 +1556,12 @@ function initExaminer() {
     });
 
     $("#ex-upload-input").addEventListener("change", async event => {
-      await addFiles(event.target.files);
-      event.target.value = "";
+      try { await addFiles(event.target.files); }
+      finally { event.target.value = ""; }
     });
     $("#ex-camera-input").addEventListener("change", async event => {
-      await addFiles(event.target.files);
-      event.target.value = "";
+      try { await addFiles(event.target.files, { fromCamera: true }); }
+      finally { event.target.value = ""; }
     });
     uploadsHolder.addEventListener("click", async event => {
       const move = event.target.closest("[data-move-upload]");

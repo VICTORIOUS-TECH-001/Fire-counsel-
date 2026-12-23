@@ -155,9 +155,11 @@ test("launch waits for the host, late joiners share the server closing time, and
   const saved = await f.call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "Written inside the window." });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
 
-  const earlyUpload = await f.call(`/${exam.id}/uploads`, "POST", { mime_type: "image/png", file_name: "a.png", data: "" });
-  assert.equal(earlyUpload.status, 409, "uploads are closed during the writing window");
-  assert.equal(earlyUpload.body.code, "EXAM_UPLOAD_NOT_OPEN");
+  // Handwritten pages can be added during the writing window, not only after it.
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=";
+  const earlyUpload = await f.call(`/${exam.id}/uploads`, "POST", { mime_type: "image/png", file_name: "a.png", question_id: ids[0], data: png });
+  assert.equal(earlyUpload.status, 201, JSON.stringify(earlyUpload.body));
+  assert.equal(earlyUpload.body.data.upload.page_number, 1);
 
   f.at(101);
   const late = await f.call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "After minute 100." });
@@ -165,7 +167,7 @@ test("launch waits for the host, late joiners share the server closing time, and
   assert.equal(late.body.code, "EXAM_WRITING_CLOSED");
 });
 
-test("upload window opens at minute 100 and the session closes at minute 120", async t => {
+test("uploads are accepted before and after minute 100 and stop when the session closes at minute 120", async t => {
   const f = await fixture(t);
   const exam = await createAndAcknowledge(f);
   await f.call(`/${exam.id}/synchronize`, "POST", {});
@@ -185,6 +187,10 @@ test("upload window opens at minute 100 and the session closes at minute 120", a
   f.at(121);
   const closed = await f.call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "Too late." });
   assert.equal(closed.status, 409);
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=";
+  const lateUpload = await f.call(`/${exam.id}/uploads`, "POST", { mime_type: "image/png", file_name: "late.png", question_id: ids[0], data: png });
+  assert.equal(lateUpload.status, 409, JSON.stringify(lateUpload.body));
+  assert.equal(lateUpload.body.code, "EXAM_CLOSED");
 });
 
 test("the host reviews and edits the title and instructions before the start only; the paper stays fixed", async t => {

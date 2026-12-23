@@ -19,7 +19,7 @@ import { adjudicateExamMark, createMarkingToken, examOutcome, markObjectiveAnswe
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ID_RE = /^\d{1,18}$/;
-const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"]);
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
 const MARKING_TIMEOUT_MS = 240_000;
@@ -75,8 +75,10 @@ export function synchronizedPhaseError(exam, want, now) {
   if (phase.phase === "not_started") return httpError(409, "EXAM_NOT_STARTED", "The host has not started this examination yet.");
   if (phase.phase === "closed") return httpError(409, "EXAM_CLOSED", "This examination has closed.");
   const { writing, total } = splitExamMinutes(examTotalMinutes(exam));
-  if (want === "writing" && !phase.writable) return httpError(409, "EXAM_WRITING_CLOSED", `Answer writing closed at minute ${writing}. Uploads are open until the examination closes at minute ${total}.`);
-  if (want === "upload" && !phase.uploadable) return httpError(409, "EXAM_UPLOAD_NOT_OPEN", `Uploads open at minute ${writing} of the examination.`);
+  if (want === "writing" && !phase.writable) return httpError(409, "EXAM_WRITING_CLOSED", `Answer writing closed at minute ${writing}. Handwritten pages can still be added until the examination closes at minute ${total}.`);
+  // Pages may be added throughout the examination (writing and upload phases
+  // alike); only a not-started or closed paper refuses them (handled above).
+  if (want === "upload" && !phase.uploadable) return httpError(409, "EXAM_UPLOAD_NOT_OPEN", "Uploads are not open for this examination.");
   return null;
 }
 
@@ -572,7 +574,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const mimeType = String(req.body?.mime_type || "").toLowerCase();
       const name = String(req.body?.file_name || "").replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(0, 200);
       const encoded = typeof req.body?.data === "string" ? req.body.data.replace(/^data:[^,]*,/, "").replace(/\s+/g, "") : "";
-      if (!FILE_TYPES.has(mimeType) || !name || !encoded || encoded.length % 4) throw httpError(400, "UPLOAD_INVALID", "Choose a JPG, PNG, WebP or PDF file.");
+      if (!FILE_TYPES.has(mimeType) || !name || !encoded || encoded.length % 4) throw httpError(400, "UPLOAD_INVALID", "Choose a JPG, PNG, WebP, HEIC or PDF file.");
       let validatedUpload;
       try { validatedUpload = validateAttachments([{ name, mimeType, data: encoded }])[0]; }
       catch (error) { throw httpError(error.status || 400, error.code || "UPLOAD_INVALID", error.message); }

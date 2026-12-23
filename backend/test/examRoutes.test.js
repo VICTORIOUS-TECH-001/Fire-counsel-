@@ -327,11 +327,12 @@ test("server creates an owned exam from a completed Question Setter paper and en
   const saved = await call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "The student answer, saved on the server." });
   assert.equal(saved.status, 200);
   assert.equal((await call(`/${exam.id}/answers/${ids[1]}`, "PUT", { answer_text: "not selected" })).body.code, "QUESTION_NOT_SELECTED");
-  // Uploads open at minute 100 of a synchronized exam (the host started it at the current time).
-  setClock(new Date(Date.now() + 105 * 60_000));
+  // A handwritten page can be uploaded during the writing window itself.
   const scan = Buffer.from("%PDF-1.4\\nexam script scan").toString("base64");
   const uploaded = await call(`/${exam.id}/uploads`, "POST", { file_name: "script.pdf", mime_type: "application/pdf", question_id: ids[0], data: scan });
-  assert.equal(uploaded.status, 201);
+  assert.equal(uploaded.status, 201, JSON.stringify(uploaded.body));
+  // Uploads also stay open after writing locks at minute 100.
+  setClock(new Date(Date.now() + 105 * 60_000));
   assert.equal(uploaded.body.data.upload.page_number, 1);
   const originalUpload = await db.query("SELECT data, mime_type FROM exam_uploads WHERE id=$1", [uploaded.body.data.upload.id]);
   assert.equal(originalUpload.rows[0].mime_type, "application/pdf");
