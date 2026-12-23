@@ -32,7 +32,7 @@ function legacyContent() {
     title: `Old slide ${index}`, accent: "Do not restore <img src=x onerror=alert(1)>.",
     body: "Organise notes, build personal case cards and practise deliberately. Your saved study files stay in this browser in this preview.",
     image: `./assets/images/retired-slide-${index}.jpg`,
-    primaryLabel: "Open student workspace", primaryHref: "./study.html#dashboard",
+    primaryLabel: "Open student workspace", primaryHref: "https://student.firecounselpdf.workers.dev/",
     secondaryLabel: "Explore study space", secondaryHref: "#learning"
   }));
   return content;

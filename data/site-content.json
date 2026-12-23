@@ -187,7 +187,7 @@
         "items": [
           {
             "label": "Open student workspace",
-            "href": "./study.html#dashboard"
+            "href": "https://student.firecounselpdf.workers.dev/"
           },
           {
             "label": "Personal library",
