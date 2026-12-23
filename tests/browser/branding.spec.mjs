@@ -69,11 +69,10 @@ test("homepage and dynamic footer logos keep the original side-by-side layout at
   await page.locator("#nav-toggle").click();
   await expect(page.locator("#primary-nav")).toBeVisible();
   await sideLogo(page, "#brand-image", ".site-header", "#brand-name");
-  await page.locator("#main-nav-links a[href='#learning']").click();
-  await expect(page.locator("#nav-toggle")).toHaveAttribute("aria-expanded", "false");
-  const heading = await page.locator("#learning").boundingBox();
-  const header = await page.locator(".site-header").boundingBox();
-  expect(heading.y, "anchor navigation leaves the section below the compact masthead").toBeGreaterThanOrEqual(header.y + header.height - 1);
+  await page.locator("#main-nav-links a[href='./publications']").click();
+  await expect(page).toHaveURL(/\/publications$/); // Publications replaces the old #learning anchor, so the click navigates
+  const header = await page.locator(".pub-header").boundingBox();
+  expect(header.height, "the publications header is compact").toBeLessThanOrEqual(72);
 });
 
 test("homepage fallback markup keeps logos on the side even when the content script cannot load", async ({ page }) => {

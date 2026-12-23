@@ -374,6 +374,9 @@ test("static markup and old published documents retain the AI section and protec
 });
 
 test("long AI edits are safe text and cannot change destinations or overlap at responsive breakpoints", async ({ page }) => {
+  // Samples a full 80s orbit at seven viewports under software rendering;
+  // routinely needs longer than the global 30s cap.
+  test.setTimeout(120_000);
   const content = structuredClone(bundled);
   content.aiSpotlight = {
     title: "LegalFocus".repeat(12), intro: "Keep <script>alert(1)</script> as words.",

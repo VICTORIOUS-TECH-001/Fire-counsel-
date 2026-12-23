@@ -51,7 +51,7 @@ test("the closing note and footer use only Fire Counsel Ai words, original links
     items: [...column.querySelectorAll("a")].map(link => ({ label: link.textContent, href: link.getAttribute("href") }))
   })));
   expect(links).toEqual([
-    { title: bundled.footer.columns[0].title, items: bundled.footer.columns[0].items.slice(0, 2) },
+    { title: bundled.footer.columns[0].title, items: bundled.footer.columns[0].items.filter(item => !["#articles", "#resources", "#privacy-note"].includes(item.href)) },
     bundled.footer.columns[1]
   ]); // Only links to the explicitly removed homepage blocks are omitted.
   await expect(page.locator(".ending-footer-card")).toHaveCount(1);
