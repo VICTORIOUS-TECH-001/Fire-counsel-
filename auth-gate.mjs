@@ -13,6 +13,27 @@ export function resolveGateAccess({ user, googleSession = false, authReady, hadS
 
 const AUTH_IMPORT_TIMEOUT_MS = 8_000;
 
+// The Student Workspace is served from a separate origin (a Cloudflare Worker)
+// from the main Fire Counsel site, so its Firebase sign-in state is not shared.
+// When a student who is already signed into Google on the main site opens the
+// workspace, finish their sign-in here silently (prompt=none) instead of
+// showing the login wall. Same Google account + same Firebase project => same
+// UID => same Neon student data, with no backend or Firestore rule changes.
+const STUDENT_WORKSPACE_HOSTS = new Set(["student.firecounselpdf.workers.dev"]);
+const STUDENT_SSO_FLAG = "fc-student-silent-sso";
+function isStudentWorkspace() {
+  return STUDENT_WORKSPACE_HOSTS.has(location.host);
+}
+function studentSsoAttempted() {
+  try { return sessionStorage.getItem(STUDENT_SSO_FLAG) === "1"; } catch { return false; }
+}
+function markStudentSsoAttempted() {
+  try { sessionStorage.setItem(STUDENT_SSO_FLAG, "1"); } catch { /* ignore */ }
+}
+function clearStudentSsoAttempt() {
+  try { sessionStorage.removeItem(STUDENT_SSO_FLAG); } catch { /* ignore */ }
+}
+
 const MESSAGES = {
   locked: "This page is private. Sign in with your FIRE COUNSEL Ai Google account to open it — there is no preview without an account.",
   offlineLocked: "Sign-in is unavailable and this browser has not unlocked the app with Google before. Connect and sign in once; after that your local tools work offline.",
@@ -91,9 +112,41 @@ function boot() {
         })
       ]);
       clearTimeout(timer);
+      // Process any returning Google redirect (including a silent SSO handoff)
+      // so the auth state settles and onIdTokenChanged fires with the user.
+      authClient.getRedirectResult(authClient.firebaseAuth).catch(() => {});
+      // Load the redirect sign-in helper from the same Firebase CDN module the
+      // app already uses. Kept optional so a CDN hiccup falls back to the gate.
+      let silentSignIn = null;
+      try {
+        const redirectAuth = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js");
+        silentSignIn = async auth => {
+          const provider = new redirectAuth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "none" });
+          return redirectAuth.signInWithRedirect(auth, provider);
+        };
+      } catch { /* silent SSO unavailable; the normal gate still works */ }
       authClient.onIdTokenChanged(authClient.firebaseAuth, async user => {
         const current = ++revision;
-        if (!user) { forget(); apply("locked"); return; }
+        if (!user) {
+          forget();
+          // On the Student Workspace the visitor is usually already signed into
+          // Google on the main site. Reuse that session to sign them in with no
+          // login prompt instead of showing the locked screen.
+          if (silentSignIn && isStudentWorkspace() && !studentSsoAttempted()) {
+            markStudentSsoAttempted();
+            apply("pending");
+            try {
+              await silentSignIn(authClient.firebaseAuth);
+              return; // navigates to Google and back; the listener re-runs
+            } catch {
+              clearStudentSsoAttempt();
+            }
+          }
+          apply("locked");
+          return;
+        }
+        clearStudentSsoAttempt();
         apply("pending");
         try {
           const googleSession = await authClient.hasGoogleSession(user);
