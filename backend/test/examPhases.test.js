@@ -34,9 +34,9 @@ test("phases change exactly at minute 0, 100 and 120", () => {
   assert.equal(examPhase({ startedAt: START, now: at(120) }).phase, "closed");
 });
 
-test("only the writing phase accepts answers; uploads wait for minute 100", () => {
+test("typed answers lock at minute 100, but handwritten pages can be added throughout", () => {
   const writing = examPhase({ startedAt: START, now: at(50) });
-  assert.deepEqual([writing.writable, writing.uploadable, writing.submittable], [true, false, true]);
+  assert.deepEqual([writing.writable, writing.uploadable, writing.submittable], [true, true, true]);
   const upload = examPhase({ startedAt: START, now: at(110) });
   assert.deepEqual([upload.writable, upload.uploadable, upload.submittable], [false, true, true]);
   const closed = examPhase({ startedAt: START, now: at(121) });

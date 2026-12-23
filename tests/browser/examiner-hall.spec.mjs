@@ -27,7 +27,7 @@ async function submit(page) {
   await page.locator("#ex-confirm-go").click();
 }
 
-test("when writing closes the last words are saved, pages open, and the script can still be submitted", async ({ page }) => {
+test("when writing closes the last words are saved, camera pages can be added throughout, and the script can still be submitted", async ({ page }) => {
   const { examId, sessionId, selected } = await api.writing();
   await api.connect(page);
   await api.bringForward(examId, "writing_ends_at", 9_000);
@@ -35,12 +35,17 @@ test("when writing closes the last words are saved, pages open, and the script c
 
   await expect(page.locator("#ex-exam")).toBeVisible();
   await expect(page.locator("#ex-clock-label")).toHaveText("Writing time left");
-  await expect(page.locator("#ex-upload-input")).toBeDisabled();
-  await expect(page.locator("#ex-upload-note")).toContainText("after writing time ends");
+  await expect(page.locator("#ex-upload-input")).toBeEnabled();
+  await expect(page.locator("#ex-camera-input")).toBeEnabled();
+  await expect(page.locator("#ex-upload-note")).toContainText("at any time");
   const editor = page.locator("#ex-editor");
   await editor.click();
   await page.keyboard.type("An offer must be communicated.");
   await page.keyboard.press("Enter");
+  // A camera photo of a handwritten page can be added while writing is open;
+  // the page normalises it to a JPG before it reaches the server.
+  await page.locator("#ex-camera-input").setInputFiles(PAGE);
+  await expect(page.locator("#ex-uploads")).toContainText("handwritten.jpg");
   // Keep typing until the sheet locks; every word typed before that must arrive.
   while (await editor.getAttribute("contenteditable") === "true") await page.keyboard.type("more ", { delay: 60 });
 
