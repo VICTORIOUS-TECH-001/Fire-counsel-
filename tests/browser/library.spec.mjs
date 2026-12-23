@@ -196,6 +196,49 @@ test.describe("on the production server", () => {
     await expect(page.locator(".lib-pdf-page")).toHaveCount(1);
   });
 
+  test("Listen goes on from where it was paused, also after the page was closed", async ({ page }) => {
+    // Headless browsers have no voices: the test ends each sentence itself.
+    await page.addInitScript(() => {
+      window.spoken = [];
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      let current = null;
+      const end = () => { const ended = current; current = null; ended?.onend(); };
+      window.finishSentence = end;
+      Object.defineProperty(window, "speechSynthesis", { value: { speak(utterance) { current = utterance; window.spoken.push(utterance.text); }, cancel: end } });
+    });
+    const spoken = () => page.evaluate(() => window.spoken);
+    const finish = () => page.evaluate(() => window.finishSentence());
+    const place = (value) => expect.poll(() => page.evaluate(() => new Promise((resolve) => {
+      const request = indexedDB.open("fire-counsel-library");
+      request.onsuccess = () => {
+        const all = request.result.transaction("documents").objectStore("documents").getAll();
+        all.onsuccess = () => { request.result.close(); resolve(all.result.find((doc) => doc.title === "speech").listenAt); };
+      };
+    }))).toBe(value);
+    const play = page.locator("#listen-play");
+    await importFile(page, "speech.txt", Buffer.from("First sentence. Second sentence. Third sentence."));
+    await open(page, "speech");
+    await play.click();
+    await finish();
+    await play.click(); // pause in the middle of the second sentence
+    await expect(play).toHaveText("▶ Listen");
+    await play.click();
+    expect(await spoken()).toEqual(["First sentence.", "Second sentence.", "Second sentence."]);
+    await finish();
+    await place(2);
+
+    await open(page, "speech");
+    await play.click();
+    expect(await spoken()).toEqual(["Third sentence."]);
+    await finish(); // the end: the next time starts over
+    await expect(play).toHaveText("▶ Listen");
+    await play.click();
+    await finish();
+    await page.locator("#listen-stop").click();
+    await play.click();
+    expect(await spoken()).toEqual(["Third sentence.", "First sentence.", "Second sentence.", "First sentence."]);
+  });
+
   test("a shared reader address opens the document stored in this browser", async ({ page }) => {
     await importFile(page, "linked.txt", Buffer.from("Opened from its own address."));
     const href = await card(page, "linked").getByRole("link", { name: "Open in reader.to" }).getAttribute("href");

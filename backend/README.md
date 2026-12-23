@@ -4,7 +4,7 @@ The backend is an Express API intended for a disposable Render Free staging depl
 
 ## Stack
 
-- Node.js 22+
+- Node.js 22.17+
 - Express
 - Neon PostgreSQL connection module (not required by the liveness endpoint)
 - Firebase Admin SDK for verifying Firebase ID tokens/trusted custom claims, retrieving profile identity and validated homepage publication
@@ -15,7 +15,7 @@ The backend is an Express API intended for a disposable Render Free staging depl
 
 ## Local setup
 
-1. Install Node.js 22 or newer (required by the Firebase Admin SDK version in this backend).
+1. Install Node.js 22.17 or newer (the same version the rest of the repository needs).
 2. From this directory, run `npm install`.
 3. Copy `.env.example` to `.env` (the local `.env` is Git-ignored).
 4. When ready to test Neon connectivity, put the Neon pooled URL in `DATABASE_URL` in that local `.env`; the API enforces TLS certificate and hostname validation. Do not paste the URL into chat or commit it.

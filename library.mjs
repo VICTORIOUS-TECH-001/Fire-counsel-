@@ -40,8 +40,7 @@ const state = {
   rsvpTimer: null,
   rsvpIndex: 0,
   rsvpWords: [],
-  listenIndex: 0,
-  listening: false,
+  utterance: null,
   flashcardIndex: 0,
 };
 
@@ -699,28 +698,32 @@ function applyHighlights() {
   }
 }
 
+/**
+ * Changes the stored record, not our copy: another tab may have renamed,
+ * trashed or deleted the document since it was opened here.
+ */
+function updateDocument(id, change) {
+  return dbTx(["documents"], "readwrite", ([store]) => new Promise((resolve, reject) => {
+    const request = store.get(id);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const changes = request.result && change(request.result);
+      if (changes) store.put({ ...request.result, ...changes });
+      resolve();
+    };
+  })).catch((error) => console.error("Your place in this document was not saved", error));
+}
+
 // Reading progress: how far the bottom of the screen has moved through the
 // document itself (the study panels below it do not count). It is saved while
 // scrolling, and at once when the page is hidden.
 let progressTimer = null;
-async function saveProgress() {
+function saveProgress() {
   if (progressTimer === null) return; // nothing new since the last save
   clearTimeout(progressTimer);
   progressTimer = null;
   const { id, progress } = state.currentDoc;
-  try {
-    // Update the stored record, not our copy: another tab may have renamed,
-    // trashed or deleted the document since it was opened here.
-    await dbTx(["documents"], "readwrite", ([store]) => new Promise((resolve, reject) => {
-      const request = store.get(id);
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const stored = request.result;
-        if (stored && (stored.progress || 0) < progress) store.put({ ...stored, progress });
-        resolve();
-      };
-    }));
-  } catch (error) { console.error("Reading progress was not saved", error); }
+  updateDocument(id, (stored) => (stored.progress || 0) < progress && { progress });
 }
 document.addEventListener("scroll", () => {
   const doc = state.currentDoc;
@@ -734,33 +737,44 @@ document.addEventListener("scroll", () => {
 }, { passive: true });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveProgress(); });
 
-// Listen Vault (Web Speech)
-function stopListening() {
-  state.listening = false;
+// Listen Vault (Web Speech). Pause keeps the place, also for the next visit;
+// Stop goes back to the start.
+function pauseListening() {
+  state.utterance = null; // first: cancel() also ends the sentence being read
   $("#listen-play").textContent = "▶ Listen";
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
-$("#listen-stop").addEventListener("click", stopListening);
+function listenFrom(index) {
+  state.currentDoc.listenAt = index;
+  updateDocument(state.currentDoc.id, () => ({ listenAt: index }));
+}
+$("#listen-stop").addEventListener("click", () => {
+  pauseListening();
+  if (state.currentDoc) listenFrom(0);
+});
 $("#listen-rate").addEventListener("input", (event) => {
   $("#listen-rate-label").textContent = `${event.target.value}%`;
 });
 $("#listen-play").addEventListener("click", () => {
   if (!state.currentText) { toast("No extractable text to listen to"); return; }
-  if (state.listening) { stopListening(); return; }
+  if (state.utterance) { pauseListening(); return; }
   if (!("speechSynthesis" in window)) { toast("Speech is not available in this browser"); return; }
   const sentences = splitSentences(state.currentText);
   if (!sentences.length) return;
-  state.listening = true;
-  state.listenIndex = 0;
   $("#listen-play").textContent = "❚❚ Pause";
-  const speakNext = () => {
-    if (!state.listening || state.listenIndex >= sentences.length) { stopListening(); return; }
-    const utterance = new SpeechSynthesisUtterance(sentences[state.listenIndex]);
+  const speak = (index) => {
+    const utterance = new SpeechSynthesisUtterance(sentences[index]);
     utterance.rate = Number($("#listen-rate").value) / 100;
-    utterance.onend = () => { state.listenIndex += 1; speakNext(); };
+    utterance.onend = () => {
+      if (state.utterance !== utterance) return; // paused, or already replaced
+      const next = index + 1;
+      listenFrom(next < sentences.length ? next : 0);
+      if (next < sentences.length) speak(next); else pauseListening();
+    };
+    state.utterance = utterance;
     window.speechSynthesis.speak(utterance);
   };
-  speakNext();
+  speak(state.currentDoc.listenAt < sentences.length ? state.currentDoc.listenAt : 0);
 });
 
 // RSVP fast reader

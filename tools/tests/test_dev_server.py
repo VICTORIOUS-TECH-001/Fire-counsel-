@@ -103,6 +103,24 @@ class PreviewTests(unittest.TestCase):
                 with self.subTest(server=server.server_port, path=path):
                     self.assertEqual(self.request(path, server=server)[0], 404)
 
+    def test_library_engines_are_served_from_an_allowlist(self):
+        for path in ["/vendor/jszip/jszip.min.js", "/vendor/pdfjs/build/pdf.min.mjs"]:
+            with self.subTest(path=path):
+                status, headers, body = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Content-Type"], "text/javascript")
+                self.assertGreater(len(body), 10_000)
+        for path in ["/vendor/", "/vendor/jszip/package.json", "/vendor/jszip/../express/index.js", "/vendor/jszip/%2e%2e/express/index.js"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 404)
+
+    def test_reader_links_open_the_document_and_nothing_else(self):
+        status, headers, _body = self.request("/reader/doc-1_a")
+        self.assertEqual((status, headers["Location"]), (301, "/library.html?view=reader&doc=doc-1_a"))
+        for path in ["/reader/a/b", "/reader/a%0d%0aX-Bad:1", "/reader//evil.invalid", "/reader/a&view=x"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 404)
+
     def test_directory_listings_are_not_available(self):
         for path in ["/assets/", "/data/", "/firebase/", "/backend/"]:
             with self.subTest(path=path):
