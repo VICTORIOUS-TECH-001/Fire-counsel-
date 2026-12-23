@@ -26,8 +26,8 @@ test("public homepage renders its single hero, case desk action and mobile navig
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#nav-toggle").click();
   await expect(page.locator("#nav-toggle")).toHaveAttribute("aria-expanded", "true");
-  await page.locator("#main-nav-links a[href='#learning']").click();
-  await expect(page.locator("#nav-toggle")).toHaveAttribute("aria-expanded", "false");
+  await page.locator("#main-nav-links a[href='./publications']").click();
+  await expect(page).toHaveURL(/\/publications$/); // Publications replaces the old #learning anchor, so the click navigates
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
