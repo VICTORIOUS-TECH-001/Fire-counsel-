@@ -39,9 +39,9 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
-.home-learning[data-video-visible="true"] { --learning-content-backdrop: rgba(31,17,9, .72); }
+.home-learning[data-video-visible="true"] { --learning-content-backdrop: rgba(122,41,8,.72); }
 .home-learning[data-video-visible="true"] .learning-background-video { opacity: 1; }
-.home-learning .learning-video-shade { z-index: 1; background: rgba(31,17,9, .14); }
+.home-learning .learning-video-shade { z-index: 1; background: rgba(122,41,8,.14); }
 .home-learning .learning-background-video::-webkit-media-controls,
 .home-learning .learning-background-video::-webkit-media-controls-enclosure,
 .home-learning .learning-background-video::-webkit-media-controls-start-playback-button { display: none !important; }
@@ -67,7 +67,7 @@
   inset: -10px;
   border-radius: 20px;
   background: var(--learning-content-backdrop);
-  box-shadow: 0 0 16px 8px rgba(31,17,9, .32);
+  box-shadow: 0 0 16px 8px rgba(122,41,8,.32);
   content: "";
   pointer-events: none;
 }
@@ -191,7 +191,7 @@
 .home-learning .learning-tool.is-active {
   border-color: rgba(46, 230, 166, .25);
   color: #fff;
-  background: linear-gradient(110deg, rgba(40, 190, 140, .85) -10%, rgba(110,60,33, .75) 55%, rgba(70,39,22, .6) 100%), var(--learning-content-backdrop, transparent);
+  background: linear-gradient(110deg, rgba(40, 190, 140, .85) -10%, rgba(122,41,8,.75) 55%, rgba(122,41,8,.6) 100%), var(--learning-content-backdrop, transparent);
   box-shadow: 0 20px 60px rgba(30, 180, 140, .18);
 }
 .home-learning .learning-tool.is-active .learning-tool-body,
@@ -333,7 +333,7 @@
   padding: 14px 18px;
   border: 1px solid rgba(252,170,126, .12);
   border-radius: 10px;
-  background: linear-gradient(110deg, rgba(96,63,45, .55), rgba(255, 255, 255, .02));
+  background: linear-gradient(110deg, rgba(122,41,8,.55), rgba(255, 255, 255, .02));
   color: #d4b6a5;
   font-size: 12px;
 }
@@ -368,7 +368,7 @@
   border-radius: 50%;
   background: radial-gradient(circle, #2b170d 60%, transparent 61%), conic-gradient(#65e3c0 0deg, #c84f0e 265deg, rgba(252,170,126, .08) 266deg);
   color: #c84f0e;
-  box-shadow: 0 0 35px rgba(190,115,75, .12);
+  box-shadow: 0 0 35px rgba(194,65,12,.12);
   font-size: 35px;
 }
 .home-learning .learning-focus-steps { display: grid; gap: 16px; color: #d4b6a5; font-size: 12px; }

@@ -48,8 +48,8 @@ body.home-streams::before {
   padding: 10px 18px;
   border: 1px solid rgba(252,170,126, .14);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(65,42,29, .78), rgba(39,22,13, .74));
-  box-shadow: 0 10px 40px rgba(22,12,7, .45);
+  background: linear-gradient(180deg, rgba(122,41,8,.78), rgba(122,41,8,.74));
+  box-shadow: 0 10px 40px rgba(122,41,8,.45);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   color: #f5ebe5;
@@ -63,7 +63,7 @@ body.home-streams::before {
   background: linear-gradient(90deg, #2ee6a6, #c84f0e);
 }
 .home-streams .nav-cta {
-  border: 1px solid rgba(240,220,209, .2);
+  border: 1px solid rgba(194,65,12,.2);
   border-radius: 9px;
   background: rgba(255, 255, 255, .06);
   color: #f6eae4;
@@ -211,12 +211,12 @@ body.home-streams::before {
   border-radius: 9px;
   color: #3a2215;
   background: linear-gradient(180deg, #f6eae4 0%, #d4b6a5 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -2px 6px rgba(160,102,70, .35) inset, 0 8px 24px rgba(251,161,112, .25);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -2px 6px rgba(194,65,12,.35) inset, 0 8px 24px rgba(251,161,112, .25);
   font-size: 13px;
   font-weight: 600;
 }
 .home-streams .hero-signup:hover {
-  box-shadow: 0 1px 0 #fff inset, 0 -2px 6px rgba(160,102,70, .35) inset, 0 12px 34px rgba(252,170,126, .5);
+  box-shadow: 0 1px 0 #fff inset, 0 -2px 6px rgba(194,65,12,.35) inset, 0 12px 34px rgba(252,170,126, .5);
 }
 .home-streams .hero-signup::after {
   position: absolute;
@@ -273,7 +273,7 @@ body.home-streams::before {
   .home-streams .site-header { top: 10px; width: calc(100% - 24px); min-height: 72px; padding: 10px 14px; }
   .home-streams .primary-nav {
     border-color: rgba(252,170,126, .2);
-    background: rgba(42,23,13, .98);
+    background: rgba(122,41,8,.98);
   }
   .home-streams .site-header .nav-links a { padding: 12px 4px; border-color: rgba(252,170,126, .12); font-size: 12px; }
   .home-streams .hero-frame { padding-right: 20px; padding-left: 20px; }

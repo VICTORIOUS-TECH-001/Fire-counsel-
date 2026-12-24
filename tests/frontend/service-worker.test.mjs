@@ -92,12 +92,16 @@ test("online navigation refreshes cached HTML and normalizes query-string cache 
   assert.deepEqual(sw.writes, ["/study.html"]);
 });
 
-test("non-script shell assets use cache first and errors are not stored", async () => {
+test("shell styles revalidate online, still fall back to the cache offline, and never store errors", async () => {
   const sw = worker({ network: async () => ({ status: 404 }) });
   sw.stored.set("/styles.css", "cached-styles");
-  assert.equal(await sw.get("/styles.css"), "cached-styles");
+  assert.equal((await sw.get("/styles.css")).status, 404, "a stale stylesheet is not painted after a redeploy");
   assert.equal((await sw.get("/home-hero.css")).status, 404);
-  assert.equal(sw.writes.length, 0);
+  assert.equal(sw.writes.length, 0, "error responses are never cached");
+
+  const offline = worker({ network: async () => { throw new TypeError("offline"); } });
+  offline.stored.set("/styles.css", "cached-styles");
+  assert.equal(await offline.get("/styles.css"), "cached-styles", "offline still uses the saved styles");
 });
 
 test("the Library's styles are fetched with its page, and kept for offline use", async () => {
@@ -109,8 +113,12 @@ test("the Library's styles are fetched with its page, and kept for offline use",
   assert.equal(await offline.get("/library.css"), "old-styles");
 });
 
+test("stylesheets revalidate so a redeployed design is never served from cache", () => {
+  assert.match(source, /url\.pathname\.endsWith\("\.css"\)/);
+});
+
 test("the shell cache version is bumped beyond the stale examiner handoff", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v70";/);
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v71";/);
   assert.doesNotMatch(source, /fire-counsel-shell-v51/);
 });
 

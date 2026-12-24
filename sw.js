@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v70";
+const CACHE_NAME = "fire-counsel-shell-v71";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
@@ -51,15 +51,15 @@ self.addEventListener("fetch", event => {
   // arbitrary same-origin responses. Only the explicit public/study shell is cached.
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/") || request.headers.has("authorization") || request.cache === "no-store" || !(SHELL_PATHS.has(url.pathname) || ENGINE_PATHS.has(url.pathname))) return;
 
-  // HTML, JSON, and shell scripts revalidate online. In particular, an old
+  // HTML, JSON, styles and shell scripts revalidate online. In particular, an old
   // examiner.mjs must not keep redirecting submissions with the exam ID instead
-  // of the session/attempt ID required by Results Centre. Offline requests still
-  // use the cached copy; the engines remain cache-first. The Library's styles go
-  // with its page: a new page with the styles of an older version is unreadable.
+  // of the session/attempt ID required by Results Centre, and a cached stylesheet
+  // must never repaint a page in the previous design. Offline requests still use
+  // the cached copy; the engines remain cache-first.
   const networkFirst = request.mode === "navigate"
     || url.pathname.endsWith(".html")
     || url.pathname.endsWith(".json")
-    || url.pathname.endsWith("/library.css")
+    || url.pathname.endsWith(".css")
     || (SHELL_PATHS.has(url.pathname) && /\.(?:js|mjs)$/.test(url.pathname));
 
   async function updateFromNetwork() {

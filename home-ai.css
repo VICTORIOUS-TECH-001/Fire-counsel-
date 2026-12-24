@@ -53,7 +53,7 @@
   right: 10%;
   bottom: 0;
   height: 36%;
-  background: radial-gradient(ellipse at 50% 50%, rgba(212,131,87, .09), transparent 70%);
+  background: radial-gradient(ellipse at 50% 50%, rgba(194,65,12,.09), transparent 70%);
   pointer-events: none;
 }
 .home-ai .home-ai-stars { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
@@ -95,7 +95,7 @@
   opacity: .72;
   pointer-events: none;
 }
-.home-ai .home-ai-shade { box-shadow: inset 0 0 40px 10px rgba(23,13,7, .95); pointer-events: none; }
+.home-ai .home-ai-shade { box-shadow: inset 0 0 40px 10px rgba(122,41,8,.95); pointer-events: none; }
 .home-ai .home-ai-core-link {
   display: grid;
   place-items: center;
@@ -152,8 +152,8 @@
   padding: 8px 15px;
   border: 1px solid rgba(252,170,126, .2);
   border-radius: 99px;
-  background: linear-gradient(165deg, rgba(65,49,40, .96), rgba(34,23,17, .96));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 8px 24px rgba(8,4,2, .5);
+  background: linear-gradient(165deg, rgba(122,41,8,.96), rgba(122,41,8,.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 8px 24px rgba(122,41,8,.5);
   color: #f2e6df;
   font-size: 11px;
   font-weight: 500;
@@ -227,7 +227,7 @@
   .home-ai .home-ai-heading p { font-size: 13px; line-height: 1.8; }
   .home-ai .home-ai-scene { margin-top: 24px; }
   .home-ai .home-ai-chip { padding: 8px 12px; font-size: 10px; }
-  .home-ai .home-ai-shade { box-shadow: inset 0 0 20px 5px rgba(23,13,7, .95); }
+  .home-ai .home-ai-shade { box-shadow: inset 0 0 20px 5px rgba(122,41,8,.95); }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-ai *, .home-ai *::before, .home-ai *::after { animation: none !important; transition: none !important; }

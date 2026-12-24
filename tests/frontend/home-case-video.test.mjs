@@ -193,7 +193,7 @@ test("case video blending hides the photograph only behind decoded footage and r
   assert.match(css, /mix-blend-mode:\s*screen/);
   assert.match(css, /\[data-video-visible="true"\]\s+img\s*\{\s*visibility:\s*hidden/);
   assert.match(css, /background:\s*#1f1109/);
-  assert.match(css, /rgba\(31,17,9, \.08\)/);
-  assert.match(css, /rgba\(31,17,9, \.18\)/);
+  assert.match(css, /rgba\(122,41,8,.08\)/);
+  assert.match(css, /rgba\(122,41,8,.18\)/);
   assert.doesNotMatch(css, /pointer-events:\s*auto/);
 });
