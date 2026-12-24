@@ -166,6 +166,14 @@ export function toTokens(phonemes) {
 /** Where a voice file keeps the style for a sentence of this many tokens. */
 export const styleOffset = (tokens) => 256 * Math.min(Math.max(tokens.length - 2, 0), 509);
 
+/**
+ * Tokens of the engine warm-up: pad, "A", pad. Every entry must be a BigInt
+ * literal — mixing in a plain number ([0, 24n, 0n]) makes BigInt64Array.from
+ * throw "Cannot convert 0 to a BigInt" in V8, which stopped the engine at
+ * startup, so no Kokoro voice ever read a sentence.
+ */
+export const warmupTokens = () => BigInt64Array.from([0n, 24n, 0n]);
+
 /** The 44 bytes every WAV here starts with, counting `samples` samples. */
 export function wavHeader(samples, sampleRate = KOKORO_SAMPLE_RATE) {
   const buffer = new ArrayBuffer(44);

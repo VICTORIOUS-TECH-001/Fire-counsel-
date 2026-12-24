@@ -4,7 +4,7 @@
 //
 // Page → worker: {type:"load", threads} · {type:"speak", id, text, voice, speed} · {type:"cancel"}
 // Worker → page: progress · ready · audio · failed
-import { KOKORO_BYTES, KOKORO_CACHE, KOKORO_FILES, KOKORO_MODEL, styleOffset, toPhonemes, toTokens } from "./library-kokoro.mjs";
+import { KOKORO_BYTES, KOKORO_CACHE, KOKORO_FILES, KOKORO_MODEL, styleOffset, toPhonemes, toTokens, warmupTokens } from "./library-kokoro.mjs";
 
 // The site serves its own copy; a static copy of the site has no /vendor folder.
 const RUNTIMES = [
@@ -169,7 +169,7 @@ function load(threads) {
     }
     if (!warmStyle) throw new Error("No voice file arrived");
     await session.run({
-      input_ids: new runtime.ort.Tensor("int64", BigInt64Array.from([0, 24n, 0n]), [1, 3]),
+      input_ids: new runtime.ort.Tensor("int64", warmupTokens(), [1, 3]),
       style: new runtime.ort.Tensor("float32", warmStyle.slice(0, 256), [1, 256]),
       speed: new runtime.ort.Tensor("float32", Float32Array.of(1), [1]),
     });
@@ -214,7 +214,7 @@ async function work() {
 }
 
 self.onmessage = ({ data }) => {
-  if (data.type === "load") load(data.threads).catch((error) => postMessage({ type: "failed", message: String(error?.message || error) }));
+  if (data.type === "load") load(data.threads).catch((error) => { console.error("Kokoro could not start", error); postMessage({ type: "failed", message: String(error?.message || error) }); });
   else if (data.type === "speak") { queue.push(data); work(); }
   else if (data.type === "cancel") queue = [];
 };
