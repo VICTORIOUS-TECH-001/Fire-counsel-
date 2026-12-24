@@ -254,9 +254,13 @@ async function openStudent(uid) {
   const geo = await loadGeo();
   const statesList = (st.state_of_origin && !geo.states.includes(st.state_of_origin)) ? [st.state_of_origin, ...geo.states] : geo.states;
   const levelsList = (m?.academic_level && !geo.levels.includes(m.academic_level)) ? [m.academic_level, ...geo.levels] : geo.levels;
+  // The edit form of pull request #133 uses these two lists. It was lost when that
+  // branch was merged with main (b59dc12); its code is in commit 11f882e.
+  // eslint-disable-next-line no-unused-vars
   const stateOpts = ["", ...statesList]
     .map((s) => `<option value="${esc(s)}"${s === (st.state_of_origin || "") ? " selected" : ""}>${esc(s || "— select state —")}</option>`)
     .join("");
+  // eslint-disable-next-line no-unused-vars
   const levelOpts = ["", ...levelsList]
     .map((l) => `<option value="${esc(l)}"${l === (m?.academic_level || "") ? " selected" : ""}>${esc(l || "— select level —")}</option>`)
     .join("");
