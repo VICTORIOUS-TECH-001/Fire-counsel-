@@ -17,7 +17,6 @@
 <div class="fc-preloader" id="fc-preloader" role="status" aria-label="FIRE COUNSEL Ai is loading">
 <div class="fc-pre-core" aria-hidden="true"><img class="fc-pre-mark" src="./assets/images/fire-counsel-flame.png" alt="" width="135" height="161"></div>
 <div class="fc-pre-name">FIRE COUNSEL Ai</div>
-<div class="fc-pre-ai" aria-hidden="true"><i></i><b>AI</b><i></i></div>
 <div class="fc-pre-tag">Ignite your legal intelligence</div>
 <div class="fc-pre-bar" aria-hidden="true"><i></i></div>
 <div class="fc-pre-status">Opening <em>your registration…</em></div>
@@ -75,6 +74,13 @@
       <p>Your profile is complete. Your Fire Counsel Student ID is <strong id="cp-done-id">—</strong>.</p>
       <a class="cp-submit" id="cp-dashboard" href="./study.html#dashboard">Go to my dashboard</a>
     </section>
+
+    <!-- One account belongs to one browser, so a new student agrees to that first. -->
+    <form class="cp-section" id="cp-install" hidden>
+      <h2>Register this browser</h2>
+      <label class="cp-check"><input id="cp-install-accept" type="checkbox" required><span><strong>Register this browser installation to my account.</strong> A new device, another browser, private browsing or cleared site data cannot reuse this profile. There is no self-service transfer or recovery. Keep this browser&rsquo;s saved data. The server stores the last observed connection IP separately; it may be a proxy address.</span></label>
+      <button class="cp-submit" id="cp-install-save" type="submit">Continue to my registration</button>
+    </form>
 
     <form id="cp-form" novalidate hidden>
       <section class="cp-section" aria-labelledby="cp-section-personal">

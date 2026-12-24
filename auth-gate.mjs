@@ -40,12 +40,14 @@ function clearStudentSsoAttempt() {
 async function redirectIncompleteProfile(authClient) {
   try {
     const response = await authClient.apiRequest("/api/v1/profile");
-    if (response.status === 404) {
+    const body = await response.json().catch(() => ({}));
+    // Only the profile service says this. A copy of the site without the API
+    // answers 404 to everything, and must not send its students away.
+    if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
       location.replace("./complete-profile.html");
       return;
     }
     if (!response.ok) return;
-    const body = await response.json();
     if (body?.data?.registration?.completed === false) location.replace("./complete-profile.html");
   } catch { /* offline: local study stays available */ }
 }
@@ -170,7 +172,8 @@ function boot() {
           if (googleSession) remember(user); else forget();
           const access = resolveGateAccess({ user, googleSession, authReady: true, hadSession: false });
           apply(access);
-          if (access === "unlocked" && page === "study.html") void redirectIncompleteProfile(authClient);
+          // The profile page stays open: it holds the account settings and links to the form.
+          if (access === "unlocked" && page === "study.html" && location.hash.slice(1) !== "profile") void redirectIncompleteProfile(authClient);
         } catch {
           if (current === revision) unavailable(user);
         }
