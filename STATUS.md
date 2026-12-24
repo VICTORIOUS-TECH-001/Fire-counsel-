@@ -1,8 +1,18 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 23 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (review fixes)
+**Latest update:** 24 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (Library rebuilt)
 
-## Current pass — fixes from the repository review
+## Current pass — the Library, rebuilt
+
+- **A new shelf and reader** in the orange and black design, with a hero, document cards (Save, Read, Listen, Share) and a menu: Active Reading, My Legal Library, Saved Materials, Reading Queue, Completed Reading, Contributors, My Folders, File Types, Recently Deleted and Library Preferences. Text is 12 point by default. PDFs and pictures have a Text view and a Page view; highlights, underlines, notes and bookmarks sit on the same words in both.
+- **More files, and words in pictures.** PDF, photos, scanned PDFs, Word (also `.doc`), PowerPoint, Excel, OpenDocument, RTF, EPUB, FB2, CSV, web pages and text. Pictures are read on the device (Tesseract, English).
+- **Ten Kokoro voices** made on the device after one download of 112 MB (model, engine and all voices), checked by SHA-256, resumed if it breaks off and then available offline, or the device's own voice at once. An engine that does not start is tried again with one processor core and then reported, instead of “Starting” without end. The sentence being read is marked and the place is kept.
+- **Speed reading shows phrases** of up to five words instead of single words.
+- **Kept:** the same browser database, so stored documents, notes and highlights stay; backup, flashcards, speed reading, dictionary, themes, `/reader/<id>`. How it works: [docs/library-cloudflare.md](docs/library-cloudflare.md).
+- **New backend packages** (served to the browser, not used by the API): `onnxruntime-web`, `phonemizer`, `tesseract.js`, `tesseract.js-core`, `@tesseract.js-data/eng`. No migration and no new setting.
+- **Verification:** `npm test` passed (frontend **215/215**, proxy **17/17**, backend **522/522**, Firebase-local **13/13**). Playwright: the Library **18/18**; of 79 tests on the other pages that touch it, 76 passed. The three others are not about the Library and fail only now and then: `app.spec.mjs:949` (1 of 8 repeats), `home-ai.spec.mjs:355` (0 of 8) and `profile.spec.mjs:315` (2 of 8, the same as without these changes). Real Kokoro speech was made in Chromium, also offline and inside a frame of another site, from local copies of the voice files; the download from jsDelivr itself was not possible in the test environment. Not tested on a phone or in Safari.
+
+## Previous pass — fixes from the repository review
 
 - **Library.** PDF, Word and EPUB files are read again on Render: the engines come from this site (`/vendor/jszip/`, `/vendor/pdfjs/`), because the Content Security Policy blocks the CDN. Reading progress is saved, a backup restores notes, highlights, bookmarks and flashcards without replacing stored files, Listen resumes, and `/reader/<id>` works.
 - **Publications.** Canonical links, share photos and JSON-LD name real addresses, every category has a card photo, older articles have page links, and migration `023_unpublish_sample_publication.sql` moves the untouched sample article to draft.

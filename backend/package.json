@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",
+    "@tesseract.js-data/eng": "1.0.0",
     "cors": "^2.8.5",
     "dejavu-fonts-ttf": "^2.37.3",
     "docx": "^9.15.4",
@@ -29,10 +30,14 @@
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0",
     "marked": "^18.2.0",
+    "onnxruntime-web": "1.31.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "pdfkit": "^0.20.2",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "phonemizer": "1.2.1",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",

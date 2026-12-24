@@ -102,6 +102,39 @@ test("the ZIP engine for EPUB and Word files is served from this site", async t 
   }
 });
 
+test("the Library's own engines are served, and its pages may use several threads", async t => {
+  const base = await serve(t, { SERVE_WEBSITE: "true" });
+  const engines = {
+    "/vendor/mammoth/mammoth.browser.min.js": /javascript/, "/vendor/phonemizer/phonemizer.js": /javascript/,
+    "/vendor/ort/ort.wasm.min.mjs": /javascript/, "/vendor/ort/ort-wasm-simd-threaded.wasm": /wasm/,
+    "/vendor/tesseract/tesseract.esm.min.js": /javascript/, "/vendor/tesseract/worker.min.js": /javascript/,
+    "/vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js": /javascript/, "/vendor/tesseract/lang/eng.traineddata.gz": /./,
+  };
+  for (const [path, type] of Object.entries(engines)) {
+    const response = await fetch(`${base}${path}`, { method: "HEAD" });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type"), type, path);
+    assert.equal(response.headers.get("content-encoding"), null, `${path} must arrive as it is stored`);
+  }
+  // The voice download refuses a file of another size, so the two must agree.
+  const { KOKORO_FILES } = await import("../../library-kokoro.mjs");
+  const wasm = await fetch(`${base}/vendor/ort/ort-wasm-simd-threaded.wasm`);
+  assert.equal((await wasm.arrayBuffer()).byteLength, KOKORO_FILES.engine.bytes);
+  assert.equal((await fetch(`${base}/assets/fonts/figtree.woff2`)).headers.get("content-type"), "font/woff2");
+  for (const path of ["/vendor/ort/package.json", "/vendor/tesseract/core/../package.json", "/vendor/tesseract/lang/deu.traineddata.gz"]) {
+    assert.equal((await fetch(`${base}${path}`)).status, 404, path);
+  }
+  // Isolation is needed for threads, but it would break sign-in windows elsewhere.
+  for (const [path, policy] of [["/library.html", "same-origin"], ["/library-voice-worker.mjs", "same-origin"], ["/auth.html", null]]) {
+    const { headers } = await fetch(`${base}${path}`);
+    assert.equal(headers.get("cross-origin-embedder-policy"), policy && "require-corp", path);
+    if (policy) assert.equal(headers.get("cross-origin-opener-policy"), policy, path);
+  }
+  const policy = (await fetch(`${base}/library.html`)).headers.get("content-security-policy");
+  assert.match(policy, /connect-src[^;]*https:\/\/cdn\.jsdelivr\.net[^;]*https:\/\/huggingface\.co/);
+  assert.doesNotMatch(policy, /script-src[^;]*(jsdelivr|'unsafe-eval'|'unsafe-inline')/);
+});
+
 test("the PDF reader engine is served from pdfjs-dist with a strict allowlist", async t => {
   const base = await serve(t, { SERVE_WEBSITE: "true" });
   for (const [path, type] of [["/vendor/pdfjs/build/pdf.min.mjs", /javascript/], ["/vendor/pdfjs/build/pdf.worker.min.mjs", /javascript/], ["/vendor/pdfjs/wasm/jbig2.wasm", /wasm/], ["/pdf-reader.mjs", /javascript/], ["/admin-site.mjs", /javascript/], ["/admin-uploads.mjs", /javascript/], ["/admin-courses.mjs", /javascript/]]) {

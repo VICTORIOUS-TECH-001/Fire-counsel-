@@ -92,7 +92,16 @@
     "library.html",
     "library.css",
     "library.mjs",
-    "library-core.mjs"
+    "library-core.mjs",
+    "library-formats.mjs",
+    "library-kokoro.mjs",
+    "library-store.mjs",
+    "library-dom.mjs",
+    "library-extract.mjs",
+    "library-voice.mjs",
+    "library-voice-worker.mjs",
+    "library-reader.mjs",
+    "library-shelf.mjs"
   ],
   "assetExtensions": [
     ".png",
@@ -100,6 +109,7 @@
     ".jpeg",
     ".webp",
     ".svg",
+    ".woff2",
     ".ico"
   ],
   "redirects": {
@@ -115,8 +125,23 @@
   },
   "readerLink": "^/reader/([A-Za-z0-9_-]{1,80})/?$",
   "vendorFiles": {
-    "/vendor/jszip/jszip.min.js": "jszip/dist/jszip.min.js"
+    "/vendor/jszip/jszip.min.js": "jszip/dist/jszip.min.js",
+    "/vendor/mammoth/mammoth.browser.min.js": "mammoth/mammoth.browser.min.js",
+    "/vendor/ort/ort.wasm.min.mjs": "onnxruntime-web/dist/ort.wasm.min.mjs",
+    "/vendor/ort/ort-wasm-simd-threaded.mjs": "onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
+    "/vendor/ort/ort-wasm-simd-threaded.wasm": "onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
+    "/vendor/phonemizer/phonemizer.js": "phonemizer/dist/phonemizer.js",
+    "/vendor/tesseract/tesseract.esm.min.js": "tesseract.js/dist/tesseract.esm.min.js",
+    "/vendor/tesseract/worker.min.js": "tesseract.js/dist/worker.min.js",
+    "/vendor/tesseract/core/tesseract-core-lstm.wasm.js": "tesseract.js-core/tesseract-core-lstm.wasm.js",
+    "/vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js": "tesseract.js-core/tesseract-core-simd-lstm.wasm.js",
+    "/vendor/tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js": "tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js",
+    "/vendor/tesseract/lang/eng.traineddata.gz": "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"
   },
+  "isolatedFiles": [
+    "library.html",
+    "library-voice-worker.mjs"
+  ],
   "pdfjsFiles": {
     "build": "^pdf(?:\\.worker)?\\.min\\.mjs$",
     "standard_fonts": "^[A-Za-z0-9_-]+\\.(?:pfb|ttf)$",

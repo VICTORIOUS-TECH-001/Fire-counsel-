@@ -24,6 +24,13 @@ const PDFJS_FILES = new Map(Object.entries(MANIFEST.pdfjsFiles).map(([dir, patte
 // Other browser libraries the site serves from its own packages, listed one by one.
 const VENDOR_FILES = new Map(Object.entries(MANIFEST.vendorFiles));
 
+// The Library's Kokoro voices make speech several times faster with more than
+// one thread, which browsers only allow on a page that shares its process with
+// no other site. Everything the Library loads comes from here or allows it
+// (CORS). Workers need the same header, so the engines in /vendor get it too.
+const ISOLATED_FILES = new Set(MANIFEST.isolatedFiles);
+const isolate = (res) => res.set({ "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" });
+
 /** Returns the path inside pdfjs-dist for /vendor/pdfjs/<folder>/<file>, or null. */
 export function resolvePdfjsFile(urlPath) {
   const match = /^\/vendor\/pdfjs\/([a-z_]+)\/([^/]+)$/.exec(urlPath);
@@ -73,6 +80,16 @@ function supabaseOrigin(env) {
   } catch { return []; }
 }
 
+// The Kokoro voice files: a copy on jsDelivr, or the official one on Hugging
+// Face, which redirects downloads to its own storage hosts.
+const KOKORO_FILES = [
+  "https://cdn.jsdelivr.net/npm/kokoro-q8-shards@1.0.0/",
+  "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/voices/",
+  "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/",
+  "https://*.huggingface.co",
+  "https://*.hf.co"
+];
+
 const R2_MEDIA_ORIGIN = "https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev";
 
 // Strict CSP tailored to the six HTML pages (zero inline scripts or event
@@ -97,6 +114,7 @@ export const createWebsiteHeaders = (env = process.env) => helmet({
         "https://identitytoolkit.googleapis.com",
         "https://firestore.googleapis.com",
         "https://api.dictionaryapi.dev", // "Define" in the Library reader
+        ...KOKORO_FILES,
         R2_MEDIA_ORIGIN
       ],
       frameSrc: ["'self'", "blob:", "https://*.firebaseapp.com", "https://accounts.google.com"],
@@ -124,6 +142,7 @@ export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT, websiteHeade
     if (vendor) {
       return websiteHeaders(req, res, () => {
         res.set("Cache-Control", "public, max-age=604800");
+        isolate(res);
         res.sendFile(vendor, { root: MODULES_ROOT, dotfiles: "deny" }, (error) => {
           if (error && !res.headersSent) next();
         });
@@ -136,6 +155,7 @@ export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT, websiteHeade
       // handles offline caching of the study shell.
       res.set("Cache-Control", "no-cache");
       if (file === "sw.js") res.set("Service-Worker-Allowed", "/");
+      if (ISOLATED_FILES.has(file)) isolate(res);
       res.sendFile(file, { root, dotfiles: "deny" }, (error) => {
         if (error && !res.headersSent) next();
       });

@@ -4,6 +4,8 @@
 - `law-bg-dark.jpg` — the dark law-library backdrop behind the page preloader, the sign-in gate and the home screen (owner design, 22 December 2026): law books, Lady Justice and the orange waves on near-black. Rebuilt at 1024 × 1048 by lifting the supplied artwork's detail onto the owner's exact colour grade, so it matches the reference screenshots while staying sharp on phones.
 - `law-bg-dark-portrait.jpg` — the same backdrop recomposed for tall screens (1024 × 1720): the featureless middle band absorbs the extra height, so a phone shows the books, Lady Justice and both orange waves instead of a zoomed crop. Portrait viewports pick it up through the `orientation: portrait` rules in `preloader.css` and `integrations.css`.
 - `flame-shape-mask.png` — an alpha-only cut of the flame inside `fire-counsel-flame.png` (same 135 × 161 geometry, 3× scale). Used as `mask-image` on the sign-in gate emblem so the disc shows the bare flame instead of the hexagon tile.
+- `library-hero.jpg` — Lady Justice at the right of a dark hall, for the top of the Library (1264 × 848). Made with an image generator on 24 December 2026 after the owner's mockup; the left half is dark so that the text stays readable.
+- `library-flame.svg` — a bare flame drawn for the Library's top bar.
 - `pexels-law-judge.jpg` — photo by Katrin Bolovtsova, Pexels photo 6077294: <https://www.pexels.com/photo/a-woman-sitting-at-the-table-6077294/>. Pexels license: <https://www.pexels.com/license/>.
 - `pexels-law-student.jpg` — photo by Ludovic Delot, Pexels photo 16420237: <https://www.pexels.com/photo/a-student-sitting-in-a-library-and-with-a-laptop-and-studying-16420237/>. Pexels license: <https://www.pexels.com/license/>.
 

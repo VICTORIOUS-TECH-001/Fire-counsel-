@@ -21,6 +21,8 @@ _MANIFEST = json.loads((ROOT / "public-files.json").read_text(encoding="utf-8"))
 PUBLIC_FILES = set(_MANIFEST["files"])
 ASSET_EXTENSIONS = set(_MANIFEST["assetExtensions"])
 REDIRECTS = dict(_MANIFEST["redirects"])
+# Pages that may use several threads (see backend/src/website.js).
+ISOLATED_FILES = {f"/{name}" for name in _MANIFEST["isolatedFiles"]}
 
 READER_LINK = re.compile(_MANIFEST["readerLink"])
 
@@ -66,6 +68,10 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
+        url_path = urlsplit(getattr(self, "path", "")).path
+        if url_path in ISOLATED_FILES or vendor_file(url_path) is not None:
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         super().end_headers()
 
     def send_head(self):

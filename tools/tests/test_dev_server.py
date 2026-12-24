@@ -110,6 +110,11 @@ class PreviewTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(headers["Content-Type"], "text/javascript")
                 self.assertGreater(len(body), 10_000)
+        for path in ["/library.html", "/library-voice-worker.mjs", "/vendor/ort/ort-wasm-simd-threaded.wasm"]:
+            with self.subTest(path=path):
+                status, headers, _body = self.request(path)
+                self.assertEqual((status, headers["Cross-Origin-Embedder-Policy"]), (200, "require-corp"))
+        self.assertNotIn("Cross-Origin-Embedder-Policy", self.request("/auth.html")[1])
         for path in ["/vendor/", "/vendor/jszip/package.json", "/vendor/jszip/../express/index.js", "/vendor/jszip/%2e%2e/express/index.js"]:
             with self.subTest(path=path):
                 self.assertEqual(self.request(path)[0], 404)

@@ -3,215 +3,174 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0a">
-  <meta name="description" content="Fire Counsel Library — a local-first AI document reader. Import PDFs, EPUBs, DOCX, text and Markdown, read with themes, listen, speed-read, highlight, bookmark, ask grounded questions and build flashcards. Your files stay on your device.">
+  <meta name="theme-color" content="#070707">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Fire Counsel Library: read PDFs, scanned pages, photos, Word, PowerPoint, Excel, EPUB and text on your phone. Listen with Kokoro voices, highlight, take notes, search and make flashcards. Your files stay on your device.">
   <meta name="robots" content="index, follow">
-  <title>Fire Counsel Library — AI document reader</title>
+  <title>Fire Counsel Library</title>
   <link rel="canonical" href="https://fire-counsel-2.onrender.com/library.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FIRE COUNSEL Ai">
-  <meta property="og:title" content="Fire Counsel Library — AI document reader">
-  <meta property="og:description" content="Import PDFs, EPUBs, DOCX, text and Markdown. Read, listen, speed-read, highlight and ask grounded questions — local-first, on your device.">
+  <meta property="og:title" content="Fire Counsel Library">
+  <meta property="og:description" content="Read any document, even a photo of a page, and listen to it with Kokoro voices. Your files stay on your device.">
   <meta property="og:url" content="https://fire-counsel-2.onrender.com/library.html">
   <meta property="og:image" content="https://fire-counsel-2.onrender.com/assets/images/fire-counsel-flame.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Fire Counsel Library — AI document reader">
-  <meta name="twitter:description" content="A local-first AI document reader from Fire Counsel. Files stay on your device.">
+  <meta name="twitter:title" content="Fire Counsel Library">
+  <meta name="twitter:description" content="Read any document and listen to it with Kokoro voices. Your files stay on your device.">
   <meta name="twitter:image" content="https://fire-counsel-2.onrender.com/assets/images/fire-counsel-flame.png">
   <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
+  <link rel="preload" href="./assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./library.css">
 </head>
-<body class="lib-body">
-  <header class="lib-header">
-    <button class="lib-menu-btn" id="lib-menu-btn" type="button" aria-expanded="false" aria-controls="lib-menu" aria-label="Open navigation"><span></span><span></span><span></span></button>
-    <a class="lib-brand" href="./index.html" aria-label="Fire Counsel home">
-      <img src="./assets/images/fire-counsel-flame.png" alt="" width="40" height="40">
-      <span class="lib-brand-text"><strong>FIRE <em>COUNSEL</em></strong><small>Ignite your legal intelligence</small></span>
-    </a>
-    <nav class="lib-header-nav" aria-label="Main navigation">
-      <a href="./index.html">Home</a>
-      <a href="./publications">Publications</a>
-      <a href="./library.html" class="is-active" aria-current="page">Library</a>
-      <a href="https://student.firecounselpdf.workers.dev/">Student workspace</a>
+<body class="lib-body" data-theme="night">
+
+  <!-- The shelf -->
+  <div class="lib-app" id="library-view" hidden>
+    <nav class="lib-drawer" id="lib-menu" aria-label="Library">
+      <a class="lib-brand" href="./index.html" aria-label="Fire Counsel home">
+        <img src="./assets/images/fire-counsel-flame.png" alt="" width="44" height="44">
+        <span><strong>FIRE <em>COUNSEL</em></strong><small>Library</small></span>
+      </a>
+      <a href="./library.html?section=reading" data-section="reading"><i data-icon="repeat"></i>Active Reading</a>
+      <a href="./library.html" data-section="all"><i data-icon="book"></i>My Legal Library</a>
+      <a href="./library.html?section=favorites" data-section="favorites"><i data-icon="star"></i>Saved Materials</a>
+      <a href="./library.html?section=toread" data-section="toread"><i data-icon="clock"></i>Reading Queue</a>
+      <a href="./library.html?section=finished" data-section="finished"><i data-icon="done"></i>Completed Reading</a>
+      <a href="./library.html?section=authors" data-section="authors"><i data-icon="person"></i>Contributors</a>
+      <a href="./library.html?section=collections" data-section="collections"><i data-icon="folder"></i>My Folders</a>
+      <a href="./library.html?section=formats" data-section="formats"><i data-icon="layers"></i>File Types</a>
+      <a href="./library.html?section=trash" data-section="trash"><i data-icon="trash"></i>Recently Deleted</a>
+      <button type="button" id="open-settings"><i data-icon="gear"></i>Library Preferences</button>
+      <hr>
+      <a href="./index.html"><i data-icon="home"></i>Home</a>
+      <a href="./publications"><i data-icon="news"></i>Publications</a>
+      <a href="https://student.firecounselpdf.workers.dev/"><i data-icon="cap"></i>Student workspace</a>
+      <a href="./ai.html"><i data-icon="spark"></i>AI studio</a>
+      <a href="./auth.html"><i data-icon="login"></i>Sign in</a>
     </nav>
-  </header>
-  <nav class="lib-menu" id="lib-menu" hidden aria-label="Site navigation">
-    <a href="./index.html">Home</a>
-    <a href="./publications">Publications</a>
-    <a href="./library.html" class="is-active" aria-current="page">Library</a>
-    <a href="https://student.firecounselpdf.workers.dev/">Student workspace</a>
-    <a href="./ai.html">AI studio</a>
-    <a href="./auth.html">Sign in</a>
-  </nav>
+    <div class="lib-shade is-drawer" id="drawer-shade" hidden></div>
 
-  <main class="lib-main" id="library-view">
-    <section class="lib-hero" aria-label="Fire Counsel Library">
-      <img class="lib-hero-img" src="./assets/images/law-bg-dark.jpg" alt="" loading="lazy">
-      <div class="lib-hero-shade"></div>
-      <div class="lib-hero-content">
-        <span class="lib-pill">Local-first · reader.to</span>
-        <h1>Fire Counsel <span>Library</span></h1>
-        <p>Your legal reading room. Import PDFs, EPUBs, DOCX, text and Markdown — then read, listen, speed-read, highlight and ask questions grounded only in the document. Nothing is uploaded.</p>
-        <button class="lib-explore" id="import-open" type="button">Add a document</button>
+    <div class="lib-shelf">
+      <header class="lib-top">
+        <button class="lib-icon-btn" id="lib-menu-btn" type="button" aria-expanded="false" aria-controls="lib-menu" aria-label="Open the library menu"><i data-icon="menu"></i></button>
+        <img class="lib-flame" src="./assets/images/library-flame.svg" alt="" width="32" height="40">
+        <h1><span>Fire Counsel</span> <em id="shelf-title">Library</em></h1>
+        <button class="lib-icon-btn" id="shelf-search" type="button" aria-label="Search the library" title="Search"><i data-icon="search"></i></button>
+        <button class="lib-add" id="shelf-add" type="button" aria-label="Add a document" title="Add a document"><i data-icon="plus"></i></button>
+      </header>
+      <form class="lib-search" id="search-bar" role="search" hidden>
+        <i data-icon="search"></i>
+        <input type="search" id="search-input" placeholder="Title, author or words inside" aria-label="Search the library" autocomplete="off">
+      </form>
+
+      <main class="lib-main">
+        <section class="lib-hero" id="shelf-hero" hidden>
+          <img src="./assets/images/library-hero.jpg" alt="" width="1264" height="848">
+          <div>
+            <h2>Fire Counsel <span>Library</span></h2>
+            <p>Read a PDF, a Word file or a photo of a page. Listen to it, mark it and ask about it. Your files stay on your device.</p>
+            <button class="lib-pill is-fire" id="hero-add" type="button"><i data-icon="plus"></i>Add a Document<i data-icon="right"></i></button>
+          </div>
+        </section>
+        <div class="lib-list-top">
+          <i data-icon="file"></i>
+          <p id="library-count" role="status"></p>
+          <button class="lib-icon-btn" id="shelf-more" type="button" aria-label="More for this list" title="More" hidden><i data-icon="more"></i></button>
+          <button class="lib-pill" id="shelf-sort" type="button" aria-haspopup="dialog"><span class="lib-hidden">Sort: </span><span id="sort-name"></span><i data-icon="down"></i></button>
+        </div>
+        <div class="lib-grid" id="library-grid"></div>
+        <p class="lib-empty" id="library-empty" hidden></p>
+      </main>
+      <input type="file" id="file-input" accept=".pdf,.epub,.docx,.docm,.doc,.odt,.rtf,.fb2,.pptx,.xlsx,.xlsm,.csv,.tsv,.html,.htm,.xhtml,.md,.markdown,.txt,.text,.log,.json,.xml,.srt,.vtt,.tex,image/*" multiple hidden aria-label="Files to add">
+      <input type="file" id="photo-input" accept="image/*" capture="environment" hidden aria-label="Photo to add">
+      <input type="file" id="backup-input" accept="application/json,.json" hidden aria-label="Library backup">
+    </div>
+  </div>
+
+  <!-- The reader: reader.to, library.html?view=reader&doc=… -->
+  <div class="lib-reader" id="reader-view" hidden>
+    <header class="lib-reader-top" id="reader-top">
+      <div class="lib-top">
+        <a class="lib-icon-btn" href="./library.html" aria-label="Back to the library" title="Library"><i data-icon="back"></i></a>
+        <img class="lib-flame" src="./assets/images/fire-counsel-flame.png" alt="" width="34" height="34">
+        <div class="lib-reader-title"><h1 id="reader-title">Reader</h1><p id="reader-meta"></p></div>
+        <button class="lib-icon-btn" id="find-open" type="button" aria-label="Find in the document" title="Find"><i data-icon="search"></i></button>
+        <button class="lib-icon-btn" id="bookmark" type="button" aria-pressed="false" aria-label="Bookmark this page" title="Bookmark"><i data-icon="bookmark"></i></button>
+        <button class="lib-icon-btn" id="reader-more" type="button" aria-label="More" title="More"><i data-icon="more"></i></button>
       </div>
-    </section>
+      <form class="lib-search" id="find-bar" role="search" hidden>
+        <i data-icon="search"></i>
+        <input type="search" id="find-input" placeholder="Find in document" aria-label="Find in document" autocomplete="off">
+        <output id="find-count" for="find-input"></output>
+        <button class="lib-icon-btn" id="find-previous" type="button" aria-label="Previous match"><i data-icon="up"></i></button>
+        <button class="lib-icon-btn" id="find-next" type="button" aria-label="Next match"><i data-icon="down"></i></button>
+        <button class="lib-icon-btn" id="find-close" type="button" aria-label="Close find"><i data-icon="close"></i></button>
+      </form>
+      <div class="lib-notice" id="reader-notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-action" hidden></button></div>
+    </header>
 
-    <div class="lib-dropzone" id="dropzone" tabindex="0" role="button" aria-label="Import a document">
-      <p><strong>Drop a file here</strong> or <button class="lib-btn primary small" id="import-pick" type="button">choose a file</button></p>
-      <p>PDF, EPUB, DOCX, TXT and Markdown. Files are stored only in this browser (IndexedDB) and identified by SHA-256 so duplicates are caught.</p>
-      <input type="file" id="file-input" accept=".pdf,.epub,.docx,.txt,.md,.markdown" multiple hidden>
-    </div>
+    <main class="lib-paper" id="paper" data-mode="text"></main>
 
-    <div class="lib-toolbar">
-      <div class="lib-search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
-        <input type="search" id="search-input" placeholder="Search your library by title" aria-label="Search your library by title">
-      </div>
-      <select class="lib-select" id="format-filter" aria-label="Filter by format">
-        <option value="all">All formats</option>
-        <option value="pdf">PDF</option>
-        <option value="epub">EPUB</option>
-        <option value="docx">DOCX</option>
-        <option value="txt">Text</option>
-        <option value="md">Markdown</option>
-      </select>
-      <select class="lib-select" id="sort-select" aria-label="Sort library">
-        <option value="newest">Newest first</option>
-        <option value="title">Title A–Z</option>
-        <option value="opened">Recently opened</option>
-        <option value="largest">Largest first</option>
-        <option value="progress">Most read</option>
-      </select>
-      <button class="lib-btn" id="backup-export" type="button">Export backup</button>
-      <button class="lib-btn" id="backup-import" type="button">Import backup</button>
-      <input type="file" id="backup-input" accept="application/json,.json" hidden>
-    </div>
-
-    <div class="lib-chips" id="status-chips" role="group" aria-label="Filter by reading status">
-      <button class="lib-chip is-active" type="button" data-status="active">All</button>
-      <button class="lib-chip" type="button" data-status="unread">Unread</button>
-      <button class="lib-chip" type="button" data-status="reading">Reading</button>
-      <button class="lib-chip" type="button" data-status="finished">Finished</button>
-      <button class="lib-chip" type="button" data-status="trash">Trash</button>
-    </div>
-    <div class="lib-chips" id="collection-chips" aria-label="Collections"></div>
-
-    <p class="lib-count" id="library-count" role="status" aria-live="polite"></p>
-    <div class="lib-grid" id="library-grid"></div>
-    <div class="lib-empty" id="library-empty" hidden></div>
-  </main>
-
-  <main class="lib-main" id="reader-view" hidden>
-    <div class="lib-reader">
-      <div class="lib-reader-bar">
-        <h1 id="reader-title">Reader</h1>
-        <div class="lib-reader-tools">
-          <a class="lib-btn small" href="./library.html">← Library</a>
-          <a class="lib-btn small" id="reader-home-link" href="./library.html?view=reader">reader.to</a>
-          <label for="theme-select">Theme
-            <select class="lib-select" id="theme-select">
-              <option value="white">White</option>
-              <option value="sepia">Sepia</option>
-              <option value="night">Night</option>
-              <option value="twilight">Twilight</option>
-              <option value="console">Console</option>
-            </select>
-          </label>
-          <label for="font-size">Text <input type="range" id="font-size" min="15" max="24" value="18"></label>
-          <label><input type="checkbox" id="pages-mode"> Pages</label>
+    <footer class="lib-reader-bottom" id="reader-bottom">
+      <section class="lib-player" id="player" aria-label="Reading aloud" hidden>
+        <div class="lib-player-meter"><i id="player-meter"></i></div>
+        <p id="player-text"></p>
+        <div class="lib-player-row">
+          <button class="lib-chip" id="player-voice" type="button">Voice</button>
+          <button class="lib-chip" id="player-speed" type="button" aria-label="Speed">1×</button>
+          <span class="lib-player-keys">
+            <button class="lib-icon-btn" id="player-previous" type="button" aria-label="Previous sentence"><i data-icon="previous"></i></button>
+            <button class="lib-play" id="player-play" type="button" aria-label="Play"><i data-icon="play"></i></button>
+            <button class="lib-icon-btn" id="player-next" type="button" aria-label="Next sentence"><i data-icon="next"></i></button>
+          </span>
+          <button class="lib-icon-btn" id="player-close" type="button" aria-label="Stop listening"><i data-icon="close"></i></button>
+        </div>
+        <button class="lib-btn is-small" id="player-switch" type="button" hidden>Listen with the device voice for now</button>
+      </section>
+      <div class="lib-pager">
+        <output id="pager-label" for="pager">1 of 1</output>
+        <input type="range" id="pager" min="1" max="1" value="1" aria-label="Page">
+        <span id="pager-percent"></span>
+        <div class="lib-switch" id="view-switch" role="group" aria-label="View" hidden>
+          <button type="button" data-view="text" aria-pressed="true">Text</button><button type="button" data-view="page" aria-pressed="false">Page</button>
         </div>
       </div>
-      <p class="lib-count" id="reader-meta" role="status"></p>
-      <div class="lib-paper" id="paper" data-theme="night"></div>
+      <nav class="lib-tabs" aria-label="Reader tools">
+        <button type="button" id="open-contents"><i data-icon="contents"></i>Contents</button>
+        <button type="button" id="open-listen"><i data-icon="listen"></i>Listen</button>
+        <button type="button" id="open-rsvp"><i data-icon="bolt"></i>Speed</button>
+        <button type="button" id="open-ask"><i data-icon="spark"></i>Ask Ai</button>
+        <button type="button" id="open-study"><i data-icon="cards"></i>Study</button>
+        <button type="button" id="open-marks"><i data-icon="note"></i>Notes<b id="marks-count"></b></button>
+        <button type="button" id="open-display"><i data-icon="type"></i>Display</button>
+      </nav>
+    </footer>
 
-      <div class="lib-reader-panels">
-        <section class="lib-panel" aria-labelledby="listen-title">
-          <h2 id="listen-title">Listen <span>vault</span></h2>
-          <p>Offline narration with the device voice. Pause keeps your place; Stop goes back to the start.</p>
-          <div class="lib-rspv-controls">
-            <button class="lib-btn primary" id="listen-play" type="button">▶ Listen</button>
-            <button class="lib-btn" id="listen-stop" type="button">Stop</button>
-            <label for="listen-rate">Speed <input type="range" id="listen-rate" min="75" max="200" value="100"> <span id="listen-rate-label">100%</span></label>
-          </div>
-        </section>
-
-        <section class="lib-panel" aria-labelledby="rsvp-title">
-          <h2 id="rsvp-title">Fast reader <span>RSVP</span></h2>
-          <p>Words flash at one fixed point (the ORP pivot) so your eyes stay still.</p>
-          <div class="lib-rspv-stage" id="rsvp-stage" aria-live="off"><span id="rsvp-word">Press start</span></div>
-          <div class="lib-rspv-controls">
-            <button class="lib-btn primary" id="rsvp-start" type="button">Start</button>
-            <button class="lib-btn" id="rsvp-pause" type="button">Pause</button>
-            <label for="rsvp-wpm">Speed <input type="range" id="rsvp-wpm" min="120" max="600" value="280" step="20"> <span id="rsvp-wpm-label">280 WPM</span></label>
-          </div>
-        </section>
-
-        <section class="lib-panel" aria-labelledby="ask-title">
-          <h2 id="ask-title">Ask <span>AI</span> — grounded</h2>
-          <p>Answers use passages from this document only, cited as [s1], [s2]. If the document does not say it, the reader says so.</p>
-          <div class="lib-toolbar">
-            <input class="lib-search" id="ask-input" type="search" placeholder="Ask about this document…" aria-label="Ask about this document" style="flex:1">
-            <button class="lib-btn primary" id="ask-submit" type="button">Ask</button>
-          </div>
-          <div class="lib-qa-answer" id="ask-answer" hidden></div>
-        </section>
-
-        <section class="lib-panel" aria-labelledby="study-title">
-          <h2 id="study-title">Study &amp; <span>reviews</span></h2>
-          <p>Generate cloze flashcards from this document and review them. Select text in the reader for quick actions.</p>
-          <div class="lib-toolbar">
-            <button class="lib-btn primary" id="flashcards-generate" type="button">Generate flashcards</button>
-            <button class="lib-btn" id="flashcards-flip" type="button">Show answer</button>
-            <button class="lib-btn" id="flashcards-good" type="button">Good</button>
-            <button class="lib-btn danger" id="flashcards-again" type="button">Again</button>
-          </div>
-          <div class="lib-flashcard" id="flashcard-card" hidden>
-            <p class="front" id="flashcard-front"></p>
-            <p class="back" id="flashcard-back"></p>
-          </div>
-          <p id="flashcard-status" role="status"></p>
-        </section>
-
-        <section class="lib-panel" aria-labelledby="notes-title">
-          <h2 id="notes-title">Notes, <span>bookmarks &amp; highlights</span></h2>
-          <div class="lib-toolbar">
-            <button class="lib-btn" id="bookmark-add" type="button">Bookmark this view</button>
-            <button class="lib-btn" id="note-add" type="button">Add a note</button>
-          </div>
-          <ul id="reader-items"></ul>
-        </section>
+    <div class="lib-popup" id="selection-bar" role="toolbar" aria-label="Selected words" hidden>
+      <button type="button" data-action="highlight"><i data-icon="marker"></i>Highlight</button>
+      <button type="button" data-action="underline"><i data-icon="underline"></i>Underline</button>
+      <button type="button" data-action="note"><i data-icon="note"></i>Note</button>
+      <button type="button" data-action="bookmark"><i data-icon="bookmark"></i>Bookmark</button>
+      <button type="button" data-action="define"><i data-icon="help"></i>Define</button>
+      <button type="button" data-action="flashcard"><i data-icon="cards"></i>Card</button>
+      <button type="button" data-action="speak" class="is-wide"><i data-icon="play"></i>Speak <small id="popup-voice"></small></button>
+      <button type="button" data-action="rsvp"><i data-icon="bolt"></i>Speed</button>
+      <button type="button" data-action="ask"><i data-icon="spark"></i>Ask Ai</button>
+      <button type="button" data-action="copy"><i data-icon="copy"></i>Copy</button>
+      <div class="lib-colours" role="group" aria-label="Colour">
+        <span>Colour</span>
+        <button type="button" data-colour="orange" aria-label="Orange"></button>
+        <button type="button" data-colour="yellow" aria-label="Yellow"></button>
+        <button type="button" data-colour="green" aria-label="Green"></button>
+        <button type="button" data-colour="blue" aria-label="Blue"></button>
+        <button type="button" data-colour="purple" aria-label="Purple"></button>
       </div>
     </div>
-  </main>
-
-  <footer class="lib-footer">
-    <span>FIRE COUNSEL Ai · Library</span>
-    <nav aria-label="Footer">
-      <a href="./index.html">Home</a>
-      <a href="./publications">Publications</a>
-      <a href="./library.html" aria-current="page">Library</a>
-      <a href="https://student.firecounselpdf.workers.dev/">Student workspace</a>
-    </nav>
-  </footer>
-
-  <div class="lib-selection-bar" id="selection-bar" hidden>
-    <button type="button" data-action="highlight">Highlight</button>
-    <button type="button" data-action="note">Note</button>
-    <button type="button" data-action="bookmark">Bookmark</button>
-    <button type="button" data-action="flashcard">Flashcard</button>
-    <button type="button" data-action="speak">Speak</button>
-    <button type="button" data-action="define">Define</button>
-    <button type="button" data-action="copy">Copy</button>
+    <div class="lib-dimmer" id="dimmer" aria-hidden="true"></div>
   </div>
 
-  <div class="lib-modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="lib-modal-card">
-      <h2 id="modal-title"></h2>
-      <div id="modal-body"></div>
-      <div class="lib-toolbar" style="margin-top:1rem"><button class="lib-btn primary" id="modal-close" type="button">Close</button></div>
-    </div>
-  </div>
-
+  <noscript><p class="lib-empty">The Library needs JavaScript to open your documents.</p></noscript>
   <script type="module" src="./library.mjs"></script>
 </body>
 </html>
