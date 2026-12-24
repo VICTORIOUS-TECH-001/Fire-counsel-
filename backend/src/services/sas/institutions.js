@@ -226,6 +226,27 @@ export async function setInstitutionStatus(db, id, active) {
   return updated.rows[0];
 }
 
+/**
+ * Bulk activate or deactivate every institution, optionally limited to one
+ * verification status. Powers the SAS portal's "Enable all" action so a curator
+ * who has reviewed the directory can open every reviewed institution at once
+ * (or close them all) instead of toggling rows individually. Returns the rows
+ * that changed so the caller can report a count.
+ */
+export async function bulkSetActive(db, active, { verificationStatus = null } = {}) {
+  const values = [Boolean(active)];
+  let where = "";
+  if (verificationStatus && VERIFICATION_STATUSES.has(String(verificationStatus))) {
+    values.push(String(verificationStatus).toLowerCase());
+    where = `WHERE verification_status = $${values.length}`;
+  }
+  const updated = await db.query(
+    `UPDATE universities SET is_active = $1, updated_at = NOW() ${where} RETURNING id, name, is_active, verification_status`,
+    values
+  );
+  return updated.rows;
+}
+
 export async function addInstitutionSource(db, id, body = {}) {
   const claim = String(body.claim || "").trim();
   if (!CLAIMS.has(claim)) throw new InstitutionError(400, "claim must name the fact this source supports.", "VALIDATION_ERROR");

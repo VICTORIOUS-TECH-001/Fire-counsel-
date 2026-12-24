@@ -3,7 +3,7 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { recordSasAudit, listSasAudit } from "../services/sas/audit.js";
 import {
-  InstitutionError, addInstitutionSource, createInstitution, getInstitution,
+  InstitutionError, addInstitutionSource, bulkSetActive, createInstitution, getInstitution,
   institutionStats, listInstitutions, reviewInstitution, setInstitutionStatus, updateInstitution
 } from "../services/sas/institutions.js";
 import {
@@ -200,6 +200,24 @@ export function createSasRouter({
       entityId: () => req.params.id,
       metadata: (updated) => ({ is_active: updated.is_active })
     }
+  }));
+
+  // Bulk activate/deactivate every institution (optionally scoped to one
+  // verification status). Lets a curator who has reviewed the directory open or
+  // close all reviewed institutions in a single action — the "Enable all
+  // universities" control in the SAS portal. Never invented or silently
+  // overwritten: it only flips the existing is_active flag.
+  router.post("/institutions/bulk-status", (req, res) => withDb(req, res, "sas.manage_institutions", async (db, actor) => {
+    const active = (req.body || {}).active === true;
+    const verificationStatus = ["verified", "pending", "rejected"].includes((req.body || {}).verification_status)
+      ? (req.body || {}).verification_status : null;
+    const updated = await bulkSetActive(db, active, { verificationStatus });
+    await recordSasAudit(db, {
+      actorUid: actor.uid, actorEmail: actor.email || null, actorRole: actor.role,
+      action: "institution_bulk_status", entityType: "institution", entityId: "*",
+      metadata: { active, verification_status: verificationStatus, count: updated.length }
+    });
+    return { data: { updated: updated.length, active, institutions: updated } };
   }));
 
   router.post("/institutions/:id/sources", (req, res) => withDb(req, res, "sas.manage_institutions", async (db) =>
