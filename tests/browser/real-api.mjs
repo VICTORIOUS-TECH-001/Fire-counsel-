@@ -1,13 +1,15 @@
-// Runs the real Examination Hall, chat and student administration APIs on an in-memory PostgreSQL. The
+// Runs the real Examination Hall, chat, student administration and student profile APIs on an in-memory PostgreSQL. The
 // pages are then tested against the rules they meet in production, not against a
 // copy of them: the page and the server must agree on when answers close, when
 // pages open, what can still be submitted, and what "Try again" does.
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runMigrations } from "../../backend/scripts/migrate.js";
 import { createAiRouter } from "../../backend/src/routes/ai.js";
 import { createExamResultsRouter } from "../../backend/src/routes/examResults.js";
 import { createExamRouter } from "../../backend/src/routes/exams.js";
 import { createSasRouter } from "../../backend/src/routes/sas.js";
+import { createStudentProfileRouter } from "../../backend/src/routes/studentProfile.js";
 import { student } from "./fixtures.mjs";
 
 const fromBackend = createRequire(new URL("../../backend/package.json", import.meta.url));
@@ -79,6 +81,26 @@ export async function startSasApi() {
   return {
     pool,
     connect: page => page.route("**/api/v1/sas/**", answerFrom(server.origin)),
+    async close() {
+      await server.close();
+      await db.close();
+    }
+  };
+}
+
+/** The real student profile and registration API, for the signed-in test student. */
+export async function startProfileApi() {
+  const { db, pool } = await newDatabase();
+  // The migration runner leaves this file out: the owner applies it by hand.
+  await db.exec(readFileSync(new URL("../../backend/migrations/001_student_profiles.sql", import.meta.url), "utf8"));
+  const server = await serve({ "/api/v1/profile": createStudentProfileRouter({
+    poolProvider: () => pool, configured: () => true, enabled: () => true,
+    verifyToken: (req, res, next) => signedInAs({ authTime: Math.floor(Date.now() / 1000) })(req, res, next),
+    identityProvider: async uid => ({ uid, email: student.email, name: student.displayName, emailVerified: true, photoUrl: null })
+  }) });
+  return {
+    pool,
+    connect: page => page.route(/\/api\/v1\/profile(?:\/|\?|$)/, answerFrom(server.origin)),
     async close() {
       await server.close();
       await db.close();

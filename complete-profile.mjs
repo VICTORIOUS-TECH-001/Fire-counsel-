@@ -43,7 +43,7 @@ const PROGRESS_FIELDS = ["full_name", "phone_number", "institution", "faculty", 
 
 const MESSAGES = {
   required: "This field is required.",
-  name: "Enter a valid name (letters and apostrophes only).",
+  name: "Use letters, spaces, full stops, hyphens and apostrophes only.",
   short: "Use at least 2 characters.",
   long: "Keep this under 160 characters.",
   phone: "Enter a valid Nigerian phone number: 0XXXXXXXXXX or +234XXXXXXXXXX.",
@@ -107,7 +107,7 @@ function validateField(name, value) {
     case "full_name":
       if (!v) return MESSAGES.required;
       if (v.length < 2) return MESSAGES.short;
-      if (!/^[A-Za-z\u00C0-\u024F' -]+$/.test(v)) return MESSAGES.name;
+      if (!/^[\p{L}\p{M}'’. -]+$/u.test(v)) return MESSAGES.name;
       if (v.length > 120) return MESSAGES.long;
       return "";
     case "phone_number":
@@ -188,7 +188,7 @@ function collectPayload() {
   payload.matric_number = valueOf("cp-matric") || null;
   payload.state_of_residence = valueOf("cp-residence") || null;
   payload.preferred_name = valueOf("cp-preferred-name") || null;
-  if (institutionId) payload.institution_id = institutionId;
+  if (institutionId) Object.assign(payload, { institution_id: institutionId, institution_request: "" });
   else payload.institution_request = valueOf("cp-institution-request");
   if (lgaChosen()) payload.local_government_area = valueOf("cp-lga");
   else payload.lga_request = currentLgaRequest();
@@ -201,13 +201,16 @@ function autosavePayload() {
   for (const [name, val] of Object.entries(full)) {
     if (val === null || val === undefined || val === "") continue; // never clear confirmed values on a partial save
     if (name === "institution_id") continue; // handled below
-    if (name === "institution_request") { if (!institutionId) out.institution_request = val; continue; }
+    if (name === "institution_request" && val.length < 4) continue;
     if (name === "lga_request") { if (!lgaChosen()) out.lga_request = val; continue; }
     if (name === "local_government_area" && !lgaChosen()) continue;
     if (FIELD_INPUTS[name] && validateField(name, String(val))) continue; // only valid fields travel
     out[name] = val;
   }
-  if (institutionId) out.institution_id = institutionId;
+  // The server takes an institution only with a level, and a state only with its LGA.
+  if (institutionId && out.level) out.institution_id = institutionId;
+  if (!out.local_government_area && !out.lga_request) delete out.state_of_origin;
+  if (!out.state_of_origin) { delete out.local_government_area; delete out.lga_request; }
   return Object.keys(out).length ? out : null;
 }
 
@@ -242,9 +245,11 @@ function applyDraft(values) {
   for (const [inputId, val] of Object.entries(values)) {
     if (inputId === "institution_id") { institutionId = String(val || ""); pickedInstitutionName = values.institution || ""; continue; }
     if (inputId === "accuracy" || inputId === "terms") { $(inputId === "accuracy" ? "cp-accuracy" : "cp-terms").checked = Boolean(val); continue; }
-    const el = $(inputId);
-    if (el && val !== undefined && val !== null) el.value = String(val);
+    if (inputId.startsWith("cp-")) setValue(inputId, val);
   }
+  setValue("cp-institution", values.institution);
+  setInstitutionRequest(values.institution_request);
+  setLga(values.lga, values.lga_request);
   if (institutionId) $("cp-institution-note").textContent = "Institution saved from your draft.";
 }
 
@@ -294,29 +299,22 @@ async function submitRegistration(event) {
     return;
   }
   submitting = true;
+  clearTimeout(autosaveTimer);
   $("cp-submit").disabled = true;
   $("cp-submit-error").hidden = true;
   setStatus("Saving your registration…", "busy");
   const payload = collectPayload();
   payload.terms_accepted = true;
   try {
-    let response = await postRegistration(payload);
-    if (response.status === 404) {
-      // The profile row is missing — create it once, then retry the save.
-      const created = await authClient.apiRequest(`${API}/profile`, {
-        method: "POST",
-        body: JSON.stringify({ installation_policy: INSTALLATION_POLICY, full_name: valueOf("cp-full-name") })
-      });
-      if (created.ok) response = await postRegistration(payload);
-      else if (created.status === 403) throw Object.assign(new Error((await created.json().catch(() => ({})))?.message || "Your session needs to be refreshed."), { status: 403 });
-    }
+    const response = await postRegistration(payload);
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       if (response.status === 400 && body.fields) {
-        paintErrors(body.fields);
+        // The server marks the fields and explains them in one sentence.
+        paintErrors(Object.fromEntries(Object.keys(body.fields).map((name) => [name === "terms_accepted" ? "consent" : name, body.error])));
         setStatus("Please fix the highlighted fields before continuing.", "error");
       } else {
-        const message = body.message || "Your registration could not be saved. Please try again.";
+        const message = body.error || "Your registration could not be saved. Please try again.";
         $("cp-submit-error").textContent = message;
         $("cp-submit-error").hidden = false;
         setStatus("Save failed — you are not registered yet.", "error");
@@ -331,11 +329,8 @@ async function submitRegistration(event) {
       setStatus(`Saved, but still missing: ${missing.join(", ")}. Complete those fields and submit again.`, "busy");
       for (const name of missing) fieldError(name === "terms_consent" ? "consent" : name, MESSAGES.required);
     }
-  } catch (error) {
-    const message = error?.status === 403
-      ? error.message
-      : "Could not reach the Fire Counsel service. Your entries are kept on this device — try again in a moment.";
-    $("cp-submit-error").textContent = message;
+  } catch {
+    $("cp-submit-error").textContent = "Could not reach the Fire Counsel service. Your entries are kept on this device — try again in a moment.";
     $("cp-submit-error").hidden = false;
     setStatus("Save failed — you are not registered yet.", "error");
   } finally {
@@ -367,19 +362,15 @@ function rebuildLgaSelect(selected) {
   other.value = "__other__";
   other.textContent = "Other (not in the list)…";
   select.append(other);
-  select.value = selected && (lgas.includes(selected) || selected === "__other__") ? selected : "";
+  select.value = selected || "";
   $("cp-lga-request-wrap").hidden = select.value !== "__other__";
 }
 
 async function loadGeo() {
   try {
     const response = await authClient.apiRequest(`${API}/profile/geo`);
-    if (!response.ok) return;
-    const body = await response.json();
-    const data = body?.data || {};
-    geo.states = Array.isArray(data.states) ? data.states : [];
-    geo.lgas = data.lgas && typeof data.lgas === "object" ? data.lgas : {};
-    geo.levels = Array.isArray(data.levels) ? data.levels : [];
+    const { states, levels } = (await response.json()).data; // states: [{ state, lgas }]
+    geo = { states: states.map((entry) => entry.state), lgas: Object.fromEntries(states.map((entry) => [entry.state, entry.lgas])), levels };
   } catch { /* offline fallback lists stay in place */ }
   const stateSelect = $("cp-state");
   const residenceSelect = $("cp-residence");
@@ -408,7 +399,8 @@ async function loadGeo() {
   levelSelect.value = keepLevel;
 }
 
-const FALLBACK_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
+// The names the server accepts.
+const FALLBACK_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "Federal Capital Territory", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 
 function fillSessions() {
   const select = $("cp-session");
@@ -429,8 +421,8 @@ async function searchInstitutions(query) {
   try {
     const response = await authClient.apiRequest(`${API}/profile/institutions?q=${encodeURIComponent(query)}`);
     if (!response.ok) throw new Error("search failed");
-    const body = await response.json();
-    const results = Array.isArray(body?.data?.results) ? body.data.results : [];
+    const results = (await response.json()).data;
+    if (valueOf("cp-institution") !== query) return; // a newer search is on its way
     pick.innerHTML = "";
     if (!query) { pick.hidden = true; return; }
     if (!results.length) {
@@ -442,7 +434,8 @@ async function searchInstitutions(query) {
     for (const item of results) {
       const option = document.createElement("option");
       option.value = String(item.id);
-      option.textContent = `${item.display_name}${item.location ? ` — ${item.location}` : ""}`;
+      option.textContent = `${item.name}${item.state ? ` — ${item.state}` : ""}`;
+      option.dataset.name = item.name;
       pick.append(option);
     }
     pick.hidden = false;
@@ -456,33 +449,35 @@ async function searchInstitutions(query) {
 
 /* ---------------- boot ---------------- */
 
-function prefill(data) {
-  const set = (inputId, val) => { if (val !== null && val !== undefined && $(inputId)) $(inputId).value = String(val); };
-  set("cp-full-name", data.full_name);
-  set("cp-phone", data.phone_number);
-  set("cp-gender", data.gender);
-  set("cp-preferred-name", data.preferred_name);
-  set("cp-faculty", data.faculty);
-  set("cp-department", data.department);
-  set("cp-programme", data.programme);
-  set("cp-level", data.academic_level || data.level);
-  set("cp-session", data.academic_session);
-  set("cp-matric", data.matric_number);
-  set("cp-state", data.state_of_origin);
-  set("cp-lga", data.local_government_area);
-  set("cp-residence", data.state_of_residential);
-  set("cp-purpose", data.learning_purpose);
-  set("cp-mode", data.preferred_learning_mode);
-  if (data.university_name) {
-    $("cp-institution").value = data.university_name;
-    institutionId = data.university_id || "";
-    pickedInstitutionName = data.university_name;
-    $("cp-institution-note").textContent = institutionId ? "Matched with the directory." : "Saved from your earlier request.";
-  } else if (data.institution_request) {
-    $("cp-institution-request").value = data.institution_request;
-    $("cp-institution-request-wrap").hidden = false;
-  }
-  if (data.local_government_area) $("cp-lga").value = data.local_government_area;
+/** Fills one input. A list keeps a saved value that it no longer offers. */
+function setValue(inputId, value) {
+  const input = $(inputId);
+  if (value === null || value === undefined) return;
+  if (input.options && value && ![...input.options].some((option) => option.value === value)) input.append(new Option(value, value));
+  input.value = String(value);
+}
+
+function setInstitutionRequest(name) {
+  setValue("cp-institution-request", name);
+  if (name) $("cp-institution-request-wrap").hidden = false;
+}
+
+/** The LGA list depends on the state, so the state is set before this. */
+function setLga(lga, request) {
+  rebuildLgaSelect(lga || (request ? "__other__" : ""));
+  setValue("cp-lga-request", request);
+}
+
+/** `data` is the profile with its registration block, as GET /profile sends it. */
+function prefill({ full_name, registration = {} }) {
+  for (const [name, inputId] of Object.entries(FIELD_INPUTS)) setValue(inputId, registration[name]);
+  setValue("cp-full-name", full_name);
+  setLga(registration.local_government_area, registration.lga_request);
+  institutionId = registration.institution_id || "";
+  pickedInstitutionName = registration.institution_name || "";
+  setValue("cp-institution", pickedInstitutionName);
+  if (institutionId) $("cp-institution-note").textContent = "Matched with the directory.";
+  else setInstitutionRequest(registration.institution_request);
 }
 
 function bindEvents() {
@@ -508,10 +503,11 @@ function bindEvents() {
       const option = event.target.selectedOptions[0];
       if (option) {
         institutionId = option.value;
-        pickedInstitutionName = option.textContent.split(" — ")[0];
+        pickedInstitutionName = option.dataset.name;
         $("cp-institution").value = pickedInstitutionName;
         $("cp-institution-pick").hidden = true;
         $("cp-institution-request-wrap").hidden = true;
+        $("cp-institution-request").value = "";
         $("cp-institution").setCustomValidity("");
         fieldError("institution", "");
       }
@@ -529,13 +525,18 @@ function bindEvents() {
   $("cp-terms").addEventListener("change", () => { updateProgress(); saveDraftLocal(); });
 }
 
-async function getProfile() {
-  return authClient.apiRequest(`${API}/profile`);
+async function readProfile() {
+  try {
+    const response = await authClient.apiRequest(`${API}/profile`);
+    return { status: response.status, body: await response.json().catch(() => ({})) };
+  } catch {
+    return { status: 0, body: {} };
+  }
 }
 
 async function boot() {
-  user = await new Promise((resolve) => {
-    const unsubscribe = authClient.onIdTokenChanged((next) => { unsubscribe(); resolve(next); });
+  user = await new Promise((resolve, reject) => {
+    const unsubscribe = authClient.onAuthStateChanged(authClient.firebaseAuth, (next) => { unsubscribe(); resolve(next); }, reject);
   });
   if (!user) {
     setStatus("Sign in to continue your registration.");
@@ -548,43 +549,59 @@ async function boot() {
   if (user.photoURL) $("cp-photo").src = user.photoURL;
   if (user.email) $("cp-email-field").value = user.email;
 
-  void loadGeo();
   fillSessions();
-
-  let profile = await getProfile().catch(() => null);
-  if (profile && profile.status === 404) {
-    const created = await authClient.apiRequest(`${API}/profile`, {
-      method: "POST",
-      body: JSON.stringify({ installation_policy: INSTALLATION_POLICY, full_name: user.displayName || "" })
-    }).catch(() => null);
-    if (created && created.ok) profile = await getProfile().catch(() => null);
-    else if (created && created.status === 403) {
-      const body = await created.json().catch(() => ({}));
-      setStatus(body.message || "Please sign in again to continue.", "error");
-    }
+  const [profile] = await Promise.all([readProfile(), loadGeo()]);
+  if (profile.status === 404 && profile.body.code === "PROFILE_NOT_CREATED") return askForInstallation();
+  if (profile.status === 200) return openForm(profile.body.data);
+  if (profile.body.code === "STUDENT_PROFILES_DISABLED") {
+    return setStatus("Student registration is not open yet. You can use My Academics without it.", "error");
   }
+  // This account or browser may not register: a form could not be saved.
+  if (profile.status === 401 || profile.status === 403) return setStatus(profile.body.error || "Please sign in again to continue.", "error");
+  openForm(null);
+}
 
-  if (profile && profile.ok) {
-    serverReady = true;
-    const body = await profile.json().catch(() => ({}));
-    const registration = body?.data?.registration;
-    if (registration?.completed) {
-      showSuccess(registration.fire_counsel_student_id, true);
-      return;
+/** The profile is created only after the student has accepted what it binds. */
+function askForInstallation() {
+  const form = $("cp-install");
+  form.hidden = false;
+  setStatus("First, register this browser to your account.");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if ($("cp-install-save").disabled) return;
+    $("cp-install-save").disabled = true;
+    setStatus("Registering this browser…", "busy");
+    try {
+      const response = await authClient.apiRequest(`${API}/profile`, {
+        method: "POST",
+        body: JSON.stringify({ installation_policy: INSTALLATION_POLICY, ...(user.displayName ? { full_name: user.displayName.slice(0, 120) } : {}) })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) return setStatus(body.error || "This browser could not be registered. Please try again.", "error");
+      form.hidden = true;
+      // An account from before this browser may already hold registration fields.
+      openForm((await readProfile()).body.data || body.data);
+    } catch {
+      setStatus("Could not reach the Fire Counsel service. Try again in a moment.", "error");
+    } finally {
+      $("cp-install-save").disabled = false;
     }
-    prefill(body.data || {});
-    setStatus("Resume where you left off, or finish the remaining fields.");
-  } else if (profile && profile.status !== 403) {
-    setStatus("We could not reach your profile service. You can fill the form now — saving will retry when the service returns.", "error");
-  }
+  });
+}
+
+/** `data` is null when the profile service did not answer. */
+function openForm(data) {
+  serverReady = Boolean(data);
+  if (data?.registration?.completed) return showSuccess(data.registration.fire_counsel_student_id, true);
+  prefill(data || { full_name: user.displayName });
+  if (data) setStatus("Resume where you left off, or finish the remaining fields.");
+  else setStatus("We could not reach your profile service. You can fill the form now; your entries stay on this device until you submit.", "error");
 
   const draft = loadDraftLocal();
   if (draft) applyDraft(draft);
-
-  rebuildLgaSelect(valueOf("cp-lga"));
   $("cp-form").hidden = false;
   bindEvents();
   updateProgress();
 }
 
-void boot();
+boot().catch(() => setStatus("Sign-in is unavailable right now. Check your connection and reload this page.", "error"));

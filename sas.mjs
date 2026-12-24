@@ -557,7 +557,7 @@ async function boot() {
         for (const select of [$("sas-inst-state"), $("sas-inst-statefield")]) {
           for (const name of states) select.append(new Option(name, name));
         }
-        const levels = ["100 Level", "200 Level", "300 Level", "400 Level", "500 Level", "600 Level", "Other"];
+        const levels = ["100 Level", "200 Level", "300 Level", "400 Level", "500 Level", "600 Level", "Postgraduate", "Other"];
         for (const level of levels) $("sas-stu-level").append(new Option(level, level));
         const institutions = await api("/institutions?limit=100&sort=name");
         for (const row of institutions.institutions) {
