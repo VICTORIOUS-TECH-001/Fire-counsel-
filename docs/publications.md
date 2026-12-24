@@ -37,6 +37,10 @@ are all server-backed; the database is the source of truth.
 
 ## Behaviour
 
+- The listing shows 24 articles a page, with links to older ones. The JSON API
+  takes the same `page` parameter (12 a page).
+- The seeded "Sample Article — Delete Me" is a draft (migration 023). It is only
+  in the admin tab, never on the public site.
 - Slugs are auto-generated from titles; duplicates get `-2`, `-3`, … Changing
   a slug records a permanent **301** from the old URL.
 - Drafts and archived articles return **404** to the public; deleted articles

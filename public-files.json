@@ -113,6 +113,10 @@
     "/reader": "/library.html?view=reader",
     "/reader/": "/library.html?view=reader"
   },
+  "readerLink": "^/reader/([A-Za-z0-9_-]{1,80})/?$",
+  "vendorFiles": {
+    "/vendor/jszip/jszip.min.js": "jszip/dist/jszip.min.js"
+  },
   "pdfjsFiles": {
     "build": "^pdf(?:\\.worker)?\\.min\\.mjs$",
     "standard_fonts": "^[A-Za-z0-9_-]+\\.(?:pfb|ttf)$",

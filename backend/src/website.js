@@ -18,14 +18,31 @@ const ASSET_EXTENSIONS = new Set(MANIFEST.assetExtensions);
 
 // pdf.js (the PDF reader) is served from the backend's own pdfjs-dist package
 // at /vendor/pdfjs/… — only these folders and file types.
-const PDFJS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "pdfjs-dist");
+const MODULES_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "node_modules");
 const PDFJS_FILES = new Map(Object.entries(MANIFEST.pdfjsFiles).map(([dir, pattern]) => [dir, new RegExp(pattern)]));
+
+// Other browser libraries the site serves from its own packages, listed one by one.
+const VENDOR_FILES = new Map(Object.entries(MANIFEST.vendorFiles));
 
 /** Returns the path inside pdfjs-dist for /vendor/pdfjs/<folder>/<file>, or null. */
 export function resolvePdfjsFile(urlPath) {
   const match = /^\/vendor\/pdfjs\/([a-z_]+)\/([^/]+)$/.exec(urlPath);
   if (!match || !PDFJS_FILES.get(match[1])?.test(match[2])) return null;
   return match[1] === "build" ? `legacy/build/${match[2]}` : `${match[1]}/${match[2]}`;
+}
+
+function resolveVendorFile(urlPath) {
+  const pdfjs = resolvePdfjsFile(urlPath);
+  return pdfjs ? `pdfjs-dist/${pdfjs}` : VENDOR_FILES.get(urlPath) || null;
+}
+
+// /reader/<id> opens a Library document. The id only means something in the
+// browser that stores the document; the server never sees one.
+const READER_LINK = new RegExp(MANIFEST.readerLink);
+
+export function resolveRedirect(urlPath) {
+  const reader = READER_LINK.exec(urlPath);
+  return reader ? `/library.html?view=reader&doc=${reader[1]}` : REDIRECTS.get(urlPath) || null;
 }
 
 export function resolvePublicFile(urlPath) {
@@ -47,19 +64,28 @@ export function resolvePublicFile(urlPath) {
   return null;
 }
 
+// Article photos are uploaded to this project's Supabase Storage when it is set
+// (services/publications/storage.js), so pages must be allowed to show them.
+function supabaseOrigin(env) {
+  try {
+    const url = new URL(String(env.SUPABASE_URL || "").trim());
+    return url.protocol === "https:" ? [url.origin] : [];
+  } catch { return []; }
+}
+
 const R2_MEDIA_ORIGIN = "https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev";
 
 // Strict CSP tailored to the six HTML pages (zero inline scripts or event
 // handlers). Allows the pinned Firebase gstatic SDK, Google Sign-In popup,
 // Firebase Storage images, pdf.js WASM/worker and the homepage R2 video host.
-export const websiteHeaders = helmet({
+export const createWebsiteHeaders = (env = process.env) => helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'wasm-unsafe-eval'", "https://www.gstatic.com", "https://apis.google.com"],
       scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com"],
+      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com", ...supabaseOrigin(env)],
       mediaSrc: ["'self'", "blob:", R2_MEDIA_ORIGIN],
       connectSrc: [
         "'self'",
@@ -70,6 +96,7 @@ export const websiteHeaders = helmet({
         "https://securetoken.googleapis.com",
         "https://identitytoolkit.googleapis.com",
         "https://firestore.googleapis.com",
+        "https://api.dictionaryapi.dev", // "Define" in the Library reader
         R2_MEDIA_ORIGIN
       ],
       frameSrc: ["'self'", "blob:", "https://*.firebaseapp.com", "https://accounts.google.com"],
@@ -87,17 +114,17 @@ export const websiteHeaders = helmet({
   referrerPolicy: { policy: "same-origin" }
 });
 
-export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT } = {}) {
+export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT, websiteHeaders = createWebsiteHeaders() } = {}) {
   return function serveWebsite(req, res, next) {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     if (req.path === "/api" || req.path.startsWith("/api/") || req.path === "/healthz") return next();
-    const redirect = REDIRECTS.get(req.path);
+    const redirect = resolveRedirect(req.path);
     if (redirect) return res.redirect(301, redirect);
-    const pdfjs = resolvePdfjsFile(req.path);
-    if (pdfjs) {
+    const vendor = resolveVendorFile(req.path);
+    if (vendor) {
       return websiteHeaders(req, res, () => {
         res.set("Cache-Control", "public, max-age=604800");
-        res.sendFile(pdfjs, { root: PDFJS_ROOT, dotfiles: "deny" }, (error) => {
+        res.sendFile(vendor, { root: MODULES_ROOT, dotfiles: "deny" }, (error) => {
           if (error && !res.headersSent) next();
         });
       });

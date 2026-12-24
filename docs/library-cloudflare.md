@@ -19,15 +19,22 @@ bookmarks, highlights and grounded (document-only) Ask AI.
 
 `reader.to` is the internal reader destination. Every Library card's primary
 action is **“Open in reader.to”** (`library.html?view=reader&doc=<id>`), and
-`/reader` / `/reader/<id>` redirect there. The Library is also linked from
+`/reader` / `/reader/<id>` redirect there on Render and Cloudflare Pages (the
+id only opens in the browser that stores the document). The Library is also linked from
 the homepage nav and footer (via `data/site-content.json` and the
 `ensureLibraryLink` guard in `site.js`, so stale published navigation still
 shows it) and from every page footer.
 
 Documents stay on the visitor's device (IndexedDB, SHA-256 duplicate
-detection). Nothing is uploaded. PDF text/pages use the vendored pdf.js on
-Render (`/vendor/pdfjs/`) and fall back to the jsDelivr CDN build on Pages;
-EPUB/DOCX extraction uses JSZip from the same CDN.
+detection). Nothing is uploaded. Render serves the PDF engine
+(`/vendor/pdfjs/`) and the ZIP engine for EPUB and Word files
+(`/vendor/jszip/`) from the backend's own packages, because its Content
+Security Policy blocks scripts from any other site. Pages has no `/vendor`
+folder, so both fall back to pinned jsDelivr copies there.
+
+A backup holds each document's text, reading progress, notes, bookmarks,
+highlights, flashcards and collections, but not the original files. Importing
+one only adds what is missing: it never replaces a stored file or a note.
 
 ## Deploy to Cloudflare Pages
 

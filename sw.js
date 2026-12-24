@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v64";
+const CACHE_NAME = "fire-counsel-shell-v65";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 const APP_SHELL = [
   "./", "./index.html", "./study.html", "./ai.html", "./examiner.html",
@@ -15,10 +15,11 @@ const APP_SHELL = [
   "./assets/images/workspace-hero.jpg", "./assets/images/workspace-quote.jpg"
 ];
 const SHELL_PATHS = new Set(APP_SHELL.map(path => new URL(path, self.location.href).pathname));
-// The PDF engine is cached the first time a student opens a PDF (not at
-// install: static copies of the site do not have it), so saved PDFs open offline.
+// The PDF and ZIP (EPUB, Word) engines are cached the first time a student opens
+// such a file (not at install: static copies of the site do not have them), so
+// saved documents open offline.
 const RUNTIME_PATHS = new Set(
-  ["./vendor/pdfjs/build/pdf.min.mjs", "./vendor/pdfjs/build/pdf.worker.min.mjs"]
+  ["./vendor/pdfjs/build/pdf.min.mjs", "./vendor/pdfjs/build/pdf.worker.min.mjs", "./vendor/jszip/jszip.min.js"]
     .map(path => new URL(path, self.location.href).pathname)
 );
 

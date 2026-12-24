@@ -97,7 +97,7 @@ function slugFor(name, existing = new Set()) {
 
 export async function listInstitutions(db, {
   q = "", state = "", ownership = "", verificationStatus = "", active = null,
-  limit = 25, offset = 0, sort = "name"
+  limit = 25, offset = 0, sort = "name", all = false
 } = {}) {
   const where = [];
   const values = [];
@@ -118,7 +118,7 @@ export async function listInstitutions(db, {
   const rows = await db.query(
     `SELECT ${DIRECTORY_COLUMNS},
             (SELECT COUNT(*) FROM institution_memberships m WHERE m.university_id = universities.id) AS student_count
-       FROM universities ${whereSql} ORDER BY ${order} LIMIT ${capped} OFFSET ${safeOffset}`, values
+       FROM universities ${whereSql} ORDER BY ${order} ${all ? "" : `LIMIT ${capped} OFFSET ${safeOffset}`}`, values
   );
   const total = await db.query(`SELECT COUNT(*) AS n FROM universities ${whereSql}`, values);
   return { institutions: rows.rows, total: Number(total.rows[0].n), limit: capped, offset: safeOffset };

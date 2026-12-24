@@ -259,9 +259,11 @@ export async function applyRegistration(pool, { uid, input }) {
       if (!university.rows[0]) throw new RegistrationError(400, "Choose an institution from the directory.", "VALIDATION_ERROR", { institution: true });
       if (!university.rows[0].is_active) throw new RegistrationError(400, "That institution is not currently listed. Use 'Institution not listed?' instead.", "VALIDATION_ERROR", { institution: true });
       const level = validateLevel(input.level);
+      // Naming an institution is not proof of belonging to it: the membership
+      // opens that institution's materials only once an administrator confirms it.
       await client.query(
         `INSERT INTO institution_memberships (user_id, university_id, academic_level, membership_status)
-         VALUES ($1, $2, $3, 'active')
+         VALUES ($1, $2, $3, 'pending')
          ON CONFLICT (user_id, university_id) DO UPDATE SET academic_level = EXCLUDED.academic_level`,
         [row.id, universityId, level]);
     } else if (input.level !== undefined && input.level !== null) {
