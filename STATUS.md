@@ -4,8 +4,8 @@
 
 ## Current pass — the checks on `main` pass again
 
-- **Why the website was held back.** The sign-in screen on the Library, admin, exam results and Student Administration pages, and the orange home page, were merged without changes to the browser tests. The checks on `main` failed, so "Publish website" was skipped. The tests now sign in first, look at what a locked page still holds, and expect the new colours.
-- **Fault found by a test and repaired.** Over bright parts of the “learning” film the text on the home page had a contrast of 2.7:1. The panel behind it is now dark brown (`home-learning.css`), at least 4.5:1 again. The wash over the case film has the colour of its panel again, so the film's black edge does not show. `sw.js` is `v72`, so that returning visitors get both files.
+- **Why the website was held back.** The sign-in screen on the Library, admin, exam results and Student Administration pages was merged without changes to the browser tests. The checks on `main` failed, so "Publish website" was skipped. The tests now sign in first and look at what a locked page still holds.
+- **The blue and violet home page reaches returning visitors.** `sw.js` is `v72`; without a new number a browser that had saved the orange styles would keep them.
 - **An account has no end date.** Decision of the owner, written into both drafts: a student stays signed in until they sign out, and signing out deletes nothing.
 
 ## Previous pass — a student changes phone or browser
