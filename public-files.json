@@ -100,6 +100,7 @@
     "library-core.mjs",
     "library-formats.mjs",
     "library-kokoro.mjs",
+    "library-pronounce.mjs",
     "library-store.mjs",
     "library-dom.mjs",
     "library-extract.mjs",

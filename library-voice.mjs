@@ -1,7 +1,7 @@
 // Fire Counsel Library — reads a document aloud, sentence by sentence.
 // Kokoro voices are made on this device by library-voice-worker.mjs; the
 // device's own voice needs no download and is the fallback.
-import { joinWavs, KOKORO_BYTES, KOKORO_CACHE, missingBytes, wavBytes } from "./library-kokoro.mjs";
+import { DEFAULT_VOICE_ID, joinWavs, KOKORO_BYTES, KOKORO_CACHE, KOKORO_FILES, missingBytes, requiredFiles, wavBytes } from "./library-kokoro.mjs";
 import { encodeMp3 } from "./library-mp3.mjs";
 import { sha256Hex } from "./library-core.mjs";
 import { $, el, icon } from "./library-dom.mjs";
@@ -18,17 +18,27 @@ const SAVED = 150; // sentences kept on the device, about 30 MB
 // is true from a download until its engine has started.
 // `heard` is true once one sentence's audio exists on this page, from the
 // cache or the worker, so the player can tell the first wait from a later one.
-const kokoro = { worker: null, loading: null, stage: "off", missing: null, loaded: 0, waited: 0, clock: 0, first: false, heard: false, error: "", giveUp: null, jobs: new Map(), lastId: 0, pace: 0 };
+// `webgpu` is the engine the worker chose: true when the device's GPU makes
+// the voices (faster), false when it fell back to the processor, null until
+// the worker has said.
+const kokoro = { worker: null, loading: null, stage: "off", missing: null, loaded: 0, waited: 0, clock: 0, first: false, heard: false, error: "", giveUp: null, jobs: new Map(), lastId: 0, pace: 0, ep: null, webgpu: null, voiceId: DEFAULT_VOICE_ID, total: KOKORO_BYTES };
 const watchers = new Set();
 const announce = () => { for (const run of [...watchers]) run(); };
 /** Runs `run` whenever the download or the engine moves on. Returns a function that stops it. */
 export function watchKokoro(run) { watchers.add(run); return () => watchers.delete(run); }
-export const kokoroState = () => ({ stage: kokoro.stage, missing: kokoro.missing, loaded: kokoro.loaded, total: KOKORO_BYTES, waited: kokoro.waited, first: kokoro.first, error: kokoro.error });
+export const kokoroState = () => ({ stage: kokoro.stage, missing: kokoro.missing, loaded: kokoro.loaded, total: kokoro.total, waited: kokoro.waited, first: kokoro.first, error: kokoro.error, ep: kokoro.ep, webgpu: kokoro.webgpu });
 export const megabytes = (bytes) => Math.max(1, Math.round(bytes / 1e6));
+
+/** The voice the download is for: the one chosen, or the one students hear first. */
+const chosenVoiceId = () => getSetting("voice", null)?.engine === "kokoro" ? getSetting("voice", null).id || DEFAULT_VOICE_ID : DEFAULT_VOICE_ID;
+/** Whether the GPU engine is wanted: asked for, and offered by this browser. */
+const wantWebGPU = () => getSetting("voice-webgpu", true) && "gpu" in navigator;
 
 /** How many bytes a Kokoro voice still has to download: 0 once it is on this device. */
 export async function kokoroMissing() {
-  try { kokoro.missing = await missingBytes(await caches.open(KOKORO_CACHE)); } catch { kokoro.missing = KOKORO_BYTES; }
+  kokoro.voiceId = chosenVoiceId();
+  kokoro.total = requiredFiles(kokoro.voiceId).reduce((sum, { bytes }) => sum + bytes, 0) + (kokoro.webgpu ? KOKORO_FILES.engineWebGPU.bytes : 0);
+  try { kokoro.missing = await missingBytes(await caches.open(KOKORO_CACHE), { voiceId: kokoro.voiceId }); } catch { kokoro.missing = KOKORO_BYTES; }
   return kokoro.missing;
 }
 export async function removeKokoro() {
@@ -43,7 +53,7 @@ function stopKokoro(error) {
   kokoro.giveUp?.(error);
   for (const job of kokoro.jobs.values()) { clearTimeout(job.timer); job.reject(error); }
   kokoro.jobs.clear();
-  Object.assign(kokoro, { worker: null, giveUp: null, loading: null, stage: "off", loaded: 0, waited: 0, first: false });
+  Object.assign(kokoro, { worker: null, giveUp: null, loading: null, stage: "off", loaded: 0, waited: 0, first: false, ep: null });
 }
 
 // The engine normally starts in seconds. Some phones never finish starting it
@@ -62,8 +72,8 @@ async function keepEngineCode() {
   await Promise.all(ENGINE_CODE.map((path) => fetch(new URL(path, import.meta.url))));
 }
 
-/** Downloads what is missing, keeps it, and starts the engine. */
-export function loadKokoro() {
+/** Downloads what is missing, keeps it, and starts the engine. `voiceId` is the voice to fetch. */
+export function loadKokoro(voiceId) {
   kokoro.loading ??= new Promise((resolve, reject) => {
     const fail = (message) => {
       kokoro.error = message || "The voice could not start";
@@ -83,9 +93,15 @@ export function loadKokoro() {
           kokoro.loaded = data.loaded;
           if (data.starting) kokoro.stage = "starting";
           announce();
+        } else if (data.type === "plan") {
+          // Which engine this download is really for: the GPU build adds its
+          // own size, and the progress shown must be the true one.
+          kokoro.webgpu = data.webgpu;
+          kokoroMissing().then(announce);
         } else if (data.type === "ready") {
           clearInterval(kokoro.clock);
           if (again) setSetting("voice-one-thread", true);
+          kokoro.ep = data.ep || kokoro.ep || "wasm";
           keepEngineCode().catch(() => {}); // tried again whenever the voices start
           kokoroMissing().then(() => { kokoro.stage = "ready"; kokoro.first = false; announce(); resolve(); });
         } else if (data.type === "failed" && !data.id) {
@@ -97,7 +113,8 @@ export function loadKokoro() {
           finishClip(data);
         }
       });
-      worker.postMessage({ type: "load", threads });
+      kokoro.voiceId = kokoro.voiceId || voiceId || DEFAULT_VOICE_ID;
+      worker.postMessage({ type: "load", threads, voice: voiceId || kokoro.voiceId, webgpu: wantWebGPU() });
       clearInterval(kokoro.clock);
       kokoro.clock = setInterval(() => {
         if (kokoro.stage !== "starting") return;
@@ -108,7 +125,7 @@ export function loadKokoro() {
       }, 1000);
     };
     kokoro.error = "";
-    (kokoro.missing === null ? kokoroMissing() : Promise.resolve()).then(() => { launch(threadsHere()); announce(); });
+    (kokoro.missing === null ? kokoroMissing() : Promise.resolve()).then(() => { kokoro.voiceId = voiceId || kokoro.voiceId || chosenVoiceId(); launch(threadsHere()); announce(); });
   });
   return kokoro.loading;
 }
@@ -260,10 +277,11 @@ export function voiceCard(onget, more = () => []) {
       shown = phase + error + missing;
       const size = megabytes(missing);
       const title = { missing: missing < total ? "Finish the voice download" : "Download the voices once", downloading: "Downloading the voices", starting: "Getting the voices ready", ready: "The voices are ready", kept: "The voices are on this device" }[phase];
+      const engine = kokoro.ep === "webgpu" ? " The graphics chip makes each sentence faster." : "";
       const text = {
-        missing: `Ten natural Kokoro voices, made on your device. This takes ${size} MB one time. They stay in this browser and work offline. Use Wi-Fi if your data is limited.`,
-        ready: missing ? "This browser did not keep every voice file, perhaps because its storage is full. They work until you close this page." : "They are kept in this browser, work offline and use no more data.",
-        kept: "They are kept in this browser, work offline and use no more data.",
+        missing: `Natural Kokoro voices, made on your device. This takes ${size} MB once: the voice you choose comes with the engine, and any other voice follows when you pick it, about half a megabyte each. Everything stays in this browser and works offline. Use Wi-Fi if your data is limited.`,
+        ready: missing ? "This browser did not keep every voice file, perhaps because its storage is full. They work until you close this page." : `Works offline — nothing more to download, and no more data used.${engine}`,
+        kept: `Works offline — nothing more to download, and no more data used.${engine}`,
       }[phase] || "";
       box.dataset.phase = phase;
       box.replaceChildren(
@@ -299,6 +317,16 @@ export function deviceVoices() {
 
 // --- Player ----------------------------------------------------------------------------------
 
+// Coming back to the page picks a book up that the browser's own interruption
+// paused (a call, the lock screen): one listener serves whichever player is open.
+let latest = null;
+document.addEventListener("visibilitychange", () => {
+  const narrator = latest;
+  if (!narrator || document.visibilityState !== "visible" || !narrator.autoPaused) return;
+  narrator.autoPaused = false;
+  if (narrator.status === "paused" && narrator.queueAlive) narrator.play();
+});
+
 /**
  * Plays `units` ({ text, … }) from an index. `onchange(narrator)` runs whenever
  * the sentence or the status changes: idle, loading, buffering, playing, paused
@@ -315,8 +343,16 @@ export class Narrator {
     this.speed = getSetting("voice-speed", 1);
     this.audio = new Audio();
     this.clips = new Map();
+    this.decoded = new Map(); // a clip key → its sound, kept only around the sentence being read
+    this.sources = new Set(); // the sounds scheduled into the queue
+    this.ctx = null; // one AudioContext: the queue that reads without gaps
+    this.scheduledEnd = 0; // when the sound already scheduled ends
+    this.queueAlive = false; // a run of the queue is between play and its natural end
+    this.autoPaused = false; // the browser paused the sound, not the reader
+    this.note = ""; // what went wrong that reading carried on after
     this.resumeAt = 0;
     this.run = 0; // a new number stops everything started before it
+    latest = this;
     watchKokoro(() => { if (this.status === "loading") this.#set(kokoro.stage === "ready" ? "buffering" : "loading"); });
   }
 
@@ -347,11 +383,26 @@ export class Narrator {
   play() {
     if (!this.unit) { this.#set("idle"); return; }
     if (this.voice?.engine === "kokoro") this.unlock();
+    if (this.status === "paused" && this.voice?.engine === "kokoro" && this.queueAlive && this.ctx) {
+      // The queue is intact and frozen where it was: start the clock again
+      // instead of reading the sentence from its beginning. Nothing repeats,
+      // and no word is lost between the pause and the resume.
+      this.ctx.resume().then(() => this.#set("playing")).catch(() => this.#set("paused", "tap"));
+      return;
+    }
     this.#speak();
   }
 
   pause() {
     if (!this.active) return;
+    if (this.voice?.engine === "kokoro" && this.queueAlive && this.ctx) {
+      // Freezing the context keeps every scheduled sound exactly where it was,
+      // down to the sample. The worker goes on making the sentences ahead, as
+      // a pause lets a slow phone get ready.
+      this.ctx.suspend().catch(() => {});
+      this.#set("paused");
+      return;
+    }
     const time = this.status === "playing" && this.voice?.engine === "kokoro" ? this.audio.currentTime : 0;
     this.#halt(true);
     this.resumeAt = time;
@@ -364,13 +415,14 @@ export class Narrator {
     const active = this.active;
     this.#halt();
     this.resumeAt = 0;
-    this.index = Math.min(Math.max(this.index + by, 0), this.units.length - 1);
+    this.index = this.#paragraphStep(this.index, by);
     if (active) this.play(); else this.#set(this.status);
   }
 
   stop() {
     this.#halt();
     this.resumeAt = 0;
+    this.ctx?.suspend().catch(() => {});
     this.#set("idle");
   }
 
@@ -383,18 +435,25 @@ export class Narrator {
     const active = this.active || this.status === "failed";
     this.#halt();
     this.resumeAt = 0;
+    this.decoded.clear();
     if (active) this.play();
   }
 
   #set(status, message = "") {
     this.status = status;
     this.message = message;
+    try { navigator.mediaSession.playbackState = status === "playing" ? "playing" : status === "paused" ? "paused" : "none"; } catch { /* not on this browser */ }
     this.onchange(this);
   }
 
   /** `goOn` keeps making the next sentences: a pause lets a slow phone get ahead. */
   #halt(goOn = false) {
     this.run += 1;
+    this.queueAlive = false;
+    this.autoPaused = false;
+    this.scheduledEnd = 0;
+    for (const source of this.sources) { try { source.stop(); } catch { /* had already ended */ } }
+    this.sources.clear();
     this.audio.pause();
     // Chrome on Android can stay paused after a cancel, so the next sentence
     // is never spoken; resuming here is a no-op where that does not happen.
@@ -408,28 +467,116 @@ export class Narrator {
   unlock() {
     if (this.unlocked) return;
     this.unlocked = true;
+    this.#context()?.resume().catch(() => {});
     this.audio.src = URL.createObjectURL(new Blob([wavBytes(new Float32Array(480))], { type: "audio/wav" }));
     this.audio.play().catch(() => { this.unlocked = false; });
   }
 
-  async #speak() {
-    this.run += 1;
-    const run = this.run;
-    const current = () => run === this.run;
+  // --- The queue: one AudioContext, sounds scheduled end to end ---------------
+
+  #context() {
+    if (this.ctx) return this.ctx;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return null;
     try {
-      while (current() && this.unit) {
-        if (this.voice?.engine === "kokoro") await this.#sayKokoro(current); else await this.#sayDevice();
-        if (!current()) return;
-        this.resumeAt = 0;
-        this.index += 1;
+      this.ctx = new Context();
+    } catch { return null; } // the older element path still reads
+    // A phone can take the sound away (a call, another app, the lock screen)
+    // without anyone pausing. The place is kept, and the reader sees a pause;
+    // coming back to the page picks the book up where it was left.
+    this.ctx.onstatechange = () => {
+      if (this.ctx?.state === "interrupted" && this.status === "playing") {
+        this.autoPaused = true;
+        this.#set("paused", "interrupted");
       }
-      if (current()) { this.index = 0; this.#set("idle", "finished"); }
-    } catch (error) {
+    };
+    return this.ctx;
+  }
+
+  /** The sound of one sentence: its clip made away from the page, then decoded. */
+  async #bufferFor(unit, current) {
+    const clip = this.#clip(unit);
+    if (!clip.url && !await clip.saved && current()) this.#set(kokoro.stage === "ready" ? "buffering" : "loading");
+    await clip.promise;
+    if (!current()) return null;
+    const ctx = this.#context();
+    if (!ctx) throw new Error("No Web Audio on this browser");
+    const key = `${this.voice.id}|${this.speed}|${unit.text}`;
+    if (!this.decoded.has(key)) {
+      const buffer = await ctx.decodeAudioData(await clip.blob.arrayBuffer());
+      this.decoded.set(key, buffer);
+      this.#pruneDecoded();
+    }
+    return this.decoded.get(key);
+  }
+
+  #pruneDecoded() {
+    const wanted = new Set();
+    for (let index = this.index; index <= Math.min(this.index + AHEAD, this.units.length - 1); index += 1) {
+      wanted.add(`${this.voice.id}|${this.speed}|${this.units[index]?.text}`);
+    }
+    for (const key of [...this.decoded.keys()]) if (!wanted.has(key)) this.decoded.delete(key);
+  }
+
+  /**
+   * Reads with one AudioContext. Each sentence's sound is scheduled to begin
+   * the instant the one before it ends — no gap, and no new playback session
+   * per sentence — while the next clips are being made and decoded in the
+   * background, always a few sentences ahead. A paragraph boundary or a
+   * heading opens a short breath (`lead`) before the sound that follows it.
+   * A sentence that cannot be made after a retry is never silently dropped:
+   * the reader is told, and the book goes on from the next one.
+   */
+  async #runKokoro(current) {
+    const ctx = this.#context();
+    if (!ctx) return this.#runKokoroElement(current);
+    await ctx.resume().catch(() => {});
+    this.queueAlive = true;
+    while (current() && this.unit) {
+      const unit = this.unit;
+      let buffer = null;
+      try {
+        buffer = await this.#bufferFor(unit, current);
+      } catch (error) {
+        if (!current()) return;
+        if (/not-?allowed/i.test(`${error.name} ${error.message}`)) throw error; // the sound needs the tap that started it
+        console.warn("A sentence could not be made; trying once more", error);
+        buffer = await this.#bufferFor(unit, current).catch(() => null);
+      }
       if (!current()) return;
-      // Nobody has tapped on this page yet, so the browser will not play sound.
-      if (/not-?allowed/i.test(`${error.name} ${error.message}`)) { this.#set("paused", "tap"); return; }
-      console.warn("Reading aloud stopped", error);
-      this.#set("failed", this.voice?.engine === "kokoro" ? `The Kokoro voice could not be used. ${kokoro.missing ? "Check your connection" : "Close other tabs and apps"} and try again, or listen with the device voice.` : "This browser has no voice for reading aloud. Choose a Kokoro voice instead.");
+      if (!buffer) {
+        this.note = "A sentence could not be read and was skipped.";
+        this.index += 1;
+        continue;
+      }
+      this.note = "";
+      const gap = (unit.lead || 0) / 1000;
+      const startAt = this.scheduledEnd ? this.scheduledEnd + gap : ctx.currentTime + 0.06;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      const ended = new Promise((resolve) => { source.onended = resolve; });
+      source.start(Math.max(startAt, ctx.currentTime));
+      this.sources.add(source);
+      this.scheduledEnd = startAt + buffer.duration;
+      this.#prepare();
+      if (this.status !== "paused") this.#set("playing"); // a pause holds: the sound is queued, not sounding
+      await ended;
+      this.sources.delete(source);
+      if (!current()) return;
+      this.resumeAt = 0;
+      this.index += 1;
+    }
+    this.queueAlive = false;
+  }
+
+  /** The older way, for a browser without Web Audio: one <audio> per sentence. */
+  async #runKokoroElement(current) {
+    while (current() && this.unit) {
+      await this.#sayKokoro(current);
+      if (!current()) return;
+      this.resumeAt = 0;
+      this.index += 1;
     }
   }
 
@@ -448,13 +595,53 @@ export class Narrator {
       this.audio.onerror = () => { this.audio.onpause = null; reject(new Error("The sound could not be played")); };
       // A phone can pause the sound for a moment (a call, a headset, another
       // app) without the player being paused; carry on, so that is not where
-      // the reading stops. Narrator.pause changes `run`, so it still wins.
-      this.audio.onpause = () => { if (current() && this.audio.paused) this.audio.play().catch(() => {}); };
+      // the reading stops. At a clip's natural end `ended` is true — resuming
+      // there would play the same sentence twice.
+      this.audio.onpause = () => { if (current() && this.audio.paused && !this.audio.ended) this.audio.play().catch(() => {}); };
     });
     await this.audio.play();
     if (!current()) return;
     this.#set("playing");
     await ended;
+  }
+
+  /** Where the previous or next paragraph begins. Without marks, one sentence. */
+  #paragraphStep(index, by) {
+    const units = this.units;
+    const starts = [0];
+    for (let i = 1; i < units.length; i += 1) if (units[i].lead > 0) starts.push(i);
+    if (starts.length < 2) return Math.min(Math.max(index + by, 0), units.length - 1);
+    if (by > 0) return starts.find((start) => start > index) ?? index;
+    const before = starts.filter((start) => start <= index);
+    const own = before.at(-1) ?? 0;
+    return index > own ? own : before.at(-2) ?? 0;
+  }
+
+  async #speak() {
+    this.run += 1;
+    const run = this.run;
+    const current = () => run === this.run;
+    try {
+      if (this.voice?.engine === "kokoro") await this.#runKokoro(current);
+      else await this.#runDevice(current);
+      if (current()) { this.index = 0; this.#set("idle", "finished"); }
+    } catch (error) {
+      if (!current()) return;
+      // Nobody has tapped on this page yet, so the browser will not play sound.
+      if (/not-?allowed/i.test(`${error.name} ${error.message}`)) { this.#set("paused", "tap"); return; }
+      console.warn("Reading aloud stopped", error);
+      this.#set("failed", this.voice?.engine === "kokoro" ? `The Kokoro voice could not be used. ${kokoro.missing ? "Check your connection" : "Close other tabs and apps"} and try again, or listen with the device voice.` : "This browser has no voice for reading aloud. Choose a Kokoro voice instead.");
+    }
+  }
+
+  async #runDevice(current) {
+    if (!hasDeviceVoice()) throw new Error("No speech synthesis");
+    while (current() && this.unit) {
+      await this.#sayDevice();
+      if (!current()) return;
+      this.resumeAt = 0;
+      this.index += 1;
+    }
   }
 
   #clip({ text }) {
@@ -472,6 +659,7 @@ export class Narrator {
         alive: () => this.clips.get(key) === clip,
         onjob: (id) => { clip.id = id; },
       });
+      clip.blob = blob;
       clip.url = URL.createObjectURL(blob);
       return clip.url;
     })();

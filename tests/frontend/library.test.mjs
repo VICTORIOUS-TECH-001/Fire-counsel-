@@ -7,7 +7,8 @@ import {
   readingTimeMinutes, renderMarkdown, resolveZipPath, saveAsHint, sha256Hex, speechUnits, splitPages, splitParagraphs, splitPhrases, splitSentences, splitWords,
 } from "../../library-core.mjs";
 import { docToText, parseCsv, rtfToText } from "../../library-formats.mjs";
-import { joinWavs, KOKORO_BYTES, KOKORO_FILES, KOKORO_MODEL, KOKORO_VOICES, missingBytes, normalizeForSpeech, styleOffset, toPhonemes, toTokens, warmupTokens, wavBytes, wavHeader } from "../../library-kokoro.mjs";
+import { applyPronunciation } from "../../library-pronounce.mjs";
+import { joinWavs, KOKORO_BYTES, KOKORO_FILES, KOKORO_MODEL, KOKORO_VOICES, missingBytes, normalizeForSpeech, requiredFiles, splitPhonemes, styleOffset, toPhonemes, toTokens, warmupTokens, wavBytes, wavHeader } from "../../library-kokoro.mjs";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -118,7 +119,15 @@ test("library core: speech is cut into short pieces and loses no word", () => {
   const long = `The plaintiff, who had relied on the statement, ${"and had acted on it to his detriment, ".repeat(12)}was entitled to damages. It was so ordered.`;
   const units = speechUnits(long);
   assert.equal(compact(units.join("")), compact(long));
-  assert.ok(units.length > 3 && units.every((unit) => unit.length <= 180), units.map((unit) => unit.length).join());
+  assert.ok(units.length > 3 && units.every((unit) => unit.length <= 210), units.map((unit) => unit.length).join());
+  // A complete sentence stays whole: no arbitrary cut in the middle of it.
+  const sentence = "The defendant, having been served with the process, did not appear on the return date, and the court heard the claimant's uncontroverted evidence.";
+  assert.ok(sentence.length < 200, String(sentence.length));
+  assert.deepEqual(speechUnits(sentence), [sentence]);
+  // A very long sentence is divided at its punctuation, never mid-thought.
+  const unusual = `It was held ${"by the learned trial judge, and affirmed on appeal, ".repeat(8)}that the claim had not been made out.`;
+  assert.ok(unusual.length > 200);
+  assert.ok(speechUnits(unusual).every((unit) => /[,;:]$/.test(unit) || unit.endsWith("made out.") || unit.endsWith("held")), "the cuts sit at punctuation");
 });
 
 test("library core: flashcards and markdown safety", () => {
@@ -143,12 +152,16 @@ test("Kokoro: text becomes the sounds and numbers the voice was trained on", asy
   assert.match(KOKORO_MODEL.sha256, /^[0-9a-f]{64}$/);
   const files = [...KOKORO_FILES.model, KOKORO_FILES.engine, ...KOKORO_FILES.voices];
   assert.equal(KOKORO_FILES.model.reduce((sum, { bytes }) => sum + bytes, 0), KOKORO_MODEL.bytes, "the parts make the whole model");
-  for (const url of [KOKORO_MODEL.whole, ...files.flatMap((file) => [file.url, ...file.sources])]) assert.match(url, /^(\/vendor\/ort\/|https:\/\/(cdn\.jsdelivr\.net|huggingface\.co)\/)/);
+  for (const url of [KOKORO_FILES.engineWebGPU.url, ...KOKORO_FILES.engineWebGPU.sources, KOKORO_MODEL.whole, ...files.flatMap((file) => [file.url, ...file.sources])]) assert.match(url, /^(\/vendor\/ort\/|https:\/\/(cdn\.jsdelivr\.net|huggingface\.co)\/)/);
   // What the reader is told to download is what is not on the device yet.
   const cache = (urls) => ({ match: async (url) => urls.includes(url) });
   assert.equal(await missingBytes(cache([])), KOKORO_BYTES);
   assert.equal(await missingBytes(cache(files.slice(0, 6).map(({ url }) => url))), KOKORO_BYTES - KOKORO_MODEL.bytes);
   assert.equal(await missingBytes(cache([KOKORO_MODEL.whole, ...files.slice(6).map(({ url }) => url)])), 0, "the file from Hugging Face will do as well");
+  // The first download carries one voice, not all ten; a voice is fetched when it is picked.
+  assert.equal(requiredFiles().length, KOKORO_FILES.model.length + 2, "the model, one engine and one voice");
+  assert.equal(await missingBytes(cache([...files.slice(0, 6).map(({ url }) => url), KOKORO_FILES.engine.url]), { voiceId: "am_michael" }), KOKORO_FILES.voices.find(({ id }) => id === "am_michael").bytes);
+  assert.equal(await missingBytes(cache([KOKORO_MODEL.whole, KOKORO_FILES.engine.url, KOKORO_FILES.voices.find(({ id }) => id === "am_michael").url]), { voiceId: "am_michael" }), 0, "a fetched voice is not fetched again");
   assert.match(normalizeForSpeech("Dr. Ade paid $5 in 1974."), /Doctor Ade paid .*dollars?/);
   const asked = [];
   const phonemes = await toPhonemes("Hello, world.", "bf_emma", async (text, language) => { asked.push(language); return [text.toLowerCase()]; });
@@ -205,6 +218,61 @@ test("library voice: the player never waits for ever on a quiet worker", () => {
   assert.match(read("library-reader.mjs"), /Make audio file/, "the Listen sheet offers the file");
   assert.match(read("library-reader.mjs"), /fresh tap/, "saving waits for its own tap, as a phone needs");
   assert.match(read("library-reader.mjs"), /\.mp3/, "the download keeps an MP3 name");
+});
+
+test("library voice: the reader is one continuous queue, not one playback per sentence", () => {
+  const voice = read("library-voice.mjs");
+  assert.match(voice, /createBufferSource/, "sounds are scheduled with Web Audio");
+  assert.match(voice, /decodeAudioData/, "each clip is decoded once");
+  assert.match(voice, /scheduledEnd \? this\.scheduledEnd \+ gap : ctx\.currentTime \+ 0\.06/, "a sound starts where the last one ends, or a breath later");
+  assert.match(voice, /ctx\.suspend\(\)/, "a pause freezes the queue where it stands");
+  assert.match(voice, /this\.sources\.clear\(\)/, "a stop silences every scheduled sound, so none plays twice");
+  assert.match(voice, /!this\.audio\.ended/, "a clip's natural end is not mistaken for an interruption");
+  assert.match(voice, /A sentence could not be read and was skipped/, "a failed sentence is announced, never silent");
+  assert.match(voice, /interrupted/, "a browser that takes the sound away pauses without losing the place");
+  assert.match(voice, /#paragraphStep/, "the player steps a paragraph at a time");
+  const reader = read("library-reader.mjs");
+  assert.match(reader, /lead = heading \? 760 : blockIndex \? 560 : 0/, "headings and paragraphs open with a breath");
+  assert.match(read("library.html"), /aria-label="Previous paragraph"/);
+});
+
+test("library voice: WebGPU is preferred where offered, and WASM always works", () => {
+  const worker = read("library-voice-worker.mjs");
+  assert.match(worker, /engineWebGPU/, "the WebGPU engine file exists beside the WASM one");
+  assert.match(worker, /requestAdapter/, "a real adapter decides, not a mere feature flag");
+  assert.match(worker, /\["webgpu", "wasm"\]/, "the GPU session falls back to the processor on its own");
+  assert.match(worker, /plan.*webgpu/, "the page is told which engine this download is for");
+  assert.match(worker, /variant === "webgpu" \? KOKORO_FILES\.engineWebGPU : KOKORO_FILES\.engine/, "each engine fetches its own binary");
+  assert.match(read("library-voice.mjs"), /voice-webgpu/, "the choice is remembered");
+  assert.match(read("library-reader.mjs"), /WebGPU: on/, "the choice is a visible toggle");
+});
+
+test("library kokoro: a phoneme stream longer than the model's ear is split, never trimmed", () => {
+  const stream = Array.from({ length: 90 }, (_, index) => (index % 2 ? "wˈɜːld" : "həlˈoʊ")).join(" ");
+  const pieces = splitPhonemes(stream);
+  assert.ok(pieces.length > 1, String(pieces.length));
+  assert.equal(pieces.map((piece) => piece.replace(/\s+/g, "")).join(""), stream.replace(/\s+/g, ""), "every phoneme survives, in order");
+  for (const piece of pieces) assert.ok(toTokens(piece).length <= 512, "each piece fits the model");
+  // One runaway word is broken rather than dropped.
+  const piecesOfOne = splitPhonemes("a".repeat(1200));
+  assert.equal(piecesOfOne.map((piece) => piece.length).reduce((sum, length) => sum + length, 0), 1200);
+  for (const piece of piecesOfOne) assert.ok(toTokens(piece).length <= 512);
+  // A normal sentence is one piece.
+  assert.deepEqual(splitPhonemes("həlˈoʊ wˈɜːld ."), ["həlˈoʊ wˈɜːld ."]);
+});
+
+test("library pronounce: hard words are said properly and the page text is never touched", () => {
+  assert.match(applyPronunciation("Ojukwu v. State (NWLR)"), /oh-jook-woo v\. State \(NWLR\)/);
+  assert.match(applyPronunciation("per Chief Nwabueze, S.A.N."), /nwah-boo-eh-zeh/);
+  assert.match(applyPronunciation("Abeokuta and Ilorin"), /ah-beh-oh-koo-tah and ee-lor-rin/);
+  assert.match(applyPronunciation("under stare decisis"), /stah-ray de-sy-sis/);
+  assert.match(applyPronunciation("visiting Abeokuta"), /visiting ah-beh-oh-koo-tah/, "a whole word, never a fragment of a longer one");
+  assert.equal(applyPronunciation("The quick brown fox"), "The quick brown fox", "plain words pass untouched");
+  // The dictionary lives inside the speech pipeline only: sentences reach it
+  // through normalizeForSpeech, and nothing else in the reader sees it.
+  assert.match(normalizeForSpeech("§ 4 of the Act (see Pt 23)"), /section 4 of the Act «see part 23»/);
+  assert.match(normalizeForSpeech("In Abeokuta, per Sagay JCA"), /ah-beh-oh-koo-tah, per shah-guy JCA/);
+  assert.match(read("library-voice-worker.mjs"), /library-pronounce\.mjs|splitPhonemes/, "the worker reads through the same rules");
 });
 
 test("library voice: the sentences become an MP3 the browser can keep", async () => {
