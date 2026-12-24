@@ -17,7 +17,7 @@ async function finishReply(page, response) {
 test("public homepage renders its single hero, case desk action and mobile navigation", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
-  await expect(page.locator("#home a")).toHaveCount(1);
+  await expect(page.locator("#home a")).toHaveCount(2);
   await expect(page.locator("#hero-slides, #hero-count, #slide-next")).toHaveCount(0);
   await expect(page.locator("#learning-cards > *")).toHaveCount(4);
   await expect(page.locator("#case-cta")).toHaveText("Open case desk ↗");

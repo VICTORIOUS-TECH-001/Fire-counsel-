@@ -87,8 +87,8 @@ test("AI section uses the exact owner copy, reference labels and gated AI links 
   for (const link of await page.locator("#home-ai [data-ai-entry]").all()) await expect(link).toHaveAttribute("href", "./ai.html");
   await expect(page.locator("#learning + #home-ai + #cases")).toHaveCount(1);
   await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
-  await expect(page.locator("#home a")).toHaveCount(1);
-  await expect(page.locator("#home a")).toHaveAttribute("href", "./auth.html");
+  await expect(page.locator("#home a")).toHaveCount(2);
+  await expect(page.locator("#home a").first()).toHaveAttribute("href", "./auth.html?mode=login");
   await expect(page.getByRole("tab")).toHaveCount(4);
   await expect(page.locator("#brand-image")).toHaveAttribute("src", bundled.brand.markImage);
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);

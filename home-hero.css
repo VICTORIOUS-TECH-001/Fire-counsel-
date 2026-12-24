@@ -168,6 +168,13 @@ body.home-streams::before {
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
+/* Reference treatment, text only: "Counsel" carries the fire orange/brown
+   gradient while Fire and Ai keep the existing pale gradient. */
+.home-streams .hero-word-accent {
+  background: linear-gradient(180deg, #ffc46b 0%, #ff8a00 48%, #f25c05 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
 .home-streams .hero-word {
   animation: homeWordIn 1.1s var(--home-ease) both;
   animation-delay: calc(var(--word) * .07s + .15s);
@@ -179,20 +186,51 @@ body.home-streams::before {
   font-size: clamp(16px, 2vw, 22px);
   line-height: 1.5;
 }
+/* Tagline flanked by the reference's thin orange rules. The rules are pure
+   decoration (pseudo-elements), so the text itself is unchanged. */
+.home-streams .hero-copy > .hero-tagline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  max-width: 640px;
+  margin-top: 14px;
+  white-space: nowrap;
+}
+.home-streams .hero-copy > .hero-tagline::before,
+.home-streams .hero-copy > .hero-tagline::after {
+  flex: none;
+  width: clamp(36px, 10vw, 96px);
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #ff7a00);
+  content: "";
+}
+.home-streams .hero-copy > .hero-tagline::after {
+  background: linear-gradient(90deg, #ff7a00, transparent);
+}
 .home-streams .hero-copy > .hero-introduction {
-  max-width: 650px;
-  margin-top: 16px;
-  color: #aaa6c5;
-  font-size: 13.5px;
-  line-height: 1.8;
+  max-width: 680px;
+  margin-top: 18px;
+  color: #c9c4e0;
+  font-size: clamp(14.5px, 1.9vw, 18px);
+  line-height: 1.75;
   text-wrap: pretty;
   animation-delay: .7s;
 }
+/* Reference treatment, text only: the three promise words in fire orange. */
+.home-streams .hero-highlight {
+  color: #ff8c1a;
+  font-style: normal;
+  font-weight: 700;
+}
 .home-streams .hero-actions {
-  align-items: center;
+  display: flex;
+  align-items: stretch;
   justify-content: center;
-  flex-direction: column;
-  gap: 16px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 14px;
   margin-top: 30px;
 }
 .home-streams .hero-copy > p {
@@ -201,22 +239,63 @@ body.home-streams::before {
 .home-streams .hero-actions {
   animation: homeCopyIn .9s var(--home-ease) .8s both;
 }
+/* Reference treatment, buttons only: dark Log In with an orange outline and
+   orange icon, beside a fire-orange Sign Up pill. Both keep the existing
+   Google-only destination (./auth.html); only the look changes. */
+.home-streams .hero-login,
 .home-streams .hero-signup {
   position: relative;
-  min-width: 280px;
-  max-width: 100%;
-  min-height: 48px;
-  padding: 11px 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 132px;
+  max-width: 170px;
+  min-height: 44px;
+  padding: 9px 18px;
   overflow: hidden;
-  border-radius: 9px;
-  color: #17153a;
-  background: linear-gradient(180deg, #f6f5ff 0%, #b9b6d9 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -2px 6px rgba(80, 70, 160, .35) inset, 0 8px 24px rgba(120, 108, 255, .25);
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  text-decoration: none;
+  transition: transform .22s ease, box-shadow .22s ease, background .22s ease, border-color .22s ease;
 }
+.home-streams .hero-login svg,
+.home-streams .hero-signup svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.home-streams .hero-login {
+  border: 2px solid #ff7a00;
+  background: rgba(13, 10, 7, .92);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+.home-streams .hero-login svg { color: #ff8c1a; }
+.home-streams .hero-login:hover {
+  transform: translateY(-2px);
+  border-color: #ffa03d;
+  background: rgba(26, 17, 9, .95);
+  box-shadow: 0 12px 32px rgba(255, 122, 0, .28);
+}
+.home-streams .hero-signup {
+  border: 2px solid transparent;
+  background: linear-gradient(135deg, #ffb347 0%, #ff7a00 55%, #f25c05 100%);
+  color: #1c0f02;
+  box-shadow: 0 10px 28px rgba(255, 122, 0, .35);
+}
+.home-streams .hero-signup svg { color: #fff; }
 .home-streams .hero-signup:hover {
-  box-shadow: 0 1px 0 #fff inset, 0 -2px 6px rgba(80, 70, 160, .35) inset, 0 12px 34px rgba(140, 128, 255, .5);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 36px rgba(255, 122, 0, .5);
+}
+.home-streams .hero-login:focus-visible,
+.home-streams .hero-signup:focus-visible {
+  outline: 3px solid #ffb347;
+  outline-offset: 3px;
 }
 .home-streams .hero-signup::after {
   position: absolute;
@@ -278,7 +357,21 @@ body.home-streams::before {
   .home-streams .site-header .nav-links a { padding: 12px 4px; border-color: rgba(170, 160, 255, .12); font-size: 12px; }
   .home-streams .hero-frame { padding-right: 20px; padding-left: 20px; }
   .home-streams .hero-copy h1 { letter-spacing: -.055em; }
-  .home-streams .hero-actions .hero-signup { width: min(280px, 100%); min-width: 0; }
+  /* Keep Log In and Sign Up side by side on phones, as in the reference;
+     each pill shrinks to half the row instead of stacking. */
+  .home-streams .hero-actions { gap: 12px; }
+  .home-streams .hero-login,
+  .home-streams .hero-signup {
+    flex: 1 1 0;
+    max-width: 170px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .home-streams .hero-login svg,
+  .home-streams .hero-signup svg { width: 16px; height: 16px; }
+  .home-streams .hero-copy > .hero-tagline { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-streams .hero-word,

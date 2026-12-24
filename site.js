@@ -135,13 +135,17 @@
     if (heading.textContent !== copy.title) {
       let word = 0;
       heading.innerHTML = copy.title.split(/(\s+)/).map(token => /\S/.test(token)
-        ? `<span class="hero-word" style="--word:${word++}">${esc(token)}</span>` : esc(token)).join("");
+        ? `<span class="hero-word${token.toLowerCase() === "counsel" ? " hero-word-accent" : ""}" style="--word:${word++}">${esc(token)}</span>` : esc(token)).join("");
     }
     const tagline = $("#home .hero-tagline"), introduction = $("#home .hero-introduction");
     tagline.textContent = copy.tagline; tagline.hidden = !copy.tagline;
-    introduction.textContent = copy.introduction; introduction.hidden = !copy.introduction;
-    // Sign up remains the Google-only account entry; content edits never
-    // create extra hero buttons, slides or photos, or change that destination.
+    // The reference's orange promise words survive published edits: escape
+    // first, then wrap whole words only, so edited copy stays plain text.
+    introduction.innerHTML = esc(copy.introduction).replace(/\b(learn|success|potential)\b/gi, '<em class="hero-highlight">$1</em>');
+    introduction.hidden = !copy.introduction;
+    // Log In and Sign Up remain the Google-only account entry; content edits
+    // never create extra hero buttons, slides or photos, or change that
+    // destination.
   }
   function learningArtwork(index, item) {
     // Labelled illustrations only, never student files or performance claims.

@@ -12,6 +12,12 @@ const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
 const requestedNext = new URLSearchParams(location.search).get("next") || "study.html#dashboard";
+// Homepage entry points: "login" sends an existing account straight in and
+// sends an account that does not exist yet to sign-up; "signup" creates one.
+const authMode = new URLSearchParams(location.search).get("mode");
+const loginMode = authMode === "login";
+const signupMode = authMode === "signup";
+const noAccountNotice = new URLSearchParams(location.search).get("notice") === "no-account";
 const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html"]);
 let authClient;
 const sessionScope = createRequestScope();
@@ -37,6 +43,12 @@ if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administr
 if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel Ai. Your existing account and student profile checks still apply.";
 if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Ai Examiner and sit the theory examination set for you.";
 if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open saved exam results for this account. No separate student profile or Fire Counsel Ai registration is required.";
+if (!wantsAdmin && !wantsAI && !wantsExaminer && !wantsResults) {
+  if (loginMode) $("#auth-intro").textContent = "Sign in with the Google account you already use for FIRE COUNSEL Ai. Your existing account goes straight in.";
+  if (signupMode) $("#auth-intro").textContent = noAccountNotice
+    ? "No FIRE COUNSEL Ai account was found for that Google account. Create one to continue."
+    : "Create your FIRE COUNSEL Ai account with Google to get started.";
+}
 
 function setMessage(text, kind = "") {
   message.textContent = text;
@@ -124,16 +136,22 @@ async function verifyServerAccess(user) {
       // at /complete-profile. The Examiner keeps its own profile-free flow.
       if (body.data.registration?.completed === false && !wantsExaminer) {
         setMessage(`Signed in as ${userLabel}. Finish your student registration before continuing.`, "ok");
-        return { label: "Complete my profile", url: new URL("./complete-profile.html", location.href) };
+        return { label: "Complete my profile", url: new URL("./complete-profile.html", location.href), verified: true };
       }
       setMessage(`Signed in as ${userLabel}. Your student profile is ready.`, "ok");
-      return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl };
+      return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl, verified: true };
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED" && wantsExaminer) {
       // The Examiner does not need a student profile. Going to profile setup
       // here would drop the invitation link in the return address.
       setMessage(`Signed in as ${userLabel}. Opening your examination.`, "ok");
       return { label: "Open the Examiner", url: nextUrl };
+    }
+    if (response.status === 404 && body.code === "PROFILE_NOT_CREATED" && loginMode) {
+      // Log In with no account yet: the sign-up page takes over (no loop, since
+      // mode=signup never redirects here).
+      location.replace(new URL(`./auth.html?mode=signup&notice=no-account&next=${encodeURIComponent(requestedNext)}`, location.href).href);
+      return null;
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
       setMessage(`Signed in as ${userLabel}. Complete your student registration next. No course or payment is needed.`, "ok");
@@ -161,6 +179,11 @@ function showSignedIn(user) {
   continueButton.disabled = true;
   verifyServerAccess(user).then(result => {
     if (!result || !isCurrent()) return;
+    // Log In with a confirmed existing account: send them in without a second click.
+    if (loginMode && result.verified) {
+      location.replace(result.url.href);
+      return;
+    }
     continueUrl = result.url;
     continueButton.textContent = result.label;
     continueButton.hidden = false;

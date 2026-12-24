@@ -93,8 +93,8 @@ test("plain-text homepage fields share the protected draft, unsaved preview and 
     await expect(preview.locator("#learning-pane-0 .learning-badge")).toHaveText(edited.learning.cards[0].preview.badge);
     await expect(preview.locator("#learning-pane-0 .learning-table-row").nth(1)).toContainText("A custom course choice");
     await expect(preview.locator("#learning-pane-0 .learning-open")).toHaveText("Choose your course ↗");
-    await expect(preview.locator("#home a")).toHaveCount(1);
-    await expect(preview.locator("#home a")).toHaveAttribute("href", "./auth.html");
+    await expect(preview.locator("#home a")).toHaveCount(2);
+    await expect(preview.locator("#home a").first()).toHaveAttribute("href", "./auth.html?mode=login");
     await expect(preview.locator("#home img, #learning img, #learning b, #learning script")).toHaveCount(0);
     await expect(preview.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
     await expect(preview.locator("#home-ai-title")).toHaveText(edited.aiSpotlight.title);
@@ -299,7 +299,7 @@ test("published introduction and all illustration words render as safe text, inc
     await expectNoHorizontalOverflow(page);
   }
   await expect(page.locator("#home b, #home script, #learning img, #learning script, #learning b, #learning em i")).toHaveCount(0);
-  await expect(page.locator("#home a")).toHaveAttribute("href", "./auth.html");
+  await expect(page.locator("#home a").first()).toHaveAttribute("href", "./auth.html?mode=login");
   await expect(page.locator("#brand-image")).toHaveAttribute("src", bundled.brand.markImage);
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
   expect(await page.evaluate(() => window.__firestore.writes)).toEqual([]);
