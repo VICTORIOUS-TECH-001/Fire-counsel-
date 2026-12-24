@@ -39,7 +39,6 @@ The website listens on `0.0.0.0:8080`; the API listens on `0.0.0.0:4000`. On you
 | AI studio | `/ai.html` | Google sign-in required; AI use additionally requires admin-granted Premium (admins bypass the paywall) |
 | Examiner | `/examiner.html` | Google sign-in required; set up a paper, invite candidates, and sit the timed examination |
 | Results Centre | `/exam-results.html` | Google sign-in required; receipts, marks and examiner reports of your own examinations |
-| Student page | `/student.html` | Public page a student chose to publish; no sign-in |
 | Account access | `/auth.html` | Google-only sign-in; no email/password form or unsigned continuation |
 | My profile | `/study.html#profile` | Self-service name edits, Firebase email/password security and installation status; no courses/payments required |
 | Admin studio | `/admin.html` | Website draft → preview → publish, document uploads (PDF/Word/photos), Database data, AI settings — all server-protected |
@@ -129,7 +128,7 @@ Never paste provider keys into a static page, localStorage, site JSON, Firestore
 ## Product decisions retained
 
 - Adults-only (18+) audience and Gemini were selected, but age verification and provider/privacy approval are not active. Do not use Gemini Free for student work.
-- Firebase supplies Google sign-in and the Firestore homepage/student-page channel. Current website photos and uploaded documents are stored in Neon, not Firebase Storage. The separate Storage rules remain available for owner review; this workstation does not enable Storage uploads.
+- Firebase supplies Google sign-in and the Firestore homepage channel. Current website photos and uploaded documents are stored in Neon, not Firebase Storage. The separate Storage rules remain available for owner review; this workstation does not enable Storage uploads.
 - AI access is admin-granted Premium, with server-enforced per-feature daily quotas and per-account overrides. There is no payment checkout or automatic paid-plan activation.
 - Archived questions must be exact verified questions, not generated variants. New practice scenarios must be separately labelled and grounded in approved material.
 - Nigeria remains the default research context. Online research is now an explicit AI-studio feature; school-approved domain allowlisting and additional jurisdiction controls are not implemented. Approved-library search stays separate from external search. Automated legal-material tests still use only supplied/synthetic evidence, report missing support and never fetch public legal materials. See [Testing materials](#testing-materials--owner-supplied-only).

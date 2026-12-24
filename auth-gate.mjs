@@ -19,7 +19,7 @@ const AUTH_IMPORT_TIMEOUT_MS = 8_000;
 // workspace, finish their sign-in here silently (prompt=none) instead of
 // showing the login wall. Same Google account + same Firebase project => same
 // UID => same Neon student data, with no backend or Firestore rule changes.
-const STUDENT_WORKSPACE_HOSTS = new Set(["student.firecounselpdf.workers.dev"]);
+const STUDENT_WORKSPACE_HOSTS = new Set(["student.fire-counsel-student-workspace.workers.dev"]);
 const STUDENT_SSO_FLAG = "fc-student-silent-sso";
 function isStudentWorkspace() {
   return STUDENT_WORKSPACE_HOSTS.has(location.host);

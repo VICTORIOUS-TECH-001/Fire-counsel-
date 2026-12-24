@@ -78,6 +78,7 @@ function header() {
 <nav class="pub-menu" id="pub-menu" aria-label="Publications menu" hidden>
   <a href="/">Home</a>
   <a class="is-active" href="/publications">Publications</a>
+  <a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a>
   <a href="/study.html">Study Center</a>
   <a href="/study.html">Community</a>
   <a href="/">More</a>
