@@ -24,7 +24,7 @@ async function expectTrimmedHome(page) {
   await expect(page.locator("#case-cta")).not.toHaveAttribute("data-ai-entry");
   await expect(page.locator("#exam-ready-title")).toHaveText("Make You Exam Ready Note");
   await expect(page.locator(".home-ai-chip")).toHaveText(["Hacks", "Clarity", "Legislation", "Statues", "Exam", "Cases"]);
-  await expect(page.locator("#home .hero-signup")).toHaveAttribute("href", "./auth.html");
+  await expect(page.locator("#home .hero-signup")).toHaveAttribute("href", "./auth.html?mode=signup");
   await expect(page.locator("#case-video")).not.toHaveAttribute("controls");
 }
 

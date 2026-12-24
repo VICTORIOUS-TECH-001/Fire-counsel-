@@ -2,12 +2,19 @@
    come from section 10 of the owner's supplied animation template. No template
    dashboards, brand names, analytics or unrelated interactions are included. */
 const COLORS = ["120,110,255", "70,150,255", "46,230,166", "160,150,255"];
+// Slim fire-orange threads (the Counsel/button orange) that blend into the blue rising streams.
+const ORANGE = "255,122,0";
+
+// Every sixth line becomes orange; the random draw still happens so other lines are unchanged.
+function streamColour(index, picked) {
+  return index % 6 === 2 ? ORANGE : picked;
+}
 
 export function createStreamLines(width, random = Math.random) {
   const count = width < 600 ? 34 : 64;
   return Array.from({ length: count }, (_, index) => ({
     u: index / (count - 1) * 2 - 1 + (random() - .5) * .04,
-    col: COLORS[Math.floor(random() * COLORS.length)],
+    col: streamColour(index, COLORS[Math.floor(random() * COLORS.length)]),
     sp: .25 + random() * .6,
     off: random() * 1000,
     len: 40 + random() * 120,
@@ -50,7 +57,8 @@ export function drawHeroStreams(context, width, height, lines, paths, time) {
     context.setLineDash([line.len, 900]);
     context.lineDashOffset = streamDashOffset(time, line);
     context.strokeStyle = `rgba(${line.col},${Math.min(1, line.a * 1.5) * fade})`;
-    context.lineWidth = line.w * 1.2;
+    // Orange threads are drawn slimmer so they read as fine accents.
+    context.lineWidth = line.col === ORANGE ? line.w * .55 : line.w * 1.2;
     context.shadowColor = `rgba(${line.col},.9)`;
     context.shadowBlur = 8;
     context.stroke(paths[index]);

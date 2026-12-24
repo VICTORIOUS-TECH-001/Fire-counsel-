@@ -15,10 +15,13 @@ async function expectSingleHero(page) {
   await expect(hero.locator("h1")).toHaveText("Fire Counsel Ai");
   await expect(hero.locator("h1")).toHaveCSS("font-weight", "800");
   await expect(hero.locator(".hero-tagline")).toHaveText("Ignite your legal intelligence");
-  await expect(hero.locator("a")).toHaveCount(1);
-  await expect(hero.getByRole("link", { name: "Sign up", exact: true })).toHaveAttribute("href", "./auth.html");
+  await expect(hero.locator("a")).toHaveCount(2);
+  await expect(hero.getByRole("link", { name: "Log In", exact: true })).toHaveAttribute("href", "./auth.html?mode=login");
+  await expect(hero.getByRole("link", { name: "Sign Up", exact: true })).toHaveAttribute("href", "./auth.html?mode=signup");
   await expect(hero.locator(".hero-introduction")).toHaveText("Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.");
-  await expect(hero).toHaveText("Fire Counsel Ai Ignite your legal intelligence Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds. Sign up");
+  await expect(hero.locator(".hero-highlight")).toHaveText(["learn", "success", "potential"]);
+  await expect(hero.locator(".hero-word-accent")).toHaveText("Counsel");
+  await expect(hero).toHaveText("Fire Counsel Ai Ignite your legal intelligence Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds. Log In Sign Up");
   await expect(hero.locator('img, .eyebrow, .hero-slide, .hero-controls, .hero-secondary, [aria-roledescription="carousel"]')).toHaveCount(0);
   await expect(page.locator("#slide-prev, #slide-next, #hero-dots, #hero-count")).toHaveCount(0);
 }
@@ -38,7 +41,7 @@ function legacyContent() {
   return content;
 }
 
-test("single hero shows bold Fire Counsel Ai, its tagline and only Sign up", async ({ page }) => {
+test("single hero shows bold Fire Counsel Ai, its tagline and Log In plus Sign Up", async ({ page }) => {
   await readyHome(page);
   await expectSingleHero(page);
   await expect(page.locator("#hero-streams")).toBeVisible();
