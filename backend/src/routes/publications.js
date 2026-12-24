@@ -13,7 +13,73 @@ import {
 } from "../services/publications/repository.js";
 import { renderPublicationsPage, renderArticlePage, renderNotFoundPage } from "../services/publications/render.js";
 import { uploadPublicationImage } from "../services/publications/storage.js";
-import { publicBaseUrl, canonicalUrl, escapeHtml } from "../services/publications/core.js";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { publicBaseUrl, canonicalUrl, escapeHtml, DEFAULT_BASE_URL } from "../services/publications/core.js";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const STATIC_LASTMOD = "2026-12-24";
+
+const PUBLIC_DISALLOWED_PATHS = [
+  "/api/",
+  "/admin.html",
+  "/auth.html",
+  "/complete-profile.html",
+  "/study.html",
+  "/ai.html",
+  "/examiner.html",
+  "/exam-results.html",
+  "/sas.html",
+  "/splash-preview.html",
+  "/media/",
+  "/vendor/"
+];
+
+const ALLOWED_AI_AND_SEARCH_BOTS = [
+  "Googlebot",
+  "Google-Extended",
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  "PerplexityBot",
+  "ClaudeBot",
+  "Bingbot",
+  "Applebot",
+  "*"
+];
+
+function buildRobotsText(env) {
+  const body = ["Allow: /", ...PUBLIC_DISALLOWED_PATHS.map((p) => `Disallow: ${p}`)].join("\n");
+  return [
+    "# FIRE COUNSEL Ai — search and AI crawler policy.",
+    "# Public marketing, informational pages, Library and Publications are open",
+    "# to search engines and AI assistants. Private dashboards and APIs stay out.",
+    ...ALLOWED_AI_AND_SEARCH_BOTS.flatMap((bot) => [`User-agent: ${bot}`, body, ""]),
+    `Sitemap: ${publicBaseUrl(env)}/sitemap.xml`,
+    ""
+  ].join("\n");
+}
+
+function buildLlmsText(env) {
+  const base = publicBaseUrl(env);
+  try {
+    const template = readFileSync(path.join(REPO_ROOT, "llms.txt"), "utf8");
+    return template.replaceAll(DEFAULT_BASE_URL, base);
+  } catch {
+    return [
+      "# Fire Counsel Ai",
+      "",
+      "> Fire Counsel Ai is an AI-powered legal study platform built by Victorious Tech Institute for Nigerian and Commonwealth law students.",
+      "",
+      `- Official website: ${base}/`,
+      `- About: ${base}/about.html`,
+      `- Features: ${base}/features.html`,
+      `- Publications: ${base}/publications`,
+      `- Library: ${base}/library.html`,
+      ""
+    ].join("\n");
+  }
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -171,12 +237,19 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
               .filter((a) => a.indexable !== false)
               .map((a) => ({ slug: a.slug, updated_at: a.updated_at, published_at: a.published_at }));
         const urls = all.map((a) => ({ slug: a.slug, lastmod: a.updated_at || a.published_at }));
+        const base = publicBaseUrl(env);
+        const staticEntries = [
+          { loc: `${base}/`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "1.0" },
+          { loc: `${base}/about.html`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.9" },
+          { loc: `${base}/features.html`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "0.9" },
+          { loc: `${base}/publications`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
+          { loc: `${base}/library.html`, lastmod: "2026-12-23", changefreq: "weekly", priority: "0.8" }
+        ];
         res.set("Cache-Control", "public, max-age=3600");
         res.type("application/xml").send(
           `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-          `<url><loc>${escapeHtml(`${publicBaseUrl(env)}/`)}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
-          `<url><loc>${escapeHtml(`${publicBaseUrl(env)}/publications`)}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n` +
-          urls.map((u) => `<url><loc>${escapeHtml(canonicalUrl(u.slug, env))}</loc>${u.lastmod ? `<lastmod>${new Date(u.lastmod).toISOString().slice(0, 10)}</lastmod>` : ""}<changefreq>weekly</changefreq><priority>0.8</priority></url>`).join("\n") +
+          staticEntries.map((entry) => `<url><loc>${escapeHtml(entry.loc)}</loc><lastmod>${entry.lastmod}</lastmod><changefreq>${entry.changefreq}</changefreq><priority>${entry.priority}</priority></url>`).join("\n") +
+          (urls.length ? "\n" + urls.map((u) => `<url><loc>${escapeHtml(canonicalUrl(u.slug, env))}</loc>${u.lastmod ? `<lastmod>${new Date(u.lastmod).toISOString().slice(0, 10)}</lastmod>` : ""}<changefreq>weekly</changefreq><priority>0.8</priority></url>`).join("\n") : "") +
           "\n</urlset>");
       } catch (error) {
         console.error("Sitemap failed:", error?.code || error?.message);
@@ -185,8 +258,11 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
     },
     robots(_req, res) {
       res.set("Cache-Control", "public, max-age=3600");
-      res.type("text/plain").send(
-        `# FIRE COUNSEL AI — crawl policy. Publications are public; admin, auth\n# and private dashboards stay out of search results.\nUser-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin.html\nDisallow: /auth.html\nDisallow: /study.html\nDisallow: /ai.html\nDisallow: /examiner.html\nDisallow: /exam-results.html\nDisallow: /sas.html\nDisallow: /media/\nDisallow: /vendor/\n\nSitemap: ${publicBaseUrl(env)}/sitemap.xml\n`);
+      res.type("text/plain").send(buildRobotsText(env));
+    },
+    llms(_req, res) {
+      res.set("Cache-Control", "public, max-age=3600");
+      res.type("text/plain; charset=utf-8").send(buildLlmsText(env));
     }
   };
 }

@@ -1,7 +1,7 @@
 {
   "name": "FIRE COUNSEL Ai — Ignite Your Legal Intelligence",
   "short_name": "Fire Counsel Ai",
-  "description": "A modern, local-first legal learning and study space.",
+  "description": "Fire Counsel Ai — AI legal study companion, case analysis, exam-ready notes, timed mock exams and offline legal library for law students.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -36,17 +36,18 @@ function pageHead({ title, description, url, image, type = "website", noindex = 
   const verification = env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${escapeHtml(env.GOOGLE_SITE_VERIFICATION)}">` : "";
   const bing = env.BING_SITE_VERIFICATION ? `<meta name="msvalidate.01" content="${escapeHtml(env.BING_SITE_VERIFICATION)}">` : "";
   return `<!doctype html>
-<html lang="en">
+<html lang="en-NG">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0a">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
-${noindex ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="robots" content="index, follow">'}
+${noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
 <link rel="canonical" href="${escapeHtml(url)}">
 <meta property="og:type" content="${type}">
-<meta property="og:site_name" content="FIRE COUNSEL AI">
+<meta property="og:locale" content="en_NG">
+<meta property="og:site_name" content="Fire Counsel Ai">
 <meta property="og:title" content="${escapeHtml(title)}">
 <meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:url" content="${escapeHtml(url)}">
@@ -57,6 +58,7 @@ ${noindex ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="ro
 <meta name="twitter:image" content="${escapeHtml(img)}">
 ${verification}${bing}
 <link rel="icon" href="/assets/fire-counsel-192.png" type="image/png">
+<link rel="apple-touch-icon" href="${escapeHtml(publicBaseUrl(env))}/assets/fire-counsel-192.png">
 <link rel="stylesheet" href="/publications.css">
 ${jsonLd.map((ld) => `<script type="application/ld+json">${ld}</script>`).join("\n")}
 </head>
@@ -138,18 +140,29 @@ export function renderPublicationsPage({ articles, total, category, q, page = 1,
   const site = publicBaseUrl(env);
   // Search results are the same articles again, so they point at the full list.
   const url = `${site}${listingPath({ category, page: q ? 1 : page })}`;
-  const description = "Read insightful Nigerian law articles, legal updates and study tips from Fire Counsel AI Publications.";
+  const description = "Read insightful Nigerian law articles, legal updates and study tips from Fire Counsel Ai Publications, built by Victorious Tech Institute.";
   const jsonLd = [{
     "@context": "https://schema.org", "@type": "WebSite",
-    name: "FIRE COUNSEL Ai", url: `${site}/`, description
+    name: "FIRE COUNSEL Ai",
+    alternateName: ["Fire Counsel", "Fire Counsel Ai", "Fire Counsel AI"],
+    url: `${site}/`,
+    inLanguage: "en-NG",
+    description
   }, {
     "@context": "https://schema.org", "@type": "Organization",
-    name: "Fire Counsel AI", url: `${site}/`,
-    logo: `${site}/assets/fire-counsel-192.png`
+    name: "Fire Counsel Ai",
+    alternateName: ["Fire Counsel", "Fire Counsel Ai", "Fire Counsel AI"],
+    url: `${site}/`,
+    logo: `${site}/assets/fire-counsel-192.png`,
+    disambiguatingDescription: "Fire Counsel Ai is an educational AI legal study platform built by Victorious Tech Institute for Nigerian and Commonwealth law students, independent of law firms and the Foundation for Individual Rights and Expression (FIRE).",
+    parentOrganization: { "@type": "Organization", name: "Victorious Tech Institute" }
   }].map((d) => JSON.stringify(d).replace(/</g, "\\u003c"));
   const chip = (c) => `<a class="${category === c || (!category && c === "") ? "is-active" : ""}${EXTRA_CATEGORIES.includes(c) ? " pub-cat-extra" : ""}" href="${c ? `/publications?category=${encodeURIComponent(c)}` : "/publications"}">${c || "All"}</a>`;
   const popular = [...articles].sort((x, y) => Number(y.views || 0) - Number(x.views || 0)).slice(0, 3);
-  return `${pageHead({ title: "Fire Counsel Publications | Nigerian Law Articles", description, url, env, jsonLd })}
+  const emptyMessage = q || category
+    ? "No articles match. Try another word or category."
+    : 'New Nigerian law articles from Fire Counsel Ai will appear here soon. In the meantime, <a href="/about.html">learn about Fire Counsel Ai</a>, <a href="/features.html">explore all legal study features</a>, or <a href="/">return home</a>.';
+  return `${pageHead({ title: "Fire Counsel Ai Publications | Nigerian Law Articles", description, url, noindex: total === 0, env, jsonLd })}
 ${header()}
 <main class="pub-main">
   <section class="pub-hero">
@@ -174,7 +187,7 @@ ${header()}
     ${EXTRA_CATEGORIES.map(chip).join("")}
   </nav>
   ${total ? `<p class="pub-count">${total} article${total === 1 ? "" : "s"}</p>` : ""}
-  <div class="pub-grid" id="articles">${articles.map((a) => articleCard(a, env)).join("") || `<p class="pub-empty">${q || category ? "No articles match. Try another word or category." : "No published articles yet. Check back soon."}</p>`}</div>
+  <div class="pub-grid" id="articles">${articles.map((a) => articleCard(a, env)).join("") || `<p class="pub-empty">${emptyMessage}</p>`}</div>
   ${pager({ category, q, page, pages: Math.ceil(total / limit) })}
   ${popular.length ? `<section class="pub-popular" aria-labelledby="popular-title">
     <div class="pub-popular-head"><h2 id="popular-title"><span aria-hidden="true">🔥</span> Popular Articles</h2><a href="/publications">See All →</a></div>

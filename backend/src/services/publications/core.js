@@ -102,6 +102,7 @@ export function shareUrls({ title, excerpt, url, imageUrl } = {}) {
 
 export function articleJsonLd(article, related = [], env = process.env) {
   const { seoTitle, metaDescription } = seoDefaults(article);
+  const base = publicBaseUrl(env);
   const image = absoluteImageUrl(article.featured_image_url, env);
   const data = {
     "@context": "https://schema.org",
@@ -109,12 +110,18 @@ export function articleJsonLd(article, related = [], env = process.env) {
     headline: seoTitle.replace(/ \| Fire Counsel AI Publications$/, ""),
     description: metaDescription,
     image: image ? [image] : undefined,
-    author: { "@type": "Organization", name: article.author_name || "Fire Counsel AI" },
+    author: {
+      "@type": "Organization",
+      name: article.author_name || "Fire Counsel Ai",
+      url: `${base}/`
+    },
     publisher: {
       "@type": "Organization",
-      name: "Fire Counsel AI",
-      url: `${publicBaseUrl(env)}/`,
-      logo: { "@type": "ImageObject", url: `${publicBaseUrl(env)}/assets/fire-counsel-192.png` }
+      name: "Fire Counsel Ai",
+      alternateName: ["Fire Counsel", "Fire Counsel AI", "FIRE COUNSEL Ai"],
+      url: `${base}/`,
+      logo: { "@type": "ImageObject", url: `${base}/assets/fire-counsel-192.png` },
+      parentOrganization: { "@type": "Organization", name: "Victorious Tech Institute" }
     },
     datePublished: article.published_at || article.created_at,
     dateModified: article.updated_at || article.created_at,

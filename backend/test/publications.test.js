@@ -51,6 +51,7 @@ async function serve(t) {
   app.get("/publications/:slug", pages.article);
   app.get("/sitemap.xml", pages.sitemap);
   app.get("/robots.txt", pages.robots);
+  app.get("/llms.txt", pages.llms);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -126,10 +127,18 @@ test("changing a slug creates a permanent 301 and drafts stay private", async (t
   assert.equal((await fetch(`${base}/publications/does-not-exist`)).status, 404);
   const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
   assert.match(sitemap, /\/publications\/new-title-here/);
+  assert.match(sitemap, /<loc>https:\/\/example\.test\/about\.html<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/example\.test\/features\.html<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/example\.test\/library\.html<\/loc>/);
   assert.doesNotMatch(sitemap, /secret-draft/);
   const robots = await (await fetch(`${base}/robots.txt`)).text();
   assert.match(robots, /Sitemap: https:\/\/example\.test\/sitemap\.xml/);
+  assert.match(robots, /User-agent: Google-Extended/);
+  assert.match(robots, /User-agent: OAI-SearchBot/);
   assert.doesNotMatch(robots, /Disallow: \/publications/);
+  const llms = await (await fetch(`${base}/llms.txt`)).text();
+  assert.match(llms, /^# Fire Counsel Ai/m);
+  assert.match(llms, /https:\/\/example\.test\/about\.html/);
 });
 
 test("share recording and delete remove the article everywhere", async (t) => {
@@ -179,6 +188,11 @@ test("the listing names its own address and real files in every tag", async (t) 
   const base = await serve(t);
   const html = await (await fetch(`${base}/publications`)).text();
   assert.equal(attribute(html, 'rel="canonical" href="([^"]+)"'), "https://example.test/publications");
+  assert.match(html, /name="robots" content="index, follow"/, "non-empty listing is indexable");
+  const emptyHtml = renderPublicationsPage({ articles: [], total: 0, env: {} });
+  assert.match(emptyHtml, /name="robots" content="noindex, follow"/, "empty listing stays out of Google until articles are published");
+  assert.match(emptyHtml, /href="\/about\.html"/);
+  assert.match(emptyHtml, /href="\/features\.html"/);
   assert.equal(attribute(html, 'og:url" content="([^"]+)"'), "https://example.test/publications");
   assert.equal(attribute(html, 'og:image" content="([^"]+)"'), "https://example.test/assets/images/law-bg-dark.jpg");
   const data = [...html.matchAll(/ld\+json">(.*?)<\/script>/g)].map(([, json]) => JSON.parse(json));

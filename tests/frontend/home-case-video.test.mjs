@@ -143,10 +143,10 @@ test("the video stays decorative, unfocusable and controller-free, even during a
   control.destroy();
 });
 
-test("the video and fixed Open case desk action join directly to the ending, without the retired homepage blocks", () => {
+test("the video and fixed Open case desk action lead into the public SEO sections and ending, without the retired homepage blocks", () => {
   const html = read("index.html");
   const sections = [...html.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(sections, ["home", "learning", "home-ai", "cases", "exam-ready"]);
+  assert.deepEqual(sections, ["home", "learning", "home-ai", "cases", "about-fire-counsel", "faq", "exam-ready"]);
   assert.doesNotMatch(html, /case-copy|case-points|case-disclaimer|article-dialog|article-grid/);
   const section = html.match(/<section[^>]+id="cases"[\s\S]*?<\/section>/)[0];
   assert.match(section, /<a\b[^>]+id="case-cta"[^>]+href="\.\/ai\.html\?mode=case">Open case desk <span aria-hidden="true">↗<\/span><\/a>/);
