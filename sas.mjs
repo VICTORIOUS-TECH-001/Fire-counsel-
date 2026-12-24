@@ -3,7 +3,7 @@
 // module only renders what the server returns. No value is invented here.
 
 const $ = (id) => document.getElementById(id);
-const state = { auth: null, section: "overview", overview: null, institutions: [], pages: {}, premTarget: null, premMode: "grant", instEditId: null };
+const state = { auth: null, section: "overview", overview: null, institutions: [], pages: {}, premTarget: null, premMode: "grant", instEditId: null, geo: null };
 
 // ---- API ------------------------------------------------------------------
 async function api(path, { method = "GET", body, raw = false } = {}) {
@@ -226,26 +226,135 @@ function loadPremiumTable(data) {
   $("sas-prem-count").textContent = `Showing ${data.students.length} of ${data.total}`;
 }
 
+// Controlled lists (states + levels) for the edit form. Falls back to an empty
+// list if the directory endpoint is unreachable; the current value is always
+// kept as a selectable option so nothing is lost.
+async function loadGeo() {
+  if (state.geo) return state.geo;
+  try {
+    const authClient = await import("./firebase/auth-client.mjs");
+    const headers = await authClient.getApiAuthorizationHeader();
+    const response = await fetch("/api/v1/profile/geo", { headers });
+    const payload = await response.json().catch(() => ({}));
+    state.geo = payload.data || { states: [], levels: [] };
+  } catch {
+    state.geo = { states: [], levels: [] };
+  }
+  return state.geo;
+}
+
 async function openStudent(uid) {
   const data = await api(`/students/${uid}`);
   const st = data.student;
+  const m = data.memberships && data.memberships[0];
   const active = st.premium === true && (!st.premium_until || new Date(st.premium_until) > new Date());
+  const geo = await loadGeo();
+  const statesList = (st.state_of_origin && !geo.states.includes(st.state_of_origin)) ? [st.state_of_origin, ...geo.states] : geo.states;
+  const levelsList = (m?.academic_level && !geo.levels.includes(m.academic_level)) ? [m.academic_level, ...geo.levels] : geo.levels;
+  const stateOpts = ["", ...statesList]
+    .map((s) => `<option value="${esc(s)}"${s === (st.state_of_origin || "") ? " selected" : ""}>${esc(s || "— select state —")}</option>`)
+    .join("");
+  const levelOpts = ["", ...levelsList]
+    .map((l) => `<option value="${esc(l)}"${l === (m?.academic_level || "") ? " selected" : ""}>${esc(l || "— select level —")}</option>`)
+    .join("");
   const detail = $("sas-stu-detail");
   detail.hidden = false;
   detail.innerHTML = `
-    <div class="editor-toolbar"><div><strong>${esc(st.full_name || "—")}</strong><small>${esc(st.email)}</small></div>
-      <div class="editor-actions"><button class="sas-mini" data-prem="grant" data-uid="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Grant premium</button></div></div>
-    <div class="sas-detail-grid">
-      <div><span>USERNAME</span><strong>${esc(st.username || "—")}</strong></div>
-      <div><span>PHONE</span><strong>${esc(st.phone_number || "—")}</strong></div>
-      <div><span>STATE · LGA</span><strong>${esc(st.state_of_origin || "—")}${st.local_government_area ? ` · ${esc(st.local_government_area)}` : ""}${st.lga_request ? ` · requested: ${esc(st.lga_request)}` : ""}</strong></div>
-      <div><span>INSTITUTION</span><strong>${esc(data.memberships[0]?.institution_name || st.institution_request || "—")}</strong></div>
-      <div><span>LEVEL</span><strong>${esc(data.memberships[0]?.academic_level || st.academic_level || "—")}</strong></div>
-      <div><span>PLAN</span><strong>${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}</strong></div>
-      <div><span>ACCOUNT</span><strong>${esc(st.account_status)}</strong></div>
-      <div><span>JOINED</span><strong>${fmtDate(st.created_at)}</strong></div>
-      <div><span>FIRE COUNSEL Ai ID</span><strong>${esc(st.firebase_uid)}</strong></div>
-    </div>`;
+    <form class="sas-edit-form" id="sas-stu-form" novalidate>
+      <div class="editor-toolbar">
+        <div><strong>${esc(st.full_name || "—")}</strong><small>${esc(st.email)}</small></div>
+        <div class="editor-actions">
+          <button type="button" class="sas-mini" data-prem="grant" data-uid="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Grant premium</button>
+          <button type="button" class="sas-mini" id="sas-stu-save">Save changes</button>
+          <button type="button" class="sas-mini" id="sas-stu-refresh">Refresh</button>
+        </div>
+      </div>
+      <p class="sas-edit-status" id="sas-stu-status" role="status" aria-live="polite"></p>
+      <div class="sas-edit-grid">
+        <label>Full name<input name="full_name" value="${esc(st.full_name || "")}" maxlength="120"></label>
+        <label>Phone number<input name="phone_number" value="${esc(st.phone_number || "")}" placeholder="0803 123 4567"></label>
+        <label>State of origin<select name="state_of_origin">${stateOpts}</select></label>
+        <label>Local government area<input name="local_government_area" value="${esc(st.local_government_area || "")}" placeholder="or type Other / Not listed"></label>
+        <label>LGA request (free text)<input name="lga_request" value="${esc(st.lga_request || "")}" maxlength="200" placeholder="if not in the list"></label>
+        <label>Academic level<select name="level">${levelOpts}</select></label>
+      </div>
+      <div class="sas-detail-grid">
+        <div><span>USERNAME</span><strong>${esc(st.username || "—")}</strong></div>
+        <div><span>INSTITUTION</span><strong>${esc(m?.institution_name || st.institution_request || "—")}</strong></div>
+        <div><span>PLAN</span><strong>${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}</strong></div>
+        <div><span>ACCOUNT</span><strong>${esc(st.account_status)}</strong></div>
+        <div><span>JOINED</span><strong>${fmtDate(st.created_at)}</strong></div>
+        <div><span>FIRE COUNSEL Ai ID</span><strong>${esc(st.firebase_uid)}</strong></div>
+      </div>
+    </form>`;
+  const original = {
+    full_name: st.full_name || "",
+    phone_number: st.phone_number || "",
+    state_of_origin: st.state_of_origin || "",
+    local_government_area: st.local_government_area || "",
+    lga_request: st.lga_request || "",
+    level: m?.academic_level || ""
+  };
+  detail.querySelector("#sas-stu-save").addEventListener("click", () => saveStudent(uid, detail, original).catch(showError));
+  detail.querySelector("#sas-stu-refresh").addEventListener("click", () => openStudent(uid).catch(showError));
+  // Enter inside any field saves, like the rest of the suite's forms.
+  detail.querySelector("#sas-stu-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveStudent(uid, detail, original).catch(showError);
+  });
+}
+
+// Persists only the fields the server accepts (PATCH /students/:uid): full
+// name, phone, state/LGA and academic level. We send a delta of just the
+// changed fields so an unrelated edit never re-triggers origin validation.
+async function saveStudent(uid, detail, original) {
+  const form = detail.querySelector("#sas-stu-form");
+  const status = detail.querySelector("#sas-stu-status");
+  const current = {
+    full_name: form.full_name.value.trim(),
+    phone_number: form.phone_number.value.trim(),
+    state_of_origin: form.state_of_origin.value,
+    local_government_area: form.local_government_area.value.trim(),
+    lga_request: form.lga_request.value.trim(),
+    level: form.level.value
+  };
+  const delta = {};
+  for (const key of ["full_name", "phone_number", "state_of_origin", "local_government_area", "lga_request", "level"]) {
+    if (String(current[key] ?? "") !== String(original[key] ?? "")) delta[key] = current[key];
+  }
+  // The server validates origin as one triple (validateOrigin needs the state
+  // even for an LGA-only change), so any origin edit sends all three fields.
+  const originKeys = ["state_of_origin", "local_government_area", "lga_request"];
+  if (originKeys.some((key) => key in delta)) {
+    delta.state_of_origin = current.state_of_origin || null;
+    delta.local_government_area = current.local_government_area || null;
+    delta.lga_request = current.lga_request || null;
+  }
+  if (!Object.keys(delta).length) {
+    status.textContent = "No changes to save.";
+    status.className = "sas-edit-status";
+    return;
+  }
+  const saveBtn = detail.querySelector("#sas-stu-save");
+  saveBtn.disabled = true;
+  status.textContent = "Saving…";
+  status.className = "sas-edit-status";
+  try {
+    await api(`/students/${uid}`, { method: "PATCH", body: delta });
+    // Re-render picks up the saved values; carry the confirmation across the
+    // re-render so the admin still sees it.
+    await openStudent(uid);
+    const fresh = $("sas-stu-detail").querySelector("#sas-stu-status");
+    if (fresh) {
+      fresh.textContent = "Saved.";
+      fresh.className = "sas-edit-status sas-ok";
+    }
+  } catch (error) {
+    status.textContent = error?.message || "Could not save changes.";
+    status.className = "sas-edit-status sas-err";
+  } finally {
+    saveBtn.disabled = false;
+  }
 }
 
 async function loadRequests() {
@@ -530,6 +639,11 @@ $("sas-stu-table").addEventListener("click", (event) => {
 });
 $("sas-prem-q").addEventListener("input", () => { stuState.offset = 0; loadStudents("premium").catch(showError); });
 $("sas-prem-table").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-prem]");
+  if (button) openPremiumDialog(button.dataset.prem, button.dataset.uid, button.dataset.name, button.dataset.until || "");
+});
+// The "Grant premium" control rendered inside the student detail panel.
+$("sas-stu-detail").addEventListener("click", (event) => {
   const button = event.target.closest("[data-prem]");
   if (button) openPremiumDialog(button.dataset.prem, button.dataset.uid, button.dataset.name, button.dataset.until || "");
 });
