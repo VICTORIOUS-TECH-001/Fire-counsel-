@@ -124,6 +124,32 @@ async function loadInstitutions() {
   $("sas-inst-next").disabled = instState.offset + instState.limit >= data.total;
 }
 
+// Bulk enable/disable every institution in one action — the "Enable all
+// universities" control. Confirmed because it changes the registration directory
+// for every student at once.
+function setInstStatus(text, kind = "") {
+  const el = $("sas-inst-status");
+  if (!el) return;
+  el.textContent = text;
+  el.dataset.kind = kind;
+}
+
+async function bulkInstitutionStatus(active) {
+  const count = await api("/institutions?limit=1").then((d) => d.total).catch(() => null);
+  const scope = $("sas-inst-verification").value
+    ? ` (${$("sas-inst-verification").value} only)`
+    : "";
+  if (!confirm(`${active ? "Enable" : "Disable"} ALL institutions${scope}?\nThis changes which institutions students can pick when they register${count != null ? ` — ${count} institutions are in the directory` : ""}.`)) return;
+  setInstStatus(active ? "Enabling all institutions…" : "Disabling all institutions…", "");
+  try {
+    const data = await api("/institutions/bulk-status", { method: "POST", body: { active, verification_status: $("sas-inst-verification").value || undefined } });
+    setInstStatus(`${data.data.updated} institution(s) set to ${active ? "active" : "inactive"}.`, "ok");
+    loadInstitutions();
+  } catch (error) {
+    setInstStatus(error.message || "Could not update institutions.", "error");
+  }
+}
+
 async function openInstitution(id) {
   const data = await api(`/institutions/${id}`);
   const inst = data.institution;
@@ -587,6 +613,8 @@ $("sas-inst-prev").addEventListener("click", () => { instState.offset = Math.max
 $("sas-inst-next").addEventListener("click", () => { instState.offset += instState.limit; loadInstitutions().catch(showError); });
 $("sas-inst-new").addEventListener("click", () => openInstitutionDialog());
 $("sas-inst-export").addEventListener("click", () => downloadCsv("/institutions/export", "fire-counsel-institutions.csv").catch(showError));
+$("sas-inst-enable-all").addEventListener("click", () => bulkInstitutionStatus(true).catch(showError));
+$("sas-inst-disable-all").addEventListener("click", () => bulkInstitutionStatus(false).catch(showError));
 $("sas-inst-table").addEventListener("click", (event) => {
   const button = event.target.closest("[data-open]");
   const row = event.target.closest("tr[data-id]");
