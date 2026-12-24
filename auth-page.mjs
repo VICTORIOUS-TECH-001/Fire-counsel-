@@ -193,7 +193,7 @@ if (authClient) {
       googleButton.disabled = false;
       if (mfaForm.hidden) {
         googleButton.hidden = false;
-        setMessage("Sign in with your Google account to open FIRE COUNSEL Ai.");
+        setMessage("");
       }
       return;
     }
