@@ -12,7 +12,7 @@ async function stubStudent(page) {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/v1/presence") return route.fulfill({ status: 204 });
     if (path === "/api/v1/ai/me") return json(route, { data: { configured: true, web_search: true, search_providers: ["tavily", "serpapi"], email_verified: true, allowance: { premium: true, unlimited: true, features: {} } } });
-    if (path === "/api/v1/profile") return json(route, { error: "No synthetic profile", code: "PROFILE_NOT_CREATED" }, 404);
+    if (path === "/api/v1/profile") return json(route, { data: { full_name: student.displayName, email: student.email, installation: { registered: true }, registration: { completed: true } } });
     return json(route, { data: [] });
   });
 }

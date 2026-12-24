@@ -1,8 +1,17 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 24 December 2026 (UTC), branch `arena/17f3462d-fire-counsel` (Listen on a phone; a document as an audio file)
+**Latest update:** 24 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (the student registration page works from start to finish)
 
-## Current pass — Listen on a phone, and a document as an audio file
+## Current pass — the student registration page (`/complete-profile`)
+
+- **The page starts, saves and finishes.** It stopped at “Checking your account…” because sign-in was read wrongly. It now also reads the server's lists, search results, saved fields and error sentences by the names the server uses, so a returning student finds what they entered.
+- **Consent comes first.** A new student accepts that the account is tied to this browser before anything is created, as on the profile page.
+- **Only the profile service redirects.** A copy of the site without the API answers 404 to everything and no longer sends students away from the dashboard. `study.html#profile` always stays open, because the account settings are there.
+- **Layout.** The page fits 320 px phones, the “not listed” boxes open only when needed, and the logo is not shown twice on wide screens.
+- **Tests:** `tests/browser/complete-profile.spec.mjs` runs the page against the real profile API and the real migrations.
+- **Before `STUDENT_PROFILES_ENABLED=true`:** apply `001_student_profiles.sql` by hand (the migration runner leaves it out; without it every profile request answers `PROFILE_SCHEMA_NOT_READY`), let the runner apply `024_student_profile_completion.sql`, and write the Terms of Service and Privacy Policy: the form asks students to accept them, but its links lead to a section that the home page no longer has.
+
+## Previous pass — Listen on a phone, and a document as an audio file
 
 - **The Kokoro voice no longer stops after one sentence on a phone.** The espeak runtime and the model's first inference are warmed up while the engine is starting, where the existing start clock can report a device that cannot do them, instead of the player waiting on the first sentence for ever. Every sentence the worker is given a clock of its own; one that goes unanswered starts the engine again with one processor core and is tried once, and a second quiet answer is reported with the device-voice switch offered. The clock starts when the worker really begins the sentence, not when it is asked for, so a queue of sentences is not mistaken for a stall. A pause made by the phone itself (a call, a headset, another app) resumes by itself, and the device voice is resumed after a cancel the way Chrome on Android needs.
 - **A document can be saved as one MP3 file.** The Listen sheet has a **Save as audio** section: the open document becomes a single **MP3** (64 kbps mono, made with lamejs/LAME — see [THIRD-PARTY.md](THIRD-PARTY.md)) with the chosen Kokoro voice, sentence by sentence, on the device, with a meter that keeps moving through the encoding step and a Stop button. Making it and saving it are **two taps** — a phone only starts a download from a fresh tap, and making a document takes minutes, so the finished file waits behind its own **Save \<title>.mp3** button. Sentences already made are reused from the speech cache, and nothing is uploaded. The device voice cannot be saved — only Kokoro makes the file.

@@ -1,13 +1,15 @@
-// Runs the real Examination Hall, chat and student administration APIs on an in-memory PostgreSQL. The
+// Runs the real Examination Hall, chat, student administration and student profile APIs on an in-memory PostgreSQL. The
 // pages are then tested against the rules they meet in production, not against a
 // copy of them: the page and the server must agree on when answers close, when
 // pages open, what can still be submitted, and what "Try again" does.
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runMigrations } from "../../backend/scripts/migrate.js";
 import { createAiRouter } from "../../backend/src/routes/ai.js";
 import { createExamResultsRouter } from "../../backend/src/routes/examResults.js";
 import { createExamRouter } from "../../backend/src/routes/exams.js";
 import { createSasRouter } from "../../backend/src/routes/sas.js";
+import { createStudentProfileRouter } from "../../backend/src/routes/studentProfile.js";
 import { student } from "./fixtures.mjs";
 
 const fromBackend = createRequire(new URL("../../backend/package.json", import.meta.url));
@@ -61,14 +63,26 @@ async function serve(routes) {
   for (const [path, router] of Object.entries(routes)) app.use(path, router);
   const server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
-  return { origin: `http://127.0.0.1:${server.address().port}`, close: () => new Promise(resolve => server.close(resolve)) };
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const pages = new Set();
+  const answer = async route => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ response: await route.fetch({ url: `${origin}${url.pathname}${url.search}` }) });
+  };
+  return {
+    origin, answer,
+    /** Sends the page's requests for `pattern` to this server. */
+    route(page, pattern, handler = answer) {
+      pages.add(page);
+      return page.route(pattern, handler);
+    },
+    async close() {
+      // A page may still be loading something when its test ends.
+      for (const page of pages) await page.unrouteAll({ behavior: "wait" });
+      await new Promise(resolve => server.close(resolve));
+    }
+  };
 }
-
-/** Answers a page's requests from the server at `origin`. */
-const answerFrom = origin => async route => {
-  const url = new URL(route.request().url());
-  return route.fulfill({ response: await route.fetch({ url: `${origin}${url.pathname}${url.search}` }) });
-};
 
 /** The real Student Administration Suite API, used by a platform administrator. */
 export async function startSasApi() {
@@ -78,7 +92,27 @@ export async function startSasApi() {
   }) });
   return {
     pool,
-    connect: page => page.route("**/api/v1/sas/**", answerFrom(server.origin)),
+    connect: page => server.route(page, "**/api/v1/sas/**"),
+    async close() {
+      await server.close();
+      await db.close();
+    }
+  };
+}
+
+/** The real student profile and registration API, for the signed-in test student. */
+export async function startProfileApi() {
+  const { db, pool } = await newDatabase();
+  // The migration runner leaves this file out: the owner applies it by hand.
+  await db.exec(readFileSync(new URL("../../backend/migrations/001_student_profiles.sql", import.meta.url), "utf8"));
+  const server = await serve({ "/api/v1/profile": createStudentProfileRouter({
+    poolProvider: () => pool, configured: () => true, enabled: () => true,
+    verifyToken: (req, res, next) => signedInAs({ authTime: Math.floor(Date.now() / 1000) })(req, res, next),
+    identityProvider: async uid => ({ uid, email: student.email, name: student.displayName, emailVerified: true, photoUrl: null })
+  }) });
+  return {
+    pool,
+    connect: page => server.route(page, /\/api\/v1\/profile(?:\/|\?|$)/),
     async close() {
       await server.close();
       await db.close();
@@ -96,7 +130,7 @@ export async function startChatApi(write) {
   const server = await serve({ "/api/v1/ai": router });
   return {
     pool,
-    connect: page => page.route("**/api/v1/ai/**", answerFrom(server.origin)),
+    connect: page => server.route(page, "**/api/v1/ai/**"),
     async close() {
       await router.onClose();
       await server.close();
@@ -138,13 +172,12 @@ export async function startExamApi({ awarded = 15 } = {}) {
 
     /** Sends the page's examination requests here. `intercept(request)` may answer first. */
     async connect(page, intercept = () => null) {
-      await page.route(/\/api\/v1\/exam(?:s|-results)(?:\/|\?|$)/, async route => {
+      await server.route(page, /\/api\/v1\/exam(?:s|-results)(?:\/|\?|$)/, async route => {
         const request = route.request();
         const url = new URL(request.url());
         const answer = await intercept({ method: request.method(), path: url.pathname, body: request.postData() });
         if (answer) return route.fulfill({ status: answer.status, contentType: "application/json", body: JSON.stringify(answer.body) });
-        const response = await route.fetch({ url: `${origin}${url.pathname}${url.search}` });
-        return route.fulfill({ response });
+        return server.answer(route);
       });
     },
 

@@ -316,7 +316,7 @@ test("new AI entry retains student-profile onboarding instead of bypassing an in
   await page.goto("/auth.html?next=ai.html");
   await expect(page.locator("#continue-button")).toHaveText("Set up my student profile");
   await page.locator("#continue-button").click();
-  await expect(page).toHaveURL(/\/study\.html#profile$/);
+  await expect(page).toHaveURL(/\/complete-profile\.html$/);
   await page.route("**/api/v1/profile", route => json(route, { error: "Different installation", code: "INSTALLATION_MISMATCH" }, 403));
   await page.goto("/auth.html?next=ai.html");
   await expect(page.locator("#auth-message")).toContainText("Different installation");
