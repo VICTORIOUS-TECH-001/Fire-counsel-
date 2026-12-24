@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v67";
+const CACHE_NAME = "fire-counsel-shell-v68";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
