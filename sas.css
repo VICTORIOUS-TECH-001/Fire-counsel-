@@ -34,7 +34,7 @@
 .sas-mini.danger { color: #b53c32; }
 .sas-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 11px; margin: 12px 0; }
 .sas-detail-grid div { padding: 11px; border: 1px solid #ece8f0; border-radius: 10px; background: #faf9fc; }
-.sas-detail-grid span { display: block; color: #8a8295; font-size: 8px; font-weight: 850; letter-spacing: 0.08em; margin-bottom: 4px; }
+.sas-detail-grid div > span { display: block; color: #8a8295; font-size: 8px; font-weight: 850; letter-spacing: 0.08em; margin-bottom: 4px; }
 .sas-detail-grid strong { font-size: 10px; overflow-wrap: anywhere; }
 .sas-defs p { margin: 0 0 11px; color: #5d5766; font-size: 10px; line-height: 1.75; }
 .sas-defs strong { color: #292333; }
@@ -52,6 +52,9 @@
   height: 37px; padding: 0 10px; border: 1px solid #e6e2e9; border-radius: 8px;
   background: #f8f7f9; color: #413b4a; font-size: 10px;
 }
+/* "display: grid" above and below would otherwise show a hidden field. */
+.sas-dialog-grid label[hidden], .sas-edit-grid label[hidden] { display: none; }
+#sas-stu-detail { scroll-margin-top: 130px; } /* below the fixed header */
 .sas-edit-form { margin: 4px 0; }
 .sas-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .sas-edit-grid label { display: grid; gap: 5px; color: #6f6b77; font-size: 9px; font-weight: 750; }

@@ -251,6 +251,41 @@ test("naming an institution opens nothing until an administrator confirms the me
   assert.deepEqual(log.rows, [{ action: "membership_confirmed", entity_id: "stu-2" }, { action: "membership_refused", entity_id: "stu-2" }]);
 });
 
+test("an administrator edits a student's record; an empty value is refused, not reported as saved", async t => {
+  const request = await serve(t);
+  const patch = (body, user = "super", uid = "stu-1") => request(`/sas/students/${uid}`, { method: "PATCH", user, body });
+  const geo = await request("/sas/geo");
+  assert.equal(geo.body.data.states.length, 37);
+  assert.ok(geo.body.data.states.find(entry => entry.state === "Delta").lgas.includes("Warri South"));
+  assert.ok(geo.body.data.levels.includes("300 Level"));
+  assert.equal((await request("/sas/geo", { user: "stu-1" })).status, 403);
+  assert.equal((await patch({ full_name: "Mine" }, "inst")).status, 403, "an institution administrator only reads");
+
+  for (const body of [{ full_name: " " }, { full_name: "x".repeat(121) }, { phone_number: "" }, { level: "" },
+    { state_of_origin: "", local_government_area: "", lga_request: "" }]) {
+    assert.equal((await patch(body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await db.query("SELECT full_name FROM app_users WHERE firebase_uid = 'stu-1'")).rows[0].full_name, "Student One");
+  assert.equal((await db.query("SELECT 1 FROM sas_audit_logs")).rows.length, 0, "a refused edit is not logged as an edit");
+
+  // The level goes to the profile and the latest institution, not to earlier ones.
+  await db.exec(`INSERT INTO institution_memberships (user_id, university_id, academic_level, joined_at)
+    SELECT u.id, w.id, '100 Level', NOW() - INTERVAL '2 years' FROM app_users u, universities w
+     WHERE u.firebase_uid = 'stu-1' AND w.slug = 'university-of-nigeria-nsukka'`);
+  const saved = await patch({ level: "400 Level" });
+  assert.deepEqual(saved.body.data.memberships.map(row => row.academic_level), ["400 Level", "100 Level"]);
+  assert.equal((await db.query("SELECT academic_level FROM app_users WHERE firebase_uid = 'stu-1'")).rows[0].academic_level, "400 Level");
+
+  // Without an institution the profile alone keeps it, and the directory finds it there.
+  await db.exec("INSERT INTO app_users (firebase_uid, email, full_name) VALUES ('stu-3', 's3@fire.invalid', 'Student Three')");
+  assert.equal((await patch({ level: "500 Level" }, "super", "stu-3")).body.data.student.academic_level, "500 Level");
+  const found = await request(`/sas/students?level=${encodeURIComponent("500 Level")}`);
+  assert.deepEqual(found.body.data.students.map(row => [row.full_name, row.academic_level]), [["Student Three", "500 Level"]]);
+  assert.equal(found.body.data.total, 1);
+  const log = await db.query("SELECT action, entity_id FROM sas_audit_logs ORDER BY created_at");
+  assert.deepEqual(log.rows, ["stu-1", "stu-3"].map(entity_id => ({ action: "student_profile_edited", entity_id })));
+});
+
 test("premium grant, extend and revoke record reasons, expiry and append-only history", async () => {
   const actor = { uid: "super-1", email: "super@fire.invalid", role: "super_admin" };
   const granted = await grantPremium(pool, { firebaseUid: "stu-1", days: 30, reason: "promotion", note: "Welcome", actor });

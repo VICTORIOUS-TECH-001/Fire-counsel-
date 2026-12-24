@@ -14,8 +14,10 @@ import {
   RegistrationError, searchStudents, studentDetail, studentsCsv, validateLevel,
   validateOrigin, validatePhone
 } from "../services/sas/students.js";
+import { validateProfileName } from "../services/studentAccounts.js";
 import { overviewMetrics, registrationTrends } from "../services/sas/analytics.js";
 import { toCsv } from "../services/sas/csv.js";
+import { ACADEMIC_LEVELS, NIGERIA_STATES } from "../data/nigeriaStates.js";
 
 // SAS permissions. The platform administrator is recognised by the verified
 // Firebase claim admin: true (see roles table comment); database role rows
@@ -224,30 +226,38 @@ export function createSasRouter({
   router.get("/students/:uid", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) =>
     studentInScope(db, actor, req.params.uid)));
 
+  // The choices of the edit form. /profile/geo has the same lists, but answers
+  // only while student profiles are enabled.
+  router.get("/geo", (req, res) => withDb(req, res, "sas.manage_student_profiles", async () =>
+    ({ states: NIGERIA_STATES, levels: ACADEMIC_LEVELS })));
+
   router.patch("/students/:uid", (req, res) => withDb(req, res, "sas.manage_student_profiles", async (db, actor) => {
     const body = req.body || {};
     const updates = {};
-    if (body.full_name != null) updates.full_name = String(body.full_name).trim().slice(0, 120);
+    if (body.full_name != null) updates.full_name = validateProfileName(body.full_name);
     if (body.phone_number != null) updates.phone_number = validatePhone(body.phone_number);
     if (body.state_of_origin != null || body.local_government_area != null || body.lga_request != null) {
       Object.assign(updates, validateOrigin(body));
     }
-    if (body.level != null) updates.level = validateLevel(body.level);
+    if (body.level != null) updates.academic_level = validateLevel(body.level);
     await studentInScope(db, actor, req.params.uid);
     const sets = [];
     const values = [];
     const add = (column, value) => { values.push(value); sets.push(`${column} = $${values.length}`); };
-    for (const column of ["full_name", "phone_number", "state_of_origin", "local_government_area", "lga_request"]) {
+    for (const column of ["full_name", "phone_number", "state_of_origin", "local_government_area", "lga_request", "academic_level"]) {
       if (updates[column] !== undefined) add(column, updates[column]);
     }
     if (sets.length) {
       values.push(req.params.uid);
       await db.query(`UPDATE app_users SET ${sets.join(", ")}, updated_at = NOW() WHERE firebase_uid = $${values.length}`, values);
     }
-    if (updates.level) {
+    if (updates.academic_level) {
+      // As when the student registers: the profile and the latest institution.
       await db.query(
-        `UPDATE institution_memberships SET academic_level = $1 WHERE user_id = (SELECT id FROM app_users WHERE firebase_uid = $2)`,
-        [updates.level, req.params.uid]);
+        `UPDATE institution_memberships SET academic_level = $1
+          WHERE id = (SELECT m.id FROM institution_memberships m JOIN app_users u ON u.id = m.user_id
+                       WHERE u.firebase_uid = $2 ORDER BY m.joined_at DESC LIMIT 1)`,
+        [updates.academic_level, req.params.uid]);
     }
     return studentDetail(db, req.params.uid);
   }, {
