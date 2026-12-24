@@ -9,9 +9,11 @@
   <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
   <link rel="stylesheet" href="./admin.css">
   <link rel="stylesheet" href="./sas.css">
-  <link rel="stylesheet" href="./branding.css">
+  <link rel="stylesheet" href="./auth-gate.css">
+<link rel="stylesheet" href="./branding.css">
 </head>
-<body>
+<body data-auth-gate="pending">
+
 <div class="fc-preloader" id="fc-preloader" role="status" aria-label="FIRE COUNSEL Ai is loading">
 <div class="fc-pre-core" aria-hidden="true"><img class="fc-pre-mark" src="./assets/images/fire-counsel-flame.png" alt="" width="135" height="161"></div>
 <div class="fc-pre-name">FIRE COUNSEL Ai</div>
@@ -242,5 +244,19 @@
   </dialog>
 
   <script type="module" src="./sas.mjs"></script>
+<script type="module" src="./auth-gate.mjs"></script>
+<div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
+  <div class="auth-gate-card">
+    <span class="auth-gate-emblem" aria-hidden="true"><img class="auth-gate-brand fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+    <p class="auth-gate-status" id="auth-gate-status" role="status" aria-live="polite">Checking your <strong>sign-in&hellip;</strong></p>
+    <p class="auth-gate-wait">Please wait a moment</p>
+    <div class="auth-gate-progress" aria-hidden="true"><i></i></div>
+    <span class="auth-gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+    <h1 id="auth-gate-title">Student administration locked</h1>
+    <p id="auth-gate-message">This suite requires a verified administrator Google sign-in.</p>
+    <a class="auth-gate-signin" id="auth-gate-signin" href="./auth.html?next=sas.html">Sign in with Google</a>
+    <a class="auth-gate-home" href="./index.html">&larr; Back to the homepage</a>
+  </div>
+</div>
 </body>
 </html>
