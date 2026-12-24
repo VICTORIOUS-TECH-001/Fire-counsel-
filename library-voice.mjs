@@ -2,6 +2,7 @@
 // Kokoro voices are made on this device by library-voice-worker.mjs; the
 // device's own voice needs no download and is the fallback.
 import { joinWavs, KOKORO_BYTES, KOKORO_CACHE, missingBytes, wavBytes } from "./library-kokoro.mjs";
+import { encodeMp3 } from "./library-mp3.mjs";
 import { sha256Hex } from "./library-core.mjs";
 import { $, el, icon } from "./library-dom.mjs";
 import { getSetting, setSetting, SPEECH_CACHE } from "./library-store.mjs";
@@ -226,11 +227,12 @@ export async function sentenceWav(text, voice, speed, { alive, onjob } = {}) {
 }
 
 /**
- * The whole `units` document as one WAV file, sentence by sentence, with the
+ * The whole `units` document as one MP3 file, sentence by sentence, with the
  * same voice that is heard in the reader — text never leaves the device.
- * `onprogress` runs with (done, total); `signal` stops it.
+ * `onprogress` runs with (done, total) while the sentences are made and
+ * `onencode` with 0..1 while they become the file; `signal` stops it.
  */
-export async function documentAudio(units, { voice, speed = 1, onprogress, signal } = {}) {
+export async function documentAudio(units, { voice, speed = 1, onprogress, onencode, signal } = {}) {
   if (voice?.engine !== "kokoro") throw new Error("Choose a Kokoro voice to save the document as audio.");
   await loadKokoro();
   const blobs = [];
@@ -239,7 +241,8 @@ export async function documentAudio(units, { voice, speed = 1, onprogress, signa
     blobs.push(await sentenceWav(units[index].text, voice.id, speed));
     onprogress?.(index + 1, units.length);
   }
-  return joinWavs(blobs);
+  const joined = await joinWavs(blobs);
+  return encodeMp3(joined, { onprogress: onencode, signal });
 }
 
 /**

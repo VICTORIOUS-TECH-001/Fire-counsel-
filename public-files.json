@@ -98,6 +98,7 @@
     "library-store.mjs",
     "library-dom.mjs",
     "library-extract.mjs",
+    "library-mp3.mjs",
     "library-voice.mjs",
     "library-voice-worker.mjs",
     "library-reader.mjs",
@@ -128,6 +129,8 @@
   "readerLink": "^/reader/([A-Za-z0-9_-]{1,80})/?$",
   "vendorFiles": {
     "/vendor/jszip/jszip.min.js": "jszip/dist/jszip.min.js",
+    "/vendor/lamejs/LICENSE": "lamejs/LICENSE",
+    "/vendor/lamejs/lame.min.js": "lamejs/lame.min.js",
     "/vendor/mammoth/mammoth.browser.min.js": "mammoth/mammoth.browser.min.js",
     "/vendor/ort/ort.wasm.min.mjs": "onnxruntime-web/dist/ort.wasm.min.mjs",
     "/vendor/ort/ort-wasm-simd-threaded.mjs": "onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",

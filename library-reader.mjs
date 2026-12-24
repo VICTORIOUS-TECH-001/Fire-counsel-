@@ -737,7 +737,7 @@ async function openVoices(after) {
   saveRow.append(saveBtn);
   const saveFile = (blob, name) => {
     const url = URL.createObjectURL(blob);
-    const link = el("a", { href: url, download: `${String(name || "document").replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.wav` });
+    const link = el("a", { href: url, download: `${String(name || "document").replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.mp3` });
     document.body.append(link);
     link.click();
     link.remove();
@@ -767,6 +767,10 @@ async function openVoices(after) {
           label.textContent = `Making audio… ${done} of ${total}`;
           $("i", meter).style.width = `${(done / total) * 100}%`;
         },
+        onencode: (part) => {
+          label.textContent = `Encoding the MP3… ${Math.round(part * 100)}%`;
+          $("i", meter).style.width = `${part * 100}%`;
+        },
       });
     } catch (error) {
       if (error?.name === "AbortError" || error?.name === "Cancelled") toast("Stopped");
@@ -780,7 +784,7 @@ async function openVoices(after) {
     if (!made) { saveRow.replaceChildren(saveBtn); return; }
     // Making a document takes minutes, and a phone only starts a download
     // from a fresh tap: the file is ready, and the next tap keeps it.
-    const name = `${String(doc.title || "document").replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.wav`;
+    const name = `${String(doc.title || "document").replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.mp3`;
     saveRow.replaceChildren(el("button", {
       class: "lib-btn is-primary",
       type: "button",
@@ -800,7 +804,7 @@ async function openVoices(after) {
     el("p", { class: "lib-hint" }, hasDeviceVoice() ? "Starts at once with no download, but sounds less natural." : "This browser has no voice of its own."),
     hasDeviceVoice() ? el("div", { class: "lib-voices" }, device.length ? device.map((voice) => row({ engine: "device", id: voice.voiceURI }, voice.name.replace(/^(Microsoft|Google) /, ""), voice.lang.replace("_", "-"))) : row({ engine: "device", id: "" }, "Device voice", "The voice set on this device")) : "",
     el("h3", {}, "Save as audio"),
-    el("p", { class: "lib-hint" }, `Turn this document into one audio file with the Kokoro voice chosen above, made on this device — then save it to keep or share. A long document takes a while and makes a large file.`),
+    el("p", { class: "lib-hint" }, `Turn this document into one MP3 audio file with the Kokoro voice chosen above, made on this device — then save it to keep or share. A long document takes a while and makes a large file.`),
     saveRow,
   );
 }

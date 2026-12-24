@@ -120,11 +120,11 @@ export async function readStored(doc, onProgress) {
   const { title, author, thumb, ...result } = await readDocument(doc.blob, doc.format, onProgress);
   await updateDocument(doc.id, (stored) => {
     // Text that was recognised in a scan is not in the file, so keep it.
-    if (!result.text.trim() && stored.text?.trim()) return { readVersion: result.readVersion, thumb: thumb || stored.thumb || null };
+    if (!result.text.trim() && stored.text?.trim()) return { readVersion: result.readVersion, thumb: (thumb || stored.thumb) ?? null };
     const pages = result.text.split("\f");
     for (const [number, page] of Object.entries(stored.ocr || {})) if (page.text) { while (pages.length < number) pages.push(""); pages[number - 1] = page.text; }
     return {
-      ...result, text: stored.ocr ? pages.join("\f") : result.text, textRead: true, thumb: thumb || stored.thumb || null,
+      ...result, text: stored.ocr ? pages.join("\f") : result.text, textRead: true, thumb: (thumb || stored.thumb) ?? null,
       author: stored.author || author || "", title: title && stored.title === titleFromName(doc.blob.name) && ["epub", "fb2"].includes(doc.format) ? title : stored.title,
     };
   });
@@ -326,15 +326,23 @@ export const shelf = {
     this.makeCovers(visible);
   },
 
-  /** Covers for PDFs added before the shelf had them, one at a time. */
+  /**
+   * Covers for documents added before the shelf had them, one at a time: the
+   * first page of a PDF or picture, and for everything with words the beginning
+   * of the text on a white page — what a phone's downloads list shows, so the
+   * shelf shows the book itself. `null` means not tried yet; `""` records a
+   * try that had nothing to show, and is not tried again.
+   */
   async makeCovers(documents) {
     if (this.making) return;
     this.making = true;
     for (const doc of documents.slice(0, 40)) {
-      if (doc.thumb !== undefined || !doc.blob || !hasPages(doc.format)) continue;
-      const { makeThumb } = await import("./library-extract.mjs");
-      const thumb = await makeThumb(doc.blob, doc.format).catch(() => null);
-      await updateDocument(doc.id, { thumb }).catch(() => {});
+      if (doc.thumb || doc.thumb === "" || !doc.blob) continue;
+      const { makeThumb, makeTextThumb } = await import("./library-extract.mjs");
+      const thumb = hasPages(doc.format)
+        ? await makeThumb(doc.blob, doc.format).catch(() => null)
+        : doc.text?.trim() ? await makeTextThumb(doc.text).catch(() => null) : null;
+      await updateDocument(doc.id, { thumb: thumb || "" }).catch(() => {});
       const place = $(`.lib-card[data-id="${doc.id}"] .lib-tile .lib-icon`);
       if (place && thumb) place.outerHTML = tilePicture(thumb);
     }

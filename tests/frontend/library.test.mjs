@@ -178,10 +178,36 @@ test("library voice: the player never waits for ever on a quiet worker", () => {
   assert.match(voice, /restartKokoro/, "the engine is started again");
   assert.match(voice, /voice-one-thread/, "with one processor core, the way the start already recovers");
   assert.match(voice, /documentAudio/, "the document can be saved as audio");
+  assert.match(voice, /encodeMp3/, "the file it saves is an MP3, not a WAV");
   assert.match(voice, /sentenceWav\(/, "playback and the file share one sentence maker");
   assert.match(read("library-voice-worker.mjs"), /Warm up\./, "the first inference happens while the start is watched");
   assert.match(read("library-reader.mjs"), /Make audio file/, "the Listen sheet offers the file");
   assert.match(read("library-reader.mjs"), /fresh tap/, "saving waits for its own tap, as a phone needs");
+  assert.match(read("library-reader.mjs"), /\.mp3/, "the download keeps an MP3 name");
+});
+
+test("library voice: the sentences become an MP3 the browser can keep", async () => {
+  const { encodeSamples, pcmOf } = await import("../../library-mp3.mjs");
+  const { wavBytes } = await import("../../library-kokoro.mjs");
+  const lameSource = readFileSync(new URL("../../backend/node_modules/lamejs/lame.min.js", import.meta.url), "utf8");
+  const lame = new Function(`${lameSource}; return lamejs;`)();
+  assert.equal(typeof lame.Mp3Encoder, "function", "the shipped encoder defines itself");
+  // The WAV the sentences join into reads back to its samples and their rate.
+  const joined = await pcmOf(new Blob([wavBytes(new Float32Array(2400).fill(0.25))]));
+  assert.equal(joined.sampleRate, 24000);
+  assert.equal(joined.samples.length, 2400);
+  const samples = new Int16Array(24000 * 10); // ten seconds of a quiet tone
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = Math.round(Math.sin((index / 24000) * Math.PI * 2 * 440) * 12000);
+  }
+  const progress = [];
+  const parts = await encodeSamples(samples, 24000, lame, { onprogress: (part) => progress.push(part) });
+  const mp3 = Buffer.concat(parts.map((part) => Buffer.from(part)));
+  assert.ok(mp3.length > 1000, "a second of speech is a real file");
+  assert.equal(mp3[0], 0xff, "an MP3 frame starts with the sync byte");
+  assert.equal(mp3[1] & 0xe0, 0xe0, "and carries its seven sync bits");
+  assert.ok(progress.length > 2, "the meter gets to move while it encodes");
+  assert.equal(progress.at(-1), 1, "and reaches the end");
 });
 
 test("library core: every flashcard hides a word, whichever one is picked", (t) => {

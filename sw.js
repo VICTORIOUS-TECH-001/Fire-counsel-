@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v68";
+const CACHE_NAME = "fire-counsel-shell-v69";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
@@ -11,7 +11,7 @@ const APP_SHELL = [
   "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./presence.mjs", "./pdf-reader.mjs",
   "./examiner.css", "./examiner.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
   "./preloader.css", "./preloader.js", "./workspace.css", "./workspace.mjs", "./workspace-config.mjs",
-  "./library.html", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs",
+  "./library.html", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs",
   "./data/site-content.json", "./manifest.webmanifest",
   "./assets/fire-counsel-192.png", "./assets/fire-counsel-512.png",
   "./assets/images/fire-counsel-flame.png", "./assets/images/pexels-law-judge.jpg",
@@ -27,7 +27,7 @@ const SHELL_PATHS = new Set(APP_SHELL.map(path => new URL(path, self.location.hr
 // they are used (not at install: they are large, and static copies of the site
 // do not have them), so saved documents open and can be read aloud offline.
 const ENGINE_PATHS = new Set([
-  "./vendor/pdfjs/build/pdf.min.mjs", "./vendor/pdfjs/build/pdf.worker.min.mjs", "./vendor/jszip/jszip.min.js", "./vendor/mammoth/mammoth.browser.min.js",
+  "./vendor/pdfjs/build/pdf.min.mjs", "./vendor/pdfjs/build/pdf.worker.min.mjs", "./vendor/jszip/jszip.min.js", "./vendor/lamejs/lame.min.js", "./vendor/mammoth/mammoth.browser.min.js",
   "./vendor/ort/ort.wasm.min.mjs", "./vendor/ort/ort-wasm-simd-threaded.mjs", "./vendor/phonemizer/phonemizer.js",
   "./vendor/tesseract/tesseract.esm.min.js", "./vendor/tesseract/worker.min.js", "./vendor/tesseract/lang/eng.traineddata.gz",
   "./vendor/tesseract/core/tesseract-core-lstm.wasm.js", "./vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js", "./vendor/tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js"
