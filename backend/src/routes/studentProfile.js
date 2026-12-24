@@ -12,7 +12,10 @@ import { ACADEMIC_LEVELS, NIGERIA_STATES } from "../data/nigeriaStates.js";
 
 const REGISTRATION_KEYS = new Set([
   "username", "phone_number", "state_of_origin", "local_government_area",
-  "lga_request", "institution_id", "institution_request", "level"
+  "lga_request", "institution_id", "institution_request", "level",
+  "full_name", "preferred_name", "gender", "faculty", "department", "programme",
+  "academic_session", "matric_number", "state_of_residence", "learning_purpose",
+  "preferred_learning_mode", "terms_accepted"
 ]);
 
 function profileInput(body, create) {
@@ -105,7 +108,8 @@ export function createStudentProfileRouter({
     } catch (error) { studentAccountError(res, error); }
   });
 
-  // The six registration fields, written in one transaction. Strict key check;
+  // The registration fields (original six plus the profile-completion block),
+  // written in one transaction. Strict key check;
   // existing accounts are updated, never duplicated, and only for the verified
   // Firebase UID of the signed-in student.
   router.post("/registration", async (req, res) => {

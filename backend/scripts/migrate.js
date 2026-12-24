@@ -37,7 +37,8 @@ export const APPLY = [
   "020_seed_institutions.sql",
   "021_publications.sql",
   "022_seed_sample_publication.sql",
-  "023_unpublish_sample_publication.sql"
+  "023_unpublish_sample_publication.sql",
+  "024_student_profile_completion.sql"
 ];
 
 

@@ -1,9 +1,11 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { getFirebaseAuth } from "../config/firebaseAdmin.js";
 import {
-  RegistrationError, missingRegistrationFields, validateLevel, validateOrigin,
-  validatePhone, validateUsername
+  RegistrationError, missingRegistrationFields, validateDepartment, validateFaculty,
+  validateGender, validateLearningMode, validateLearningPurpose, validateLevel,
+  validateMatricNumber, validateOrigin, validatePhone, validatePreferredName,
+  validateProgramme, validateResidentialState, validateSession, validateUsername
 } from "./sas/students.js";
 
 export const INSTALLATION_HEADER = "X-Fire-Counsel-Installation";
@@ -103,6 +105,9 @@ export async function readRegistrationFields(db, accountId) {
     const rows = await db.query(
       `SELECT username, normalised_username, phone_number, state_of_origin,
               local_government_area, lga_request, institution_request, academic_level,
+              preferred_name, gender, faculty, department, programme, academic_session,
+              matric_number, state_of_residence, learning_purpose, preferred_learning_mode,
+              terms_consent_at, fire_counsel_student_id,
               profile_completed, profile_completed_at
          FROM app_users WHERE id = $1`, [accountId]);
     return rows.rows[0] || {};
@@ -204,7 +209,19 @@ export function registrationState(account, memberships = []) {
     institution_id: membership?.university_id || null,
     institution_name: membership?.institution_name || null,
     institution_request: account.institution_request || null,
-    level: membership?.academic_level || account.academic_level || null
+    level: membership?.academic_level || account.academic_level || null,
+    preferred_name: account.preferred_name || null,
+    gender: account.gender || null,
+    faculty: account.faculty || null,
+    department: account.department || null,
+    programme: account.programme || null,
+    academic_session: account.academic_session || null,
+    matric_number: account.matric_number || null,
+    state_of_residence: account.state_of_residence || null,
+    learning_purpose: account.learning_purpose || null,
+    preferred_learning_mode: account.preferred_learning_mode || null,
+    terms_accepted: account.terms_consent_at != null,
+    fire_counsel_student_id: account.fire_counsel_student_id || null
   };
 }
 
@@ -214,6 +231,30 @@ export function registrationState(account, memberships = []) {
  * the membership). The student can never claim another record — everything is
  * keyed by their verified Firebase UID — and a taken username is refused.
  */
+const STUDENT_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** FC-<year>-<8 characters>; the partial unique index refuses a collision. */
+function newStudentId() {
+  let token = "";
+  for (let index = 0; index < 8; index += 1) token += STUDENT_ID_ALPHABET[randomInt(STUDENT_ID_ALPHABET.length)];
+  return `FC-${new Date().getUTCFullYear()}-${token}`;
+}
+
+async function issueStudentId(client, accountId) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const studentId = newStudentId();
+    try {
+      await client.query(
+        "UPDATE app_users SET fire_counsel_student_id = $2 WHERE id = $1 AND fire_counsel_student_id IS NULL",
+        [accountId, studentId]);
+      return studentId;
+    } catch (error) {
+      if (error?.code !== "23505" || attempt === 2) throw error;
+    }
+  }
+  throw new Error("student id issuance failed");
+}
+
 export async function applyRegistration(pool, { uid, input }) {
   const client = await pool.connect();
   try {
@@ -237,6 +278,24 @@ export async function applyRegistration(pool, { uid, input }) {
       add("normalised_username", normalised_username);
     }
     if (input.phone_number !== undefined && input.phone_number !== null) add("phone_number", validatePhone(input.phone_number));
+    if (Object.hasOwn(input, "full_name")) add("full_name", validateProfileName(input.full_name));
+    if (Object.hasOwn(input, "preferred_name")) add("preferred_name", validatePreferredName(input.preferred_name));
+    if (Object.hasOwn(input, "gender")) add("gender", validateGender(input.gender));
+    if (Object.hasOwn(input, "faculty")) add("faculty", validateFaculty(input.faculty));
+    if (Object.hasOwn(input, "department")) add("department", validateDepartment(input.department));
+    if (Object.hasOwn(input, "programme")) add("programme", validateProgramme(input.programme));
+    if (Object.hasOwn(input, "academic_session")) add("academic_session", validateSession(input.academic_session));
+    if (Object.hasOwn(input, "matric_number")) add("matric_number", validateMatricNumber(input.matric_number));
+    if (Object.hasOwn(input, "state_of_residence")) add("state_of_residence", validateResidentialState(input.state_of_residence));
+    if (Object.hasOwn(input, "learning_purpose")) add("learning_purpose", validateLearningPurpose(input.learning_purpose));
+    if (Object.hasOwn(input, "preferred_learning_mode")) add("preferred_learning_mode", validateLearningMode(input.preferred_learning_mode));
+    if (Object.hasOwn(input, "terms_accepted")) {
+      if (input.terms_accepted !== true) {
+        throw new RegistrationError(400, "Accept the terms of service and privacy policy to complete registration.", "VALIDATION_ERROR", { terms_accepted: true });
+      }
+      values.push(new Date());
+      sets.push(`terms_consent_at = $${values.length}`);
+    }
     if (input.state_of_origin !== undefined || input.local_government_area !== undefined || input.lga_request !== undefined) {
       const origin = validateOrigin(input);
       add("state_of_origin", origin.state_of_origin);
@@ -288,10 +347,17 @@ export async function applyRegistration(pool, { uid, input }) {
     const fresh = (await client.query(
       `SELECT id, firebase_uid, email, full_name, account_status, username, normalised_username, phone_number,
               state_of_origin, local_government_area, lga_request, institution_request, academic_level,
-              profile_completed, profile_completed_at
+              preferred_name, gender, faculty, department, programme, academic_session, matric_number,
+              state_of_residence, learning_purpose, preferred_learning_mode, terms_consent_at,
+              fire_counsel_student_id, profile_completed, profile_completed_at
          FROM app_users WHERE id = $1`, [row.id])).rows[0];
     const missing = missingRegistrationFields({ account: fresh, membership: membershipRows.rows[0] || null });
     if (missing.length === 0) {
+      // Issued exactly once, inside the same transaction as completion. A
+      // duplicate submission re-runs this transaction and keeps the same ID.
+      if (!fresh.fire_counsel_student_id) {
+        fresh.fire_counsel_student_id = await issueStudentId(client, row.id);
+      }
       await client.query(
         "UPDATE app_users SET profile_completed = true, profile_completed_at = COALESCE(profile_completed_at, NOW()) WHERE id = $1", [row.id]);
       fresh.profile_completed = true;
