@@ -340,7 +340,10 @@ test("registration writes the six fields and the membership in one transaction, 
       username: "Student.One", phone_number: "08031234567",
       state_of_origin: "Enugu", local_government_area: "Enugu North",
       institution_id: (await db.query("SELECT id FROM universities WHERE slug = 'university-of-lagos'")).rows[0].id,
-      level: "300 Level"
+      level: "300 Level",
+      full_name: "Student One", faculty: "Faculty of Law", department: "Department of Law",
+      programme: "LL.B", academic_session: "2026/2027",
+      learning_purpose: "all", preferred_learning_mode: "all", terms_accepted: true
     }
   });
   assert.equal(registration.status, 200);
@@ -351,12 +354,18 @@ test("registration writes the six fields and the membership in one transaction, 
   const account = (await db.query("SELECT * FROM app_users WHERE firebase_uid = 'stu-1'")).rows[0];
   assert.equal(account.normalised_username, "STUDENT ONE");
   assert.equal(account.profile_completed, true);
+  assert.match(account.fire_counsel_student_id, /^FC-\d{4}-[A-Z2-9]{8}$/, "completion issues a unique student ID");
+  assert.ok(account.terms_consent_at, "the consent timestamp is recorded server-side");
+  assert.equal(account.academic_session, "2026/2027");
+  assert.equal(account.faculty, "Faculty of Law");
   const membership = (await db.query("SELECT academic_level FROM institution_memberships WHERE user_id = $1", [account.id])).rows[0];
   assert.equal(membership.academic_level, "300 Level");
 
   // The profile read now reports completion state without exposing internals.
   const profile = await request("/profile", { user: "stu-1" });
   assert.equal(profile.body.data.registration.completed, true);
+  assert.equal(profile.body.data.registration.terms_accepted, true);
+  assert.equal(profile.body.data.registration.fire_counsel_student_id, account.fire_counsel_student_id);
   assert.doesNotMatch(JSON.stringify(profile.body), /installation_hash|password|firebase_uid/);
 
   // Validation: reserved and taken usernames, bad states, LGAs, levels, phones.
@@ -383,7 +392,10 @@ test("registration writes the six fields and the membership in one transaction, 
     body: {
       username: "Student.Two", phone_number: "+2348031234568",
       state_of_origin: "Abia", local_government_area: "Other / Not listed",
-      lga_request: "A new LGA carved out recently", institution_request: "Atlantic Coast University", level: "100 Level"
+      lga_request: "A new LGA carved out recently", institution_request: "Atlantic Coast University", level: "100 Level",
+      full_name: "Student Two", faculty: "Faculty of Law", department: "Public Law",
+      programme: "LL.B", academic_session: "2025/2026",
+      learning_purpose: "exam_preparation", preferred_learning_mode: "practice_exams", terms_accepted: true
     }
   });
   assert.equal(otherLga.status, 200);
@@ -430,4 +442,70 @@ test("student registration validation helpers match the form rules", () => {
   const other = validateOrigin({ state_of_origin: "Enugu", local_government_area: "Other / Not listed", lga_request: "New LGA" });
   assert.equal(other.lga_request, "New LGA");
   assert.equal(other.local_government_area, null);
+});
+
+test("profile completion resumes from partial saves, validates every new field, and survives duplicate submits", async t => {
+  const request = await serve(t);
+  await request("/profile", { method: "POST", user: "stu-2", body: { installation_policy: INSTALLATION_POLICY } });
+
+  // A partial draft saves and stays incomplete, so registration resumes later.
+  const draft = await request("/profile/registration", {
+    method: "POST", user: "stu-2",
+    body: { full_name: "Mmaka Hillary", phone_number: "08055501001", faculty: "Faculty of Law" }
+  });
+  assert.equal(draft.status, 200);
+  assert.equal(draft.body.data.completed, false);
+  assert.ok(draft.body.data.missing.includes("academic_session"));
+  assert.equal(draft.body.data.faculty, "Faculty of Law");
+
+  // Server-side validation of the completion fields, beside-field error codes.
+  for (const body of [
+    { gender: "Robot" },
+    { academic_session: "2026/2028" },
+    { learning_purpose: "cheating" },
+    { preferred_learning_mode: "telepathy" },
+    { state_of_residence: "Atlantis" },
+    { terms_accepted: false },
+    { preferred_name: "x".repeat(121) }
+  ]) {
+    const bad = await request("/profile/registration", { method: "POST", user: "stu-2", body });
+    assert.equal(bad.status, 400, JSON.stringify(body));
+  }
+
+  // Failed attempts never mark the profile complete or issue a student ID.
+  const mid = await request("/profile", { user: "stu-2" });
+  assert.equal(mid.body.data.registration.completed, false);
+  assert.equal(mid.body.data.registration.fire_counsel_student_id, null);
+
+  // Everything except consent: still incomplete.
+  const almost = await request("/profile/registration", {
+    method: "POST", user: "stu-2",
+    body: {
+      phone_number: "08055501001", state_of_origin: "Enugu", local_government_area: "Nsukka",
+      institution_request: "Atlantic Coast University", level: "200 Level",
+      faculty: "Faculty of Law", department: "Department of Law", programme: "LL.B",
+      academic_session: "2026/2027", learning_purpose: "academic_study",
+      preferred_learning_mode: "ai_tutoring"
+    }
+  });
+  assert.equal(almost.status, 200);
+  assert.deepEqual(almost.body.data.missing, ["terms_consent"]);
+
+  // Consent completes the profile and issues one student ID; a duplicate
+  // submission changes nothing and never creates a second profile row.
+  const done = await request("/profile/registration", {
+    method: "POST", user: "stu-2", body: { terms_accepted: true }
+  });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.data.completed, true);
+  const studentId = done.body.data.fire_counsel_student_id;
+  assert.match(studentId, /^FC-\d{4}-[A-Z2-9]{8}$/);
+
+  const again = await request("/profile/registration", {
+    method: "POST", user: "stu-2", body: { terms_accepted: true, phone_number: "08055501001" }
+  });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.data.fire_counsel_student_id, studentId);
+  const rows = await db.query("SELECT count(*)::int AS n FROM app_users WHERE firebase_uid = 'stu-2'");
+  assert.equal(rows.rows[0].n, 1, "no duplicate profile row");
 });

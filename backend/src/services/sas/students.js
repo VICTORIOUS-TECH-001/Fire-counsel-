@@ -97,19 +97,28 @@ export function validateRegistration(body = {}) {
 }
 
 export const REGISTRATION_FIELDS = Object.freeze([
-  "username", "phone_number", "state_of_origin", "local_government_area", "institution", "level"
+  "full_name", "phone_number", "state_of_origin", "local_government_area", "institution",
+  "faculty", "department", "programme", "level", "academic_session",
+  "learning_purpose", "preferred_learning_mode", "terms_consent"
 ]);
 
-/** Which required fields an account is still missing. */
+/** Which required fields an account is still missing. Server-computed; a frontend claim never counts. */
 export function missingRegistrationFields({ account = null, membership = null } = {}) {
   const missing = [];
   if (!account) return [...REGISTRATION_FIELDS];
-  if (!account.username) missing.push("username");
+  if (!account.full_name) missing.push("full_name");
   if (!account.phone_number) missing.push("phone_number");
   if (!account.state_of_origin) missing.push("state_of_origin");
   if (!account.local_government_area && !account.lga_request) missing.push("local_government_area");
   if (!membership?.university_id && !account.institution_request) missing.push("institution");
+  if (!account.faculty) missing.push("faculty");
+  if (!account.department) missing.push("department");
+  if (!account.programme) missing.push("programme");
   if (!membership?.academic_level && !account.academic_level) missing.push("level");
+  if (!account.academic_session) missing.push("academic_session");
+  if (!account.learning_purpose) missing.push("learning_purpose");
+  if (!account.preferred_learning_mode) missing.push("preferred_learning_mode");
+  if (!account.terms_consent_at) missing.push("terms_consent");
   return missing;
 }
 
@@ -196,4 +205,100 @@ export function studentsCsv(rows) {
     return [row.full_name, row.username, row.email, row.institution_name || "", row.academic_level || "",
       active ? "premium" : "free", row.profile_completed ? "yes" : "no", row.account_status, row.created_at];
   }));
+}
+
+// ---- Profile-completion fields (the /complete-profile form) ----------------
+// Free-text values are length-limited; enums are compared exactly. Empty input
+// clears an optional field. These run for every partial save and for submit.
+
+function hasControlChars(text) {
+  for (const char of text) {
+    const code = char.codePointAt(0);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
+function cleanText(value, { max, label, field }) {
+  const clean = String(value ?? "").trim().replace(/\s+/g, " ");
+  if (!clean) return null;
+  if (clean.length > max || hasControlChars(clean)) {
+    throw new RegistrationError(400, `${label} must be ${max} characters or fewer.`, "VALIDATION_ERROR", { [field]: true });
+  }
+  return clean;
+}
+
+export function validatePreferredName(value) {
+  return cleanText(value, { max: 120, label: "Your preferred name", field: "preferred_name" });
+}
+
+export function validateGender(value) {
+  const clean = String(value ?? "").trim();
+  if (!clean) return null;
+  if (!["Male", "Female", "Other"].includes(clean)) {
+    throw new RegistrationError(400, "Choose Male, Female or Other for gender.", "VALIDATION_ERROR", { gender: true });
+  }
+  return clean;
+}
+
+export function validateFaculty(value) {
+  return cleanText(value, { max: 120, label: "Faculty", field: "faculty" });
+}
+
+export function validateDepartment(value) {
+  return cleanText(value, { max: 160, label: "Department", field: "department" });
+}
+
+export function validateProgramme(value) {
+  return cleanText(value, { max: 160, label: "Programme", field: "programme" });
+}
+
+/** Academic session in the Nigerian YYYY/YYYY form where the second year follows the first. */
+export function validateSession(value) {
+  const clean = String(value ?? "").trim();
+  if (!clean) return null;
+  const match = /^(\d{4})\/(\d{4})$/.exec(clean);
+  if (!match || Number(match[2]) !== Number(match[1]) + 1) {
+    throw new RegistrationError(400, "Academic session must look like 2026/2027.", "VALIDATION_ERROR", { academic_session: true });
+  }
+  return clean;
+}
+
+export function validateMatricNumber(value) {
+  return cleanText(value, { max: 100, label: "Matriculation number", field: "matric_number" });
+}
+
+export function validateResidentialState(value) {
+  const clean = String(value ?? "").trim();
+  if (!clean) return null;
+  if (!isValidState(clean)) {
+    throw new RegistrationError(400, "Choose your state of residence from the list.", "VALIDATION_ERROR", { state_of_residence: true });
+  }
+  return clean;
+}
+
+export const LEARNING_PURPOSES = Object.freeze([
+  "academic_study", "exam_preparation", "legal_research", "all"
+]);
+
+export const LEARNING_MODES = Object.freeze([
+  "reading", "ai_tutoring", "audio", "practice_exams", "all"
+]);
+
+export function validateLearningPurpose(value) {
+  const clean = String(value ?? "").trim();
+  if (!clean) return null;
+  if (!LEARNING_PURPOSES.includes(clean)) {
+    throw new RegistrationError(400, "Choose a primary purpose for using Fire Counsel.", "VALIDATION_ERROR", { learning_purpose: true });
+  }
+  return clean;
+}
+
+export function validateLearningMode(value) {
+  const clean = String(value ?? "").trim();
+  if (!clean) return null;
+  if (!LEARNING_MODES.includes(clean)) {
+    throw new RegistrationError(400, "Choose a preferred learning mode.", "VALIDATION_ERROR", { preferred_learning_mode: true });
+  }
+  return clean;
 }

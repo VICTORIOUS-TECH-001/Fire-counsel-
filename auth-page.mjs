@@ -12,7 +12,7 @@ const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
 const requestedNext = new URLSearchParams(location.search).get("next") || "study.html#dashboard";
-const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html"]);
+const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "complete-profile.html"]);
 let authClient;
 const sessionScope = createRequestScope();
 
@@ -120,8 +120,14 @@ async function verifyServerAccess(user) {
     try { body = await response.json(); } catch { /* use the connection fallback */ }
     if (!isCurrent()) return null;
     if (response.ok && body.data) {
+      // Google sign-in is never registration: an incomplete profile continues
+      // at /complete-profile. The Examiner keeps its own profile-free flow.
+      if (body.data.registration?.completed === false && !wantsExaminer) {
+        setMessage(`Signed in as ${userLabel}. Finish your student registration before continuing.`, "ok");
+        return { label: "Complete my profile", url: new URL("./complete-profile.html", location.href) };
+      }
       setMessage(`Signed in as ${userLabel}. Your student profile is ready.`, "ok");
-          return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl };
+      return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl };
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED" && wantsExaminer) {
       // The Examiner does not need a student profile. Going to profile setup
@@ -130,8 +136,8 @@ async function verifyServerAccess(user) {
       return { label: "Open the Examiner", url: nextUrl };
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
-      setMessage(`Signed in as ${userLabel}. Confirm your prefilled student profile next. No course or payment is needed.`, "ok");
-      return { label: "Set up my student profile", url: new URL("./study.html#profile", location.href) };
+      setMessage(`Signed in as ${userLabel}. Complete your student registration next. No course or payment is needed.`, "ok");
+      return { label: "Set up my student profile", url: new URL("./complete-profile.html", location.href) };
     }
     if (response.status === 401 || response.status === 403) {
       setMessage(body.error || "The server could not authorize this account on this browser installation.", "error");
