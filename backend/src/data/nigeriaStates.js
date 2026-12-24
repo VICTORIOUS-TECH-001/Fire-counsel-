@@ -75,7 +75,7 @@ export function isValidLga(state, lga) {
 // The controlled academic levels. Not every institution runs the same
 // programme length, so "Other" is allowed and reviewed by an administrator.
 export const ACADEMIC_LEVELS = Object.freeze([
-  "100 Level", "200 Level", "300 Level", "400 Level", "500 Level", "600 Level", "Other"
+  "100 Level", "200 Level", "300 Level", "400 Level", "500 Level", "600 Level", "Postgraduate", "Other"
 ]);
 
 export function isValidLevel(value) {

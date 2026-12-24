@@ -1,4 +1,4 @@
-// Runs the real Examination Hall and chat APIs on an in-memory PostgreSQL. The
+// Runs the real Examination Hall, chat and student administration APIs on an in-memory PostgreSQL. The
 // pages are then tested against the rules they meet in production, not against a
 // copy of them: the page and the server must agree on when answers close, when
 // pages open, what can still be submitted, and what "Try again" does.
@@ -7,6 +7,7 @@ import { runMigrations } from "../../backend/scripts/migrate.js";
 import { createAiRouter } from "../../backend/src/routes/ai.js";
 import { createExamResultsRouter } from "../../backend/src/routes/examResults.js";
 import { createExamRouter } from "../../backend/src/routes/exams.js";
+import { createSasRouter } from "../../backend/src/routes/sas.js";
 import { student } from "./fixtures.mjs";
 
 const fromBackend = createRequire(new URL("../../backend/package.json", import.meta.url));
@@ -63,6 +64,28 @@ async function serve(routes) {
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => new Promise(resolve => server.close(resolve)) };
 }
 
+/** Answers a page's requests from the server at `origin`. */
+const answerFrom = origin => async route => {
+  const url = new URL(route.request().url());
+  return route.fulfill({ response: await route.fetch({ url: `${origin}${url.pathname}${url.search}` }) });
+};
+
+/** The real Student Administration Suite API, used by a platform administrator. */
+export async function startSasApi() {
+  const { db, pool } = await newDatabase();
+  const server = await serve({ "/api/v1/sas": createSasRouter({
+    poolProvider: () => pool, configured: () => true, verifyToken: signedInAs({ admin: true })
+  }) });
+  return {
+    pool,
+    connect: page => page.route("**/api/v1/sas/**", answerFrom(server.origin)),
+    async close() {
+      await server.close();
+      await db.close();
+    }
+  };
+}
+
 /** The real chat API. `write(request)` stands in for the AI engine. */
 export async function startChatApi(write) {
   const { db, pool } = await newDatabase();
@@ -73,10 +96,7 @@ export async function startChatApi(write) {
   const server = await serve({ "/api/v1/ai": router });
   return {
     pool,
-    connect: page => page.route("**/api/v1/ai/**", async route => {
-      const url = new URL(route.request().url());
-      return route.fulfill({ response: await route.fetch({ url: `${server.origin}${url.pathname}${url.search}` }) });
-    }),
+    connect: page => page.route("**/api/v1/ai/**", answerFrom(server.origin)),
     async close() {
       await router.onClose();
       await server.close();

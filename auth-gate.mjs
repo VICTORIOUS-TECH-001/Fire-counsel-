@@ -34,6 +34,22 @@ function clearStudentSsoAttempt() {
   try { sessionStorage.removeItem(STUDENT_SSO_FLAG); } catch { /* ignore */ }
 }
 
+// Registration completion is decided by the server. A definite "incomplete"
+// answer redirects the dashboard to /complete-profile; an unreachable,
+// unconfigured or unauthorized profile API never blocks the dashboard.
+async function redirectIncompleteProfile(authClient) {
+  try {
+    const response = await authClient.apiRequest("/api/v1/profile");
+    if (response.status === 404) {
+      location.replace("./complete-profile.html");
+      return;
+    }
+    if (!response.ok) return;
+    const body = await response.json();
+    if (body?.data?.registration?.completed === false) location.replace("./complete-profile.html");
+  } catch { /* offline: local study stays available */ }
+}
+
 const MESSAGES = {
   locked: "This page is private. Sign in with your FIRE COUNSEL Ai Google account to open it — there is no preview without an account.",
   offlineLocked: "Sign-in is unavailable and this browser has not unlocked the app with Google before. Connect and sign in once; after that your local tools work offline.",
@@ -152,7 +168,9 @@ function boot() {
           const googleSession = await authClient.hasGoogleSession(user);
           if (current !== revision) return; // A late token cannot undo sign-out.
           if (googleSession) remember(user); else forget();
-          apply(resolveGateAccess({ user, googleSession, authReady: true, hadSession: false }));
+          const access = resolveGateAccess({ user, googleSession, authReady: true, hadSession: false });
+          apply(access);
+          if (access === "unlocked" && page === "study.html") void redirectIncompleteProfile(authClient);
         } catch {
           if (current === revision) unavailable(user);
         }

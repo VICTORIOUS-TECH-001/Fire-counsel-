@@ -8,6 +8,9 @@
     "admin.html",
     "sas.html",
     "auth.html",
+    "complete-profile.mjs",
+    "complete-profile.css",
+    "complete-profile.html",
     "ai.html",
     "examiner.html",
     "exam-results.html",
@@ -119,7 +122,9 @@
     "/library": "/library.html",
     "/library/": "/library.html",
     "/reader": "/library.html?view=reader",
-    "/reader/": "/library.html?view=reader"
+    "/reader/": "/library.html?view=reader",
+    "/complete-profile": "/complete-profile.html",
+    "/complete-profile/": "/complete-profile.html"
   },
   "readerLink": "^/reader/([A-Za-z0-9_-]{1,80})/?$",
   "vendorFiles": {
