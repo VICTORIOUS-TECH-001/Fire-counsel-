@@ -1,7 +1,7 @@
 // Server-side HTML for the public Publications portal. Content, titles,
 // meta descriptions, Open Graph tags and JSON-LD are in the initial HTML so
 // search engines and social crawlers see the real article without running JS.
-import { escapeHtml, seoDefaults, canonicalUrl, absoluteImageUrl, shareUrls, articleJsonLd, breadcrumbJsonLd, FALLBACK_IMAGE_URL } from "./core.js";
+import { escapeHtml, seoDefaults, publicBaseUrl, canonicalUrl, absoluteImageUrl, shareUrls, articleJsonLd, breadcrumbJsonLd, FALLBACK_IMAGE_URL } from "./core.js";
 
 // Category thumbnails used when an article has no featured image of its own.
 const CATEGORY_IMAGES = {
@@ -16,7 +16,7 @@ const PRIMARY_CATEGORIES = ["", "Constitution", "Contract", "Criminal", "Evidenc
 const EXTRA_CATEGORIES = ["Torts", "Company", "Family", "Land", "Civil Procedure", "Human Rights", "General"];
 
 export function cardImage(article, env = process.env) {
-  return absoluteImageUrl(article.featured_image_url, env) || CATEGORY_IMAGES[article.category] || `${canonicalUrl("").replace(/\/$/, "")}${FALLBACK_IMAGE_URL}`;
+  return absoluteImageUrl(article.featured_image_url, env) || CATEGORY_IMAGES[article.category] || FALLBACK_IMAGE_URL;
 }
 function cardBadge(article) {
   if (article.featured) return "★ Featured";
@@ -32,7 +32,7 @@ function formatDate(iso) {
 }
 
 function pageHead({ title, description, url, image, type = "website", noindex = false, env = process.env, jsonLd = [] }) {
-  const img = image || `${url.replace(/\/publications.*$/, "")}${FALLBACK_IMAGE_URL}`;
+  const img = image || absoluteImageUrl(FALLBACK_IMAGE_URL, env);
   const verification = env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${escapeHtml(env.GOOGLE_SITE_VERIFICATION)}">` : "";
   const bing = env.BING_SITE_VERIFICATION ? `<meta name="msvalidate.01" content="${escapeHtml(env.BING_SITE_VERIFICATION)}">` : "";
   return `<!doctype html>
@@ -114,20 +114,41 @@ function articleCard(a, env) {
 </article>`;
 }
 
-export function renderPublicationsPage({ articles, total, category, q, env = process.env }) {
-  const base = canonicalUrl("").replace(/\/$/, "") + "/publications";
+/** Address of one page of the listing, keeping the category and search. */
+function listingPath({ category = "", q = "", page = 1 }) {
+  const query = new URLSearchParams();
+  if (category) query.set("category", category);
+  if (q) query.set("q", q);
+  if (page > 1) query.set("page", String(page));
+  return `/publications${query.size ? `?${query}` : ""}`;
+}
+
+function pager({ category, q, page, pages }) {
+  if (pages < 2) return "";
+  const link = (target, label, rel) => `<a rel="${rel}" href="${escapeHtml(listingPath({ category, q, page: target }))}">${label}</a>`;
+  return `<nav class="pub-pager" aria-label="More articles">
+    ${page > 1 ? link(page - 1, "← Newer", "prev") : "<span></span>"}
+    <span>Page ${page} of ${pages}</span>
+    ${page < pages ? link(page + 1, "Older →", "next") : "<span></span>"}
+  </nav>`;
+}
+
+export function renderPublicationsPage({ articles, total, category, q, page = 1, limit = 24, env = process.env }) {
+  const site = publicBaseUrl(env);
+  // Search results are the same articles again, so they point at the full list.
+  const url = `${site}${listingPath({ category, page: q ? 1 : page })}`;
   const description = "Read insightful Nigerian law articles, legal updates and study tips from Fire Counsel AI Publications.";
   const jsonLd = [{
     "@context": "https://schema.org", "@type": "WebSite",
-    name: "FIRE COUNSEL Ai", url: `${base.replace("/publications", "")}/`, description
+    name: "FIRE COUNSEL Ai", url: `${site}/`, description
   }, {
     "@context": "https://schema.org", "@type": "Organization",
-    name: "Fire Counsel AI", url: `${base.replace("/publications", "")}/`,
-    logo: `${base.replace("/publications", "")}/assets/fire-counsel-192.png`
+    name: "Fire Counsel AI", url: `${site}/`,
+    logo: `${site}/assets/fire-counsel-192.png`
   }].map((d) => JSON.stringify(d).replace(/</g, "\\u003c"));
   const chip = (c) => `<a class="${category === c || (!category && c === "") ? "is-active" : ""}${EXTRA_CATEGORIES.includes(c) ? " pub-cat-extra" : ""}" href="${c ? `/publications?category=${encodeURIComponent(c)}` : "/publications"}">${c || "All"}</a>`;
   const popular = [...articles].sort((x, y) => Number(y.views || 0) - Number(x.views || 0)).slice(0, 3);
-  return `${pageHead({ title: "Fire Counsel Publications | Nigerian Law Articles", description, url: base, env, jsonLd })}
+  return `${pageHead({ title: "Fire Counsel Publications | Nigerian Law Articles", description, url, env, jsonLd })}
 ${header()}
 <main class="pub-main">
   <section class="pub-hero">
@@ -152,7 +173,8 @@ ${header()}
     ${EXTRA_CATEGORIES.map(chip).join("")}
   </nav>
   ${total ? `<p class="pub-count">${total} article${total === 1 ? "" : "s"}</p>` : ""}
-  <div class="pub-grid" id="articles">${articles.map((a) => articleCard(a, env)).join("") || `<p class="pub-empty">No published articles yet. Check back soon.</p>`}</div>
+  <div class="pub-grid" id="articles">${articles.map((a) => articleCard(a, env)).join("") || `<p class="pub-empty">${q || category ? "No articles match. Try another word or category." : "No published articles yet. Check back soon."}</p>`}</div>
+  ${pager({ category, q, page, pages: Math.ceil(total / limit) })}
   ${popular.length ? `<section class="pub-popular" aria-labelledby="popular-title">
     <div class="pub-popular-head"><h2 id="popular-title"><span aria-hidden="true">🔥</span> Popular Articles</h2><a href="/publications">See All →</a></div>
     ${popular.map((a) => `<a class="pub-popular-row" href="/publications/${escapeHtml(a.slug)}">
@@ -174,7 +196,7 @@ export function renderArticlePage({ article, related, env = process.env }) {
   const shares = shareUrls({ title: article.title, excerpt: metaDescription, url, imageUrl: image });
   const jsonLd = [articleJsonLd(article, related, env), breadcrumbJsonLd({ category: article.category, title: article.title, slug: article.slug }, env)];
   const relatedHtml = related.length ? `<section class="pub-related"><h2>Related Articles</h2>${related.map((r) => articleCard(r, env)).join("")}</section>` : "";
-  return `${pageHead({ title: seoTitle, description: metaDescription, url, image, type: "article", env, jsonLd })}
+  return `${pageHead({ title: seoTitle, description: metaDescription, url, image, type: "article", noindex: article.indexable === false, env, jsonLd })}
 ${header()}
 <main class="pub-main pub-article">
   <nav class="pub-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> → <a href="/publications">Publications</a>${article.category ? ` → <a href="/publications?category=${encodeURIComponent(article.category)}">${escapeHtml(article.category)}</a>` : ""} → <span aria-current="page">${escapeHtml(article.title)}</span></nav>
@@ -211,7 +233,7 @@ ${bottomNav("publications")}
 }
 
 export function renderNotFoundPage(env = process.env) {
-  return `${pageHead({ title: "Article not found | Fire Counsel AI Publications", description: "The article you are looking for does not exist or has been unpublished.", url: `${canonicalUrl("")}publications`, noindex: true, env })}
+  return `${pageHead({ title: "Article not found | Fire Counsel AI Publications", description: "The article you are looking for does not exist or has been unpublished.", url: `${publicBaseUrl(env)}/publications`, noindex: true, env })}
 ${header()}
 <main class="pub-main"><h1>Article not found</h1><p>This article may have been unpublished or the link may be wrong.</p><p><a class="pub-read" href="/publications">Browse all publications →</a></p></main>
 ${bottomNav("publications")}

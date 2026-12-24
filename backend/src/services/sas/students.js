@@ -7,6 +7,7 @@
 import {
   ACADEMIC_LEVELS, RESERVED_USERNAMES, isValidLga, isValidLevel, isValidState
 } from "../../data/nigeriaStates.js";
+import { toCsv } from "./csv.js";
 
 export class RegistrationError extends Error {
   constructor(status, message, code, fields = null) {
@@ -117,9 +118,10 @@ const STUDENT_COLUMNS = `u.id, u.firebase_uid, u.email, u.full_name, u.username,
   u.institution_request, u.account_status, u.profile_completed, u.profile_completed_at,
   u.created_at, u.updated_at, u.last_login_at`;
 
+/** One page of the directory, or every match when `all` is set (the export). */
 export async function searchStudents(db, {
   q = "", universityId = null, level = "", plan = "", completed = null,
-  accountStatus = "", limit = 25, offset = 0
+  accountStatus = "", limit = 25, offset = 0, all = false
 } = {}) {
   const where = [];
   const values = [];
@@ -150,7 +152,7 @@ export async function searchStudents(db, {
        LEFT JOIN universities w ON w.id = m.university_id
        LEFT JOIN ai_user_limits l ON l.firebase_uid = u.firebase_uid
        ${whereSql}
-      ORDER BY u.created_at DESC, u.id DESC LIMIT ${capped} OFFSET ${safeOffset}`, values
+      ORDER BY u.created_at DESC, u.id DESC ${all ? "" : `LIMIT ${capped} OFFSET ${safeOffset}`}`, values
   );
   const total = await db.query(
     `SELECT COUNT(DISTINCT u.id) AS n FROM app_users u
@@ -186,15 +188,9 @@ export async function studentDetail(db, firebaseUid) {
 /** CSV export of the permitted directory fields (never private identifiers beyond name/email). */
 export function studentsCsv(rows) {
   const header = ["full_name", "username", "email", "institution", "level", "plan", "profile_completed", "account_status", "created_at"];
-  const escape = (value) => {
-    const text = value == null ? "" : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
-  const lines = rows.map((row) => {
+  return toCsv(header, rows.map((row) => {
     const active = row.premium === true && (!row.premium_until || new Date(row.premium_until) > new Date());
     return [row.full_name, row.username, row.email, row.institution_name || "", row.academic_level || "",
-      active ? "premium" : "free", row.profile_completed ? "yes" : "no", row.account_status, row.created_at]
-      .map(escape).join(",");
-  });
-  return [header.join(","), ...lines].join("\n");
+      active ? "premium" : "free", row.profile_completed ? "yes" : "no", row.account_status, row.created_at];
+  }));
 }

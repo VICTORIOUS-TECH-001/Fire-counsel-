@@ -17,7 +17,7 @@ import { createResearchSearchRouter } from "./routes/researchSearch.js";
 import { createSearchRouter } from "./routes/search.js";
 import { createStudentProfileRouter } from "./routes/studentProfile.js";
 import { trustedProxyNetworks } from "./config/trustedProxy.js";
-import { createWebsiteHandler, websiteHeaders } from "./website.js";
+import { createWebsiteHandler, createWebsiteHeaders } from "./website.js";
 import { createAiRouter } from "./routes/ai.js";
 import { createExamRouter } from "./routes/exams.js";
 import { createExamResultsRouter } from "./routes/examResults.js";
@@ -74,6 +74,8 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // Accept "true" however it was typed into a dashboard (quotes, spaces, TRUE).
   const serveWebsite = /^\s*["']?\s*(true|1|yes)\s*["']?\s*$/i.test(String(env.SERVE_WEBSITE ?? ""));
 
+  const websiteHeaders = createWebsiteHeaders(env);
+
   app.disable("x-powered-by");
   app.set("trust proxy", proxyTrust(env));
   const databaseConfigured = () => Boolean(String(env.DATABASE_URL || "").trim());
@@ -103,7 +105,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.article);
   // Optional: serve the allowlisted public website from the same origin so its
   // same-origin /api/ calls reach this server (e.g. one Render web service).
-  if (serveWebsite) app.use(createWebsiteHandler({ root: env.WEBSITE_ROOT || undefined }));
+  if (serveWebsite) app.use(createWebsiteHandler({ root: env.WEBSITE_ROOT || undefined, websiteHeaders }));
   // Examination Marking Centre page (premium results dashboard). A page load
   // carries no sign-in token, so it is served before the API request limits: a
   // whole class opens its results from one address when an exam closes.

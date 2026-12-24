@@ -14,7 +14,7 @@ async function api(path, { method = "GET", body, raw = false } = {}) {
     headers: { ...headers, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  if (raw) return response;
+  if (raw && response.ok) return response;
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(payload.error || `Request failed (${response.status}).`);
@@ -183,8 +183,11 @@ function openInstitutionDialog(inst = null) {
 }
 
 const stuState = { offset: 0, limit: 25 };
+const studentFilters = () => ({ q: $("sas-stu-q").value.trim(), level: $("sas-stu-level").value, plan: $("sas-stu-plan").value, completed: $("sas-stu-completed").value });
+
 async function loadStudents(target = "students") {
-  const params = new URLSearchParams({ q: $("sas-stu-q").value.trim(), level: $("sas-stu-level").value, plan: $("sas-stu-plan").value, completed: $("sas-stu-completed").value, limit: stuState.limit, offset: stuState.offset });
+  const filters = target === "premium" ? { q: $("sas-prem-q").value.trim() } : studentFilters();
+  const params = new URLSearchParams({ ...filters, limit: stuState.limit, offset: stuState.offset });
   const data = await api(`/students?${params}`);
   const tbody = $("sas-stu-table").querySelector("tbody");
   tbody.innerHTML = data.students.length ? data.students.map((row) => {
@@ -192,7 +195,7 @@ async function loadStudents(target = "students") {
     return `<tr data-uid="${esc(row.firebase_uid)}">
       <td><strong>${esc(row.full_name || "—")}</strong><br><span class="sas-muted">${esc(row.email)}</span></td>
       <td>${esc(row.username || "—")}</td>
-      <td>${esc(row.institution_name || row.institution_request ? `${esc(row.institution_name || "")}${row.institution_request ? ` <em>(requested: ${esc(row.institution_request)})</em>` : ""}` : "—")}</td>
+      <td>${row.institution_name || row.institution_request ? `${esc(row.institution_name || "")}${row.institution_request ? ` <em>(requested: ${esc(row.institution_request)})</em>` : ""}` : "—"}</td>
       <td>${esc(row.academic_level || "—")}</td>
       <td>${active ? pill("Premium", "hot") : pill("Free", "off")}</td>
       <td>${row.profile_completed ? pill("Complete", "ok") : pill("Pending", "warn")}</td>
@@ -260,105 +263,29 @@ async function openStudent(uid) {
   const detail = $("sas-stu-detail");
   detail.hidden = false;
   detail.innerHTML = `
-    <form class="sas-edit-form" id="sas-stu-form" novalidate>
-      <div class="editor-toolbar">
-        <div><strong>${esc(st.full_name || "—")}</strong><small>${esc(st.email)}</small></div>
-        <div class="editor-actions">
-          <button type="button" class="sas-mini" data-prem="grant" data-uid="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Grant premium</button>
-          <button type="button" class="sas-mini" id="sas-stu-save">Save changes</button>
-          <button type="button" class="sas-mini" id="sas-stu-refresh">Refresh</button>
-        </div>
-      </div>
-      <p class="sas-edit-status" id="sas-stu-status" role="status" aria-live="polite"></p>
-      <div class="sas-edit-grid">
-        <label>Full name<input name="full_name" value="${esc(st.full_name || "")}" maxlength="120"></label>
-        <label>Phone number<input name="phone_number" value="${esc(st.phone_number || "")}" placeholder="0803 123 4567"></label>
-        <label>State of origin<select name="state_of_origin">${stateOpts}</select></label>
-        <label>Local government area<input name="local_government_area" value="${esc(st.local_government_area || "")}" placeholder="or type Other / Not listed"></label>
-        <label>LGA request (free text)<input name="lga_request" value="${esc(st.lga_request || "")}" maxlength="200" placeholder="if not in the list"></label>
-        <label>Academic level<select name="level">${levelOpts}</select></label>
-      </div>
-      <div class="sas-detail-grid">
-        <div><span>USERNAME</span><strong>${esc(st.username || "—")}</strong></div>
-        <div><span>INSTITUTION</span><strong>${esc(m?.institution_name || st.institution_request || "—")}</strong></div>
-        <div><span>PLAN</span><strong>${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}</strong></div>
-        <div><span>ACCOUNT</span><strong>${esc(st.account_status)}</strong></div>
-        <div><span>JOINED</span><strong>${fmtDate(st.created_at)}</strong></div>
-        <div><span>FIRE COUNSEL Ai ID</span><strong>${esc(st.firebase_uid)}</strong></div>
-      </div>
-    </form>`;
-  const original = {
-    full_name: st.full_name || "",
-    phone_number: st.phone_number || "",
-    state_of_origin: st.state_of_origin || "",
-    local_government_area: st.local_government_area || "",
-    lga_request: st.lga_request || "",
-    level: m?.academic_level || ""
-  };
-  detail.querySelector("#sas-stu-save").addEventListener("click", () => saveStudent(uid, detail, original).catch(showError));
-  detail.querySelector("#sas-stu-refresh").addEventListener("click", () => openStudent(uid).catch(showError));
-  // Enter inside any field saves, like the rest of the suite's forms.
-  detail.querySelector("#sas-stu-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    saveStudent(uid, detail, original).catch(showError);
-  });
-}
-
-// Persists only the fields the server accepts (PATCH /students/:uid): full
-// name, phone, state/LGA and academic level. We send a delta of just the
-// changed fields so an unrelated edit never re-triggers origin validation.
-async function saveStudent(uid, detail, original) {
-  const form = detail.querySelector("#sas-stu-form");
-  const status = detail.querySelector("#sas-stu-status");
-  const current = {
-    full_name: form.full_name.value.trim(),
-    phone_number: form.phone_number.value.trim(),
-    state_of_origin: form.state_of_origin.value,
-    local_government_area: form.local_government_area.value.trim(),
-    lga_request: form.lga_request.value.trim(),
-    level: form.level.value
-  };
-  const delta = {};
-  for (const key of ["full_name", "phone_number", "state_of_origin", "local_government_area", "lga_request", "level"]) {
-    if (String(current[key] ?? "") !== String(original[key] ?? "")) delta[key] = current[key];
-  }
-  // The server validates origin as one triple (validateOrigin needs the state
-  // even for an LGA-only change), so any origin edit sends all three fields.
-  const originKeys = ["state_of_origin", "local_government_area", "lga_request"];
-  if (originKeys.some((key) => key in delta)) {
-    delta.state_of_origin = current.state_of_origin || null;
-    delta.local_government_area = current.local_government_area || null;
-    delta.lga_request = current.lga_request || null;
-  }
-  if (!Object.keys(delta).length) {
-    status.textContent = "No changes to save.";
-    status.className = "sas-edit-status";
-    return;
-  }
-  const saveBtn = detail.querySelector("#sas-stu-save");
-  saveBtn.disabled = true;
-  status.textContent = "Saving…";
-  status.className = "sas-edit-status";
-  try {
-    await api(`/students/${uid}`, { method: "PATCH", body: delta });
-    // Re-render picks up the saved values; carry the confirmation across the
-    // re-render so the admin still sees it.
-    await openStudent(uid);
-    const fresh = $("sas-stu-detail").querySelector("#sas-stu-status");
-    if (fresh) {
-      fresh.textContent = "Saved.";
-      fresh.className = "sas-edit-status sas-ok";
-    }
-  } catch (error) {
-    status.textContent = error?.message || "Could not save changes.";
-    status.className = "sas-edit-status sas-err";
-  } finally {
-    saveBtn.disabled = false;
-  }
+    <div class="editor-toolbar"><div><strong>${esc(st.full_name || "—")}</strong><small>${esc(st.email)}</small></div>
+      <div class="editor-actions"><button class="sas-mini" data-prem="grant" data-uid="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Grant premium</button></div></div>
+    <div class="sas-detail-grid">
+      <div><span>USERNAME</span><strong>${esc(st.username || "—")}</strong></div>
+      <div><span>PHONE</span><strong>${esc(st.phone_number || "—")}</strong></div>
+      <div><span>STATE · LGA</span><strong>${esc(st.state_of_origin || "—")}${st.local_government_area ? ` · ${esc(st.local_government_area)}` : ""}${st.lga_request ? ` · requested: ${esc(st.lga_request)}` : ""}</strong></div>
+      <div><span>INSTITUTION</span><strong>${esc(data.memberships[0]?.institution_name || st.institution_request || "—")}${data.memberships[0]?.membership_status === "pending" ? ` ${pill("Not confirmed", "warn")}` : ""}</strong></div>
+      <div><span>LEVEL</span><strong>${esc(data.memberships[0]?.academic_level || st.academic_level || "—")}</strong></div>
+      <div><span>PLAN</span><strong>${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}</strong></div>
+      <div><span>ACCOUNT</span><strong>${esc(st.account_status)}</strong></div>
+      <div><span>JOINED</span><strong>${fmtDate(st.created_at)}</strong></div>
+      <div><span>FIRE COUNSEL Ai ID</span><strong>${esc(st.firebase_uid)}</strong></div>
+    </div>`;
 }
 
 async function loadRequests() {
-  const rows = await api("/registrations/requests");
+  const [rows, memberships] = await Promise.all([api("/registrations/requests"), api("/registrations/memberships")]);
+  $("sas-member-table").querySelector("tbody").innerHTML = memberships.length ? memberships.map((row) => {
+    const button = (status, label, kind = "") => `<button class="sas-mini ${kind}" type="button" data-member="${status}" data-uid="${esc(row.firebase_uid)}" data-university="${esc(row.university_id)}">${label}</button>`;
+    return `<tr><td><strong>${esc(row.full_name || "—")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
+    <td>${esc(row.institution_name)}</td><td>${esc(row.academic_level || "—")}</td><td class="sas-muted">${fmtDate(row.joined_at)}</td>
+    <td>${state.overview?.scope === "institution" ? "" : `${button("active", "Confirm")} ${button("suspended", "Refuse", "danger")}`}</td></tr>`;
+  }).join("") : emptyRow(6, "No memberships are waiting.");
   const tbody = $("sas-req-table").querySelector("tbody");
   tbody.innerHTML = rows.length ? rows.map((row) => `<tr>
     <td><strong>${esc(row.full_name || "—")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
@@ -632,7 +559,7 @@ for (const id of ["sas-stu-q", "sas-stu-level", "sas-stu-plan", "sas-stu-complet
 $("sas-stu-q").addEventListener("input", () => { stuState.offset = 0; loadStudents("students").catch(showError); });
 $("sas-stu-prev").addEventListener("click", () => { stuState.offset = Math.max(0, stuState.offset - stuState.limit); loadStudents("students").catch(showError); });
 $("sas-stu-next").addEventListener("click", () => { stuState.offset += stuState.limit; loadStudents("students").catch(showError); });
-$("sas-stu-export").addEventListener("click", () => downloadCsv(`/students/export?q=${encodeURIComponent($("sas-stu-q").value.trim())}`, "fire-counsel-students.csv").catch(showError));
+$("sas-stu-export").addEventListener("click", () => downloadCsv(`/students/export?${new URLSearchParams(studentFilters())}`, "fire-counsel-students.csv").catch(showError));
 $("sas-stu-table").addEventListener("click", (event) => {
   const row = event.target.closest("tr[data-uid]");
   if (row) openStudent(row.dataset.uid).catch(showError);
@@ -657,6 +584,15 @@ $("sas-premium-form").addEventListener("submit", (event) => {
   submitPremium().catch(showError);
 });
 
+$("sas-member-table").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-member]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await api(`/students/${encodeURIComponent(button.dataset.uid)}/membership`, { method: "POST", body: { university_id: button.dataset.university, status: button.dataset.member } });
+    await loadRequests();
+  } catch (error) { button.disabled = false; showError(error); }
+});
 $("sas-req-refresh").addEventListener("click", () => loadRequests().catch(showError));
 $("sas-admin-new").addEventListener("click", () => $("sas-admin-dialog").showModal());
 $("sas-admin-form").addEventListener("submit", async (event) => {

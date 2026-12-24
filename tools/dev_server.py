@@ -22,7 +22,11 @@ PUBLIC_FILES = set(_MANIFEST["files"])
 ASSET_EXTENSIONS = set(_MANIFEST["assetExtensions"])
 REDIRECTS = dict(_MANIFEST["redirects"])
 
-PDFJS_ROOT = ROOT / "backend" / "node_modules" / "pdfjs-dist"
+READER_LINK = re.compile(_MANIFEST["readerLink"])
+
+MODULES_ROOT = ROOT / "backend" / "node_modules"
+PDFJS_ROOT = MODULES_ROOT / "pdfjs-dist"
+VENDOR_FILES = dict(_MANIFEST["vendorFiles"])
 PDFJS_FILES = {folder: re.compile(pattern) for folder, pattern in _MANIFEST["pdfjsFiles"].items()}
 PDFJS_TYPES = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm"}
 PROXIED_HEADERS = ("Content-Type", "Content-Disposition", "Retry-After")
@@ -42,6 +46,14 @@ def pdfjs_file(url_path):
     return target if target.is_file() else None
 
 
+def vendor_file(url_path):
+    """Mirror of backend/src/website.js resolveVendorFile."""
+    if url_path in VENDOR_FILES:
+        target = MODULES_ROOT / VENDOR_FILES[url_path]
+        return target if target.is_file() else None
+    return pdfjs_file(url_path)
+
+
 class FireCounselDevHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -58,7 +70,8 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         url_path = urlsplit(self.path).path
-        redirect = REDIRECTS.get(url_path)
+        reader = READER_LINK.match(url_path)
+        redirect = f"/library.html?view=reader&doc={reader.group(1)}" if reader else REDIRECTS.get(url_path)
         if redirect:
             self.send_response(301)
             self.send_header("Location", redirect)
@@ -75,7 +88,7 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             # Preserve the browser URL (so the module can read the attempt ID),
             # but serve the single Results Centre shell through the public allowlist.
             self.path = "/exam-results.html"
-        vendor = pdfjs_file(url_path)
+        vendor = vendor_file(url_path)
         if vendor is not None:
             data = vendor.read_bytes()
             self.send_response(200)

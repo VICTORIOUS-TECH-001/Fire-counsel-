@@ -194,7 +194,7 @@ export async function premiumHistory(db, firebaseUid, { limit = 25, offset = 0 }
 }
 
 /** Every count has a definition; expired premium is never counted as active. */
-export async function premiumCounts(db) {
+export async function premiumCounts(db, { universityId = null } = {}) {
   const result = await db.query(`
     SELECT
       COUNT(*) AS total_students,
@@ -202,7 +202,9 @@ export async function premiumCounts(db) {
       COUNT(*) FILTER (WHERE l.premium = true AND l.premium_until IS NOT NULL AND l.premium_until <= NOW()) AS expired_premium,
       COUNT(*) FILTER (WHERE l.premium = true AND (l.premium_until IS NULL OR l.premium_until > NOW()) AND l.premium_source = 'admin_grant') AS admin_granted,
       COUNT(*) FILTER (WHERE l.premium = true AND (l.premium_until IS NULL OR l.premium_until > NOW()) AND l.premium_source = 'payment') AS paid
-    FROM app_users u LEFT JOIN ai_user_limits l ON l.firebase_uid = u.firebase_uid`);
+    FROM app_users u LEFT JOIN ai_user_limits l ON l.firebase_uid = u.firebase_uid
+    ${universityId ? "WHERE EXISTS (SELECT 1 FROM institution_memberships m WHERE m.user_id = u.id AND m.university_id = $1)" : ""}`,
+    universityId ? [universityId] : []);
   const row = result.rows[0];
   const total = Number(row.total_students);
   const active = Number(row.active_premium);

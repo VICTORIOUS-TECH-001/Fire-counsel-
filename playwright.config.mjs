@@ -25,7 +25,9 @@ export default defineConfig({
       command: "npm --prefix backend start",
       url: "http://127.0.0.1:4001/healthz",
       env: {
-        PORT: "4001", NODE_ENV: "test", DATABASE_URL: "",
+        // The API server also hosts the website in production. Library tests use
+        // that copy because only it sends the real Content Security Policy.
+        PORT: "4001", NODE_ENV: "test", DATABASE_URL: "", SERVE_WEBSITE: "true",
         FIREBASE_PROJECT_ID: "", FIREBASE_SERVICE_ACCOUNT_JSON: "",
         GEMINI_API_KEY: "", STUDENT_PROFILES_ENABLED: "false", TRUSTED_PROXY_CIDRS: ""
       },

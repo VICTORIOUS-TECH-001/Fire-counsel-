@@ -138,11 +138,13 @@ export function extractiveAnswer(text, query, limit = 3) {
 }
 
 export function makeCloze(sentence, blankCount = 1) {
-  const words = splitWords(sentence).filter((word) => /[a-zA-Z]{4,}/.test(word));
-  if (!words.length) return null;
+  const words = splitWords(sentence);
+  // Positions in the whole sentence, so a short word before the blank cannot shift it.
+  const candidates = words.flatMap((word, index) => (/[a-zA-Z]{4,}/.test(word) ? [index] : []));
+  if (!candidates.length) return null;
   const picks = new Set();
-  while (picks.size < Math.min(blankCount, words.length)) picks.add(Math.floor(Math.random() * words.length));
-  return splitWords(sentence).map((word, index) => (picks.has(index) && /[a-zA-Z]{4,}/.test(word) ? "____" : word)).join(" ");
+  while (picks.size < Math.min(blankCount, candidates.length)) picks.add(candidates[Math.floor(Math.random() * candidates.length)]);
+  return words.map((word, index) => (picks.has(index) ? "____" : word)).join(" ");
 }
 
 export function makeFlashcardsFromText(text, count = 10) {
@@ -245,7 +247,7 @@ export function exportLibraryPayload({ documents, collections, notes, bookmarks,
     documents: (documents || []).map((doc) => ({
       id: doc.id, title: doc.title, format: doc.format, size: doc.size, hash: doc.hash,
       addedAt: doc.addedAt, lastOpenedAt: doc.lastOpenedAt, progress: doc.progress,
-      deletedAt: doc.deletedAt, collectionIds: doc.collectionIds || [],
+      deletedAt: doc.deletedAt, collectionIds: doc.collectionIds || [], pageCount: doc.pageCount || 0,
       text: doc.text || "", // text-extracted documents only; blobs are not exported
     })),
     collections: collections || [],
@@ -254,4 +256,100 @@ export function exportLibraryPayload({ documents, collections, notes, bookmarks,
     highlights: highlights || [],
     flashcards: flashcards || [],
   };
+}
+
+// --- EPUB package --------------------------------------------------------------
+
+function xmlAttributes(tag) {
+  const attributes = {};
+  for (const [, name, double, single] of String(tag).matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    attributes[name.toLowerCase()] = double ?? single;
+  }
+  return attributes;
+}
+
+function resolveZipPath(base, href) {
+  let path = String(href || "").split("#")[0];
+  try { path = decodeURIComponent(path); } catch { /* keep the name as written */ }
+  const parts = [];
+  for (const part of `${base}${path}`.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  }
+  return parts.join("/");
+}
+
+/**
+ * Chapter files of an EPUB in reading order. The spine names manifest items by
+ * id (`<itemref idref="c1">`); only the manifest knows the file (`href`).
+ */
+export function epubChapterPaths(opf, opfPath = "") {
+  const source = String(opf || "");
+  const base = opfPath.includes("/") ? opfPath.slice(0, opfPath.lastIndexOf("/") + 1) : "";
+  const manifest = new Map();
+  for (const [tag] of source.matchAll(/<(?:[\w-]+:)?item\b[^>]*>/gi)) {
+    const { id, href } = xmlAttributes(tag);
+    if (id && href) manifest.set(id, resolveZipPath(base, href));
+  }
+  return [...source.matchAll(/<(?:[\w-]+:)?itemref\b[^>]*>/gi)]
+    .map(([tag]) => manifest.get(xmlAttributes(tag).idref))
+    .filter(Boolean);
+}
+
+// --- Backup restore ------------------------------------------------------------
+
+const RECORD_ID_RE = /^[\w-]{1,80}$/;
+const ATTACHED_STORES = ["notes", "bookmarks", "highlights", "flashcards"];
+const records = (value) => (Array.isArray(value) ? value.filter((item) => item && typeof item === "object" && RECORD_ID_RE.test(item.id)) : []);
+const count = (value) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 0);
+const timestamp = (value) => count(value) || null;
+
+/**
+ * Works out what a backup adds to this library. It never removes anything: a
+ * document already here keeps its stored file and only gains what it is missing.
+ * Notes, bookmarks, highlights and flashcards follow their document, including
+ * one that was imported again and so has a new id (matched by SHA-256).
+ * `skipped` counts documents the backup lists without text and that are not here.
+ */
+export function planLibraryRestore(payload, current = {}) {
+  if (payload?.app !== "fire-counsel-library") throw new Error("Not a Fire Counsel Library backup");
+  const local = current.documents || [];
+  const plan = { documents: [], collections: [], notes: [], bookmarks: [], highlights: [], flashcards: [], skipped: 0 };
+  const documentIds = new Map();
+  const known = new Set(LIBRARY_FORMATS);
+
+  for (const doc of records(payload.documents)) {
+    const existing = local.find((item) => item.id === doc.id) || (doc.hash ? local.find((item) => item.hash === doc.hash) : null);
+    const text = typeof doc.text === "string" ? doc.text : "";
+    if (!existing && !text.trim()) { plan.skipped += 1; continue; }
+    documentIds.set(doc.id, existing?.id || doc.id);
+    const collectionIds = [...new Set([...(existing?.collectionIds || []), ...(Array.isArray(doc.collectionIds) ? doc.collectionIds : [])])].filter((id) => RECORD_ID_RE.test(id));
+    if (existing) {
+      plan.documents.push({
+        ...existing,
+        text: String(existing.text || "").trim() ? existing.text : text,
+        progress: Math.max(count(existing.progress), Math.min(1, count(doc.progress))),
+        lastOpenedAt: Math.max(count(existing.lastOpenedAt), count(doc.lastOpenedAt)) || null,
+        deletedAt: existing.deletedAt && doc.deletedAt ? existing.deletedAt : null,
+        collectionIds,
+      });
+    } else {
+      plan.documents.push({
+        id: doc.id, title: String(doc.title || "Untitled").slice(0, 300), format: known.has(doc.format) ? doc.format : "txt",
+        size: count(doc.size), hash: String(doc.hash || ""), addedAt: timestamp(doc.addedAt) || Date.now(),
+        lastOpenedAt: timestamp(doc.lastOpenedAt), progress: Math.min(1, count(doc.progress)), deletedAt: timestamp(doc.deletedAt),
+        collectionIds, pageCount: count(doc.pageCount), text, blob: null,
+      });
+    }
+  }
+
+  const missing = (store) => {
+    const present = new Set((current[store] || []).map((item) => item.id));
+    return records(payload[store]).filter((item) => !present.has(item.id));
+  };
+  plan.collections = missing("collections").map((item) => ({ ...item, name: String(item.name || "Collection").slice(0, 120) }));
+  for (const store of ATTACHED_STORES) {
+    plan[store] = missing(store).filter((item) => documentIds.has(item.docId)).map((item) => ({ ...item, docId: documentIds.get(item.docId) }));
+  }
+  return plan;
 }

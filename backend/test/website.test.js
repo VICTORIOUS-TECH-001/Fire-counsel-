@@ -72,6 +72,36 @@ test("website redirects friendly sign-in addresses to the sign-in page", async t
   }
 });
 
+test("article photos in this project's Supabase Storage are allowed, and no other host is", async t => {
+  const policy = async env => (await fetch(`${await serve(t, { SERVE_WEBSITE: "true", ...env })}/publications`)).headers.get("content-security-policy");
+  const images = csp => /img-src ([^;]+)/.exec(csp)[1].split(" ");
+  const base = images(await policy({}));
+  assert.deepEqual(images(await policy({ SUPABASE_URL: "https://proj.supabase.co/" })), [...base, "https://proj.supabase.co"]);
+  for (const SUPABASE_URL of ["", "not a url", "http://proj.supabase.co", "javascript:alert(1)"]) assert.deepEqual(images(await policy({ SUPABASE_URL })), base, SUPABASE_URL);
+});
+
+test("a Library reader link opens the document in the reader, and nothing else is redirected", async t => {
+  const base = await serve(t, { SERVE_WEBSITE: "true" });
+  for (const path of ["/reader/mfx1k2-ab12cd3", "/reader/mfx1k2-ab12cd3/"]) {
+    const response = await fetch(`${base}${path}`, { redirect: "manual" });
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get("location"), "/library.html?view=reader&doc=mfx1k2-ab12cd3", path);
+  }
+  for (const path of ["/reader/a/b", "/reader/a%26view=x", "/reader/%0d%0aX:1", `/reader/${"a".repeat(81)}`]) {
+    assert.equal((await fetch(`${base}${path}`, { redirect: "manual" })).status, 404, path);
+  }
+});
+
+test("the ZIP engine for EPUB and Word files is served from this site", async t => {
+  const base = await serve(t, { SERVE_WEBSITE: "true" });
+  const response = await fetch(`${base}/vendor/jszip/jszip.min.js`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /javascript/);
+  for (const path of ["/vendor/jszip/package.json", "/vendor/jszip/dist/jszip.min.js", "/vendor/jszip/../pdfjs/package.json"]) {
+    assert.equal((await fetch(`${base}${path}`)).status, 404, path);
+  }
+});
+
 test("the PDF reader engine is served from pdfjs-dist with a strict allowlist", async t => {
   const base = await serve(t, { SERVE_WEBSITE: "true" });
   for (const [path, type] of [["/vendor/pdfjs/build/pdf.min.mjs", /javascript/], ["/vendor/pdfjs/build/pdf.worker.min.mjs", /javascript/], ["/vendor/pdfjs/wasm/jbig2.wasm", /wasm/], ["/pdf-reader.mjs", /javascript/], ["/admin-site.mjs", /javascript/], ["/admin-uploads.mjs", /javascript/], ["/admin-courses.mjs", /javascript/]]) {

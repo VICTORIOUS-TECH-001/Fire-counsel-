@@ -15,6 +15,7 @@ import {
   validateOrigin, validatePhone
 } from "../services/sas/students.js";
 import { overviewMetrics, registrationTrends } from "../services/sas/analytics.js";
+import { toCsv } from "../services/sas/csv.js";
 
 // SAS permissions. The platform administrator is recognised by the verified
 // Firebase claim admin: true (see roles table comment); database role rows
@@ -56,6 +57,23 @@ function requirePermission(actor, permission) {
     throw error;
   }
 }
+
+/** An institution administrator is told "not found" about everyone else's students. */
+async function studentInScope(db, actor, firebaseUid) {
+  const detail = await studentDetail(db, firebaseUid);
+  if (actor.universityId && !detail.memberships.some((m) => m.university_id === actor.universityId)) {
+    throw Object.assign(new Error("Student not found."), { status: 404, code: "NOT_FOUND" });
+  }
+  return detail;
+}
+
+/** The directory filters, shared by the list and its export. */
+const studentFilters = (req, actor) => ({
+  q: String(req.query.q || ""), universityId: actor.universityId,
+  level: String(req.query.level || ""), plan: String(req.query.plan || ""),
+  completed: req.query.completed === "true" ? true : req.query.completed === "false" ? false : null,
+  accountStatus: String(req.query.status || "")
+});
 
 function actorError(error, res) {
   const status = error.status || 500;
@@ -108,7 +126,7 @@ export function createSasRouter({
     const [metrics, institutions, premium] = await Promise.all([
       overviewMetrics(db, { timezone: timezone(), universityId: actor.universityId }),
       institutionStats(db),
-      premiumCounts(db)
+      premiumCounts(db, { universityId: actor.universityId })
     ]);
     return { ...metrics, institutions, premium, scope: actor.role === "institution_admin" ? "institution" : "platform" };
   }));
@@ -129,15 +147,10 @@ export function createSasRouter({
     })));
 
   router.get("/institutions/export", (req, res) => withDb(req, res, "sas.view", async (db) => {
-    const { institutions } = await listInstitutions(db, { limit: 100, offset: 0 });
-    const escape = (value) => {
-      const text = value == null ? "" : String(value);
-      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
+    const { institutions } = await listInstitutions(db, { all: true });
     const header = ["name", "common_name", "abbreviation", "type", "ownership", "state", "city", "website", "law_programme_status", "verification_status", "student_count"];
-    const csv = [header.join(","), ...institutions.map((row) => [row.name, row.common_name, row.abbreviation, row.institution_type,
-      row.ownership_type, row.state, row.city, row.website, row.law_programme_status, row.verification_status, row.student_count]
-      .map(escape).join(","))].join("\n");
+    const csv = toCsv(header, institutions.map((row) => [row.name, row.common_name, row.abbreviation, row.institution_type,
+      row.ownership_type, row.state, row.city, row.website, row.law_programme_status, row.verification_status, row.student_count]));
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="fire-counsel-institutions.csv"');
     return res.send(csv);
@@ -199,28 +212,17 @@ export function createSasRouter({
 
   // ---- Students -------------------------------------------------------------
   router.get("/students", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) =>
-    searchStudents(db, {
-      q: String(req.query.q || ""), universityId: actor.universityId,
-      level: String(req.query.level || ""), plan: String(req.query.plan || ""),
-      completed: req.query.completed === "true" ? true : req.query.completed === "false" ? false : null,
-      accountStatus: String(req.query.status || ""),
-      limit: req.query.limit, offset: req.query.offset
-    })));
+    searchStudents(db, { ...studentFilters(req, actor), limit: req.query.limit, offset: req.query.offset })));
 
   router.get("/students/export", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) => {
-    const { students } = await searchStudents(db, { q: String(req.query.q || ""), universityId: actor.universityId, limit: 100 });
+    const { students } = await searchStudents(db, { ...studentFilters(req, actor), all: true });
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="fire-counsel-students.csv"');
     return res.send(studentsCsv(students));
   }));
 
-  router.get("/students/:uid", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) => {
-    const detail = await studentDetail(db, req.params.uid);
-    if (actor.universityId && !detail.memberships.some((m) => m.university_id === actor.universityId)) {
-      throw Object.assign(new Error("Student not found."), { status: 404, code: "NOT_FOUND" });
-    }
-    return detail;
-  }));
+  router.get("/students/:uid", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) =>
+    studentInScope(db, actor, req.params.uid)));
 
   router.patch("/students/:uid", (req, res) => withDb(req, res, "sas.manage_student_profiles", async (db, actor) => {
     const body = req.body || {};
@@ -231,10 +233,7 @@ export function createSasRouter({
       Object.assign(updates, validateOrigin(body));
     }
     if (body.level != null) updates.level = validateLevel(body.level);
-    const detail = await studentDetail(db, req.params.uid);
-    if (actor.universityId && !detail.memberships.some((m) => m.university_id === actor.universityId)) {
-      throw Object.assign(new Error("Student not found."), { status: 404, code: "NOT_FOUND" });
-    }
+    await studentInScope(db, actor, req.params.uid);
     const sets = [];
     const values = [];
     const add = (column, value) => { values.push(value); sets.push(`${column} = $${values.length}`); };
@@ -259,21 +258,64 @@ export function createSasRouter({
     }
   }));
 
+  // A student who registers names an institution; that alone proves nothing, so
+  // the membership waits here until an administrator confirms it. Only a
+  // confirmed ('active') membership opens an institution's own materials.
+  router.post("/students/:uid/membership", (req, res) => withDb(req, res, "sas.manage_student_profiles", async (db, actor) => {
+    const universityId = String((req.body || {}).university_id || "");
+    const status = String((req.body || {}).status || "");
+    if (!["active", "suspended"].includes(status)) {
+      throw Object.assign(new Error("Confirm or refuse this membership."), { status: 400, code: "VALIDATION_ERROR" });
+    }
+    const { memberships } = await studentInScope(db, actor, req.params.uid);
+    if (!memberships.some((m) => m.university_id === universityId) || (actor.universityId && actor.universityId !== universityId)) {
+      throw Object.assign(new Error("That student has not registered with this institution."), { status: 404, code: "NOT_FOUND" });
+    }
+    await db.query(
+      `UPDATE institution_memberships SET membership_status = $1
+        WHERE university_id = $2 AND user_id = (SELECT id FROM app_users WHERE firebase_uid = $3)`,
+      [status, universityId, req.params.uid]);
+    return studentDetail(db, req.params.uid);
+  }, {
+    audit: {
+      action: () => ((req.body || {}).status === "active" ? "membership_confirmed" : "membership_refused"),
+      entityType: "student",
+      entityId: () => req.params.uid,
+      metadata: () => ({ university_id: req.body.university_id })
+    }
+  }));
+
   // ---- Registration monitoring ---------------------------------------------
-  router.get("/registrations/requests", (req, res) => withDb(req, res, "sas.view_students", async (db) => {
+  router.get("/registrations/requests", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) => {
     const rows = await db.query(
       `SELECT firebase_uid, full_name, email, institution_request, lga_request, state_of_origin, created_at
-         FROM app_users
-        WHERE institution_request IS NOT NULL OR lga_request IS NOT NULL
-        ORDER BY created_at DESC LIMIT 100`);
+         FROM app_users u
+        WHERE (institution_request IS NOT NULL OR lga_request IS NOT NULL)
+          ${actor.universityId ? "AND EXISTS (SELECT 1 FROM institution_memberships m WHERE m.user_id = u.id AND m.university_id = $1)" : ""}
+        ORDER BY created_at DESC LIMIT 100`, actor.universityId ? [actor.universityId] : []);
+    return rows.rows;
+  }));
+
+  router.get("/registrations/memberships", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) => {
+    const rows = await db.query(
+      `SELECT u.firebase_uid, u.full_name, u.email, m.university_id, w.name AS institution_name, m.academic_level, m.joined_at
+         FROM institution_memberships m
+         JOIN app_users u ON u.id = m.user_id
+         JOIN universities w ON w.id = m.university_id
+        WHERE m.membership_status = 'pending' ${actor.universityId ? "AND m.university_id = $1" : ""}
+        ORDER BY m.joined_at LIMIT 100`, actor.universityId ? [actor.universityId] : []);
     return rows.rows;
   }));
 
   // ---- Premium --------------------------------------------------------------
-  router.get("/premium/stats", (req, res) => withDb(req, res, "sas.view_students", async (db) => premiumCounts(db)));
+  router.get("/premium/stats", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) =>
+    premiumCounts(db, { universityId: actor.universityId })));
 
-  router.get("/premium/history", (req, res) => withDb(req, res, "sas.view_students", async (db) =>
-    premiumHistory(db, String(req.query.firebase_uid || ""), { limit: req.query.limit, offset: req.query.offset })));
+  router.get("/premium/history", (req, res) => withDb(req, res, "sas.view_students", async (db, actor) => {
+    const firebaseUid = String(req.query.firebase_uid || "");
+    if (actor.universityId) await studentInScope(db, actor, firebaseUid);
+    return premiumHistory(db, firebaseUid, { limit: req.query.limit, offset: req.query.offset });
+  }));
 
   router.post("/premium/grant", (req, res) => withDb(req, res, "sas.manage_premium", async (db, actor) =>
     grantPremium(db, {

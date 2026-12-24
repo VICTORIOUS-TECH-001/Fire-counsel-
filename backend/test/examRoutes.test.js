@@ -12,7 +12,7 @@ import { runMigrations } from "../scripts/migrate.js";
 const UID = "student-1";
 const QUESTIONS = [1, 2, 3, 4, 5].map(number => ({ type: "essay", question: `Explain legal principle ${number} with authority and application.`, marks: number === 1 ? 24 : 23, guide: "Apply the governing Nigerian law." }));
 
-async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`, { applyMarkingMigration = true, includeResults = false, autoMarking = false, onMarkingRequest = () => {}, pdfRenderer } = {}) {
+async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`, { applyMarkingMigration = true, includeResults = false, autoMarking = false, onMarkingRequest = () => {}, beforeQuery = () => {}, pdfRenderer } = {}) {
   let activeIdentity = { uid: currentUid, email: currentEmail };
   let activeClock = () => new Date();
   const db = new PGlite();
@@ -40,9 +40,20 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
   const conversationId = "00000000-0000-4000-8000-000000000010";
   await db.query("INSERT INTO ai_conversations (id,mode,course_id,firebase_uid) VALUES ($1,'questions',NULL,$2)", [conversationId, UID]);
   await db.query("INSERT INTO ai_messages (conversation_id,role,status,content,meta) VALUES ($1,'assistant','done','## Practice paper',$2::jsonb)", [conversationId, JSON.stringify({ quiz: { title: "Contract law paper", questions: QUESTIONS }, course: { label: "Contract Law" } })]);
+  // PGlite is one connection. Real clients never see each other's half-done
+  // transaction, so here each borrowed client keeps the others waiting.
+  let tail = Promise.resolve();
+  const acquire = async () => {
+    const previous = tail;
+    let release;
+    tail = new Promise(resolve => { release = resolve; });
+    await previous;
+    return release;
+  };
+  const run = async (sql, params = []) => { await beforeQuery(sql); return db.query(sql, params); };
   const poolProvider = () => ({
-    query: (sql, params = []) => db.query(sql, params),
-    connect: async () => ({ query: (sql, params = []) => db.query(sql, params), release() {} })
+    query: async (sql, params) => { const release = await acquire(); try { return await run(sql, params); } finally { release(); } },
+    connect: async () => ({ release: await acquire(), query: run })
   });
   const migrationPool = {
     connect: async () => ({
@@ -297,6 +308,61 @@ test("a recorded but incomplete exam schema is repaired without losing the rolle
   f.setIdentity("another-student");
   const outsider = await f.callResults(`/${exam.session.id}`);
   assert.equal(outsider.status, 404, "the repair must not weaken authenticated-student result access");
+});
+
+async function startedExam(f) {
+  const exam = (await f.call("/from-ai-message", "POST", { message_id: "1" })).body.data.exam;
+  for (const step of ["acknowledge", "host-start", "launch"]) assert.equal((await f.call(`/${exam.id}/${step}`, "POST", {})).status, 200, step);
+  const ids = exam.questions.map(question => question.id).slice(0, 3);
+  assert.equal((await f.call(`/${exam.id}/selection`, "PUT", { question_ids: ids })).status, 200);
+  return { exam, ids };
+}
+
+test("pages uploaded at the same moment cannot pass the file limit or share a page number", async t => {
+  const f = await fixture(t);
+  const { exam, ids } = await startedExam(f);
+  const data = Buffer.from("%PDF-1.4\nscan").toString("base64");
+  const replies = await Promise.all(Array.from({ length: 9 }, (_, i) =>
+    f.call(`/${exam.id}/uploads`, "POST", { file_name: `page-${i}.pdf`, mime_type: "application/pdf", question_id: ids[0], data })));
+  assert.deepEqual(replies.map(reply => reply.status).sort(), [201, 201, 201, 201, 201, 201, 413, 413, 413]);
+  const { rows } = await f.db.query("SELECT page_number FROM exam_uploads WHERE session_id=$1 ORDER BY page_number", [exam.session.id]);
+  assert.deepEqual(rows.map(row => row.page_number), [1, 2, 3, 4, 5, 6]);
+});
+
+test("a report that could not be saved completely is not half-saved, and can be marked again", async t => {
+  let failures = 1;
+  const f = await fixture(t, UID, `${UID}@example.test`, { autoMarking: true, beforeQuery: sql => {
+    if (failures && /UPDATE exam_sessions SET status='marked'/.test(sql)) { failures -= 1; throw Object.assign(new Error("connection lost"), { code: "08006" }); }
+  } });
+  const { exam, ids } = await startedExam(f);
+  await f.call(`/${exam.id}/answers/${ids[0]}`, "PUT", { answer_text: "The saved answer." });
+  assert.equal((await f.call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true })).status, 202);
+  const settled = async status => {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const { rows: [row] } = await f.db.query("SELECT r.status, r.score, s.status AS session FROM exam_results r JOIN exam_sessions s ON s.id=r.session_id WHERE r.session_id=$1", [exam.session.id]);
+      if (row.status === status) return { ...row, score: row.score && Number(row.score) };
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    throw new Error(`never became ${status}`);
+  };
+  assert.deepEqual(await settled("failed"), { status: "failed", score: null, session: "marking" });
+  assert.equal((await f.call(`/${exam.id}/retry-marking`, "POST", {})).status, 202);
+  assert.deepEqual(await settled("marked"), { status: "marked", score: 70, session: "marked" });
+});
+
+test("scripts left 'marking' by an earlier half-saved report are finished on start", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = await fixture(t);
+  const { exam } = await startedExam(f);
+  assert.equal((await f.call(`/${exam.id}/submit`, "POST", { confirm_incomplete: true })).status, 202);
+  await f.db.query("UPDATE exam_results SET status='marked', score=50 WHERE session_id=$1", [exam.session.id]);
+  t.mock.timers.tick(10_000);
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const { rows } = await f.db.query("SELECT status FROM exam_sessions WHERE id=$1", [exam.session.id]);
+    if (rows[0].status === "marked") return;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.fail("the session still says marking");
 });
 
 test("server creates an owned exam from a completed Question Setter paper and enforces Q1 + two others", async t => {
