@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Complete your FIRE COUNSEL Ai student registration to open your dashboard.">
+  <title>Complete Your Profile · FIRE COUNSEL Ai</title>
+  <link rel="stylesheet" href="./preloader.css">
+  <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
+  <link rel="stylesheet" href="./complete-profile.css">
+  <link rel="stylesheet" href="./branding.css">
+  <style>
+    .cp-preview-banner{position:sticky;top:0;z-index:60;margin:0;padding:10px 18px;background:linear-gradient(90deg,#7c2d12,#b91c1c);color:#fff;font:600 13px/1.4 system-ui,sans-serif;text-align:center;letter-spacing:.2px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+    .cp-preview-banner strong{color:#ffe9d6}
+    .fc-preloader{display:none!important}
+    .cp-status{color:#cbd5e1}
+  </style>
+  <script type="module">
+    // Preview-only wiring (no Firebase/backend). Reads the same Nigeria-states list
+    // the live form uses.
+    import { NIGERIA_STATES } from "./backend/src/data/nigeriaStates.js";
+    const $ = (id) => document.getElementById(id);
+    const states = NIGERIA_STATES.map((s) => s.state);
+    const lgasByState = Object.fromEntries(NIGERIA_STATES.map((s) => [s.state, s.lgas]));
+    const year = new Date().getFullYear();
+    const SESSIONS = [`${year - 1}/${year}`, `${year}/${year + 1}`, `${year + 1}/${year + 2}`];
+    const LEVELS = ["100 Level", "200 Level", "300 Level", "400 Level", "500 Level", "600 Level", "Postgraduate", "Other"];
+    const PROGRESS_FIELDS = ["full_name","phone_number","institution","faculty","department","programme","level","academic_session","state_of_origin","local_government_area","learning_purpose","preferred_learning_mode"];
+    function fillSelect(id, values, placeholder){const s=$(id);const keep=s.value;s.innerHTML=`<option value="">${placeholder}</option>`;for(const v of values){const o=document.createElement("option");o.value=v;o.textContent=v;s.append(o);}s.value=keep;}
+    function fillStates(){for(const id of ["cp-state","cp-residence"]) fillSelect(id, states, "Choose your state…");}
+    function fillLgas(){const state=$("cp-state").value;const s=$("cp-lga");const keep=s.value;const lgAs=state?lgasByState[state]||[]:[];s.innerHTML='<option value="">Choose your LGA…</option>';for(const lga of lgAs){const o=document.createElement("option");o.value=lga;o.textContent=lga;s.append(o);}const other=document.createElement("option");other.value="__other__";other.textContent="Other (not in the list)…";s.append(other);s.value=keep;$("cp-lga-request-wrap").hidden=s.value!=="__other__";}
+    function updateProgress(){const v={};for(const n of PROGRESS_FIELDS){const el=document.querySelector(`[name="${n}"]`);v[n]=el?(el.value||"").trim():"";}const done=PROGRESS_FIELDS.filter((f)=>v[f]).length;const pct=Math.round((done/PROGRESS_FIELDS.length)*100);$("cp-progress-bar").style.width=`${pct}%`;$("cp-progress-text").textContent=`${pct}% Complete`;$("cp-progress-track").setAttribute("aria-valuenow",String(pct));}
+    $("cp-account").hidden=false;$("cp-email").textContent="student@example.com";$("cp-verified").textContent="Google account · verified";$("cp-email-field").value="student@example.com";
+    fillSelect("cp-level",LEVELS,"Choose your level…");fillSelect("cp-session",SESSIONS,"Choose your session…");fillStates();fillLgas();
+    $("cp-state").addEventListener("change",fillLgas);
+    $("cp-lga").addEventListener("change",()=>{$("cp-lga-request-wrap").hidden=$("cp-lga").value!=="__other__";});
+    const form=$("cp-form");form.addEventListener("input",updateProgress);form.addEventListener("change",updateProgress);
+    form.addEventListener("submit",(e)=>{e.preventDefault();if(!$("cp-accuracy").checked||!$("cp-terms").checked){$("cp-submit-error").hidden=false;$("cp-submit-error").textContent="Preview only — confirm the boxes (as the live form requires).";return;}$("cp-submit-error").hidden=false;$("cp-submit-error").textContent="Preview only — no data was sent. The live form submits to /api/v1/profile.";});
+    $("cp-status").textContent="Preview loaded — fill the form to see the completion meter update.";$("cp-status").className="cp-status";
+    updateProgress();
+  </script>
+</head>
+<body class="cp-page">
+<div class="fc-pre-name">FIRE COUNSEL Ai</div>
+<div class="fc-pre-tag">Ignite your legal intelligence</div>
+<div class="fc-pre-bar" aria-hidden="true"><i></i></div>
+<div class="fc-pre-status">Opening <em>your registration…</em></div>
+</div>
+
+
+<div class="cp-preview-banner" role="note">Preview of <strong>complete-profile.html</strong> — registration completion form (rendered without live auth/backend).</div>
+<div class="cp-shell">
+  <aside class="cp-aside">
+    <a class="cp-brand fc-brand-lockup" href="./index.html" aria-label="FIRE COUNSEL Ai home">
+      <span class="fc-brand-emblem"><img src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+      <span class="fc-brand-copy"><strong>FIRE COUNSEL Ai</strong><small>Ignite your legal intelligence</small></span>
+    </a>
+    <div class="cp-art" aria-hidden="true">
+      <img src="./assets/images/lady-justice.png" alt="" width="480" height="640" decoding="async">
+      <div class="cp-art-glow"></div>
+    </div>
+    <div class="cp-pitch">
+      <p class="cp-tagline">Study Smart with Fire Counsel AI.</p>
+      <ul class="cp-features">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Access past questions and study materials</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Chat with Fire Counsel AI</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Take timed examinations</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Join the student community</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>Track academic progress</li>
+      </ul>
+      <p class="cp-motto">Every great advocate started with one completed page. Yours begins here.</p>
+    </div>
+  </aside>
+
+  <main class="cp-main">
+    <header class="cp-mobile-brand fc-brand-lockup">
+      <span class="fc-brand-emblem"><img src="./assets/images/fire-counsel-flame.png" alt="" width="48" height="48"></span>
+      <span class="fc-brand-copy"><strong>FIRE COUNSEL Ai</strong><small>Ignite your legal intelligence</small></span>
+    </header>
+
+    <div class="cp-account" id="cp-account">
+      <span class="cp-account-dot" aria-hidden="true"></span>
+      <img class="cp-account-photo" id="cp-photo" src="./assets/fire-counsel-192.png" alt="" width="34" height="34">
+      <span class="cp-account-text"><strong id="cp-email">Connecting…</strong><small id="cp-verified">Google account connected</small></span>
+      <svg class="cp-account-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+    </div>
+
+    <h1 class="cp-title">Complete Your <span>Profile</span></h1>
+    <p class="cp-intro">Welcome to Fire Counsel. Tell us a little about yourself so we can create your student identity and personalise your learning experience.</p>
+
+    <div class="cp-progress">
+      <div class="cp-progress-head"><span>Profile Completion</span><strong id="cp-progress-text">0% Complete</strong></div>
+      <div class="cp-progress-track" role="progressbar" aria-label="Profile completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cp-progress-track"><div class="cp-progress-bar" id="cp-progress-bar"></div></div>
+    </div>
+
+    <p class="cp-status" id="cp-status" role="status" aria-live="polite">Checking your account…</p>
+
+    <section class="cp-done" id="cp-done" hidden>
+      <h2>You are all set!</h2>
+      <p>Your profile is complete. Your Fire Counsel Student ID is <strong id="cp-done-id">—</strong>.</p>
+      <a class="cp-submit" id="cp-dashboard" href="./study.html#dashboard">Go to my dashboard</a>
+    </section>
+
+    <!-- One account belongs to one browser, so a new student agrees to that first. -->
+    <form class="cp-section" id="cp-install">
+      <h2>Register this browser</h2>
+      <label class="cp-check"><input id="cp-install-accept" type="checkbox" required><span><strong>Register this browser installation to my account.</strong> A new device, another browser, private browsing or cleared site data cannot open this profile until a FIRE COUNSEL Ai administrator resets it. Keep this browser&rsquo;s saved data: your notes and files are only there. The server stores the last observed connection IP separately; it may be a proxy address.</span></label>
+      <button class="cp-submit" id="cp-install-save" type="submit">Continue to my registration</button>
+    </form>
+
+    <form id="cp-form" novalidate>
+      <section class="cp-section" aria-labelledby="cp-section-personal">
+        <h2 id="cp-section-personal"><span class="cp-num">1</span> Personal Information <small>Your basic identification details.</small></h2>
+        <div class="cp-grid">
+          <label class="cp-field"><span>Full Name (as used in school) <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input id="cp-full-name" name="full_name" type="text" autocomplete="name" maxlength="120" required placeholder="Mmaka Hillary"></span>
+            <em class="cp-error" data-error-for="full_name"></em></label>
+          <label class="cp-field"><span>Phone Number <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><input id="cp-phone" name="phone_number" type="tel" autocomplete="tel" maxlength="25" required placeholder="+234 703 123 4567"></span>
+            <em class="cp-error" data-error-for="phone_number"></em></label>
+          <label class="cp-field"><span>Gender (optional)</span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="6"/><path d="M19 5l-5 5"/><path d="M14 5h5v5"/></svg><select id="cp-gender" name="gender"><option value="">Prefer not to say</option><option>Male</option><option>Female</option><option>Other</option></select></span>
+            <em class="cp-error" data-error-for="gender"></em></label>
+          <label class="cp-field"><span>Preferred Name</span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><input id="cp-preferred-name" name="preferred_name" type="text" autocomplete="nickname" maxlength="120" placeholder="e.g. Hillary"></span>
+            <em class="cp-error" data-error-for="preferred_name"></em></label>
+          <label class="cp-field cp-field-wide"><span>Email (from Google) <b>*</b></span>
+            <span class="cp-control cp-control-locked"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><input id="cp-email-field" type="email" value="" readonly tabindex="-1" aria-readonly="true"><span class="cp-verified-tag">Verified</span></span>
+            <small class="cp-hint">Your Google email is used for your account — you never type it again.</small></label>
+        </div>
+      </section>
+
+      <section class="cp-section" aria-labelledby="cp-section-academic">
+        <h2 id="cp-section-academic"><span class="cp-num">2</span> Academic Information <small>Help us identify your institution and academic programme.</small></h2>
+        <div class="cp-grid">
+          <label class="cp-field cp-field-wide"><span>University / Institution <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg><input id="cp-institution" name="institution" type="search" autocomplete="off" maxlength="160" required placeholder="Search your university, polytechnic or college…"><select id="cp-institution-pick" size="5" hidden></select><input id="cp-institution-id" type="hidden"></span>
+            <small class="cp-hint" id="cp-institution-note">Choose a match from the directory — it must exist in the list.</small>
+            <em class="cp-error" data-error-for="institution"></em></label>
+          <label class="cp-field cp-request" id="cp-institution-request-wrap" hidden><span><strong>My institution is not listed.</strong> <small>Type its official name — it is recorded as a request for review; no institution is created automatically.</small></span>
+            <span class="cp-control"><input id="cp-institution-request" name="institution_request" type="text" maxlength="200" placeholder="Official institution name"></span></label>
+          <label class="cp-field"><span>Faculty <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg><input id="cp-faculty" name="faculty" type="text" maxlength="120" required placeholder="Faculty of Law"></span>
+            <em class="cp-error" data-error-for="faculty"></em></label>
+          <label class="cp-field"><span>Department <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg><input id="cp-department" name="department" type="text" maxlength="160" required placeholder="Department of Law"></span>
+            <em class="cp-error" data-error-for="department"></em></label>
+          <label class="cp-field"><span>Programme / Course of Study <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><input id="cp-programme" name="programme" type="text" maxlength="160" required placeholder="LL.B"></span>
+            <em class="cp-error" data-error-for="programme"></em></label>
+          <label class="cp-field"><span>Current Level <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><select id="cp-level" name="level" required><option value="">Choose your level…</option></select></span>
+            <em class="cp-error" data-error-for="level"></em></label>
+          <label class="cp-field"><span>Academic Session <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><select id="cp-session" name="academic_session" required><option value="">Choose your session…</option></select></span>
+            <em class="cp-error" data-error-for="academic_session"></em></label>
+          <label class="cp-field cp-field-wide"><span>Matriculation Number (optional)</span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 10h.01"/><path d="M12 10h5"/><path d="M7 14h.01"/><path d="M12 14h5"/></svg><input id="cp-matric" name="matric_number" type="text" maxlength="100" placeholder="e.g. UNN/2025/12345"></span>
+            <em class="cp-error" data-error-for="matric_number"></em></label>
+        </div>
+      </section>
+
+      <section class="cp-section" aria-labelledby="cp-section-origin">
+        <h2 id="cp-section-origin"><span class="cp-num">3</span> Origin and Location <small>Your geographical background.</small></h2>
+        <div class="cp-grid">
+          <label class="cp-field"><span>State of Origin <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><select id="cp-state" name="state_of_origin" required><option value="">Choose your state…</option></select></span>
+            <em class="cp-error" data-error-for="state_of_origin"></em></label>
+          <label class="cp-field"><span>Local Government Area <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><select id="cp-lga" name="local_government_area" required><option value="">Choose your LGA…</option></select></span>
+            <em class="cp-error" data-error-for="local_government_area"></em></label>
+          <label class="cp-field cp-request" id="cp-lga-request-wrap" hidden><span><strong>My LGA is not listed.</strong> <small>Type it below — recorded as a request for review.</small></span>
+            <span class="cp-control"><input id="cp-lga-request" name="lga_request" type="text" maxlength="200" placeholder="Your local government area"></span></label>
+          <label class="cp-field cp-field-wide"><span>Current State of Residence (optional)</span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><select id="cp-residence" name="state_of_residence"><option value="">Choose your state of residence…</option></select></span>
+            <em class="cp-error" data-error-for="state_of_residence"></em></label>
+        </div>
+      </section>
+
+      <section class="cp-section" aria-labelledby="cp-section-prefs">
+        <h2 id="cp-section-prefs"><span class="cp-num">4</span> Fire Counsel Preferences <small>Help us configure your learning environment.</small></h2>
+        <div class="cp-grid">
+          <label class="cp-field"><span>Primary Purpose of Using Fire Counsel <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><select id="cp-purpose" name="learning_purpose" required><option value="">Choose your purpose…</option><option value="academic_study">Academic Study and Revision</option><option value="exam_preparation">Examination Preparation</option><option value="legal_research">Legal Research and Writing</option><option value="all">All of the above</option></select></span>
+            <em class="cp-error" data-error-for="learning_purpose"></em></label>
+          <label class="cp-field"><span>Preferred Learning Mode <b>*</b></span>
+            <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><select id="cp-mode" name="preferred_learning_mode" required><option value="">Choose your mode…</option><option value="reading">Reading and studying</option><option value="ai_tutoring">AI tutoring</option><option value="audio">Audio learning</option><option value="practice_exams">Practice examinations</option><option value="all">All modes</option></select></span>
+            <em class="cp-error" data-error-for="preferred_learning_mode"></em></label>
+        </div>
+      </section>
+
+      <div class="cp-consent">
+        <label class="cp-check"><input id="cp-accuracy" type="checkbox"><span>I confirm that the information provided is accurate.</span></label>
+        <label class="cp-check"><input id="cp-terms" type="checkbox"><span>I agree to the Fire Counsel <a href="./index.html#privacy-note">Terms of Service</a> and <a href="./index.html#privacy-note">Privacy Policy</a>.</span></label>
+        <em class="cp-error" data-error-for="consent"></em>
+      </div>
+
+      <p class="cp-submit-error" id="cp-submit-error" role="alert" hidden></p>
+      <button class="cp-submit" id="cp-submit" type="submit">Complete Registration <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+      <p class="cp-secure"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Your information is secure and used only for educational purposes.</p>
+    </form>
+
+    <footer class="cp-footer"><a href="./index.html">Home</a><span>·</span><a href="./publications">Publications</a><span>·</span><a href="./library.html">Library</a><span>·</span><a href="./auth.html">Sign in</a></footer>
+  </main>
+</div>
+</body>
+</html>
