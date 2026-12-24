@@ -60,7 +60,6 @@ async function epubFile() {
   return zip.generateAsync({ type: "nodebuffer" });
 }
 const card = (page, title) => page.locator(".lib-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
-const paragraphs = (page) => page.locator("#paper p").allTextContents();
 
 test("a static copy without /vendor reads files with the engines from the CDN", async ({ page }) => {
   const engine = (file) => readFileSync(new URL(`../../backend/node_modules/${file}`, import.meta.url));
@@ -100,7 +99,7 @@ test.describe("on the production server", () => {
     await importFile(page, "contract.pdf", await pdfFile(["Consideration must be sufficient.", "Second page."]));
     await expect(page.locator(".lib-toast")).toHaveText("Added contract");
     await open(page, "contract");
-    expect(await paragraphs(page)).toEqual(["Consideration must be sufficient.", "Second page."]);
+    await expect(page.locator("#paper p")).toHaveText(["Consideration must be sufficient.", "Second page."]);
 
     // Pages mode draws the page itself, not a blank sheet.
     await page.locator("#pages-mode").check();
@@ -110,11 +109,11 @@ test.describe("on the production server", () => {
 
     await importFile(page, "notes.docx", await docxFile(["The first point.", "The second point."]));
     await open(page, "notes");
-    expect(await paragraphs(page)).toEqual(["The first point.", "The second point."]);
+    await expect(page.locator("#paper p")).toHaveText(["The first point.", "The second point."]);
 
     await importFile(page, "book.epub", await epubFile());
     await open(page, "book");
-    expect(await paragraphs(page)).toEqual(["Offer", "An offer is a promise.", "Acceptance must be final."]);
+    await expect(page.locator("#paper p")).toHaveText(["Offer", "An offer is a promise.", "Acceptance must be final."]);
   });
 
   test("says when a file could not be read, then reads it on the next visit", async ({ page }) => {
@@ -123,7 +122,7 @@ test.describe("on the production server", () => {
     await expect(page.locator(".lib-toast")).toContainText("its text could not be read");
     await page.unroute("**/vendor/jszip/**");
     await open(page, "offline");
-    expect(await paragraphs(page)).toEqual(["Saved while offline."]);
+    await expect(page.locator("#paper p")).toHaveText(["Saved while offline."]);
     await page.goto("/library.html");
     await expect(card(page, "offline")).toContainText("min read");
   });

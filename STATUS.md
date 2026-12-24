@@ -1,8 +1,16 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 22 December 2026 (UTC), branch `arena/443b5a76-fire-counsel` (SAS)
+**Latest update:** 23 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (review fixes)
 
-## Current pass — the Student Administration Suite (SAS)
+## Current pass — fixes from the repository review
+
+- **Library.** PDF, Word and EPUB files are read again on Render: the engines come from this site (`/vendor/jszip/`, `/vendor/pdfjs/`), because the Content Security Policy blocks the CDN. Reading progress is saved, a backup restores notes, highlights, bookmarks and flashcards without replacing stored files, Listen resumes, and `/reader/<id>` works.
+- **Publications.** Canonical links, share photos and JSON-LD name real addresses, every category has a card photo, older articles have page links, and migration `023_unpublish_sample_publication.sql` moves the untouched sample article to draft.
+- **Examinations.** A marking report and its session are saved together, so a script cannot stay "marking"; sessions already stuck are finished once on start. Simultaneous uploads cannot pass the limits.
+- **SAS.** Premium history, requests and totals are limited to the institution administrator's own students. A student who names an institution stays `pending` until an administrator confirms it under Student Registration. CSV exports are complete and cannot run formulas.
+- **Still open, owner decisions:** course materials need a `course_enrollments` row that nothing creates; a student account stays tied to one browser with no reset (see `backend/STUDENT_PROFILES.md`). Decide both before setting `STUDENT_PROFILES_ENABLED=true`. The repository also has no licence and `main` has no branch protection.
+
+## Previous pass — the Student Administration Suite (SAS)
 
 - **A dedicated SAS portal now runs the student side of the platform.** `sas.html` (opened from a clearly labelled SAS button in the admin sidebar, visible only after server-verified sign-in) holds eleven sections: Overview, Universities & Colleges, Student Directory, Student Registration, Premium Accounts, Subscriptions & Plans, Faculties & Departments, Institutional Administrators, Analytics & Reports, Audit Logs and SAS Settings. Every figure is a live SQL aggregate; charts show real empty states instead of invented numbers.
 - **A real, sourced institution directory ships with the platform.** 36 genuine Nigerian institutions (20 federal, 12 state, 4 private) are seeded idempotently with recorded source rows. Verification status is honest: only records a retrieved source directly confirmed are marked verified (the University of Lagos law programme is the single `confirmed` law programme, backed by its official Faculty of Law page); everything else is `pending` for curator review. A listing is never a partnership — the seeded disclaimer says so in the portal and on the student form.
