@@ -166,15 +166,33 @@ export function toTokens(phonemes) {
 /** Where a voice file keeps the style for a sentence of this many tokens. */
 export const styleOffset = (tokens) => 256 * Math.min(Math.max(tokens.length - 2, 0), 509);
 
+/** The 44 bytes every WAV here starts with, counting `samples` samples. */
+export function wavHeader(samples, sampleRate = KOKORO_SAMPLE_RATE) {
+  const buffer = new ArrayBuffer(44);
+  const view = new DataView(buffer);
+  const text = (offset, value) => [...value].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
+  text(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, "data"); view.setUint32(40, samples * 2, true);
+  return buffer;
+}
+
 /** A mono 16-bit WAV file of the samples, which every browser can play. */
 export function wavBytes(samples, sampleRate = KOKORO_SAMPLE_RATE) {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
+  new Uint8Array(buffer).set(new Uint8Array(wavHeader(samples.length, sampleRate)));
   const view = new DataView(buffer);
-  const text = (offset, value) => [...value].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
-  text(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); text(8, "WAVEfmt ");
-  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  text(36, "data"); view.setUint32(40, samples.length * 2, true);
   for (let index = 0; index < samples.length; index += 1) view.setInt16(44 + index * 2, Math.max(-1, Math.min(1, samples[index])) * 0x7fff, true);
   return buffer;
+}
+
+/**
+ * One WAV file of sentences that are each already WAV files of the same
+ * voice: one header for all of them, then their samples joined. The parts
+ * are sliced, not copied, so a whole document is not held twice.
+ */
+export function joinWavs(blobs, sampleRate = KOKORO_SAMPLE_RATE) {
+  const samples = blobs.reduce((sum, blob) => sum + (blob.size - 44) / 2, 0);
+  return new Blob([wavHeader(samples, sampleRate), ...blobs.map((blob) => blob.slice(44))], { type: "audio/wav" });
 }

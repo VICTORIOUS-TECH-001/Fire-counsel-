@@ -1,7 +1,7 @@
 // Fire Counsel Library — reads a document aloud, sentence by sentence.
 // Kokoro voices are made on this device by library-voice-worker.mjs; the
 // device's own voice needs no download and is the fallback.
-import { KOKORO_BYTES, KOKORO_CACHE, missingBytes, wavBytes } from "./library-kokoro.mjs";
+import { joinWavs, KOKORO_BYTES, KOKORO_CACHE, missingBytes, wavBytes } from "./library-kokoro.mjs";
 import { sha256Hex } from "./library-core.mjs";
 import { $, el, icon } from "./library-dom.mjs";
 import { getSetting, setSetting, SPEECH_CACHE } from "./library-store.mjs";
@@ -15,7 +15,9 @@ const SAVED = 150; // sentences kept on the device, about 30 MB
 // `stage` is off, downloading, starting or ready. `missing` is how many bytes are
 // not in the browser's cache yet, and null until that has been checked. `first`
 // is true from a download until its engine has started.
-const kokoro = { worker: null, loading: null, stage: "off", missing: null, loaded: 0, waited: 0, clock: 0, first: false, error: "", giveUp: null, jobs: new Map(), lastId: 0, pace: 0 };
+// `heard` is true once one sentence's audio exists on this page, from the
+// cache or the worker, so the player can tell the first wait from a later one.
+const kokoro = { worker: null, loading: null, stage: "off", missing: null, loaded: 0, waited: 0, clock: 0, first: false, heard: false, error: "", giveUp: null, jobs: new Map(), lastId: 0, pace: 0 };
 const watchers = new Set();
 const announce = () => { for (const run of [...watchers]) run(); };
 /** Runs `run` whenever the download or the engine moves on. Returns a function that stops it. */
@@ -38,7 +40,7 @@ function stopKokoro(error) {
   clearInterval(kokoro.clock);
   kokoro.worker?.terminate();
   kokoro.giveUp?.(error);
-  for (const job of kokoro.jobs.values()) job.reject(error);
+  for (const job of kokoro.jobs.values()) { clearTimeout(job.timer); job.reject(error); }
   kokoro.jobs.clear();
   Object.assign(kokoro, { worker: null, giveUp: null, loading: null, stage: "off", loaded: 0, waited: 0, first: false });
 }
@@ -87,6 +89,9 @@ export function loadKokoro() {
           kokoroMissing().then(() => { kokoro.stage = "ready"; kokoro.first = false; announce(); resolve(); });
         } else if (data.type === "failed" && !data.id) {
           fail(data.message);
+        } else if (data.type === "working") {
+          const job = kokoro.jobs.get(data.id);
+          if (job) armStall(data.id, job); // waiting in line is not the worker going quiet
         } else {
           finishClip(data);
         }
@@ -110,6 +115,7 @@ export function loadKokoro() {
 function finishClip(data) {
   const job = kokoro.jobs.get(data.id);
   kokoro.jobs.delete(data.id);
+  clearTimeout(job?.timer);
   if (data.type === "failed") { job?.reject(new Error(data.message)); return; }
   const seconds = data.samples.length / 24000;
   kokoro.pace = kokoro.pace ? kokoro.pace * 0.7 + (data.ms / 1000 / seconds) * 0.3 : data.ms / 1000 / seconds;
@@ -130,11 +136,30 @@ async function saveSpeech(key, blob) {
     await Promise.all(all.slice(0, Math.max(0, all.length - SAVED)).map((old) => cache.delete(old)));
   } catch { /* storage is full or not allowed: it is made again next time */ }
 }
+// A phone can go quiet while a sentence is being made: its threads wedge, or
+// the browser takes the worker away. Without an answer the player would wait
+// for ever on one sentence, so every sentence has a clock. Several processor
+// cores are given less time than one, because several are what wedge.
+const STALLS = { several: 45_000, one: 90_000 };
+
+/** Starts (or restarts) the clock that says the worker has gone quiet on a sentence. */
+function armStall(id, job) {
+  clearTimeout(job.timer);
+  job.timer = setTimeout(() => {
+    if (kokoro.jobs.get(id) !== job) return; // it arrived after all, or was cancelled
+    kokoro.jobs.delete(id);
+    console.warn("Kokoro did not answer a sentence", id);
+    job.reject(Object.assign(new Error("The voice went quiet"), { stall: true }));
+  }, getSetting("voice-one-thread", false) ? STALLS.one : STALLS.several);
+}
+
 function makeClip(text, voice, speed) {
   kokoro.lastId += 1;
   const id = kokoro.lastId;
   const promise = new Promise((resolve, reject) => {
-    kokoro.jobs.set(id, { resolve, reject });
+    const job = { resolve, reject, timer: 0 };
+    kokoro.jobs.set(id, job);
+    armStall(id, job);
     kokoro.worker.postMessage({ type: "speak", id, text, voice, speed });
   });
   return { id, promise };
@@ -143,8 +168,78 @@ function makeClip(text, voice, speed) {
 function cancelWaiting() {
   kokoro.worker?.postMessage({ type: "cancel" });
   const [running, ...waiting] = kokoro.jobs.keys();
-  for (const id of waiting) kokoro.jobs.delete(id);
+  for (const id of waiting) {
+    const job = kokoro.jobs.get(id);
+    clearTimeout(job?.timer);
+    kokoro.jobs.delete(id);
+    // Waiting without an answer would hang whoever asked — the player has
+    // left those sentences, and an audio file being made learns to stop.
+    job?.reject(Object.assign(new Error("No longer needed"), { name: "Cancelled" }));
+  }
   return running;
+}
+
+let restarting = null;
+/**
+ * Starts the engine again after it went quiet — with one processor core,
+ * because a phone's threads are what wedge. Callers share one restart.
+ */
+function restartKokoro() {
+  restarting ??= (async () => {
+    if (!getSetting("voice-one-thread", false)) setSetting("voice-one-thread", true);
+    stopKokoro(new Error("The voice went quiet"));
+    await loadKokoro();
+  })().finally(() => { restarting = null; });
+  return restarting;
+}
+
+/**
+ * One sentence as a WAV blob: the device's cache first, else made by the
+ * worker. If the worker goes quiet mid-sentence the engine is started again
+ * with one processor core and the sentence is tried once more, so reading
+ * carries on instead of stopping for good.
+ */
+export async function sentenceWav(text, voice, speed, { alive, onjob } = {}) {
+  const key = `${voice}|${speed}|${text}`;
+  const cached = await savedSpeech(key);
+  if (cached) { kokoro.heard = true; return cached; }
+  await loadKokoro();
+  const isAlive = alive ?? (() => true);
+  if (!isAlive()) throw new Error("No longer needed");
+  const make = async () => {
+    const job = makeClip(text, voice, speed);
+    onjob?.(job.id);
+    const blob = await job.promise;
+    saveSpeech(key, blob);
+    kokoro.heard = true;
+    return blob;
+  };
+  try {
+    return await make();
+  } catch (error) {
+    if (!error?.stall || !isAlive()) throw error;
+    console.warn("Kokoro went quiet on a sentence; starting again with one processor core");
+    await restartKokoro();
+    if (!isAlive()) throw new Error("No longer needed");
+    return make(); // a second quiet answer fails here and is reported
+  }
+}
+
+/**
+ * The whole `units` document as one WAV file, sentence by sentence, with the
+ * same voice that is heard in the reader — text never leaves the device.
+ * `onprogress` runs with (done, total); `signal` stops it.
+ */
+export async function documentAudio(units, { voice, speed = 1, onprogress, signal } = {}) {
+  if (voice?.engine !== "kokoro") throw new Error("Choose a Kokoro voice to save the document as audio.");
+  await loadKokoro();
+  const blobs = [];
+  for (let index = 0; index < units.length; index += 1) {
+    if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
+    blobs.push(await sentenceWav(units[index].text, voice.id, speed));
+    onprogress?.(index + 1, units.length);
+  }
+  return joinWavs(blobs);
 }
 
 /**
@@ -226,8 +321,8 @@ export class Narrator {
   get unit() { return this.units[this.index]; }
   /** The device makes speech more slowly than it is spoken. */
   get slow() { return this.voice?.engine === "kokoro" && kokoro.pace > 1.25; }
-  /** Nothing has been spoken on this page yet, so the wait may be long. */
-  get first() { return !kokoro.pace; }
+  /** No sentence's audio exists on this page yet, so the wait may be long. */
+  get first() { return !kokoro.heard; }
 
   start(units, index = 0) {
     this.#halt();
@@ -298,7 +393,9 @@ export class Narrator {
   #halt(goOn = false) {
     this.run += 1;
     this.audio.pause();
-    if (hasDeviceVoice()) window.speechSynthesis.cancel();
+    // Chrome on Android can stay paused after a cancel, so the next sentence
+    // is never spoken; resuming here is a no-op where that does not happen.
+    if (hasDeviceVoice()) { window.speechSynthesis.cancel(); try { window.speechSynthesis.resume(); } catch { /* not on this browser */ } }
     if (goOn) return;
     const running = cancelWaiting(); // the others are for a place we have left
     for (const [key, clip] of this.clips) if (!clip.url && clip.id !== running) this.clips.delete(key);
@@ -344,8 +441,12 @@ export class Narrator {
     this.audio.src = url;
     if (this.resumeAt) this.audio.currentTime = this.resumeAt;
     const ended = new Promise((resolve, reject) => {
-      this.audio.onended = resolve;
-      this.audio.onerror = () => reject(new Error("The sound could not be played"));
+      this.audio.onended = () => { this.audio.onpause = null; resolve(); };
+      this.audio.onerror = () => { this.audio.onpause = null; reject(new Error("The sound could not be played")); };
+      // A phone can pause the sound for a moment (a call, a headset, another
+      // app) without the player being paused; carry on, so that is not where
+      // the reading stops. Narrator.pause changes `run`, so it still wins.
+      this.audio.onpause = () => { if (current() && this.audio.paused) this.audio.play().catch(() => {}); };
     });
     await this.audio.play();
     if (!current()) return;
@@ -362,15 +463,12 @@ export class Narrator {
     const clip = { id: 0, url: "", saved: saved.then(Boolean) };
     this.clips.set(key, clip);
     clip.promise = (async () => {
-      let blob = await saved;
-      if (!blob) {
-        await loadKokoro();
-        if (this.clips.get(key) !== clip) throw new Error("No longer needed");
-        const job = makeClip(text, voice, speed);
-        clip.id = job.id;
-        blob = await job.promise;
-        saveSpeech(key, blob);
-      }
+      // sentenceWav shares the cache and the quiet-worker recovery with the
+      // audio file saved from the Listen sheet.
+      const blob = await sentenceWav(text, voice, speed, {
+        alive: () => this.clips.get(key) === clip,
+        onjob: (id) => { clip.id = id; },
+      });
       clip.url = URL.createObjectURL(blob);
       return clip.url;
     })();

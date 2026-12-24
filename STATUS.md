@@ -1,8 +1,14 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 24 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (Library rebuilt)
+**Latest update:** 24 December 2026 (UTC), branch `arena/17f3462d-fire-counsel` (Listen on a phone; a document as an audio file)
 
-## Current pass — the Library, rebuilt
+## Current pass — Listen on a phone, and a document as an audio file
+
+- **The Kokoro voice no longer stops after one sentence on a phone.** The espeak runtime and the model's first inference are warmed up while the engine is starting, where the existing start clock can report a device that cannot do them, instead of the player waiting on the first sentence for ever. Every sentence the worker is given a clock of its own; one that goes unanswered starts the engine again with one processor core and is tried once, and a second quiet answer is reported with the device-voice switch offered. The clock starts when the worker really begins the sentence, not when it is asked for, so a queue of sentences is not mistaken for a stall. A pause made by the phone itself (a call, a headset, another app) resumes by itself, and the device voice is resumed after a cancel the way Chrome on Android needs.
+- **A document can be saved as one audio file.** The Listen sheet has a **Save as audio** section: the open document becomes a single WAV file with the chosen Kokoro voice, sentence by sentence, on the device, with progress and a Stop button, then handed to the browser's own download as `<title>.wav`. Sentences already made are reused from the speech cache, and nothing is uploaded. The device voice cannot be saved — only Kokoro makes the file.
+- **Verification:** `npm run check` passed (267 JavaScript modules; backend 93) and the frontend suite **215/215**, including new cases for the WAV header, for joining sentences into one file, and for the quiet-worker recovery. Not tested on a phone — the fix targets the phone-only failure this report already noted.
+
+## Previous pass — the Library, rebuilt
 
 - **A new shelf and reader** in the orange and black design, with a hero, document cards (Save, Read, Listen, Share) and a menu: Active Reading, My Legal Library, Saved Materials, Reading Queue, Completed Reading, Contributors, My Folders, File Types, Recently Deleted and Library Preferences. Text is 12 point by default. PDFs and pictures have a Text view and a Page view; highlights, underlines, notes and bookmarks sit on the same words in both.
 - **More files, and words in pictures.** PDF, photos, scanned PDFs, Word (also `.doc`), PowerPoint, Excel, OpenDocument, RTF, EPUB, FB2, CSV, web pages and text. Pictures are read on the device (Tesseract, English).
