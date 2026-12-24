@@ -58,6 +58,13 @@ const MESSAGES = {
   offlineUnlocked: "Offline mode — your local study tools are available. Sign-in-only features wait for the connection."
 };
 
+// Private pages: the gate unlocks only for a verified Google sign-in.
+// Expertise order is irrelevant; the basename decides where sign-in returns.
+export const GATED_PAGES = new Set([
+  "study.html", "ai.html", "examiner.html", "library.html",
+  "exam-results.html", "sas.html", "admin.html"
+]);
+
 function boot() {
   const body = document.body;
   const gate = document.querySelector("#auth-gate");
@@ -66,13 +73,11 @@ function boot() {
   const signin = document.querySelector("#auth-gate-signin");
   if (!gate || !message || !status || !signin) return;
 
-  // Static hosts may canonicalize /ai.html to /ai (and /study.html to /study).
-  const file = location.pathname.split("/").filter(Boolean).at(-1);
-  const page = file === "ai" || file === "ai.html"
-    ? "ai.html"
-    : file === "examiner" || file === "examiner.html"
-      ? "examiner.html"
-      : "study.html";
+  // Static hosts may canonicalize /ai.html to /ai (and /study.html to /study),
+  // so sign-in always returns to the file name the page is published as.
+  // Every private page carries this gate; anything unknown falls back to study.
+  const file = (location.pathname.split("/").filter(Boolean).at(-1) || "").replace(/\.html$/, "");
+  const page = GATED_PAGES.has(`${file}.html`) ? `${file}.html` : "study.html";
   let returnPage = page;
   if (page === "examiner.html") {
     const query = new URLSearchParams(location.search);

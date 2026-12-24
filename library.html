@@ -22,8 +22,9 @@
   <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
   <link rel="preload" href="./assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./library.css">
+<link rel="stylesheet" href="./auth-gate.css">
 </head>
-<body class="lib-body" data-theme="night">
+<body class="lib-body" data-theme="night" data-auth-gate="pending">
 
   <!-- The shelf -->
   <div class="lib-app" id="library-view" hidden>
@@ -172,5 +173,19 @@
 
   <noscript><p class="lib-empty">The Library needs JavaScript to open your documents.</p></noscript>
   <script type="module" src="./library.mjs"></script>
+<script type="module" src="./auth-gate.mjs"></script>
+<div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
+  <div class="auth-gate-card">
+    <span class="auth-gate-emblem" aria-hidden="true"><img class="auth-gate-brand fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+    <p class="auth-gate-status" id="auth-gate-status" role="status" aria-live="polite">Checking your <strong>sign-in&hellip;</strong></p>
+    <p class="auth-gate-wait">Please wait a moment</p>
+    <div class="auth-gate-progress" aria-hidden="true"><i></i></div>
+    <span class="auth-gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+    <h1 id="auth-gate-title">Library locked</h1>
+    <p id="auth-gate-message">Your documents, notes and recall cards are private. Sign in with Google to open the Library.</p>
+    <a class="auth-gate-signin" id="auth-gate-signin" href="./auth.html?next=library.html">Sign in with Google</a>
+    <a class="auth-gate-home" href="./index.html">&larr; Back to the homepage</a>
+  </div>
+</div>
 </body>
 </html>

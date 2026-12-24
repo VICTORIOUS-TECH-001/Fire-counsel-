@@ -12,7 +12,7 @@ const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
 const requestedNext = new URLSearchParams(location.search).get("next") || "study.html#dashboard";
-const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "complete-profile.html"]);
+const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html"]);
 let authClient;
 const sessionScope = createRequestScope();
 
@@ -193,7 +193,7 @@ if (authClient) {
       googleButton.disabled = false;
       if (mfaForm.hidden) {
         googleButton.hidden = false;
-        setMessage("Sign in with your Google account to open FIRE COUNSEL Ai.");
+        setMessage("");
       }
       return;
     }

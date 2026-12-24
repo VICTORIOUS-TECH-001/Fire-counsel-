@@ -10,17 +10,48 @@ const integrations = [
   ["study.html", ["study-materials.mjs", "research-search.mjs", "student-profile.mjs", "presence.mjs", "workspace.mjs", "auth-gate.mjs"]],
   ["ai.html", ["ai-studio.mjs", "research-search.mjs", "presence.mjs", "auth-gate.mjs"]],
   ["examiner.html", ["examiner.mjs", "auth-gate.mjs"]],
-  ["admin.html", ["admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
+  ["admin.html", ["auth-gate.mjs", "admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
+  ["library.html", ["auth-gate.mjs", "library.mjs"]],
+  ["exam-results.html", ["auth-gate.mjs"]],
+  ["sas.html", ["auth-gate.mjs"]],
   ["auth.html", ["auth-page.mjs"]],
   ["complete-profile.html", ["complete-profile.mjs"]]
 ];
+
+// Every private page wears the same lock screen as the AI studio. The public
+// landing and sign-in pages must never be gated, or nobody could get in.
+const gatedPages = ["study.html", "ai.html", "examiner.html", "library.html", "exam-results.html", "sas.html", "admin.html"];
+const publicPages = ["index.html", "auth.html", "complete-profile.html"];
+
+for (const page of gatedPages) {
+  test(`${page} carries the shared sign-in gate`, () => {
+    const html = read(page);
+    for (const token of [
+      'data-auth-gate="pending"',
+      'id="auth-gate"',
+      'id="auth-gate-status"',
+      'id="auth-gate-message"',
+      'id="auth-gate-signin"',
+      '<link rel="stylesheet" href="./auth-gate.css">',
+      'type="module" src="./auth-gate.mjs"'
+    ]) assert.ok(html.includes(token), `${page} includes ${token}`);
+  });
+}
+
+for (const page of publicPages) {
+  test(`${page} is reachable without a sign-in`, () => {
+    const html = read(page);
+    assert.ok(!html.includes('id="auth-gate"'), `${page} has no gate markup`);
+    assert.ok(!html.includes("data-auth-gate"), `${page} has no gate flag`);
+  });
+}
 
 for (const [page, modules] of integrations) {
   test(`${page} loads its integration modules with every required DOM target`, () => {
     const html = read(page);
     const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
     for (const module of modules) {
-      assert.ok(html.includes(`type="module" src="./${module}"`), `${module} is mounted`);
+      assert.ok(html.includes(`type="module" src="./${module}"`) || html.includes(`type="module" src="/${module}"`), `${module} is mounted`);
       for (const match of read(module).matchAll(/["']#([a-z][a-z-]+)["']/g)) {
         assert.ok(ids.has(match[1]), `${module}: #${match[1]} exists in ${page}`);
       }
