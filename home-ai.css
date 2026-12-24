@@ -5,7 +5,7 @@
   margin: 0;
   padding: clamp(24px, 3vw, 40px) 0 clamp(64px, 8vw, 110px);
   background: transparent;
-  color: #e9e8f6;
+  color: #f5ebe5;
   text-align: center;
   overflow-wrap: anywhere;
   scroll-margin-top: calc(var(--site-header-height, 100px) + 36px);
@@ -16,7 +16,7 @@
 }
 .home-ai h2 {
   margin: 0;
-  color: #f0eefc;
+  color: #f6eae4;
   font-size: clamp(32px, 4.5vw, 54px);
   font-weight: 800;
   line-height: 1.1;
@@ -26,11 +26,11 @@
 .home-ai .home-ai-heading p {
   max-width: 700px;
   margin: 22px auto 0;
-  color: #aaa6c7;
+  color: #d0af9d;
   font-size: 14px;
   line-height: 1.85;
 }
-.home-ai .home-ai-heading .home-ai-closing { margin-top: 14px; color: #d1cde8; }
+.home-ai .home-ai-heading .home-ai-closing { margin-top: 14px; color: #d5b5a4; }
 .home-ai .home-ai-scene {
   --ai-chip-max: clamp(94px, 21vw, 144px);
   /* Diameter + a full pill + focus-ring room must fit, even at tablet widths.
@@ -53,7 +53,7 @@
   right: 10%;
   bottom: 0;
   height: 36%;
-  background: radial-gradient(ellipse at 50% 50%, rgba(87, 93, 212, .09), transparent 70%);
+  background: radial-gradient(ellipse at 50% 50%, rgba(194,65,12,.09), transparent 70%);
   pointer-events: none;
 }
 .home-ai .home-ai-stars { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
@@ -65,14 +65,14 @@
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
 }
-.home-ai .home-ai-track { position: absolute; inset: 0; border: 1px solid rgba(160, 150, 255, .12); border-radius: 50%; pointer-events: none; }
-.home-ai .home-ai-track-outer { inset: -10%; border-color: rgba(160, 150, 255, .045); }
+.home-ai .home-ai-track { position: absolute; inset: 0; border: 1px solid rgba(252,170,126, .12); border-radius: 50%; pointer-events: none; }
+.home-ai .home-ai-track-outer { inset: -10%; border-color: rgba(252,170,126, .045); }
 .home-ai .home-ai-orb { position: absolute; z-index: 1; inset: 16%; border-radius: 50%; }
 .home-ai .home-ai-halo {
   position: absolute;
   inset: -14%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 62%, rgba(70, 130, 255, .55) 76%, rgba(46, 230, 166, .18) 86%, transparent);
+  background: radial-gradient(closest-side, transparent 62%, rgba(250,136,75, .55) 76%, rgba(46, 230, 166, .18) 86%, transparent);
   animation: homeAIPulse 4s ease-in-out infinite;
   pointer-events: none;
 }
@@ -80,7 +80,7 @@
   position: absolute;
   inset: -3%;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, #2ee6a6, #3d7bff, #7b6cff, #3d7bff, #2ee6a6);
+  background: conic-gradient(from 0deg, #2ee6a6, #f59e0b, #c2410c, #8c3007, #2ee6a6);
   -webkit-mask: radial-gradient(farthest-side, transparent 85%, #000 87%, #000 93%, transparent 100%);
   mask: radial-gradient(farthest-side, transparent 85%, #000 87%, #000 93%, transparent 100%);
   filter: blur(2.5px);
@@ -91,11 +91,11 @@
 .home-ai .home-ai-shade,
 .home-ai .home-ai-core-link { position: absolute; inset: 6%; width: 88%; height: 88%; border-radius: 50%; }
 .home-ai .home-ai-matrix {
-  background: #020812;
+  background: #100804;
   opacity: .72;
   pointer-events: none;
 }
-.home-ai .home-ai-shade { box-shadow: inset 0 0 40px 10px rgba(0, 8, 30, .95); pointer-events: none; }
+.home-ai .home-ai-shade { box-shadow: inset 0 0 40px 10px rgba(122,41,8,.95); pointer-events: none; }
 .home-ai .home-ai-core-link {
   display: grid;
   place-items: center;
@@ -150,11 +150,11 @@
   max-width: var(--ai-chip-max);
   min-height: 36px;
   padding: 8px 15px;
-  border: 1px solid rgba(170, 160, 255, .2);
+  border: 1px solid rgba(252,170,126, .2);
   border-radius: 99px;
-  background: linear-gradient(165deg, rgba(43, 40, 65, .96), rgba(18, 17, 34, .96));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 8px 24px rgba(0, 0, 10, .5);
-  color: #e1dff2;
+  background: linear-gradient(165deg, rgba(122,41,8,.96), rgba(122,41,8,.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 8px 24px rgba(122,41,8,.5);
+  color: #f2e6df;
   font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
@@ -167,7 +167,7 @@
    single-line pill prevents collisions throughout the six-label orbit. */
 .home-ai .home-ai-chip-text { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-ai .home-ai-chip::before { content: ""; position: absolute; inset: -5px; border-radius: inherit; }
-.home-ai .home-ai-chip:hover { border-color: rgba(127, 240, 221, .6); color: #fff; background: #25233e; }
+.home-ai .home-ai-chip:hover { border-color: rgba(127, 240, 221, .6); color: #fff; background: #2a1d16; }
 .home-ai .home-ai-chip:focus-visible { outline: 3px solid #8ffff0; outline-offset: 4px; color: #fff; }
 /* Freeze both orbit transforms together while a pointer/keyboard user aims. */
 .home-ai .home-ai-orbit:hover,
@@ -186,15 +186,15 @@
   min-height: 48px;
   margin-top: 24px;
   padding: 14px 24px;
-  border: 1px solid rgba(170, 160, 255, .25);
+  border: 1px solid rgba(252,170,126, .25);
   border-radius: 99px;
-  background: rgba(123, 108, 255, .08);
-  color: #eceafa;
+  background: rgba(251,161,112, .08);
+  color: #f6eae4;
   font-size: 13px;
   line-height: 1.4;
   text-decoration: none;
 }
-.home-ai .home-ai-open:hover { border-color: #9f96e0; background: rgba(123, 108, 255, .16); }
+.home-ai .home-ai-open:hover { border-color: #c84f0e; background: rgba(251,161,112, .16); }
 .home-ai .home-ai-open:focus-visible { outline: 3px solid #8ffff0; outline-offset: 5px; }
 .home-ai .home-ai-open span { min-width: 0; }
 .home-ai .home-ai-open i { flex: 0 0 auto; font-style: normal; }
@@ -227,7 +227,7 @@
   .home-ai .home-ai-heading p { font-size: 13px; line-height: 1.8; }
   .home-ai .home-ai-scene { margin-top: 24px; }
   .home-ai .home-ai-chip { padding: 8px 12px; font-size: 10px; }
-  .home-ai .home-ai-shade { box-shadow: inset 0 0 20px 5px rgba(0, 8, 30, .95); }
+  .home-ai .home-ai-shade { box-shadow: inset 0 0 20px 5px rgba(122,41,8,.95); }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-ai *, .home-ai *::before, .home-ai *::after { animation: none !important; transition: none !important; }
