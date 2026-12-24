@@ -11,7 +11,7 @@ export function createMatrixColumns(random = Math.random) {
 }
 
 export function drawMatrix(context, columns, step = 1, random = Math.random) {
-  context.fillStyle = "rgba(16,8,4,0.14)";
+  context.fillStyle = "rgba(2,8,18,0.14)";
   context.fillRect(0, 0, SIZE, SIZE);
   context.font = "12px monospace";
   columns.forEach((column, index) => {
@@ -34,7 +34,7 @@ export function createStars(width, height, random = Math.random) {
 
 export function drawStars(context, stars, width, height, time) {
   context.clearRect(0, 0, width, height);
-  context.fillStyle = "#c84f0e";
+  context.fillStyle = "#b9b3ff";
   stars.forEach(star => {
     context.globalAlpha = .25 + .55 * Math.abs(Math.sin(time * .001 * star.s + star.p));
     context.beginPath();

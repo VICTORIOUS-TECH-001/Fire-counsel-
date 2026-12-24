@@ -46,7 +46,7 @@ test("matrix and stars retain the supplied orb's actual source parameters", () =
   const context = { fillRect(...args) { rectangles.push([this.fillStyle, ...args]); }, fillText(...args) { writes.push([this.font, ...args]); } };
   columns.forEach(column => { column.drop = 4; });
   drawMatrix(context, columns, 1, () => .5);
-  assert.deepEqual(rectangles[0], ["rgba(16,8,4,0.14)", 0, 0, 480, 480]);
+  assert.deepEqual(rectangles[0], ["rgba(2,8,18,0.14)", 0, 0, 480, 480]);
   assert.equal(writes.length, 32);
   assert.deepEqual(writes[0], ["12px monospace", "0", 0, 60]);
   assert.equal(columns[0].drop, 4.325);
