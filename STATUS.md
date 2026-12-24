@@ -1,8 +1,13 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 24 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (browser tests follow the sign-in screen; accounts have no end date)
+**Latest update:** 24 December 2026 (UTC), branch `arena/2e898a24-fire-counsel` (the Library voices read again; the warm-up tokens are built by a tested function)
 
-## Current pass — the checks on `main` pass again
+## Current pass — why the Library's AI voice could not read aloud
+
+- **The Kokoro engine died at every start, on Chrome.** The warm-up inference in `library-voice-worker.mjs` fed the model `BigInt64Array.from([0, 24n, 0n])` — a plain number mixed with BigInts — which throws “Cannot convert 0 to a BigInt” in V8 before the first run, so the worker reported failure and the player said the voice “could not be used”. The browser tests never caught it because they replace the worker with a stub. The warm-up tokens now come from `warmupTokens()` in `library-kokoro.mjs` (`[0n, 24n, 0n]`), covered by a frontend test that builds them for real, and a failed start is logged in the worker console with its error. `sw.js` is `v73`, so a returning browser replaces the cached worker instead of starting the broken one offline. Verified in Chromium with the real model, engine and phonemizer on all three library homes (server with `/vendor`, static copy without it, isolated page on the CDN runtime): the voices download, the engine starts, and sentences play to the end.
+- **Verification:** `npm run check` and lint passed; frontend **244/244**; the five Library voice browser tests passed.
+
+## Previous pass — the checks on `main` pass again
 
 - **Why the website was held back.** The sign-in screen on the Library, admin, exam results and Student Administration pages was merged without changes to the browser tests. The checks on `main` failed, so "Publish website" was skipped. The tests now sign in first and look at what a locked page still holds.
 - **The blue and violet home page reaches returning visitors.** `sw.js` is `v72`; without a new number a browser that had saved the orange styles would keep them.

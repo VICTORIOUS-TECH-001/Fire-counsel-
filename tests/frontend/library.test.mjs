@@ -7,7 +7,7 @@ import {
   readingTimeMinutes, renderMarkdown, resolveZipPath, saveAsHint, sha256Hex, speechUnits, splitPages, splitParagraphs, splitPhrases, splitSentences, splitWords,
 } from "../../library-core.mjs";
 import { docToText, parseCsv, rtfToText } from "../../library-formats.mjs";
-import { joinWavs, KOKORO_BYTES, KOKORO_FILES, KOKORO_MODEL, KOKORO_VOICES, missingBytes, normalizeForSpeech, styleOffset, toPhonemes, toTokens, wavBytes, wavHeader } from "../../library-kokoro.mjs";
+import { joinWavs, KOKORO_BYTES, KOKORO_FILES, KOKORO_MODEL, KOKORO_VOICES, missingBytes, normalizeForSpeech, styleOffset, toPhonemes, toTokens, warmupTokens, wavBytes, wavHeader } from "../../library-kokoro.mjs";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -181,6 +181,16 @@ test("library kokoro: sentences join into one downloadable WAV file", async () =
   assert.equal(samples.getInt16(0, true), 0, "the first sentence's samples come first");
   assert.equal(samples.getInt16(2, true), Math.trunc(0.5 * 0x7fff));
   assert.equal(samples.getInt16(6, true), Math.trunc(0.25 * 0x7fff), "the second sentence follows right after the first");
+});
+
+test("library kokoro: the warm-up tokens can be built (a mixed number/BigInt list cannot)", () => {
+  // BigInt64Array.from([0, 24n, 0n]) throws "Cannot convert 0 to a BigInt" in
+  // V8. That was the engine warm-up in library-voice-worker.mjs, so the real
+  // engine failed every start while the mocked-worker browser tests passed:
+  // no Kokoro voice ever read. Building the tokens here fails loudly instead.
+  assert.deepEqual(warmupTokens(), BigInt64Array.from([0n, 24n, 0n]));
+  assert.equal(warmupTokens().length, 3);
+  assert.match(read("library-voice-worker.mjs"), /warmupTokens\(\)/, "the worker feeds the warm-up from library-kokoro.mjs");
 });
 
 test("library voice: the player never waits for ever on a quiet worker", () => {
