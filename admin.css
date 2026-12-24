@@ -148,3 +148,8 @@
 .pub-social-preview img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 8px; }
 .pub-social-preview h3 { margin: 8px 0 2px; }
 .pub-social-preview p { color: #bbb; margin: 0; }
+
+/* Student Administration Suite entry — visually distinct from regular tabs. */
+#sas-suite-link{border:1px solid rgba(230,171,84,.5);background:linear-gradient(90deg,rgba(230,171,84,.18),rgba(230,171,84,.05));color:#f2d7a4;margin-top:12px;font-weight:800}
+#sas-suite-link span{background:#e6ab54;color:#271d13}
+#sas-suite-link:hover{background:linear-gradient(90deg,rgba(230,171,84,.34),rgba(230,171,84,.12));color:#fff}

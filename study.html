@@ -48,7 +48,7 @@
 </a>
 <a class="ws-help" href="./ai.html" id="ws-help"><span class="ws-help-icon"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="14" width="4" height="6" rx="1.5"/><rect x="17.5" y="14" width="4" height="6" rx="1.5"/><path d="M19.5 20c0 1-1.5 2-4.5 2h-2"/></svg></span><span><strong id="ws-help-title">Need Help?</strong><small id="ws-help-subtitle">Chat with FIRE COUNSEL Ai</small></span></a>
 <div class="ws-connection"><span class="status-dot" id="connection-dot"></span><span><strong id="connection-label">Ready to study</strong><small id="connection-detail">Checking connection&hellip;</small></span></div>
-<span hidden id="workspace-label">Student workspace</span>
+<span hidden id="workspace-label">My Academics</span>
 </aside>
 <div class="scrim" id="scrim"></div>
 <main class="main ws-main" id="main-content">
@@ -61,7 +61,7 @@
 <button aria-label="Help and privacy" class="ws-icon-button" id="help-button" title="Help &amp; privacy" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5h.01"/></svg></button>
 <div class="ws-bell-wrap"><button aria-controls="ws-bell-panel" aria-expanded="false" aria-label="Notifications" class="ws-icon-button ws-bell" id="ws-bell" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="ws-bell-count" hidden id="ws-bell-count">0</span></button><div class="ws-bell-panel" hidden id="ws-bell-panel" role="region" aria-label="Notifications"></div></div>
 <a class="ws-signin" href="./auth.html?next=study.html" id="ws-signin">Sign in</a>
-<a class="profile ws-user" data-go="profile" href="#profile" id="student-profile-link" aria-label="Open your profile"><span class="avatar" aria-hidden="true"><span id="student-profile-avatar">FC</span><img id="student-profile-photo" width="44" height="44" alt="" referrerpolicy="no-referrer" hidden></span><span class="profile-info"><strong id="student-profile-name">Student workspace</strong><small id="profile-role">Local-first workspace</small></span><span class="plan-badge" id="student-plan-badge" hidden></span><svg class="ws-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
+<a class="profile ws-user" data-go="profile" href="#profile" id="student-profile-link" aria-label="Open your profile"><span class="avatar" aria-hidden="true"><span id="student-profile-avatar">FC</span><img id="student-profile-photo" width="44" height="44" alt="" referrerpolicy="no-referrer" hidden></span><span class="profile-info"><strong id="student-profile-name">My Academics</strong><small id="profile-role">Local-first workspace</small></span><span class="plan-badge" id="student-plan-badge" hidden></span><svg class="ws-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a>
 </div>
 <a class="fc-brand-lockup ws-top-brand" href="./index.html" aria-label="FIRE COUNSEL Ai home">
   <span class="fc-brand-emblem"><img id="ws-top-logo" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72" decoding="async"></span>
@@ -232,21 +232,6 @@
   <dl class="profile-device-details" id="profile-device-details" hidden><dt>Registered</dt><dd id="profile-bound-at">—</dd><dt>Last profile sync</dt><dd id="profile-last-seen">—</dd><dt>Last observed connection IP</dt><dd id="profile-observed-ip">Unavailable</dd><dt>Address source</dt><dd id="profile-ip-source">Unavailable</dd></dl>
   <p>IP addresses change on mobile data, Wi-Fi and VPNs, and several people may share one. An IP change does not create another account. An unconfigured or intermediary proxy may hide your public IP; FIRE COUNSEL Ai does not guess it or ask an external IP service.</p>
 </section>
-<section class="integration-card student-page-card" aria-labelledby="student-page-title">
-  <div class="eyebrow">FIRESTORE · YOUR PUBLIC PAGE</div><h2 id="student-page-title">My public student page</h2>
-  <p>A small page you own in Firebase Firestore, separate from the private profile above. Nothing is visible to visitors until you tick <strong>Publish my page</strong>. Your study files are never part of it.</p>
-  <p class="integration-status" id="student-page-status" role="status" aria-live="polite">Checking Firebase sign-in…</p>
-  <form id="student-page-form" class="student-profile-form" hidden>
-    <label class="database-field">Display name<input id="student-page-name" type="text" autocomplete="name" required maxlength="120" placeholder="Name shown on your public page"></label>
-    <label class="database-field">Headline<input id="student-page-headline" type="text" maxlength="160" placeholder="e.g. 300-level law student"></label>
-    <label class="database-field">About you<textarea id="student-page-bio" rows="4" maxlength="2000" placeholder="A short introduction visitors will read"></textarea></label>
-    <label class="database-field">Links<textarea id="student-page-links" rows="3" placeholder="One https:// link per line (at most 5)"></textarea><small>https:// links only — for example a portfolio or society page.</small></label>
-    <label class="database-field">Focus areas<input id="student-page-focus" type="text" maxlength="360" placeholder="Comma-separated, e.g. Tort, Contract, Constitutional law"></label>
-    <label class="profile-policy"><input id="student-page-published" type="checkbox"><span><strong>Publish my page.</strong> Anyone with the link can read it while this is on. Untick it to make the page private again.</span></label>
-    <button class="button primary" id="student-page-save" type="submit">Save my public page</button>
-  </form>
-  <div class="integration-actions" id="student-page-actions" hidden><a class="mini-link" id="student-page-view-link" href="./student.html" target="_blank" rel="noopener noreferrer">View my public page ↗</a><small id="student-page-updated"></small></div>
-</section>
 <section class="integration-card student-security-card" id="profile-security" aria-labelledby="profile-security-title" hidden>
   <div class="eyebrow">FIREBASE ACCOUNT SECURITY</div><h2 id="profile-security-title">Email &amp; password</h2><p>Credentials are handled directly by Firebase, never stored in Neon or returned with your profile. Sensitive changes require you to confirm your current Firebase password or Google account.</p>
   <p class="integration-status" id="profile-security-status" role="status" aria-live="polite"></p>
@@ -269,7 +254,7 @@
     <div class="footer-main" id="footer-main">
       <div class="footer-brand"><a class="site-brand footer-mark fc-brand-lockup" href="./index.html#home"><span class="brand-image-wrap fc-brand-emblem"><img src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72" loading="lazy"></span><span class="brand-copy fc-brand-copy"><strong>FIRE COUNSEL Ai</strong><small>Ignite your legal intelligence</small></span></a><p>A focused legal-learning space for clearer study, stronger recall and confident practice.</p></div>
       <div class="footer-column"><h3>Explore</h3><a href="./publications">Publications</a><a href="./library.html">Library</a><a href="./index.html#learning">Learning tools</a><a href="./index.html#cases">Case notes</a></div>
-      <div class="footer-column"><h3>Study space</h3><a href="./study.html#dashboard">Student workspace</a><a href="./study.html#library">Personal library</a><a href="./study.html#exams">Exam practice</a></div>
+      <div class="footer-column"><h3>Study space</h3><a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a><a href="./study.html#library">Personal library</a><a href="./study.html#exams">Exam practice</a></div>
       <div class="footer-column"><h3>Information</h3><a href="./index.html#resources">Trusted legal links</a><a href="./index.html#privacy-note">Privacy-first preview</a></div>
     </div>
     <div class="footer-disclaimer" id="footer-disclaimer">FIRE COUNSEL Ai is a study aid, not a law firm or a substitute for legal advice. Verify legal materials against authoritative sources.</div>
@@ -282,7 +267,6 @@
 <script type="module" src="./study-materials.mjs"></script>
 <script type="module" src="./research-search.mjs"></script>
 <script type="module" src="./student-profile.mjs"></script>
-<script type="module" src="./student-page.mjs"></script>
 <script type="module" src="./presence.mjs"></script>
 
 </body>

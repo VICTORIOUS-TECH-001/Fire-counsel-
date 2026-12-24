@@ -48,7 +48,7 @@ function validSiteContent(uid) {
         eyebrow: "A FRESH WAY TO STUDY LAW", title: "Build legal clarity.", accent: "Move with confidence.",
         body: "A focused home for your law courses.", image: "./assets/images/pexels-law-judge.jpg",
         imageAlt: "A judge writing", imageCredit: "Photo · Pexels",
-        primaryLabel: "Open student workspace", primaryHref: "https://student.firecounselpdf.workers.dev/",
+        primaryLabel: "Open My Academics", primaryHref: "https://student.fire-counsel-student-workspace.workers.dev/",
         secondaryLabel: "See the study tools", secondaryHref: "#learning"
       }]
     },

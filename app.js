@@ -90,7 +90,7 @@
     const studentNav = $("#student-nav");
     if (studentNav) studentNav.hidden = false;
     $$("#student-nav .nav-link").forEach(link => link.classList.toggle("active", link.dataset.page === valid));
-    $("#workspace-label").textContent = "Student workspace";
+    $("#workspace-label").textContent = "My Academics";
     $("#breadcrumb-workspace").textContent = "Student";
     $("#page-breadcrumb").textContent = ({dashboard:"Overview","ai-chat":"Research desk",subjects:"My courses",library:"Study library",memory:"Case flashcards",exams:"Past questions",planner:"Study planner",profile:"My profile"})[valid];
     document.dispatchEvent(new CustomEvent("fire-counsel:page", {detail:{page:valid}}));

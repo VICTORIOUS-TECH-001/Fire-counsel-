@@ -132,7 +132,7 @@ test("Google provider details and safe photo fallbacks survive outages, account 
   await expect(page.locator("#student-profile-avatar")).toHaveText("PF");
   await page.locator("#profile-signout").click();
   await expect(page.locator("#auth-gate-signin")).toBeVisible();
-  await expect(page.locator("#student-profile-name")).toHaveText("Student workspace");
+  await expect(page.locator("#student-profile-name")).toHaveText("My Academics");
   for (const id of ["profile-welcome", "ws-account-welcome"]) {
     await expect(page.locator(`#${id}`)).toHaveText("");
     await expect(page.locator(`#${id}`)).toBeHidden();
@@ -282,7 +282,7 @@ test("a delayed profile load cannot restore a signed-out user's details", async 
   const returned = page.waitForResponse("**/api/v1/profile");
   release(); await finish(page, await returned);
   await expect(page.locator("#student-profile-form")).toBeHidden();
-  await expect(page.locator("#student-profile-name")).toHaveText("Student workspace");
+  await expect(page.locator("#student-profile-name")).toHaveText("My Academics");
   await expect(page.locator("#student-profile-status")).toContainText("Sign in");
   await expect(page.locator("#profile-welcome")).toHaveText("");
   await expect(page.locator("#ws-account-welcome")).toHaveText("");
