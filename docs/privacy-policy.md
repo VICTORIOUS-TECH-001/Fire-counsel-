@@ -69,7 +69,7 @@ Our database and website are in the United States. Some of the companies above w
 
 | What | How long |
 | --- | --- |
-| Account, registration and progress | Until your account is deleted |
+| Account, registration and progress | No end date. We do not delete an account because it is not used, and signing out does not delete it. It ends only if you ask us to delete it, or if it is closed under the [Terms of Service](terms-of-service.md) |
 | Chats | Until you delete them, or your account is deleted. A chat from which you made an examination can be deleted once the examination is gone |
 | What the tutor remembers | Used for up to one year after you last mentioned it; deleted with your account, or earlier if you ask |
 | Practice examinations, uploaded pages and results | About 90 days after they are marked, then deleted automatically |

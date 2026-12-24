@@ -18,6 +18,7 @@ A list of institutions on the site does not mean that an institution is our part
 - You sign in with your own Google account. Give true details when you register and keep them up to date.
 - One account is for one person. Do not share it or use someone else's.
 - Your profile opens in one browser. If you change your phone or browser, or clear its data, an administrator can reset it after confirming that it is you.
+- Your account has no end date. On your registered browser you stay signed in until you sign out. Signing out does not delete anything: sign in again on the same browser and your account is there.
 - If you are under 18, a parent or guardian must agree to these terms before you register. **[Confirm this rule.]**
 - If you think someone else has used your account, tell us at once.
 
