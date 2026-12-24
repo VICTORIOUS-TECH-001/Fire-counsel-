@@ -213,13 +213,15 @@ test("the AI page lists every function and links back from the study space", () 
 });
 
 test("every page shows the FIRE COUNSEL Ai fire preloader first, and the student workspace is fully wired", () => {
-  for (const page of pages) {
+  for (const page of [...pages, "sas.html"]) {
     const html = read(page);
     const head = html.slice(0, html.indexOf("</head>"));
     assert.match(head, /<link[^>]*href="\.\/preloader\.css"/, `${page} loads the preloader styles in <head>`);
     const body = html.slice(html.indexOf("<body"));
     assert.ok(body.indexOf('id="fc-preloader"') < 300, `${page}: the preloader is the first thing in <body>`);
     assert.match(body, /class="fc-pre-mark"[^>]*fire-counsel-flame\.png/, `${page}: the brand flame from the AI chat is shown`);
+    const wordmark = body.slice(body.indexOf('class="fc-pre-name">'), body.indexOf('<div class="fc-pre-tag">')).replace(/^[^>]*>|<[^>]*>/g, " ");
+    assert.equal(wordmark.trim().split(/\s+/).join(" "), "FIRE COUNSEL Ai", `${page}: the loading screen says the name once`);
     assert.match(body, /<script src="\.\/preloader\.js"><\/script>/, `${page}: the preloader script runs`);
   }
   const css = read("preloader.css");
