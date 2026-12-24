@@ -110,7 +110,7 @@ test("the Library's styles are fetched with its page, and kept for offline use",
 });
 
 test("the shell cache version is bumped beyond the stale examiner handoff", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v66";/);
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v67";/);
   assert.doesNotMatch(source, /fire-counsel-shell-v51/);
 });
 

@@ -23,28 +23,33 @@
   <link rel="preload" href="./assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./library.css">
 </head>
-<body class="lib-body">
-  <header class="lib-header">
-    <button class="lib-menu-btn" id="lib-menu-btn" type="button" aria-expanded="false" aria-controls="lib-menu" aria-label="Open navigation"><span></span><span></span><span></span></button>
-    <a class="lib-brand" href="./index.html" aria-label="Fire Counsel home">
-      <img src="./assets/images/fire-counsel-flame.png" alt="" width="40" height="40">
-      <span class="lib-brand-text"><strong>FIRE <em>COUNSEL</em></strong><small>Ignite your legal intelligence</small></span>
-    </a>
-    <nav class="lib-header-nav" aria-label="Main navigation">
-      <a href="./index.html">Home</a>
-      <a href="./publications">Publications</a>
-      <a href="./library.html" class="is-active" aria-current="page">Library</a>
-      <a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a>
+<body class="lib-body" data-theme="night">
+
+  <!-- The shelf -->
+  <div class="lib-app" id="library-view" hidden>
+    <nav class="lib-drawer" id="lib-menu" aria-label="Library">
+      <a class="lib-brand" href="./index.html" aria-label="Fire Counsel home">
+        <img src="./assets/images/fire-counsel-flame.png" alt="" width="44" height="44">
+        <span><strong>FIRE <em>COUNSEL</em></strong><small>Library</small></span>
+      </a>
+      <a href="./library.html?section=reading" data-section="reading"><i data-icon="repeat"></i>Active Reading</a>
+      <a href="./library.html" data-section="all"><i data-icon="book"></i>My Legal Library</a>
+      <a href="./library.html?section=favorites" data-section="favorites"><i data-icon="star"></i>Saved Materials</a>
+      <a href="./library.html?section=toread" data-section="toread"><i data-icon="clock"></i>Reading Queue</a>
+      <a href="./library.html?section=finished" data-section="finished"><i data-icon="done"></i>Completed Reading</a>
+      <a href="./library.html?section=authors" data-section="authors"><i data-icon="person"></i>Contributors</a>
+      <a href="./library.html?section=collections" data-section="collections"><i data-icon="folder"></i>My Folders</a>
+      <a href="./library.html?section=formats" data-section="formats"><i data-icon="layers"></i>File Types</a>
+      <a href="./library.html?section=trash" data-section="trash"><i data-icon="trash"></i>Recently Deleted</a>
+      <button type="button" id="open-settings"><i data-icon="gear"></i>Library Preferences</button>
+      <hr>
+      <a href="./index.html"><i data-icon="home"></i>Home</a>
+      <a href="./publications"><i data-icon="news"></i>Publications</a>
+      <a href="https://student.fire-counsel-student-workspace.workers.dev/"><i data-icon="cap"></i>My Academics</a>
+      <a href="./ai.html"><i data-icon="spark"></i>AI studio</a>
+      <a href="./auth.html"><i data-icon="login"></i>Sign in</a>
     </nav>
-  </header>
-  <nav class="lib-menu" id="lib-menu" hidden aria-label="Site navigation">
-    <a href="./index.html">Home</a>
-    <a href="./publications">Publications</a>
-    <a href="./library.html" class="is-active" aria-current="page">Library</a>
-    <a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a>
-    <a href="./ai.html">AI studio</a>
-    <a href="./auth.html">Sign in</a>
-  </nav>
+    <div class="lib-shade is-drawer" id="drawer-shade" hidden></div>
 
     <div class="lib-shelf">
       <header class="lib-top">
@@ -162,34 +167,7 @@
         <button type="button" data-colour="purple" aria-label="Purple"></button>
       </div>
     </div>
-  </main>
-
-  <footer class="lib-footer">
-    <span>FIRE COUNSEL Ai · Library</span>
-    <nav aria-label="Footer">
-      <a href="./index.html">Home</a>
-      <a href="./publications">Publications</a>
-      <a href="./library.html" aria-current="page">Library</a>
-      <a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a>
-    </nav>
-  </footer>
-
-  <div class="lib-selection-bar" id="selection-bar" hidden>
-    <button type="button" data-action="highlight">Highlight</button>
-    <button type="button" data-action="note">Note</button>
-    <button type="button" data-action="bookmark">Bookmark</button>
-    <button type="button" data-action="flashcard">Flashcard</button>
-    <button type="button" data-action="speak">Speak</button>
-    <button type="button" data-action="define">Define</button>
-    <button type="button" data-action="copy">Copy</button>
-  </div>
-
-  <div class="lib-modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="lib-modal-card">
-      <h2 id="modal-title"></h2>
-      <div id="modal-body"></div>
-      <div class="lib-toolbar" style="margin-top:1rem"><button class="lib-btn primary" id="modal-close" type="button">Close</button></div>
-    </div>
+    <div class="lib-dimmer" id="dimmer" aria-hidden="true"></div>
   </div>
 
   <noscript><p class="lib-empty">The Library needs JavaScript to open your documents.</p></noscript>
