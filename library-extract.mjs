@@ -163,6 +163,53 @@ export async function makeThumb(blob, format) {
   try { return await pdfThumb(pdf); } finally { pdf.loadingTask.destroy(); }
 }
 
+/**
+ * The first page of a document's own words, for the shelf tile: what a phone's
+ * downloads list shows for a text file — a white page with the beginning of
+ * the text, so the shelf shows the book itself and not only a file icon.
+ */
+export async function makeTextThumb(text) {
+  try {
+    const width = 420;
+    const height = 594; // A4-ish, like the page a PDF cover shows
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const pen = canvas.getContext("2d");
+    pen.fillStyle = "#fff";
+    pen.fillRect(0, 0, width, height);
+    pen.fillStyle = "#141414";
+    pen.font = '15px "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    const margin = 28;
+    const room = width - margin * 2;
+    const bottom = height - margin;
+    // Drop the marks markdown writes around words; keep the words themselves.
+    const lines = String(text).replace(/\r\n?/g, "\n").slice(0, 8000).split("\n")
+      .map((line) => line.replace(/^\s{0,3}(?:#{1,6}\s+|[-*+]\s+|>\s?)/, "").replace(/\s+/g, " ").trim());
+    let y = margin + 15;
+    let gap = 0;
+    for (const line of lines) {
+      if (y > bottom) break;
+      if (!line) { gap = 8; continue; } // a blank line is a paragraph
+      if (gap) { y += gap; gap = 0; }
+      let out = "";
+      for (const word of line.split(" ")) {
+        const probe = out ? `${out} ${word}` : word;
+        if (pen.measureText(probe).width > room && out) {
+          pen.fillText(out, margin, y);
+          y += 21;
+          out = word;
+        } else out = probe;
+      }
+      if (out) {
+        pen.fillText(out, margin, y);
+        y += 21;
+      }
+    }
+    return await toJpeg(canvas);
+  } catch { return null; }
+}
+
 // --- Office files, books and web pages ----------------------------------------------------------------
 
 const MAX_PICTURES = 12e6; // characters of picture data kept with one document

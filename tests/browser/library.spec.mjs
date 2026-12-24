@@ -498,24 +498,22 @@ test.describe("on the production server", () => {
     await page.getByRole("button", { name: /Emma/ }).click();
     await expect(page.locator(".lib-download")).toContainText("The voices are ready");
 
-    // The sheet turns the open document into one file with the voice just
+    // The sheet turns the open document into one MP3 with the voice just
     // chosen. Making it takes minutes on a real document, and a phone only
     // starts a download from a fresh tap, so saving is its own step.
     const sheet = page.getByRole("dialog");
     await expect(sheet).toContainText("Save as audio");
     await sheet.getByRole("button", { name: "Make audio file" }).click();
-    const save = sheet.getByRole("button", { name: "Save speech.wav" });
+    const save = sheet.getByRole("button", { name: "Save speech.mp3" });
     await expect(save).toBeVisible({ timeout: 15_000 });
     const finished = page.waitForEvent("download");
     await save.click();
     const download = await finished;
-    expect(download.suggestedFilename()).toBe("speech.wav");
-    const wav = readFileSync(await download.path());
-    expect(wav.subarray(0, 4).toString()).toBe("RIFF");
-    expect(wav.subarray(8, 12).toString()).toBe("WAVE");
-    const dataBytes = wav.readUInt32LE(40);
-    expect(dataBytes).toBe(3 * 12000 * 2, "every sentence's samples, under one header");
-    expect(wav.length).toBe(44 + dataBytes);
+    expect(download.suggestedFilename()).toBe("speech.mp3");
+    const mp3 = readFileSync(await download.path());
+    expect(mp3[0]).toBe(0xff, "an MP3 frame starts with the sync byte");
+    expect(mp3[1] & 0xe0).toBe(0xe0, "and carries its seven sync bits");
+    expect(mp3.length).toBeGreaterThan(500, "three sentences of real audio, compressed");
     await expect(page.locator(".lib-toast")).toContainText("Audio file saved");
     // The button comes back for another file, and every sentence was made once.
     await expect(sheet.getByRole("button", { name: "Make audio file" })).toBeVisible();
