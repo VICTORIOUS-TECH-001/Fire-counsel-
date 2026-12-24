@@ -782,7 +782,8 @@ test("a pending database list cannot restore records after administrator sign-ou
   await page.locator("#admin-signout").click();
   const returned = page.waitForResponse("**/api/v1/admin/database/universities?*");
   release(); await finishReply(page, await returned);
-  await page.locator("[data-panel=database]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
+  await page.locator("[data-panel=database]").dispatchEvent("click");
   await expect(page.locator("#database-table-body")).toBeEmpty();
   await expect(page.locator("#database-new")).toBeDisabled();
   await expect(page.locator("#admin-auth-status")).toHaveAttribute("data-state", "signed-out");

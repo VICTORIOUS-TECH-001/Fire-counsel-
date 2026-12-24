@@ -375,7 +375,7 @@ test("provider diagnostics are explicit admin-only calls, explain rejected crede
   }
   await page.locator(".station-connection").screenshot({ path: ".cache/counsel-station-diagnostics.png" });
   await page.locator("#admin-signout").click();
-  await expect(page.getByRole("button", { name: "Test Admin Gemini", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Test Admin Gemini", exact: true, includeHidden: true })).toBeDisabled();
   await expect(page.locator("#station-test-status")).not.toContainText("accepted the test");
 });
 
@@ -530,6 +530,6 @@ test("each Gemini/Groq model diagnostic is pinned and explicit, and optional Gro
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#admin-signout").click();
   await expect(page.locator("#station-model-tests button")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Test Admin Groq", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Test Admin Groq", exact: true, includeHidden: true })).toBeDisabled();
   await expect(page.locator("#station-test-status")).not.toContainText("accepted the test");
 });

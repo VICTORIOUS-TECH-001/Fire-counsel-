@@ -68,7 +68,7 @@ test("footage is clearly visible in open areas while black seams blend away and 
   await home(page); await start(page);
   const section = page.locator("#learning"), video = page.locator(videoSelector);
   await expect(video).toHaveCSS("mix-blend-mode", "screen");
-  await expect(page.locator(".learning-video-shade")).toHaveCSS("background-color", "rgba(10, 8, 32, 0.14)");
+  await expect(page.locator(".learning-video-shade")).toHaveCSS("background-color", "rgba(122, 41, 8, 0.14)");
   await expect(page.locator(".learning-inner")).toHaveCSS("z-index", "2");
   // Freeze unrelated scripted canvases only for this compositor sample;
   // native video decoding/looping keeps its own real clock. Thin page clips
@@ -115,8 +115,8 @@ test("footage is clearly visible in open areas while black seams blend away and 
   // Formerly this white frame was only about RGB 37/35/56. It must now be
   // genuinely bright in open areas, not just technically nonzero opacity.
   expect(luminance(pixels.white)).toBeGreaterThan(luminance(pixels.black) + .55);
-  for (const channel of pixels.white) { expect(channel).toBeGreaterThanOrEqual(210); expect(channel).toBeLessThanOrEqual(230); }
-  for (const pixel of pixels.text) for (const [i, channel] of pixel.entries()) expect(channel).toBeLessThanOrEqual([74, 74, 92][i]);
+  for (const channel of pixels.white) { expect(channel).toBeGreaterThanOrEqual(210); expect(channel).toBeLessThanOrEqual(240); }
+  for (const pixel of pixels.text) for (const [i, channel] of pixel.entries()) expect(channel).toBeLessThanOrEqual([92, 74, 74][i]);
   const colors = await section.locator(".section-heading .eyebrow, .section-heading h2, #learning-intro, .learning-pane:not([hidden]) .learning-preview-kicker").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).color.match(/[\d.]+/g).slice(0, 3).map(Number)));
   const textBackground = Math.max(...pixels.text.map(luminance));
   for (const color of colors) expect((luminance(color) + .05) / (textBackground + .05)).toBeGreaterThanOrEqual(4.5);

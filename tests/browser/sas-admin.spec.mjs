@@ -7,6 +7,9 @@ const PENDING = { firebase_uid: "stu/2", full_name: "Bola Ade", email: "bola@exa
 const signIn = (page) => page.route("**/firebase/auth-client.mjs", (route) => route.fulfill({ contentType: "text/javascript", body: `
   export const firebaseAuth = { currentUser: { uid: "admin" } };
   export const onAuthStateChanged = (_auth, callback) => queueMicrotask(() => callback(firebaseAuth.currentUser));
+  export const onIdTokenChanged = onAuthStateChanged;
+  export const getRedirectResult = async () => null;
+  export const hasGoogleSession = async () => true;
   export const getApiAuthorizationHeader = async () => ({ Authorization: "Bearer synthetic" });` }));
 
 /** The signed-in suite, with every /api/v1/sas reply made here. */

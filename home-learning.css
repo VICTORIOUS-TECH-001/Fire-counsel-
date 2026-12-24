@@ -39,7 +39,7 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
-.home-learning[data-video-visible="true"] { --learning-content-backdrop: rgba(122,41,8,.72); }
+.home-learning[data-video-visible="true"] { --learning-content-backdrop: rgba(31,17,9,.76); }
 .home-learning[data-video-visible="true"] .learning-background-video { opacity: 1; }
 .home-learning .learning-video-shade { z-index: 1; background: rgba(122,41,8,.14); }
 .home-learning .learning-background-video::-webkit-media-controls,

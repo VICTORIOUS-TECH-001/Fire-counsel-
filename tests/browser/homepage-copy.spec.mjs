@@ -245,7 +245,8 @@ test("a late draft response cannot replace the editor or re-enable fields after 
     await (await response).finished();
     await expect(page.locator("#json-editor")).toHaveAttribute("data-homepage-ready", "false");
     await expect(page.locator("#json-editor")).not.toHaveValue(/A late unpublished draft/);
-    await page.locator("[data-panel=content]").click();
+    await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
+    await page.locator("[data-panel=content]").dispatchEvent("click");
     await expect(field(page, "hero.copy.title")).toBeDisabled();
     await expect(field(page, "aiSpotlight.title")).toBeDisabled();
     await expect(page.locator("#publish-site")).toBeDisabled();
@@ -256,7 +257,8 @@ test("signed-out and non-admin accounts cannot enable the new copy fields", asyn
   await stubAuth(page);
   await page.route("**/api/**", route => json(route, { error: "Administrator required" }, 403));
   await page.goto("/admin.html");
-  await page.locator("[data-panel=content]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
+  await page.locator("[data-panel=content]").dispatchEvent("click");
   await expect(field(page, "hero.copy.title")).toBeDisabled();
   await expect(field(page, "aiSpotlight.title")).toBeDisabled();
   await expect(page.locator("#publish-site")).toBeDisabled();

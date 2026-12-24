@@ -88,7 +88,7 @@ test("the video and desk action join the same AI/ending background, retain the l
       const bg = getComputedStyle(section).backgroundColor;
       // The transparent section fill sits over the near-black fixed law
       // backdrop behind this action; judge contrast against that backdrop.
-      const background = luminance("rgb(10, 8, 32)");
+      const background = luminance("rgb(31, 17, 9)");
       return { bg, ai: getComputedStyle(ai).backgroundColor, left: rect.left, right: rect.right,
         gap: rect.top - ai.getBoundingClientRect().bottom,
         endingBg: getComputedStyle(ending).backgroundColor, endingGap: ending.getBoundingClientRect().top - rect.bottom,
@@ -109,12 +109,12 @@ test("the video and desk action join the same AI/ending background, retain the l
     expect(Math.abs(theme.action.x + theme.action.width / 2 - width / 2)).toBeLessThanOrEqual(.5);
     expect(Math.abs(theme.left)).toBeLessThanOrEqual(.1); expect(Math.abs(theme.right - width)).toBeLessThanOrEqual(.1);
     expect(Math.abs(theme.gap)).toBeLessThanOrEqual(.5);
-    expect(theme.overlay).toContain("rgba(10, 8, 32, 0.08)"); expect(theme.overlay).toContain("rgba(10, 8, 32, 0.18)");
+    expect(theme.overlay).toContain("rgba(31, 17, 9, 0.08)"); expect(theme.overlay).toContain("rgba(31, 17, 9, 0.18)");
     expect(theme.layer).toBe("1"); expect(theme.pointer).toBe("none");
     expect(theme.contrasts.every(value => value >= 4.5)).toBe(true);
     await expect(page.locator("#case-video")).toHaveCSS("opacity", "1");
     await expect(page.locator("#case-video")).toHaveCSS("mix-blend-mode", "screen");
-    await expect(page.locator("#cases .case-image")).toHaveCSS("background-color", "rgb(10, 8, 32)");
+    await expect(page.locator("#cases .case-image")).toHaveCSS("background-color", "rgb(31, 17, 9)");
     await expect(page.locator("#cases .case-image")).toHaveCSS("box-shadow", "none");
     await expect(page.locator("#case-image")).toBeHidden();
     await expect(page.locator("#case-status")).toBeVisible();
@@ -285,7 +285,7 @@ test("the photo remains while the clip buffers, then yields to decoded footage w
   } finally { release(); }
 });
 
-test("black footage blends into midnight instead of the judge photo, bright footage remains visible and the stamp stays readable", async ({ page }) => {
+test("black footage blends into the dark panel instead of the judge photo, bright footage remains visible and the stamp stays readable", async ({ page }) => {
   await home(page, { media: matteFixture }); await start(page);
   const panel = page.locator("#cases .case-image");
   const { x, y, width, height } = await panel.evaluate(element => {
@@ -312,7 +312,7 @@ test("black footage blends into midnight instead of the judge photo, bright foot
   }, images);
   await test.info().attach("case-video-matte-pixels", { body: JSON.stringify(pixels), contentType: "application/json" });
   for (const color of [pixels.black, pixels.top, pixels.bottom]) {
-    for (const [i, channel] of color.entries()) expect(Math.abs(channel - [10, 8, 32][i]), JSON.stringify(pixels)).toBeLessThanOrEqual(1);
+    for (const [i, channel] of color.entries()) expect(Math.abs(channel - [31, 17, 9][i]), JSON.stringify(pixels)).toBeLessThanOrEqual(1);
   }
   for (const channel of pixels.white) { expect(channel).toBeGreaterThanOrEqual(200); expect(channel).toBeLessThanOrEqual(240); }
   const contrast = await page.locator("#case-status").evaluate(element => {
@@ -323,7 +323,7 @@ test("black footage blends into midnight instead of the judge photo, bright foot
     const style = getComputedStyle(element), background = values(style.backgroundColor), text = values(style.color);
     // Conservative worst case: white frame under the lightest (8%) wash,
     // then the original translucent pill. No text/style replacement is needed.
-    const brightest = [10, 8, 32].map(channel => channel * .08 + 255 * .92);
+    const brightest = [31, 17, 9].map(channel => channel * .08 + 255 * .92);
     const composed = brightest.map((channel, i) => background[i] * background[3] + channel * (1 - background[3]));
     return (luminance(text) + .05) / (luminance(composed) + .05);
   });

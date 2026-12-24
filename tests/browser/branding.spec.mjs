@@ -199,7 +199,7 @@ test("the supplied welcome flame animates again and respects reduced motion", as
 });
 
 test("admin branding stays on the left beside preview controls, with navigation below it", async ({ page }) => {
-  await stubAuth(page);
+  await stubAuth(page, { user: student });
   await page.goto("/admin.html");
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 });

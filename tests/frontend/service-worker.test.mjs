@@ -118,7 +118,7 @@ test("stylesheets revalidate so a redeployed design is never served from cache",
 });
 
 test("the shell cache version is bumped beyond the stale examiner handoff", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v71";/);
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v72";/);
   assert.doesNotMatch(source, /fire-counsel-shell-v51/);
 });
 
