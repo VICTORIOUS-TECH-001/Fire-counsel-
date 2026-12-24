@@ -113,6 +113,9 @@ export function missingRegistrationFields({ account = null, membership = null } 
   return missing;
 }
 
+// A student whose institution is not listed has a level on the profile only.
+const LEVEL = "COALESCE(m.academic_level, u.academic_level)";
+
 const STUDENT_COLUMNS = `u.id, u.firebase_uid, u.email, u.full_name, u.username, u.normalised_username,
   u.phone_number, u.profile_photo_url, u.state_of_origin, u.local_government_area, u.lga_request,
   u.institution_request, u.account_status, u.profile_completed, u.profile_completed_at,
@@ -134,7 +137,7 @@ export async function searchStudents(db, {
     where.push(`(u.full_name ILIKE ${like} OR u.email ILIKE ${like} OR u.username ILIKE ${like} OR u.firebase_uid = ${exact})`);
   }
   if (universityId) add("m.university_id = $?", universityId);
-  if (level) add("m.academic_level = $?", level);
+  if (level) add(`${LEVEL} = $?`, level);
   if (accountStatus) add("u.account_status = $?", accountStatus);
   if (completed === true || completed === false) add("u.profile_completed = $?", completed);
   if (plan === "premium") where.push("l.premium = true AND (l.premium_until IS NULL OR l.premium_until > NOW())");
@@ -144,7 +147,7 @@ export async function searchStudents(db, {
   const safeOffset = Math.max(Number(offset) || 0, 0);
   const rows = await db.query(
     `SELECT ${STUDENT_COLUMNS},
-            m.university_id, m.academic_level, m.membership_status,
+            m.university_id, ${LEVEL} AS academic_level, m.membership_status,
             w.name AS institution_name, w.abbreviation AS institution_abbreviation,
             l.premium, l.premium_until, l.premium_source
        FROM app_users u
@@ -166,7 +169,7 @@ export async function searchStudents(db, {
 export async function studentDetail(db, firebaseUid) {
   const rows = await db.query(
     `SELECT ${STUDENT_COLUMNS}, m.university_id, m.faculty_id, m.department_id, m.student_number,
-            m.academic_level, m.membership_status, m.joined_at,
+            ${LEVEL} AS academic_level, m.membership_status, m.joined_at,
             w.name AS institution_name, w.abbreviation AS institution_abbreviation,
             l.premium, l.premium_until, l.premium_source, l.premium_granted_by
        FROM app_users u
