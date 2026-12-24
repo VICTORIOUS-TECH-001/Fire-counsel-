@@ -160,7 +160,7 @@
           <div class="admin-heading"><div><span class="eyebrow">SAS · AUDIT</span><h1>Audit Logs</h1><p>Append-only history of administrator actions in this suite.</p></div></div>
           <div class="sas-filters">
             <input id="sas-audit-actor" type="search" placeholder="Filter by actor UID…" aria-label="Actor">
-            <select id="sas-audit-action" aria-label="Action"><option value="">All actions</option><option value="premium_granted">Premium granted</option><option value="premium_extended">Premium extended</option><option value="premium_revoked">Premium revoked</option><option value="premium_suspended">Premium suspended</option><option value="institution_created">Institution created</option><option value="institution_edited">Institution edited</option><option value="institution_approved">Institution approved</option><option value="institution_rejected">Institution rejected</option><option value="institution_admin_added">Admin assigned</option><option value="institution_admin_removed">Admin removed</option><option value="student_self_registered">Student registered</option><option value="student_profile_edited">Student edited</option><option value="sas_settings_changed">Settings changed</option></select>
+            <select id="sas-audit-action" aria-label="Action"><option value="">All actions</option><option value="premium_granted">Premium granted</option><option value="premium_extended">Premium extended</option><option value="premium_revoked">Premium revoked</option><option value="premium_suspended">Premium suspended</option><option value="institution_created">Institution created</option><option value="institution_edited">Institution edited</option><option value="institution_approved">Institution approved</option><option value="institution_rejected">Institution rejected</option><option value="institution_admin_added">Admin assigned</option><option value="institution_admin_removed">Admin removed</option><option value="student_self_registered">Student registered</option><option value="student_profile_edited">Student edited</option><option value="student_browser_reset">Student browser reset</option><option value="sas_settings_changed">Settings changed</option></select>
           </div>
           <div class="editor-card"><div class="sas-table-wrap"><table class="sas-table" id="sas-audit-table"><thead><tr><th>When</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th><th>Reason</th></tr></thead><tbody></tbody></table></div><div class="editor-footer"><span id="sas-audit-count"></span><div class="editor-actions"><button class="button button-light" id="sas-audit-prev" type="button">← Previous</button><button class="button button-light" id="sas-audit-next" type="button">Next →</button></div></div></div>
         </section>
@@ -195,6 +195,18 @@
       </div>
       <p class="sas-dialog-result">Resulting expiry: <strong id="sas-premium-until">—</strong></p>
       <div class="editor-actions"><button class="button button-light" value="cancel" type="submit">Cancel</button><button class="button button-primary" id="sas-premium-confirm" value="confirm" type="submit">Confirm</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="sas-dialog" id="sas-browser-dialog">
+    <form method="dialog" id="sas-browser-form">
+      <h2>Reset the registered browser</h2>
+      <p class="sas-dialog-target" id="sas-browser-target"></p>
+      <div class="sas-dialog-grid sas-dialog-one">
+        <label>How did you confirm that this is the student?<input id="sas-browser-reason" type="text" required minlength="5" maxlength="500" placeholder="For example: called the phone number on this record"></label>
+      </div>
+      <p class="sas-dialog-result">The next browser that signs in with this student's Google account becomes the registered one. The profile, student ID and plan stay. Notes and files kept in the old browser do not move. Your answer is kept in the audit log.</p>
+      <div class="editor-actions"><button class="button button-light" id="sas-browser-cancel" type="button">Cancel</button><button class="button button-primary" id="sas-browser-confirm" value="confirm" type="submit">Reset browser</button></div>
     </form>
   </dialog>
 

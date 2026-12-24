@@ -107,7 +107,7 @@ Profile creation does **not** assign a university/course, approve membership,
 activate a paid plan, enforce quotas, or grant the `admin: true` claim. The
 registered-installation check is a browser marker, not hardware identification;
 an IP change does not create an account. Another installation is refused for
-that profile, with no automatic transfer or self-service recovery. See the
+that profile, until an administrator resets it; there is no automatic transfer. See the
 [profile policy, API and staging setup](../backend/STUDENT_PROFILES.md) for the
 important loss/copy/proxy limitations. No automatic account-linking flow is
 provided for collisions with another sign-in method.

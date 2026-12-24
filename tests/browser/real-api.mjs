@@ -84,6 +84,9 @@ async function serve(routes) {
   };
 }
 
+// The migration runner leaves this file out: the owner applies it by hand.
+const applyStudentProfiles = pool => pool.query(readFileSync(new URL("../../backend/migrations/001_student_profiles.sql", import.meta.url), "utf8"));
+
 /** The real Student Administration Suite API, used by a platform administrator. */
 export async function startSasApi() {
   const { db, pool } = await newDatabase();
@@ -92,6 +95,7 @@ export async function startSasApi() {
   }) });
   return {
     pool,
+    applyStudentProfiles: () => applyStudentProfiles(pool),
     connect: page => server.route(page, "**/api/v1/sas/**"),
     async close() {
       await server.close();
@@ -103,15 +107,16 @@ export async function startSasApi() {
 /** The real student profile and registration API, for the signed-in test student. */
 export async function startProfileApi() {
   const { db, pool } = await newDatabase();
-  // The migration runner leaves this file out: the owner applies it by hand.
-  await db.exec(readFileSync(new URL("../../backend/migrations/001_student_profiles.sql", import.meta.url), "utf8"));
+  await applyStudentProfiles(pool);
+  let signedInAt = null;
   const server = await serve({ "/api/v1/profile": createStudentProfileRouter({
     poolProvider: () => pool, configured: () => true, enabled: () => true,
-    verifyToken: (req, res, next) => signedInAs({ authTime: Math.floor(Date.now() / 1000) })(req, res, next),
+    verifyToken: (req, res, next) => signedInAs({ authTime: Math.floor((signedInAt ?? Date.now()) / 1000) })(req, res, next),
     identityProvider: async uid => ({ uid, email: student.email, name: student.displayName, emailVerified: true, photoUrl: null })
   }) });
   return {
     pool,
+    signedInAgo(minutes) { signedInAt = minutes ? Date.now() - minutes * 60_000 : null; },
     connect: page => server.route(page, /\/api\/v1\/profile(?:\/|\?|$)/),
     async close() {
       await server.close();

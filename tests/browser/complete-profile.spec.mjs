@@ -133,6 +133,39 @@ test("a refused value is explained beside its field, and a refused registration 
   expect((await stored()).profile_completed).toBe(false);
 });
 
+test("a student with a new browser is told what to do, and after a reset gets the same profile back", async ({ page }) => {
+  await registerBrowser(page);
+  await fillForm(page);
+  await page.locator("#cp-submit").click();
+  await expect(page.locator("#cp-done-id")).toHaveText(/^FC-/);
+  const id = (await stored()).fire_counsel_student_id;
+  await api.pool.query("UPDATE app_users SET full_name = 'Ada Obi'");
+
+  // The browser's data is gone, as on a new phone.
+  await page.waitForURL(/\/study\.html/);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/complete-profile.html");
+  await expect(status(page)).toContainText("ask a FIRE COUNSEL Ai administrator to reset it");
+  await expect(page.locator("#cp-install")).toBeHidden();
+
+  await api.pool.query("DELETE FROM student_account_installations"); // the administrator's reset
+  api.signedInAgo(60);
+  await page.reload();
+  await page.locator("#cp-install-accept").check();
+  await page.locator("#cp-install-save").click();
+  await expect(status(page)).toContainText("Sign in again with the same Google account");
+  await page.locator("#cp-install-save").click();
+  await page.waitForURL(/\/auth\.html\?next=complete-profile\.html$/);
+
+  api.signedInAgo(0);
+  await page.goto("/complete-profile.html");
+  await page.locator("#cp-install-accept").check();
+  await page.locator("#cp-install-save").click();
+  await expect(status(page)).toHaveText("Your profile is already complete.");
+  await expect(page.locator("#cp-done-id")).toHaveText(id);
+  expect((await stored()).full_name).toBe("Ada Obi");
+});
+
 test("only the profile service sends a student to the registration", async ({ page }) => {
   // The website without its API answers 404 to everything.
   await page.route("**/api/v1/profile", route => json(route, { error: "Not found" }, 404));

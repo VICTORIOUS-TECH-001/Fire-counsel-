@@ -256,7 +256,7 @@ async function openStudent(uid) {
   $("sas-stu-detail").scrollIntoView();
 }
 
-function renderStudent({ student: st, memberships: [m] }, message = "") {
+function renderStudent({ student: st, browser, memberships: [m] }, message = "") {
   const editable = mayEditStudents();
   const active = st.premium === true && (!st.premium_until || new Date(st.premium_until) > new Date());
   const level = m?.academic_level || "";
@@ -267,6 +267,7 @@ function renderStudent({ student: st, memberships: [m] }, message = "") {
     <div class="editor-toolbar"><div><strong>${esc(st.full_name || "—")}</strong><small>${esc(st.email)}</small></div>
       ${editable ? `<div class="editor-actions">
         <button type="button" class="sas-mini" data-prem="grant" data-uid="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Grant premium</button>
+        ${browser ? `<button type="button" class="sas-mini danger" data-reset-browser="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Reset browser</button>` : ""}
         <button type="submit" class="sas-mini" id="sas-stu-save">Save changes</button>
         <button type="button" class="sas-mini" id="sas-stu-refresh">Refresh</button></div>` : ""}</div>
     ${editable ? `<p class="sas-edit-status" id="sas-stu-status" role="status"></p>
@@ -287,19 +288,21 @@ function renderStudent({ student: st, memberships: [m] }, message = "") {
       ${fact("PLAN", `${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}`)}
       ${fact("ACCOUNT", esc(st.account_status))}
       ${fact("JOINED", fmtDate(st.created_at))}
+      ${fact("REGISTERED BROWSER", `<span id="sas-stu-browser">${browser ? `Since ${fmtDate(browser.bound_at)}` : "None"}</span>`)}
       ${fact("FIRE COUNSEL Ai ID", esc(st.firebase_uid))}
     </div></form>`;
   if (editable) editStudent(st.firebase_uid, $("sas-stu-form"), message);
+}
+
+function say(text, kind = "") {
+  $("sas-stu-status").textContent = text;
+  $("sas-stu-status").className = `sas-edit-status ${kind}`;
 }
 
 /** Wires the edit form. Only what changed is sent; the server checks every value. */
 function editStudent(uid, form, message) {
   const { state_of_origin: origin, local_government_area: lga, lga_request: request } = form.elements;
   const save = $("sas-stu-save");
-  const say = (text, kind = "") => {
-    $("sas-stu-status").textContent = text;
-    $("sas-stu-status").className = `sas-edit-status ${kind}`;
-  };
   // The free-text name is asked for only when the LGA is not in the list.
   const syncRequest = () => {
     request.required = lga.value === LGA_NOT_LISTED;
@@ -633,9 +636,30 @@ $("sas-prem-table").addEventListener("click", (event) => {
   if (button) openPremiumDialog(button.dataset.prem, button.dataset.uid, button.dataset.name, button.dataset.until || "");
 });
 // The "Grant premium" control rendered inside the student detail panel.
+let resetButton = null; // the one that opened the dialog
 $("sas-stu-detail").addEventListener("click", (event) => {
   const button = event.target.closest("[data-prem]");
   if (button) openPremiumDialog(button.dataset.prem, button.dataset.uid, button.dataset.name, button.dataset.until || "");
+  const reset = event.target.closest("[data-reset-browser]");
+  if (reset) {
+    resetButton = reset;
+    $("sas-browser-target").textContent = reset.dataset.name;
+    $("sas-browser-reason").value = "";
+    $("sas-browser-dialog").showModal();
+  }
+});
+$("sas-browser-cancel").addEventListener("click", () => $("sas-browser-dialog").close());
+$("sas-browser-form").addEventListener("submit", async () => {
+  const button = resetButton;
+  button.disabled = true;
+  try {
+    await api(`/students/${encodeURIComponent(button.dataset.resetBrowser)}/browser-reset`, { method: "POST", body: { reason: $("sas-browser-reason").value.trim() } });
+    // Only this part of the record is updated: the form may hold unsaved changes.
+    if (!button.isConnected) return;
+    button.remove();
+    $("sas-stu-browser").textContent = "None";
+    say("Browser reset. The student can now sign in on the new one.", "sas-ok");
+  } catch (error) { button.disabled = false; showError(error); }
 });
 $("sas-premium-days").addEventListener("change", () => {
   $("sas-premium-custom").hidden = $("sas-premium-days").value !== "custom";

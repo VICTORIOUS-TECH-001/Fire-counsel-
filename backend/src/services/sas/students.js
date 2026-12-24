@@ -175,6 +175,18 @@ export async function searchStudents(db, {
   return { students: rows.rows, total: Number(total.rows[0].n), limit: capped, offset: safeOffset };
 }
 
+/** The browser a profile is tied to, or null. */
+async function registeredBrowser(db, userId) {
+  try {
+    const rows = await db.query("SELECT bound_at, last_seen_at FROM student_account_installations WHERE user_id = $1", [userId]);
+    return rows.rows[0] || null;
+  } catch (error) {
+    // Migration 001 is applied by hand, so this table can be missing.
+    if (error?.code === "42P01") return null;
+    throw error;
+  }
+}
+
 export async function studentDetail(db, firebaseUid) {
   const rows = await db.query(
     `SELECT ${STUDENT_COLUMNS}, m.university_id, m.faculty_id, m.department_id, m.student_number,
@@ -189,7 +201,7 @@ export async function studentDetail(db, firebaseUid) {
       ORDER BY m.joined_at DESC LIMIT 5`, [firebaseUid]);
   const student = rows.rows[0];
   if (!student) throw new RegistrationError(404, "Student not found.", "NOT_FOUND");
-  return { student, memberships: rows.rows.map((row) => ({
+  return { student, browser: await registeredBrowser(db, student.id), memberships: rows.rows.map((row) => ({
     university_id: row.university_id, institution_name: row.institution_name,
     institution_abbreviation: row.institution_abbreviation, faculty_id: row.faculty_id,
     department_id: row.department_id, student_number: row.student_number,
