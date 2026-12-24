@@ -55,7 +55,7 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
     .toEqual(["#home", "./publications", "./library.html", "./study.html#ai-chat", "https://example.invalid/library#articles"]);
   expect(await page.locator(".footer-column h3").allTextContents()).toEqual(["Explore", "Study space", "Information"]);
   expect(await page.locator(".footer-column a").allTextContents())
-    .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Open student workspace", "Personal library", "Exam practice", "Research"]);
+    .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Open My Academics", "Personal library", "Exam practice", "Research"]);
   expect(await page.locator(".footer-column a").last().getAttribute("href")).toBe("./study.html#ai-chat");
   await expect(page.locator("body")).not.toContainText("Restore old exam button");
   expect(await page.evaluate(() => window.__retiredInjected || false)).toBe(false);

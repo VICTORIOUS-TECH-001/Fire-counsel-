@@ -166,7 +166,7 @@ test("only public ending assets are served/cached and Fire Counsel Ai copy/desti
   for (const server of ["backend/src/website.js", "tools/dev_server.py"]) assert.ok(read(server).includes("public-files.json"), server);
   const closing = html.match(/<section[^>]+id="exam-ready"[\s\S]*?<\/section>/)[0];
   assert.match(closing.replace(/<[^>]*>/g, " ").replace(/\s+/g, " "), /Make You Exam Ready Note/);
-  assert.match(closing, /href="https:\/\/student\.firecounselpdf\.workers\.dev\/"/);
+  assert.match(closing, /href="https:\/\/student\.fire-counsel-student-workspace\.workers\.dev\/"/);
   assert.doesNotMatch(closing, /\breveal\b|cta-orb/);
   assert.match(html, /class="ending-footer-card"/);
   for (const file of ["home-ending.mjs", "home-ending.css"]) assert.doesNotMatch(read(file), /fetch\(|localStorage|sessionStorage|indexedDB|firebase|api\/v1|Projexion|construction|Set up a Demo/i);
