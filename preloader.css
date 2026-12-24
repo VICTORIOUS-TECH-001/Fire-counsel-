@@ -37,7 +37,7 @@
 .fc-pre-core{position:relative;z-index:1;display:grid;place-items:center;margin-bottom:.86em}
 .fc-pre-core:before{
   content:"";position:absolute;width:13em;height:13em;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,122,26,.22),rgba(255,122,26,0) 66%);
+  background:radial-gradient(circle,rgba(194,65,12,.22),rgba(194,65,12,0) 66%);
   filter:blur(.5em);animation:fcPreHalo 3.4s ease-in-out infinite alternate;
 }
 .fc-pre-mark{position:relative;display:block;width:5.98em;height:7.13em;object-fit:contain;object-position:center;

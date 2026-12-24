@@ -195,7 +195,7 @@ body.ws .ws-mini-fire .fl3:before{background:radial-gradient(circle at 55% 45%,#
 body.ws .ws-mini-fire .fl4{width:8px;height:8px;margin-left:-4px;bottom:9px;animation-duration:.6s}
 body.ws .ws-mini-fire .fl4:before{background:#fffbea}
 body.ws .ws-mini-fire:after{content:"";position:absolute;left:7px;right:7px;bottom:0;height:6px;border-radius:4px;background:linear-gradient(90deg,#5a2d14,#8a4a22,#5a2d14);box-shadow:0 -2px 8px rgba(255,90,20,.6)}
-body.ws .ws-mini-fire .em{position:absolute;bottom:18px;width:3px;height:3px;border-radius:50%;background:#ffb347;box-shadow:0 0 5px #ff7a1a;opacity:0;animation:wsEmber 1.8s ease-out infinite}
+body.ws .ws-mini-fire .em{position:absolute;bottom:18px;width:3px;height:3px;border-radius:50%;background:#ffb347;box-shadow:0 0 5px #c2410c;opacity:0;animation:wsEmber 1.8s ease-out infinite}
 body.ws .ws-mini-fire .em1{left:15px}body.ws .ws-mini-fire .em2{left:26px;animation-delay:.6s}body.ws .ws-mini-fire .em3{left:21px;animation-delay:1.2s}
 @keyframes wsFlicker{0%{transform:scale(1,1)}35%{transform:scale(.94,1.08) translateX(-1px)}70%{transform:scale(1.05,.95) translateX(1px)}100%{transform:scale(.97,1.1)}}
 @keyframes wsEmber{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}100%{opacity:0;transform:translate(5px,-40px) scale(.4)}}
@@ -343,21 +343,21 @@ body.ws .site-footer .brand-copy small{color:var(--ws-sky)}
 .fc-case-reader[hidden]{display:none!important}
 .fc-case-reader{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;overflow:auto;background:#090a0c;color:#f7f5f2}
 .fc-reader-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(8,9,11,.96);border-bottom:1px solid rgba(255,255,255,.1)}
-.fc-reader-top button,.fc-reader-foot button{padding:9px 14px;border:1px solid #ff7a1a;border-radius:999px;background:transparent;color:#fff;font-weight:700}
+.fc-reader-top button,.fc-reader-foot button{padding:9px 14px;border:1px solid #c2410c;border-radius:999px;background:transparent;color:#fff;font-weight:700}
 .fc-reader-top img{object-fit:contain}
-.fc-reader-case-head{position:relative;margin:12px 14px 0;padding:18px 20px;border-left:4px solid #ff7a1a;border-radius:16px;background:linear-gradient(90deg,rgba(0,0,0,.95),rgba(0,0,0,.6)),url("./assets/images/pexels-law-judge.jpg") center/cover no-repeat}
+.fc-reader-case-head{position:relative;margin:12px 14px 0;padding:18px 20px;border-left:4px solid #c2410c;border-radius:16px;background:linear-gradient(90deg,rgba(0,0,0,.95),rgba(0,0,0,.6)),url("./assets/images/pexels-law-judge.jpg") center/cover no-repeat}
 .fc-reader-case-head h2{margin:0 0 4px;font-size:clamp(23px,6vw,34px)}
 .fc-reader-case-head p{margin:0 0 10px;color:#ddd;font-size:14px}
 #fc-reader-meta{display:flex;flex-wrap:wrap;gap:8px 14px;color:#eee;font-size:12px}
 #fc-reader-meta span+span{border-left:1px solid #777;padding-left:12px}
 .fc-reader-tabs{position:sticky;top:59px;z-index:1;display:flex;gap:2px;margin:12px 14px 0;overflow-x:auto;border-bottom:1px solid #4c4c4c;background:#101113}
 .fc-reader-tabs button{flex:none;padding:12px 14px;border:0;border-bottom:3px solid transparent;background:none;color:#eee;font-weight:700}
-.fc-reader-tabs button[aria-selected="true"]{border-bottom-color:#ff7a1a;color:#ffab36}
+.fc-reader-tabs button[aria-selected="true"]{border-bottom-color:#c2410c;color:#ffab36}
 .fc-reader-content{flex:1;margin:0 14px 14px;padding:16px 14px;border:1px solid rgba(255,255,255,.12);border-top:0;border-radius:0 0 14px 14px;background:linear-gradient(145deg,#151619,#0d0e10);line-height:1.55;white-space:pre-wrap}
-.fc-reader-content h3{margin:0 0 8px;padding-left:10px;border-left:4px solid #ff7a1a;font-size:18px}
+.fc-reader-content h3{margin:0 0 8px;padding-left:10px;border-left:4px solid #c2410c;font-size:18px}
 .fc-reader-content p{margin:0;font-size:14px}
 .fc-reader-foot{position:sticky;bottom:0;display:flex;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(8,9,11,.97);border-top:1px solid rgba(255,255,255,.1)}
-.fc-reader-foot button:last-child{background:#ff7a1a;color:#17100a}
+.fc-reader-foot button:last-child{background:#c2410c;color:#17100a}
 .fc-reader-foot button:disabled{opacity:.45}
 
 /* Student registration + plan badge (Student Administration Suite) */
