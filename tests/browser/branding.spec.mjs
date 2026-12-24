@@ -84,9 +84,9 @@ test("homepage fallback markup keeps logos on the side even when the content scr
   await expectNoHorizontalOverflow(page);
 });
 
-test("sign-in and public student pages use an uncropped side-by-side brand lockup", async ({ page }) => {
+test("the sign-in page uses an uncropped side-by-side brand lockup", async ({ page }) => {
   await stubAuth(page);
-  for (const path of ["/auth.html", "/student.html"]) {
+  for (const path of ["/auth.html"]) {
     await page.goto(path);
     for (const width of widths) {
       await page.setViewportSize({ width, height: 844 });

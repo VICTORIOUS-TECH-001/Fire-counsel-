@@ -195,7 +195,7 @@ test("library is allowlisted, linked from nav data and every footer", () => {
   assert.match(site, /function ensureLibraryLink/);
   assert.match(site, /ensureLibraryLink\(ensurePublicationsLink\(homepageLinks\(data\.navigation\)\)\)/);
 
-  for (const page of ["index.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "sas.html", "auth.html", "student.html", "admin.html"]) {
+  for (const page of ["index.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "sas.html", "auth.html", "admin.html"]) {
     assert.match(read(page), /href="\.?\/?library\.html"/, `${page} links to the Library`);
   }
   assert.match(read("index.html"), /<a href="\.\/library\.html">Library<\/a>/);

@@ -41,7 +41,7 @@ test("the closing note and footer use only Fire Counsel Ai words, original links
   await home(page); await reveal(page);
   await expect(page.locator("#exam-ready-title")).toHaveText("Make You Exam Ready Note");
   await expect(page.locator("#exam-ready-intro")).toHaveText("Open your local-first study space and start with one subject, one case or one focused session.");
-  await expect(page.locator(".ending-action")).toHaveAttribute("href", "https://student.firecounselpdf.workers.dev/");
+  await expect(page.locator(".ending-action")).toHaveAttribute("href", "https://student.fire-counsel-student-workspace.workers.dev/");
   await expect(page.locator(".ending-brand img")).toHaveAttribute("src", "./assets/images/fire-counsel-flame.png");
   await expect(page.locator(".footer-mark strong")).toHaveText(bundled.brand.name);
   await expect(page.locator(".footer-brand > p")).toHaveText(bundled.footer.summary);
@@ -202,7 +202,7 @@ test("the silver action responds to a real mouse but resets for keyboard focus a
   await page.keyboard.press("Tab"); await action.focus(); await expect(action).toBeFocused();
   expect(await action.evaluate(link => link.style.getPropertyValue("--ending-magnet-x"))).toBe("");
   await expect(action).toHaveCSS("outline-style", "solid");
-  await expect(action).toHaveAttribute("href", "https://student.firecounselpdf.workers.dev/");
+  await expect(action).toHaveAttribute("href", "https://student.fire-counsel-student-workspace.workers.dev/");
   await page.emulateMedia({ reducedMotion: "reduce" }); await expect(action).toHaveCSS("transform", "none");
   await reveal(page, "#site-footer");
   await page.locator(".footer-column a").first().focus(); await expect(page.locator(".footer-column a").first()).toBeFocused();
@@ -215,7 +215,7 @@ test.describe("touch input", () => {
     const action = page.locator(".ending-action");
     await action.dispatchEvent("pointermove", { pointerType: "touch", clientX: 200, clientY: 200 });
     expect(await action.evaluate(link => link.style.getPropertyValue("--ending-magnet-x"))).toBe("");
-    await expect(action).toHaveAttribute("href", "https://student.firecounselpdf.workers.dev/");
+    await expect(action).toHaveAttribute("href", "https://student.fire-counsel-student-workspace.workers.dev/");
     await reveal(page, "#site-footer");
     await page.getByRole("link", { name: "Back to top" }).tap(); await page.clock.runFor(800);
     expect(await page.evaluate(() => location.hash)).toBe("#home");
@@ -230,7 +230,7 @@ for (const failure of ["script", "canvas"]) {
     await home(page); await reveal(page);
     await expect(page.locator("#exam-ready-title")).toHaveText("Make You Exam Ready Note");
     for (const word of await page.locator(".ending-word").all()) await expect(word).toHaveCSS("opacity", "1");
-    await expect(page.locator(".ending-action")).toHaveAttribute("href", "https://student.firecounselpdf.workers.dev/");
+    await expect(page.locator(".ending-action")).toHaveAttribute("href", "https://student.fire-counsel-student-workspace.workers.dev/");
     await expect(page.locator("#footer-disclaimer")).toHaveText(bundled.footer.disclaimer);
     await reveal(page, "#site-footer"); await expectNoHorizontalOverflow(page);
   });

@@ -26,7 +26,7 @@ test("sitemap.xml lists only canonical, indexable pages on the primary host", ()
     assert.ok(loc.startsWith(`${SITE}/`), `${loc} is on the primary host`);
   }
   assert.ok(locs.includes(`${SITE}/`), "sitemap lists the home page URL");
-  for (const page of ["admin.html", "sas.html", "auth.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "student.html"]) {
+  for (const page of ["admin.html", "sas.html", "auth.html", "study.html", "ai.html", "examiner.html", "exam-results.html"]) {
     assert.ok(!locs.some(loc => loc.includes(page)), `sitemap never lists ${page}`);
   }
 });

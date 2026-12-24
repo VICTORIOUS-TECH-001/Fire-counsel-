@@ -82,9 +82,9 @@ Playback is muted, inline and natively looping as a decorative, noninteractive v
 
 The latest public layout places a fixed **Open case desk → `./ai.html?mode=case`** link below the video and joins directly to **Make You Exam Ready Note**. This opens the existing AI case-analysis mode, not a newly built standalone desk, and retains that page's Google/offline/API gates. The old case-description/checklist/exam CTA, articles, legal-source directory, privacy block and article dialog are no longer rendered. Their `caseNotes`/`articles`/`resources` data remains valid in the same protected draft/schema; existing publishes need no migration or live rewrite, and the video URL, image and status still render from them. Navigation/footer links to only the removed same-homepage anchors are omitted (including equivalent `/` and `/index.html` paths), without mutating content or changing other-page/external destinations. Empty footer groups are omitted; the summary, remaining links, flame, disclaimer, copyright and closing/footer animations remain.
 
-## `studentPages/{uid}` — a student's own public page
+## `studentPages/{uid}` — retired public page collection
 
-Signed-in students edit their page directly from **study.html → profile → My public student page** (`student-page.mjs` → `firebase/firestore-client.mjs`). Visitors read it at `student.html?u=<uid>` (`student-page-view.mjs`). The private account profile stays in Neon behind `/api/v1/profile`; this page never carries it.
+The public student page UI (**`student.html`**, `student-page.mjs`, `student-page-view.mjs`) was removed when students moved to the My Academics workspace (`https://student.fire-counsel-student-workspace.workers.dev/`). The collection and the rules below remain as deployment inputs only; no page in this repository reads or writes it. The private account profile stays in Neon behind `/api/v1/profile`.
 
 | Field | Rule |
 | --- | --- |
