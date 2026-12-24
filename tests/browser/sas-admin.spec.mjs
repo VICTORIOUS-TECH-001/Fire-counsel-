@@ -189,4 +189,37 @@ test.describe("editing a student, with the real server", () => {
     await refused("Local government area", /Choose a local government area in Delta/);
     expect(await stored()).toEqual(before);
   });
+
+  test("a student's browser is reset with a reason, and unsaved changes stay in the form", async ({ page }) => {
+    await api.applyStudentProfiles();
+    await api.pool.query("INSERT INTO student_account_installations (user_id, installation_hash, ip_source) SELECT id, repeat('a', 64), 'unavailable' FROM app_users");
+    const bindings = async () => (await api.pool.query("SELECT 1 FROM student_account_installations")).rows.length;
+    const { form, status } = await openRecord(page);
+    const button = form.getByRole("button", { name: "Reset browser" });
+    const dialog = page.locator("#sas-browser-dialog");
+    const reason = dialog.getByLabel("How did you confirm that this is the student?");
+    await expect(form.locator("#sas-stu-browser")).toHaveText(/^Since /);
+    await form.getByLabel("Phone number").fill("0803 123 4567");
+
+    await button.click();
+    await expect(dialog).toContainText('Ada "A" <b>Obi</b>');
+    await dialog.getByRole("button", { name: "Reset browser" }).click();
+    await expect(dialog, "a reason is required").toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await bindings()).toBe(1);
+
+    await button.click();
+    await reason.fill("Called the phone number on the record");
+    await reason.press("Enter");
+    await expect(status).toHaveText("Browser reset. The student can now sign in on the new one.");
+    await expect(button).toHaveCount(0);
+    await expect(form.locator("#sas-stu-browser")).toHaveText("None");
+    await expect(form.getByLabel("Phone number")).toHaveValue("0803 123 4567");
+    expect(await bindings()).toBe(0);
+
+    await section(page, "audit");
+    await page.locator("#sas-audit-action").selectOption("student_browser_reset");
+    await expect(page.locator("#sas-audit-table tbody tr")).toContainText("Called the phone number on the record");
+  });
 });

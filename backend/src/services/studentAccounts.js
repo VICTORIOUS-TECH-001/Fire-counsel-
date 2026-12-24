@@ -75,7 +75,7 @@ function assertBinding(account, hash) {
   if (!account.installation_hash) throw new StudentAccountError(404, "Create your student profile on this browser first.", "PROFILE_NOT_CREATED");
   if (!/^[0-9a-f]{64}$/.test(account.installation_hash)) throw new Error("Invalid stored installation binding.");
   if (!timingSafeEqual(Buffer.from(account.installation_hash, "hex"), Buffer.from(hash, "hex"))) {
-    throw new StudentAccountError(403, "This account is registered to another browser installation. Use a separate account for a new installation; changing IP does not change this restriction.", "INSTALLATION_MISMATCH");
+    throw new StudentAccountError(403, "This account is registered to another browser installation. If you changed your phone or browser, or cleared its data, ask a FIRE COUNSEL Ai administrator to reset it, then sign in again here.", "INSTALLATION_MISMATCH");
   }
 }
 

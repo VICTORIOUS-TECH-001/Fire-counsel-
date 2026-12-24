@@ -564,19 +564,29 @@ async function boot() {
 /** The profile is created only after the student has accepted what it binds. */
 function askForInstallation() {
   const form = $("cp-install");
+  let signInAgain = false;
   form.hidden = false;
   setStatus("First, register this browser to your account.");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if ($("cp-install-save").disabled) return;
     $("cp-install-save").disabled = true;
-    setStatus("Registering this browser…", "busy");
+    setStatus(signInAgain ? "Signing out…" : "Registering this browser…", "busy");
     try {
+      if (signInAgain) {
+        await authClient.signOut(authClient.firebaseAuth);
+        return location.replace("./auth.html?next=complete-profile.html");
+      }
       const response = await authClient.apiRequest(`${API}/profile`, {
         method: "POST",
-        body: JSON.stringify({ installation_policy: INSTALLATION_POLICY, ...(user.displayName ? { full_name: user.displayName.slice(0, 120) } : {}) })
+        body: JSON.stringify({ installation_policy: INSTALLATION_POLICY })
       });
       const body = await response.json().catch(() => ({}));
+      if (body.code === "RECENT_SIGN_IN_REQUIRED") {
+        signInAgain = true;
+        $("cp-install-save").textContent = "Sign in again";
+        return setStatus("You signed in a while ago. Sign in again with the same Google account to confirm that it is you.", "error");
+      }
       if (!response.ok) return setStatus(body.error || "This browser could not be registered. Please try again.", "error");
       form.hidden = true;
       // An account from before this browser may already hold registration fields.

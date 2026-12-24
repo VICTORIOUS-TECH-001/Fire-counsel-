@@ -268,6 +268,27 @@ export function createSasRouter({
     }
   }));
 
+  // A profile opens in one browser only. A student with a new phone, or whose
+  // browser data was cleared, is locked out until this binding is removed; the
+  // next browser that signs in with their Google account takes its place.
+  router.post("/students/:uid/browser-reset", (req, res) => withDb(req, res, "sas.manage_student_profiles", async (db, actor) => {
+    const reason = String((req.body || {}).reason || "").trim();
+    if (reason.length < 5 || reason.length > 500) {
+      throw Object.assign(new Error("Write in 5 to 500 characters how you confirmed who is asking."), { status: 400, code: "VALIDATION_ERROR", fields: { reason: true } });
+    }
+    const { student, browser } = await studentInScope(db, actor, req.params.uid);
+    if (!browser) throw Object.assign(new Error("This student has no registered browser."), { status: 409, code: "NO_REGISTERED_BROWSER" });
+    await db.query("DELETE FROM student_account_installations WHERE user_id = $1", [student.id]);
+    return studentDetail(db, req.params.uid);
+  }, {
+    audit: {
+      action: () => "student_browser_reset",
+      entityType: "student",
+      entityId: () => req.params.uid,
+      reason: () => req.body.reason.trim()
+    }
+  }));
+
   // A student who registers names an institution; that alone proves nothing, so
   // the membership waits here until an administrator confirms it. Only a
   // confirmed ('active') membership opens an institution's own materials.

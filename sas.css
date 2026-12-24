@@ -52,6 +52,7 @@
   height: 37px; padding: 0 10px; border: 1px solid #e6e2e9; border-radius: 8px;
   background: #f8f7f9; color: #413b4a; font-size: 10px;
 }
+.sas-dialog-one { grid-template-columns: 1fr; }
 /* "display: grid" above and below would otherwise show a hidden field. */
 .sas-dialog-grid label[hidden], .sas-edit-grid label[hidden] { display: none; }
 #sas-stu-detail { scroll-margin-top: 130px; } /* below the fixed header */

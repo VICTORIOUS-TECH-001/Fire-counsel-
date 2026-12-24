@@ -200,7 +200,7 @@
   <form id="student-profile-form" class="student-profile-form" hidden>
     <label class="database-field">Your name<input id="student-full-name" type="text" autocomplete="name" required maxlength="120" placeholder="Your full name"></label>
     <label class="database-field">Firebase email<input id="student-email" type="email" readonly autocomplete="off"><small>Supplied by Firebase, not an editable identity field. Use the secure email-change form after creating your profile.</small></label>
-    <label class="profile-policy" id="profile-installation-consent" hidden><input id="accept-installation-policy" type="checkbox" required><span><strong>Register this browser installation to my account.</strong> A new device, another browser, private browsing or cleared site data cannot reuse this profile. There is no self-service transfer or recovery. Keep this browser&rsquo;s saved data. The server stores the last observed connection IP separately; it may be a proxy address.</span></label>
+    <label class="profile-policy" id="profile-installation-consent" hidden><input id="accept-installation-policy" type="checkbox" required><span><strong>Register this browser installation to my account.</strong> A new device, another browser, private browsing or cleared site data cannot open this profile until a FIRE COUNSEL Ai administrator resets it. Keep this browser&rsquo;s saved data: your notes and files are only there. The server stores the last observed connection IP separately; it may be a proxy address.</span></label>
     <button class="button primary" id="profile-save" type="submit">Create my student profile</button>
   </form>
   <p class="profile-privacy">Google supplies your account details. Saved student profiles, when enabled, store only account details and the installation binding on the server. Personal files, flashcards, subjects and progress stay in this browser; signing in or out never clears or uploads them. Accounts using this same browser share that local vault. Profile photos use Google&rsquo;s available image or your initials; photo uploads are not enabled.</p>
@@ -228,7 +228,7 @@
 </section>
 <section class="integration-card student-device-card" aria-labelledby="profile-device-title">
   <div class="eyebrow">ONE ACCOUNT · ONE BROWSER INSTALLATION</div><h2 id="profile-device-title">Your registered installation</h2>
-  <p>This is a saved random browser identifier, not a physical-device fingerprint. It can be lost or copied. A different installation must use a separate Firebase account; existing profiles are never automatically transferred.</p>
+  <p>This is a saved random browser identifier, not a physical-device fingerprint. It can be lost or copied. A different installation cannot open this profile until an administrator resets it; profiles are never transferred automatically.</p>
   <dl class="profile-device-details" id="profile-device-details" hidden><dt>Registered</dt><dd id="profile-bound-at">—</dd><dt>Last profile sync</dt><dd id="profile-last-seen">—</dd><dt>Last observed connection IP</dt><dd id="profile-observed-ip">Unavailable</dd><dt>Address source</dt><dd id="profile-ip-source">Unavailable</dd></dl>
   <p>IP addresses change on mobile data, Wi-Fi and VPNs, and several people may share one. An IP change does not create another account. An unconfigured or intermediary proxy may hide your public IP; FIRE COUNSEL Ai does not guess it or ask an external IP service.</p>
 </section>

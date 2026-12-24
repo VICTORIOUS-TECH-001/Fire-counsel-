@@ -286,6 +286,55 @@ test("an administrator edits a student's record; an empty value is refused, not 
   assert.deepEqual(log.rows, ["stu-1", "stu-3"].map(entity_id => ({ action: "student_profile_edited", entity_id })));
 });
 
+test("an administrator resets a student's browser: only that binding goes, and the reason is kept", async t => {
+  const request = await serve(t);
+  const reset = (body, { user = "super", uid = "stu-1" } = {}) => request(`/sas/students/${uid}/browser-reset`, { method: "POST", user, body });
+  const register = (user, installation) => request("/profile", { method: "POST", user, installation, body: { installation_policy: "browser-installation-v1" } });
+  const NEW_PHONE = "B".repeat(42) + "A";
+  const reason = "Called the phone number on the record";
+
+  assert.equal((await register("stu-1")).status, 201);
+  assert.equal((await register("stu-2")).status, 201);
+  const name = await request("/sas/students/stu-1", { method: "PATCH", body: { full_name: "Ada Obi" } });
+  assert.ok(name.body.data.browser.bound_at);
+  assert.deepEqual(Object.keys(name.body.data.browser).sort(), ["bound_at", "last_seen_at"], "neither the hash nor the address is shown");
+  const refused = await register("stu-1", NEW_PHONE);
+  assert.deepEqual([refused.status, refused.body.code], [403, "INSTALLATION_MISMATCH"]);
+
+  for (const body of [undefined, {}, { reason: "  " }, { reason: "ok" }, { reason: "x".repeat(501) }]) {
+    assert.equal((await reset(body)).status, 400, JSON.stringify(body)?.slice(0, 40));
+  }
+  for (const user of ["inst", "stu-1"]) assert.equal((await reset({ reason }, { user })).status, 403, user);
+  assert.equal((await reset({ reason }, { uid: "nobody" })).status, 404);
+  const bindings = async () => (await db.query(`SELECT u.firebase_uid FROM student_account_installations b JOIN app_users u ON u.id = b.user_id ORDER BY 1`)).rows.map(row => row.firebase_uid);
+  assert.deepEqual(await bindings(), ["stu-1", "stu-2"], "a refused reset changes nothing");
+
+  const done = await reset({ reason: ` ${reason} ` });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.data.browser, null);
+  assert.deepEqual(await bindings(), ["stu-2"]);
+  const again = await reset({ reason });
+  assert.deepEqual([again.status, again.body.code], [409, "NO_REGISTERED_BROWSER"]);
+  const log = await db.query("SELECT actor_uid, entity_type, entity_id, reason FROM sas_audit_logs WHERE action = 'student_browser_reset'");
+  assert.deepEqual(log.rows, [{ actor_uid: "super-1", entity_type: "student", entity_id: "stu-1", reason }]);
+
+  // The new phone takes the place of the old one, with the same profile.
+  const moved = await register("stu-1", NEW_PHONE);
+  assert.equal(moved.status, 201);
+  assert.equal(moved.body.data.full_name, "Ada Obi", "an edited name survives");
+  assert.equal((await request("/profile", { user: "stu-1" })).body.code, "INSTALLATION_MISMATCH", "the old phone is locked out");
+  assert.equal((await request("/sas/students/stu-1")).body.data.memberships[0].academic_level, "300 Level");
+});
+
+test("without migration 001 a student's record still opens, and there is nothing to reset", async t => {
+  const request = await serve(t);
+  await db.exec("ALTER TABLE student_account_installations RENAME TO set_aside");
+  t.after(() => db.exec("ALTER TABLE set_aside RENAME TO student_account_installations"));
+  assert.equal((await request("/sas/students/stu-1")).body.data.browser, null);
+  const reset = await request("/sas/students/stu-1/browser-reset", { method: "POST", body: { reason: "Called the student" } });
+  assert.deepEqual([reset.status, reset.body.code], [409, "NO_REGISTERED_BROWSER"]);
+});
+
 test("premium grant, extend and revoke record reasons, expiry and append-only history", async () => {
   const actor = { uid: "super-1", email: "super@fire.invalid", role: "super_admin" };
   const granted = await grantPremium(pool, { firebaseUid: "stu-1", days: 30, reason: "promotion", note: "Welcome", actor });
