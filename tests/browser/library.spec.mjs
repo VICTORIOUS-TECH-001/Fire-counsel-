@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { test, expect, expectNoHorizontalOverflow } from "./fixtures.mjs";
+import { test, expect, expectNoHorizontalOverflow, stubAuth, student } from "./fixtures.mjs";
 
 const backend = createRequire(new URL("../../backend/package.json", import.meta.url));
 
@@ -60,6 +60,9 @@ const picture = async (page, lines) => {
 };
 
 // --- The page -------------------------------------------------------------------------------------
+
+// The Library opens only for a signed-in student.
+test.beforeEach(({ page }) => stubAuth(page, { user: student }));
 
 const ready = (page) => expect(page.locator("body[data-ready]")).toBeAttached();
 const card = (page, title) => page.locator(".lib-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
