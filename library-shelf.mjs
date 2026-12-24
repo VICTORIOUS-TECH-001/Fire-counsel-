@@ -327,21 +327,30 @@ export const shelf = {
   },
 
   /**
-   * Covers for documents added before the shelf had them, one at a time: the
-   * first page of a PDF or picture, and for everything with words the beginning
-   * of the text on a white page — what a phone's downloads list shows, so the
-   * shelf shows the book itself. `null` means not tried yet; `""` records a
-   * try that had nothing to show, and is not tried again.
+   * Covers for every document on the shelf, one at a time: the entire first
+   * page of a PDF or picture — the book's cover — and for everything with
+   * words the beginning of the text typed on a white page, the way a phone's
+   * downloads list shows a file. Nothing is generated twice.
    */
   async makeCovers(documents) {
     if (this.making) return;
     this.making = true;
     for (const doc of documents.slice(0, 40)) {
-      if (doc.thumb || doc.thumb === "" || !doc.blob) continue;
+      const page = hasPages(doc.format);
+      // A real cover is a picture. "" records a document with nothing to show:
+      // a page file that failed, or words that were read and found empty. A text
+      // document whose words have not been read yet is tried again later, and
+      // one whose words arrived after a too-early "" is tried again now.
+      if (doc.thumb && (page || doc.thumb !== "")) continue;
+      if (page && !doc.blob) continue;
+      if (!page && !doc.text?.trim()) {
+        if (doc.textRead) await updateDocument(doc.id, { thumb: "" }).catch(() => {});
+        continue;
+      }
       const { makeThumb, makeTextThumb } = await import("./library-extract.mjs");
-      const thumb = hasPages(doc.format)
+      const thumb = page
         ? await makeThumb(doc.blob, doc.format).catch(() => null)
-        : doc.text?.trim() ? await makeTextThumb(doc.text).catch(() => null) : null;
+        : await makeTextThumb(doc.text).catch(() => null);
       await updateDocument(doc.id, { thumb: thumb || "" }).catch(() => {});
       const place = $(`.lib-card[data-id="${doc.id}"] .lib-tile .lib-icon`);
       if (place && thumb) place.outerHTML = tilePicture(thumb);
