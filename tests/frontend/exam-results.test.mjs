@@ -41,7 +41,7 @@ test("Results Centre uses authenticated API requests and polls the existing save
   assert.match(read("exam-results.html"), /href="\/exam-results\.css"/);
   assert.ok(JSON.parse(read("public-files.json")).files.includes("exam-results.css"));
   const resultsCss = read("exam-results.css");
-  for (const token of ["--fc-background:#050505", "--fc-card:#101010", "--fc-orange:#FF7900", "--fc-orange-bright:#FF8A00", "--fc-text:#F5F5F5", "text-align:justify", "@media(max-width:760px)", ".paper-preview"]) assert.ok(resultsCss.includes(token), `Results Centre stylesheet contains ${token}`);
+  for (const token of ["--fc-background:#050505", "--fc-card:#101010", "--fc-orange:#C2410C", "--fc-orange-bright:#FF8A00", "--fc-text:#F5F5F5", "text-align:justify", "@media(max-width:760px)", ".paper-preview"]) assert.ok(resultsCss.includes(token), `Results Centre stylesheet contains ${token}`);
   assert.ok(resultsCss.length > 10000, "Results Centre stylesheet includes the complete visual system, not only viewer tweaks");
   assert.match(source, /const signin=signedIn\?'':/);
   assert.match(source, /no new account or student profile is needed/i);
