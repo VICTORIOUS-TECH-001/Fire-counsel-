@@ -1,8 +1,16 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 24 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (the student registration page works from start to finish)
+**Latest update:** 24 December 2026 (UTC), branch `arena/ce2c8b9e-fire-counsel` (an administrator can reset a student's registered browser)
 
-## Current pass — the student registration page (`/complete-profile`)
+## Current pass — a student changes phone or browser
+
+- **Reset browser** in the Student Administration Suite (Student Directory, open a student). A student whose profile is tied to a lost or cleared browser gets it back: the administrator says how they confirmed who is asking, the binding is removed, and the next browser that signs in with the student's Google account takes its place. The profile, student ID and plan stay; notes and files in the old browser do not move. The reason is in the Audit Logs. No migration and no new setting. Rules: [backend/STUDENT_PROFILES.md](backend/STUDENT_PROFILES.md).
+- **The student is told what to do.** The refused browser says that an administrator can reset it. The registration page offers **Sign in again** when the sign-in is older than five minutes, and no longer replaces an edited name with the name from Google.
+- **Drafts for the owner's review, not published:** [docs/terms-of-service.md](docs/terms-of-service.md) and [docs/privacy-policy.md](docs/privacy-policy.md). The words in square brackets are missing. The links on the registration form still lead nowhere until both are approved and published.
+- **Tests:** `backend/test/sas.test.js`, `tests/browser/sas-admin.spec.mjs`, `tests/browser/complete-profile.spec.mjs`.
+- **Still before `STUDENT_PROFILES_ENABLED=true`:** `001_student_profiles.sql` by hand, and the two documents. Accounts and tutor memory can so far be deleted only by someone with access to the server, not in the app.
+
+## Previous pass — the student registration page (`/complete-profile`)
 
 - **The page starts, saves and finishes.** It stopped at “Checking your account…” because sign-in was read wrongly. It now also reads the server's lists, search results, saved fields and error sentences by the names the server uses, so a returning student finds what they entered.
 - **Consent comes first.** A new student accepts that the account is tied to this browser before anything is created, as on the profile page.
@@ -35,7 +43,7 @@
 - **Publications.** Canonical links, share photos and JSON-LD name real addresses, every category has a card photo, older articles have page links, and migration `023_unpublish_sample_publication.sql` moves the untouched sample article to draft.
 - **Examinations.** A marking report and its session are saved together, so a script cannot stay "marking"; sessions already stuck are finished once on start. Simultaneous uploads cannot pass the limits.
 - **SAS.** Premium history, requests and totals are limited to the institution administrator's own students. A student who names an institution stays `pending` until an administrator confirms it under Student Registration. CSV exports are complete and cannot run formulas.
-- **Still open, owner decisions:** course materials need a `course_enrollments` row that nothing creates; a student account stays tied to one browser with no reset (see `backend/STUDENT_PROFILES.md`). Decide both before setting `STUDENT_PROFILES_ENABLED=true`. The repository also has no licence and `main` has no branch protection.
+- **Still open, owner decision:** course materials need a `course_enrollments` row that nothing creates; decide this before setting `STUDENT_PROFILES_ENABLED=true`. The repository also has no licence and `main` has no branch protection.
 
 ## Previous pass — the Student Administration Suite (SAS)
 
