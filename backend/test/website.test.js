@@ -63,12 +63,17 @@ test("website mode keeps API routes, strict API headers and CORS for the service
   assert.equal((await fetch(`${base}/healthz`)).status, 200);
 });
 
-test("website redirects friendly sign-in addresses to the sign-in page", async t => {
+test("website serves public SEO/GEO pages, llms.txt and friendly redirects", async t => {
   const base = await serve(t, { SERVE_WEBSITE: "true" });
-  for (const path of ["/login", "/login/", "/signin", "/sign-in", "/sign-in/"]) {
-    const response = await fetch(`${base}${path}`, { redirect: "manual" });
-    assert.equal(response.status, 301, path);
-    assert.equal(response.headers.get("location"), "/auth.html", path);
+  for (const [path, type] of [["/about.html", /html/], ["/features.html", /html/], ["/public-pages.css", /css/], ["/llms.txt", /text\/plain/]]) {
+    const response = await fetch(`${base}${path}`);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type"), type, path);
+  }
+  for (const [from, to] of [["/about", "/about.html"], ["/about/", "/about.html"], ["/features", "/features.html"], ["/features/", "/features.html"], ["/login", "/auth.html"], ["/login/", "/auth.html"], ["/signin", "/auth.html"], ["/sign-in", "/auth.html"], ["/sign-in/", "/auth.html"]]) {
+    const response = await fetch(`${base}${from}`, { redirect: "manual" });
+    assert.equal(response.status, 301, from);
+    assert.equal(response.headers.get("location"), to, from);
   }
 });
 

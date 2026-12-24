@@ -1,5 +1,9 @@
 /exam-results /exam-results.html?view=list 200
 /exam-results/* /exam-results.html?attempt=:splat 200
+/about    /about.html  301
+/about/   /about.html  301
+/features  /features.html  301
+/features/ /features.html  301
 /login    /auth.html  301
 /login/   /auth.html  301
 /signin   /auth.html  301

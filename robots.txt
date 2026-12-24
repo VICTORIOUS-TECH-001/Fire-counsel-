@@ -1,12 +1,142 @@
-# FIRE COUNSEL Ai — search-engine crawl policy.
-# Public marketing pages (the home page) are open
-# to every crawler. App screens (admin, SAS, study, AI, examiner, auth) keep
-# their own "noindex" meta tags, so crawlers may read them but must not list
-# them in search results. API data, uploads and vendor code stay out entirely.
+# FIRE COUNSEL Ai — search and AI crawler policy.
+# Public marketing and informational pages are open to search engines and AI
+# assistants (Google Search, Google AI Overviews / Google-Extended, Bing,
+# ChatGPT / OAI-SearchBot, Perplexity, Claude and Applebot). App screens
+# (admin, SAS, study, AI, examiner, auth) keep their own "noindex" meta tags
+# and stay out of search results. API data, uploads and vendor code stay out.
+
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
+
+User-agent: Applebot
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
+Disallow: /media/
+Disallow: /vendor/
 
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin.html
+Disallow: /auth.html
+Disallow: /complete-profile.html
+Disallow: /study.html
+Disallow: /ai.html
+Disallow: /examiner.html
+Disallow: /exam-results.html
+Disallow: /sas.html
+Disallow: /splash-preview.html
 Disallow: /media/
 Disallow: /vendor/
 

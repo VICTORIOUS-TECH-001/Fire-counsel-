@@ -100,6 +100,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   const publications = createPublicationPageHandlers({ configured: databaseConfigured, env });
   app.get("/sitemap.xml", websiteHeaders, publicMediaLimiter, publications.sitemap);
   app.get("/robots.txt", websiteHeaders, publicMediaLimiter, publications.robots);
+  app.get("/llms.txt", websiteHeaders, publicMediaLimiter, publications.llms);
   app.get("/publications", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications.html", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.article);

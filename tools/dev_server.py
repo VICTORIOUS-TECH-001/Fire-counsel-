@@ -35,7 +35,7 @@ PROXIED_HEADERS = ("Content-Type", "Content-Disposition", "Retry-After")
 
 
 def _is_proxied_read(url_path):
-    return url_path.startswith("/api/") or url_path.startswith("/media/") or url_path in ("/healthz", "/sitemap.xml", "/robots.txt") or url_path == "/publications" or url_path.startswith("/publications/")
+    return url_path.startswith("/api/") or url_path.startswith("/media/") or url_path in ("/healthz", "/sitemap.xml", "/robots.txt", "/llms.txt") or url_path == "/publications" or url_path.startswith("/publications/")
 
 
 def pdfjs_file(url_path):

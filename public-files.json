@@ -1,6 +1,10 @@
 {
   "files": [
     "index.html",
+    "about.html",
+    "features.html",
+    "public-pages.css",
+    "llms.txt",
     "robots.txt",
     "sitemap.xml",
     "4bed558742ee03d03ddce4168cdf96f2.txt",
@@ -115,6 +119,10 @@
     ".ico"
   ],
   "redirects": {
+    "/about": "/about.html",
+    "/about/": "/about.html",
+    "/features": "/features.html",
+    "/features/": "/features.html",
     "/login": "/auth.html",
     "/login/": "/auth.html",
     "/signin": "/auth.html",

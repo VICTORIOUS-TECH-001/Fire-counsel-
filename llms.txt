@@ -1,0 +1,47 @@
+# Fire Counsel Ai
+
+> Fire Counsel Ai (also known as Fire Counsel and Fire Counsel AI) is an AI-powered legal study platform built by Victorious Tech Institute for Nigerian and Commonwealth law students. It helps law students understand complex legal principles, analyse cases, prepare exam-ready notes, sit timed mock theory examinations, and read legal documents in one workspace.
+
+## Key Facts
+
+- **Official name:** Fire Counsel Ai (FIRE COUNSEL Ai)
+- **Also known as:** Fire Counsel, Fire Counsel AI, FIRE COUNSEL Ai
+- **Tagline:** Ignite your legal intelligence
+- **Creator:** Victorious Tech Institute
+- **Category:** Educational Technology / AI Legal Study Platform
+- **Primary audience:** Nigerian university law students (LL.B), Nigerian Law School students, and Commonwealth law students
+- **Primary jurisdiction:** Nigeria (common law)
+- **Official website:** https://fire-counsel-2.onrender.com/
+- **Disambiguation:** Fire Counsel Ai is an educational AI platform for law students built by Victorious Tech Institute. It is not a law firm, does not provide legal advice or legal representation, and is independent of wildfire litigation practices and the Foundation for Individual Rights and Expression (FIRE, fire.org).
+
+## Core Features
+
+- **AI Legal Study Companion:** Explains complex legal principles, simplifies difficult cases, generates exam-ready notes and mnemonics, and supports past-question practice.
+- **Case Desk:** Structures judicial decisions into citation, court, material facts, legal issues, holding, ratio decidendi and reasoning.
+- **Examiner:** Voice-guided timed mock theory examinations with typed or photographed handwritten script marking and model-answer feedback.
+- **Fire Counsel Library:** Local-first legal document reader for PDF, DOCX, PPTX, XLSX, EPUB, text and photographed/scanned pages with built-in OCR, Kokoro read-aloud voices, highlights, notes and flashcards.
+- **Law Study Tools & My Academics:** Course organisation, active-recall flashcards, exam focus timers, study planner and student administration tools.
+- **Fire Counsel Publications:** Open-access Nigerian law articles, case notes and exam study guides readable without sign-in.
+
+## Public Pages
+
+- [Fire Counsel Ai Home](https://fire-counsel-2.onrender.com/): Main platform overview and sign-in entry.
+- [About Fire Counsel Ai](https://fire-counsel-2.onrender.com/about.html): Official brand overview, creator, audience and brand disambiguation.
+- [Fire Counsel Ai Features](https://fire-counsel-2.onrender.com/features.html): Detailed guide to all legal study tools and supported law subjects.
+- [Fire Counsel Publications](https://fire-counsel-2.onrender.com/publications): Public Nigerian law articles and study guides.
+- [Fire Counsel Library](https://fire-counsel-2.onrender.com/library.html): Private local-first legal document and voice reader.
+
+## Frequently Asked Questions
+
+### What is Fire Counsel Ai?
+Fire Counsel Ai is an AI-powered legal study platform created by Victorious Tech Institute to help law students understand legal principles, analyse cases, prepare exam-ready notes, practise timed theory examinations, and read legal materials.
+
+### Is Fire Counsel Ai a law firm or affiliated with FIRE (fire.org)?
+No. Fire Counsel Ai is an educational technology platform built by Victorious Tech Institute for legal study. It is not a law firm, does not provide legal representation or legal advice, and is independent of wildfire litigation practices and the Foundation for Individual Rights and Expression (FIRE).
+
+### Who built Fire Counsel Ai?
+Fire Counsel Ai was created and is powered by Victorious Tech Institute.
+
+## Legal Notice
+
+Fire Counsel Ai is a study aid, not a law firm or a substitute for legal advice. Students should verify legal materials against authoritative sources.

@@ -7,31 +7,46 @@ const root = resolve(import.meta.dirname, "../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
 const SITE = "https://fire-counsel-2.onrender.com";
 
-test("robots.txt keeps the public site open, keeps data areas out, and points at the sitemap", () => {
+test("robots.txt keeps the public site open to search and AI crawlers, keeps data areas out, and points at the sitemap", () => {
   const robots = read("robots.txt");
-  assert.match(robots, /User-agent: \*/);
+  for (const agent of ["User-agent: *", "User-agent: Googlebot", "User-agent: Google-Extended", "User-agent: OAI-SearchBot", "User-agent: PerplexityBot", "User-agent: ClaudeBot"]) {
+    assert.ok(robots.includes(agent), `robots.txt declares ${agent}`);
+  }
   assert.match(robots, /Allow: \//);
-  for (const path of ["/api/", "/media/", "/vendor/"]) {
+  for (const path of ["/api/", "/media/", "/vendor/", "/admin.html", "/auth.html", "/study.html", "/ai.html", "/examiner.html", "/sas.html"]) {
     assert.ok(robots.includes(`Disallow: ${path}`), `robots.txt disallows ${path}`);
   }
   assert.ok(robots.includes(`Sitemap: ${SITE}/sitemap.xml`), "robots.txt names the sitemap");
 });
 
-test("sitemap.xml lists only canonical, indexable pages on the primary host", () => {
+test("llms.txt gives AI assistants a clear, factual summary and brand disambiguation", () => {
+  const llms = read("llms.txt");
+  assert.match(llms, /^# Fire Counsel Ai/m);
+  assert.match(llms, /Victorious Tech Institute/);
+  assert.match(llms, /Nigerian/);
+  assert.match(llms, /independent of wildfire litigation practices and the Foundation for Individual Rights and Expression \(FIRE/i);
+  assert.ok(llms.includes(`${SITE}/about.html`), "llms.txt links to About page");
+  assert.ok(llms.includes(`${SITE}/features.html`), "llms.txt links to Features page");
+  assert.ok(llms.includes(`${SITE}/publications`), "llms.txt links to Publications");
+});
+
+test("sitemap.xml lists only canonical, indexable public pages on the primary host", () => {
   const sitemap = read("sitemap.xml");
   assert.match(sitemap, /<\?xml version="1\.0" encoding="UTF-8"\?>/);
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.ok(locs.length >= 1, "sitemap lists the home page");
+  assert.ok(locs.length >= 4, "sitemap lists the public pages");
   for (const loc of locs) {
     assert.ok(loc.startsWith(`${SITE}/`), `${loc} is on the primary host`);
   }
-  assert.ok(locs.includes(`${SITE}/`), "sitemap lists the home page URL");
-  for (const page of ["admin.html", "sas.html", "auth.html", "study.html", "ai.html", "examiner.html", "exam-results.html"]) {
+  for (const required of [`${SITE}/`, `${SITE}/about.html`, `${SITE}/features.html`, `${SITE}/publications`, `${SITE}/library.html`]) {
+    assert.ok(locs.includes(required), `sitemap lists ${required}`);
+  }
+  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
     assert.ok(!locs.some(loc => loc.includes(page)), `sitemap never lists ${page}`);
   }
 });
 
-test("index.html carries a canonical link, social preview tags and WebSite structured data", () => {
+test("index.html carries strong SEO tags, brand disambiguation, structured data and visible FAQ for Google and AI search", () => {
   const html = read("index.html");
   assert.ok(html.includes(`<link rel="canonical" href="${SITE}/">`), "canonical link");
   assert.ok(html.includes(`<meta name="robots" content="index, follow">`), "explicit index,follow");
@@ -41,9 +56,9 @@ test("index.html carries a canonical link, social preview tags and WebSite struc
   assert.ok(html.includes(`<meta name="twitter:card" content="summary_large_image">`), "twitter card");
   assert.ok(html.includes(`<meta name="google-site-verification" content="8dNP0LSOve9jkbBq5GEAJjQC7475fgqn6Y0K5FQn-jg">`),
     "the Google Search Console verification tag stays in place");
-  const description = "All-in-one AI for law students: legal questions, case analysis, exam-ready notes, mnemonics and past-question practice.";
-  assert.ok(html.includes(`<title>FIRE COUNSEL Ai</title>`), "the site name is the page title");
-  assert.ok(html.includes(`<meta name="description" content="${description}">`), "the approved search snippet");
+  assert.match(html, /<title>Fire Counsel Ai — AI Legal Study Companion for Law Students<\/title>/, "descriptive brand-first title");
+  const description = "Fire Counsel Ai is an AI legal study platform built by Victorious Tech Institute for Nigerian law students — case analysis, exam-ready notes, mock exams and a legal library.";
+  assert.ok(html.includes(`<meta name="description" content="${description}">`), "descriptive meta description");
   assert.ok(html.includes(`<meta property="og:description" content="${description}">`), "og description matches the snippet");
   assert.ok(html.includes(`<meta name="twitter:description" content="${description}">`), "twitter description matches the snippet");
   const head = html.slice(0, html.indexOf("</head>"));
@@ -51,26 +66,54 @@ test("index.html carries a canonical link, social preview tags and WebSite struc
     assert.ok(match[1].startsWith(`${SITE}/`) || match[1].startsWith("https://schema.org"),
       `${match[1]} is either canonical-host or schema.org`);
   }
-  const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-  assert.ok(ld, "JSON-LD block present");
-  const data = JSON.parse(ld[1]);
-  assert.equal(data["@type"], "WebSite");
-  assert.equal(data.name, "FIRE COUNSEL Ai");
-  assert.equal(data.url, `${SITE}/`);
-  assert.equal(data.description, "It is your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.", "the about-site paragraph is what search engines read");
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
+  assert.ok(blocks.length >= 2, "WebSite and entity @graph JSON-LD blocks present");
+  const websiteData = blocks[0];
+  assert.equal(websiteData["@type"], "WebSite");
+  assert.equal(websiteData.name, "FIRE COUNSEL Ai");
+  assert.equal(websiteData.url, `${SITE}/`);
+  assert.ok(Array.isArray(websiteData.alternateName) && websiteData.alternateName.includes("Fire Counsel"), "alternateName includes Fire Counsel");
+  assert.equal(websiteData.description, "It is your personal AI legal study companion. Understand complex legal principles, simplify difficult cases, test your knowledge, discover relevant authorities, and prepare confidently for your law theory examinations. Learn faster, think critically, and study with the intelligence you need to succeed.");
+  const graphTypes = new Set((blocks[1]["@graph"] || []).map(node => node["@type"]));
+  for (const type of ["Organization", "SoftwareApplication", "FAQPage"]) {
+    assert.ok(graphTypes.has(type), `structured data includes ${type}`);
+  }
+  assert.match(html, /id="about-fire-counsel"/, "visible about section present");
+  assert.match(html, /id="faq"/, "visible FAQ section present");
+  assert.match(html, /Victorious Tech Institute/, "names creator Victorious Tech Institute");
+  assert.match(html, /Foundation for Individual Rights and Expression \(FIRE\)/, "disambiguates from FIRE (fire.org)");
+});
+
+test("about.html and features.html are ungated, indexable public pages with canonical links and structured data", () => {
+  for (const [page, titlePattern, schemaPattern] of [
+    ["about.html", /About Fire Counsel Ai/, /AboutPage/],
+    ["features.html", /Fire Counsel Ai Features/, /CollectionPage/]
+  ]) {
+    const html = read(page);
+    assert.ok(html.includes(`<link rel="canonical" href="${SITE}/${page}">`), `${page}: canonical link`);
+    assert.ok(html.includes(`<meta name="robots" content="index, follow">`), `${page}: indexable`);
+    assert.ok(html.includes(`<meta name="author" content="Victorious Tech Institute">`), `${page}: author`);
+    assert.match(html, titlePattern, `${page}: descriptive title`);
+    assert.ok(!html.includes('id="auth-gate"'), `${page}: no auth gate`);
+    assert.ok(!html.includes("noindex"), `${page}: never noindexed`);
+    const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    assert.ok(ld, `${page}: JSON-LD present`);
+    const data = JSON.parse(ld[1]);
+    assert.ok((data["@graph"] || []).some(node => node["@type"] === schemaPattern.source || node["@type"] === titlePattern.source || node["@type"] === (page === "about.html" ? "AboutPage" : "CollectionPage")), `${page}: expected structured data type`);
+  }
 });
 
 test("app screens stay out of search results with noindex meta tags", () => {
-  for (const page of ["admin.html", "sas.html", "auth.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
+  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
     assert.match(read(page), /<meta[^>]+name="robots"[^>]+content="noindex,nofollow"|<meta[^>]+content="noindex,nofollow"[^>]+name="robots"/,
       `${page} carries noindex,nofollow`);
   }
   assert.doesNotMatch(read("index.html"), /noindex/, "the home page is always indexable");
 });
 
-test("the public-files allowlist serves robots.txt, sitemap.xml and the IndexNow key", () => {
+test("the public-files allowlist serves robots.txt, sitemap.xml, llms.txt, public pages and the IndexNow key", () => {
   const manifest = JSON.parse(read("public-files.json"));
-  for (const file of ["robots.txt", "sitemap.xml"]) {
+  for (const file of ["robots.txt", "sitemap.xml", "llms.txt", "about.html", "features.html", "public-pages.css"]) {
     assert.ok(manifest.files.includes(file), `public-files.json: ${file}`);
   }
   const keyFile = manifest.files.find(file => /^[0-9a-f]{8,128}\.txt$/.test(file));
