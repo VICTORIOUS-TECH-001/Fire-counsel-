@@ -1,6 +1,7 @@
 /* Fire Counsel Library — black and orange, made for a phone first. */
 @font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url("./assets/fonts/figtree.woff2") format("woff2"); }
-:root { color-scheme: dark; --fire: #ff7a00; --fire-fill: linear-gradient(#f77400, #dd5400); --black: #070707; --panel: #131314; --raised: #1d1d1d; --line: #2c2c2c; --text: #f5f1ea; --soft: #b8b1a6; --top: 56px; }
+/* #c2410c is the root orange the brand logo is built from. */
+:root { color-scheme: dark; --fire: #c2410c; --fire-fill: linear-gradient(#c2410c, #9a3412); --black: #070707; --panel: #131314; --raised: #1d1d1d; --line: #2c2c2c; --text: #f5f1ea; --soft: #b8b1a6; --top: 56px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .lib-body { margin: 0; background: var(--black); color: var(--text); font: 12pt/1.5 Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -106,7 +107,7 @@ input[type="range"] { accent-color: var(--fire); min-width: 0; height: 32px; }
 .lib-hero > div { position: relative; width: 100%; padding: 1.4rem 45% 1rem 1.35rem; background: linear-gradient(90deg, rgba(7, 7, 7, .8) 40%, transparent 62%); }
 .lib-hero h2 { margin: 0; font-size: clamp(1.7rem, 8.6vw, 3.1rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.02; white-space: nowrap; }
 .lib-hero h2 span { display: block; color: var(--fire); }
-.lib-hero p { max-width: 24rem; margin: .7rem 0 .9rem; color: #d2cdc5; line-height: 1.3; }
+.lib-hero p { max-width: 24rem; margin: .7rem 0 .9rem; color: #d2cdc5; font-size: 12px; line-height: 1.3; }
 .is-dragging::after { content: "Drop the file to add it"; position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; border: 4px dashed var(--fire); background: rgba(10, 10, 10, .85); color: #fff; font-size: 1.4rem; font-weight: 700; }
 
 /* Sheets, menus, messages */

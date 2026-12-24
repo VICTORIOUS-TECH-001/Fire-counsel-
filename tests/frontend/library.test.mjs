@@ -277,6 +277,12 @@ test("library page is the reader.to destination and has no Admin link", () => {
   assert.match(page, /library\.css/);
   assert.doesNotMatch(page, /admin\.html/);
   assert.match(page, /fire-counsel-flame\.png/);
+  // The shelf top shows the original hexagon logo and the new artwork.
+  assert.doesNotMatch(page, /library-flame\.svg/);
+  assert.match(page, /library-hero\.jpg" alt="" width="634" height="668"/, "the hero carries the artwork sent for it");
+  const css = read("library.css");
+  assert.match(css, /--fire: #c2410c/, "the root orange is the brand's root colour");
+  assert.match(css, /\.lib-hero p \{[^}]*font-size: 12px/, "the hero write-up is set at 12");
   // The same database as the first version: documents already stored stay.
   assert.match(read("library-store.mjs"), /fire-counsel-library/);
   assert.match(read("library-shelf.mjs"), /view=reader&doc=/);
