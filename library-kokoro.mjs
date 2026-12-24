@@ -4,6 +4,7 @@
 // a sentence into the numbers the model reads; the text rules follow kokoro-js
 // 1.2.1 (Apache-2.0, Joshua Lochner and hexgrad). library-voice-worker.mjs runs
 // the model. Pure functions only, so they can be tested outside a browser.
+import { applyPronunciation } from "./library-pronounce.mjs";
 
 /** The English voices with the best published quality grades. */
 export const KOKORO_VOICES = [
@@ -22,6 +23,8 @@ export const KOKORO_VOICES = [
 const CDN = "https://cdn.jsdelivr.net/npm/";
 const VOICE_BYTES = 522240;
 const PART_BYTES = 17825792;
+/** The voice a student hears first, unless they choose another one. */
+export const DEFAULT_VOICE_ID = KOKORO_VOICES[0].id;
 
 // The model is one 92 MB file. jsDelivr serves an identical copy in six parts,
 // so a broken connection repeats one part instead of everything; the official
@@ -48,21 +51,39 @@ export const KOKORO_FILES = {
     sources: ["/vendor/ort/ort-wasm-simd-threaded.wasm", `${CDN}onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm`],
     bytes: 14848852,
   },
+  // The WebGPU engine: the same onnxruntime build with the WebGPU bindings
+  // (JSEP) baked in. Only fetched when the device really offers WebGPU, and
+  // never needed for reading — WASM alone always works.
+  engineWebGPU: {
+    url: `${CDN}onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.jsep.wasm`,
+    sources: [`${CDN}onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.jsep.wasm`],
+    bytes: 29520971,
+  },
   voices: KOKORO_VOICES.map(({ id }) => ({
     id, url: voiceUrl(id), sources: [voiceUrl(id), `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/${id}.bin`], bytes: VOICE_BYTES,
   })),
 };
 const total = (files) => files.reduce((sum, { bytes }) => sum + bytes, 0);
-export const KOKORO_BYTES = total([...KOKORO_FILES.model, KOKORO_FILES.engine, ...KOKORO_FILES.voices]);
+
+/**
+ * The files of the first download: the model, one engine and the voice that
+ * was chosen (the first voice when none was). Other voices are fetched later,
+ * only when a student picks them — half a megabyte each, never ten at once.
+ */
+export function requiredFiles(voiceId = DEFAULT_VOICE_ID) {
+  const voice = KOKORO_FILES.voices.find(({ id }) => id === voiceId) || KOKORO_FILES.voices[0];
+  return [...KOKORO_FILES.model, KOKORO_FILES.engine, voice];
+}
+export const KOKORO_BYTES = total(requiredFiles());
 
 /** Bytes that are not in the browser's cache yet: 0 once everything was downloaded. */
-export async function missingBytes(cache) {
+export async function missingBytes(cache, { voiceId = DEFAULT_VOICE_ID } = {}) {
   const absent = async (files) => {
     const saved = await Promise.all(files.map(({ url }) => cache.match(url)));
     return total(files.filter((_, index) => !saved[index]));
   };
   const model = await cache.match(KOKORO_MODEL.whole) ? 0 : await absent(KOKORO_FILES.model);
-  return model + await absent([KOKORO_FILES.engine, ...KOKORO_FILES.voices]);
+  return model + await absent(requiredFiles(voiceId).slice(KOKORO_FILES.model.length));
 }
 export const KOKORO_CACHE = "fire-counsel-kokoro-v1";
 export const KOKORO_SAMPLE_RATE = 24000;
@@ -84,6 +105,9 @@ const LEGAL_WORDS = [
   [/(?<=\p{L}[)"”]?\s)vs?\.?(?=\s+["“(]?\p{Lu})/gu, "versus"],
   [/\bss\.\s?(?=\d)/g, "sections "], [/\bs\.\s?(?=\d)/g, "section "],
   [/\bparas?\.\s?(?=\d)/g, "paragraph "], [/\bpp?\.\s?(?=\d)/g, "page "], [/\bart\.\s?(?=\d)/gi, "article "],
+  [/\bnos?\b\.?\s?(?=\d)/gi, "number "],
+  [/\bpts?\b\.?\s?(?=\d)/gi, "part "], [/\bsch(ed)?\b\.?\s?(?=\d)/gi, "schedule "],
+  [/§§?\s?(?=\d)/g, "section "], [/¶¶?\s?(?=\d)/g, "paragraph "],
   [/\bcf\.\s/gi, "compare "], [/\be\.g\.,?/gi, "for example,"], [/\bi\.e\.,?/gi, "that is,"],
   [/₦\s?([\d,.]*\d)/g, "$1 naira"], [/\bN(?=\d{3}|\d{1,3},\d{3})([\d,]+)\b/g, "$1 naira"],
 ];
@@ -118,7 +142,10 @@ function speakMoney(match) {
 const speakDecimal = (match) => { const [whole, part] = match.split("."); return `${whole} point ${part.split("").join(" ")}`; };
 
 export function normalizeForSpeech(text) {
-  let out = String(text || "").replace(/\s+/g, " ");
+  // The pronunciation dictionary speaks first, so its respellings then go
+  // through every rule below exactly like the words around them. It only ever
+  // changes how a word is said — the text on the page is never touched.
+  let out = applyPronunciation(String(text || "").replace(/\s+/g, " "));
   for (const [pattern, words] of LEGAL_WORDS) out = out.replace(pattern, words);
   return out
     .replace(/[‘’]/g, "'").replace(/«/g, "“").replace(/»/g, "”").replace(/[“”]/g, '"').replace(/[([]/g, "«").replace(/[)\]]/g, "»")
@@ -162,6 +189,42 @@ export async function toPhonemes(text, voice, phonemize) {
 export function toTokens(phonemes) {
   const tokens = [...phonemes].map((letter) => VOCABULARY.get(letter)).filter((token) => token !== undefined);
   return [0, ...tokens.slice(0, MAX_TOKENS), 0];
+}
+
+/** How many tokens a phoneme string would become — what the voice can say. */
+const tokenCount = (phonemes) => [...phonemes].reduce((sum, letter) => sum + (VOCABULARY.has(letter) ? 1 : 0), 0);
+
+/**
+ * Splits a phoneme stream into pieces the model can take whole. A sentence the
+ * reader has already cut at punctuation is almost always one piece; an
+ * unusually long sentence, or dense OCR text that phonemises long, is divided
+ * at word boundaries so that every syllable is spoken. Nothing is discarded:
+ * the pieces together say the whole sentence, and even a single runaway word
+ * is broken rather than dropped. The worker joins the spoken pieces back into
+ * one clip, so the reader hears one continuous sentence.
+ */
+export function splitPhonemes(phonemes, max = MAX_TOKENS) {
+  const words = String(phonemes || "").split(/\s+/).filter(Boolean);
+  const pieces = [];
+  let piece = "";
+  let count = 0;
+  const flush = () => { if (piece) pieces.push(piece); piece = ""; count = 0; };
+  for (const word of words) {
+    const size = tokenCount(word);
+    if (size > max) {
+      // One word longer than the whole input: say as much of it as fits and
+      // carry the rest, letter by letter, into the pieces that follow.
+      flush();
+      for (let at = 0; at < word.length; at += max) pieces.push(word.slice(at, at + max));
+      continue;
+    }
+    if (count && count + size + 1 > max) flush();
+    if (count) { piece += " "; count += 1; }
+    piece += word;
+    count += size;
+  }
+  flush();
+  return pieces;
 }
 /** Where a voice file keeps the style for a sentence of this many tokens. */
 export const styleOffset = (tokens) => 256 * Math.min(Math.max(tokens.length - 2, 0), 509);

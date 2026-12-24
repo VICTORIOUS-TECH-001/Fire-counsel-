@@ -644,7 +644,18 @@ function unitsFrom(text, page, start = 0) {
 }
 function pageUnits(page) {
   let cursor = 0;
-  return blocksOf(page).flatMap((block) => { const units = unitsFrom(block.text, page, cursor); if (units.length) cursor = units.at(-1).at + units.at(-1).length; return units; });
+  return blocksOf(page).flatMap((block, blockIndex) => {
+    const units = unitsFrom(block.text, page, cursor);
+    if (units.length) cursor = units.at(-1).at + units.at(-1).length;
+    // Where the voice takes a breath: before a heading, and before a new
+    // paragraph — the pauses a printed page shows with white space. Commas,
+    // semicolons and full stops are pauses the voice itself makes from the
+    // punctuation kept in the sentence. Footnote and other short blocks are
+    // paragraphs like any other: they are read in place, never skipped.
+    const heading = /^h[1-6]$/.test(block.el?.localName || "");
+    units.forEach((unit, at) => { if (!at) unit.lead = heading ? 760 : blockIndex ? 560 : 0; });
+    return units;
+  });
 }
 const allUnits = () => pages.flatMap((_, index) => pageUnits(index + 1));
 /** Position in the page's compact text of the first words on the screen. */
@@ -705,7 +716,7 @@ let wanted = null; // the Kokoro voice picked while it is still being downloaded
 async function getVoices() {
   navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear them
   try {
-    await loadKokoro();
+    await loadKokoro(wanted?.id); // only the chosen voice comes with this download
     if ($(".lib-download")) return;
     toast("The voices are ready", { action: "Listen", onaction: () => { narrator.choose(wanted); if ($("#player").hidden) listenHere(); else if (!narrator.active) narrator.play(); } });
   } catch (error) {
@@ -720,6 +731,18 @@ async function openVoices(after) {
   const listen = (voice) => { narrator.choose(voice); close(); showPlayer(); after?.(); };
   const here = () => { const { stage, missing } = kokoroState(); return stage === "ready" || missing === 0; };
   const card = voiceCard(getVoices, () => (after ? [el("button", { class: "lib-btn is-primary", type: "button", onclick: () => listen(wanted), html: `${icon("play")}<span>Start listening</span>` })] : []));
+  // The GPU engine makes each sentence several times faster where it is
+  // offered. Turning it off is one tap: the plain engine then runs instead,
+  // on the processor, in every browser.
+  const gpu = "gpu" in navigator ? el("div", { class: "lib-row" }, el("button", {
+    class: "lib-btn is-small", type: "button",
+    onclick: ({ currentTarget }) => {
+      const on = !getSetting("voice-webgpu", true);
+      setSetting("voice-webgpu", on);
+      currentTarget.textContent = on ? "WebGPU: on" : "WebGPU: off";
+      kokoroMissing().catch(() => {});
+    },
+  }, getSetting("voice-webgpu", true) ? "WebGPU: on" : "WebGPU: off")) : null;
   const isOn = (voice) => { const now = narrator.voice?.engine === "device" ? narrator.voice : wanted; return String(now.engine === voice.engine && now.id === voice.id); };
   const row = (voice, name, detail) => el("button", { type: "button", class: "lib-voice", "aria-pressed": isOn(voice), html: `${icon("listen")}<span>${escapeHtml(name)}<small>${escapeHtml(detail)}</small></span>`, onclick: ({ currentTarget }) => {
     if (voice.engine === "kokoro") wanted = voice;
@@ -798,6 +821,7 @@ async function openVoices(after) {
   });
   body.append(
     card,
+    ...(gpu ? [gpu] : []),
     el("h3", {}, "Kokoro voices"),
     el("div", { class: "lib-voices" }, KOKORO_VOICES.map((voice) => row({ engine: "kokoro", id: voice.id }, voice.name, voice.detail))),
     el("h3", {}, "Device voice"),
@@ -825,7 +849,7 @@ function showPlayer() {
     buffering: narrator.slow ? "Making the next sentence. This device is slower than the voice, so there are pauses." : narrator.first ? "Making the first sentence…" : "Making the next sentence…",
     playing: unit?.text, paused: narrator.message === "tap" ? "Ready. Tap play to listen." : unit?.text, idle: narrator.message === "finished" ? "Finished" : "", failed: narrator.message,
   }[status];
-  $("#player-text").textContent = text || "";
+  $("#player-text").textContent = narrator.note && text ? `${text} — ${narrator.note}` : text || "";
   $("#player-meter").style.width = downloading ? `${(loaded / total) * 100}%` : `${listenUnits ? ((narrator.index + 1) / listenUnits.length) * 100 : 0}%`;
   $("#player-switch").hidden = !(narrator.voice?.engine === "kokoro" && hasDeviceVoice() && (status === "loading" || (status === "buffering" && narrator.first) || failed || narrator.slow));
 }

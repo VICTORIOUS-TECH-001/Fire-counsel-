@@ -252,10 +252,14 @@ export function splitSentences(text) {
 }
 
 /**
- * Pieces of text short enough to speak one at a time: a sentence each, and a
- * long legal sentence at its commas, so the voice can start quickly.
+ * Pieces of text short enough to speak one at a time: a whole sentence each,
+ * so the voice never breaks one in the middle. Only an unusually long legal
+ * sentence — one that would not fit the model's ear — is divided, and then at
+ * its punctuation (a comma, a semicolon, a bracket), never mid-thought and
+ * never at a bare space when a pause can be found. The pieces a worker joins
+ * back together seamlessly; the words are all spoken, in order.
  */
-export function speechUnits(text, max = 120) {
+export function speechUnits(text, max = 200) {
   const units = [];
   for (const sentence of splitSentences(text)) {
     let rest = sentence;
