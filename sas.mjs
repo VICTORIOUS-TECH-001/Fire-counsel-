@@ -3,7 +3,7 @@
 // module only renders what the server returns. No value is invented here.
 
 const $ = (id) => document.getElementById(id);
-const state = { auth: null, section: "overview", overview: null, institutions: [], pages: {}, premTarget: null, premMode: "grant", instEditId: null };
+const state = { auth: null, section: "overview", overview: null, institutions: [], pages: {}, premTarget: null, premMode: "grant", instEditId: null, geo: null };
 
 // ---- API ------------------------------------------------------------------
 async function api(path, { method = "GET", body, raw = false } = {}) {
@@ -229,10 +229,37 @@ function loadPremiumTable(data) {
   $("sas-prem-count").textContent = `Showing ${data.students.length} of ${data.total}`;
 }
 
+// Controlled lists (states + levels) for the edit form. Falls back to an empty
+// list if the directory endpoint is unreachable; the current value is always
+// kept as a selectable option so nothing is lost.
+async function loadGeo() {
+  if (state.geo) return state.geo;
+  try {
+    const authClient = await import("./firebase/auth-client.mjs");
+    const headers = await authClient.getApiAuthorizationHeader();
+    const response = await fetch("/api/v1/profile/geo", { headers });
+    const payload = await response.json().catch(() => ({}));
+    state.geo = payload.data || { states: [], levels: [] };
+  } catch {
+    state.geo = { states: [], levels: [] };
+  }
+  return state.geo;
+}
+
 async function openStudent(uid) {
   const data = await api(`/students/${uid}`);
   const st = data.student;
+  const m = data.memberships && data.memberships[0];
   const active = st.premium === true && (!st.premium_until || new Date(st.premium_until) > new Date());
+  const geo = await loadGeo();
+  const statesList = (st.state_of_origin && !geo.states.includes(st.state_of_origin)) ? [st.state_of_origin, ...geo.states] : geo.states;
+  const levelsList = (m?.academic_level && !geo.levels.includes(m.academic_level)) ? [m.academic_level, ...geo.levels] : geo.levels;
+  const stateOpts = ["", ...statesList]
+    .map((s) => `<option value="${esc(s)}"${s === (st.state_of_origin || "") ? " selected" : ""}>${esc(s || "— select state —")}</option>`)
+    .join("");
+  const levelOpts = ["", ...levelsList]
+    .map((l) => `<option value="${esc(l)}"${l === (m?.academic_level || "") ? " selected" : ""}>${esc(l || "— select level —")}</option>`)
+    .join("");
   const detail = $("sas-stu-detail");
   detail.hidden = false;
   detail.innerHTML = `
@@ -539,6 +566,11 @@ $("sas-stu-table").addEventListener("click", (event) => {
 });
 $("sas-prem-q").addEventListener("input", () => { stuState.offset = 0; loadStudents("premium").catch(showError); });
 $("sas-prem-table").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-prem]");
+  if (button) openPremiumDialog(button.dataset.prem, button.dataset.uid, button.dataset.name, button.dataset.until || "");
+});
+// The "Grant premium" control rendered inside the student detail panel.
+$("sas-stu-detail").addEventListener("click", (event) => {
   const button = event.target.closest("[data-prem]");
   if (button) openPremiumDialog(button.dataset.prem, button.dataset.uid, button.dataset.name, button.dataset.until || "");
 });
