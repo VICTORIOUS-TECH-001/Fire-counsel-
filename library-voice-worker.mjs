@@ -156,6 +156,16 @@ function load(threads) {
     await keepVoices(cache);
     postMessage({ type: "progress", loaded: KOKORO_BYTES, starting: true });
     const session = await runtime.ort.InferenceSession.create(model, { executionProviders: ["wasm"] });
+    // The first sentence is where a device can go quiet: the espeak runtime
+    // and the model's first inference are done here, while the page is still
+    // watching this start, so a phone that cannot do them fails the start it
+    // can report instead of the player waiting on a sentence for ever.
+    await runtime.phonemize("Warm up.", "en-us");
+    await session.run({
+      input_ids: new runtime.ort.Tensor("int64", BigInt64Array.from([0, 24n, 0n]), [1, 3]),
+      style: new runtime.ort.Tensor("float32", (await styleFor("af_heart")).slice(0, 256), [1, 256]),
+      speed: new runtime.ort.Tensor("float32", Float32Array.of(1), [1]),
+    });
     postMessage({ type: "ready" });
     return { ...runtime, session };
   })();
@@ -182,6 +192,10 @@ async function work() {
   working = true;
   while (queue.length) {
     const job = queue.shift();
+    // The page's clock for this sentence starts when it is really being
+    // made, not when it was asked for: waiting behind other sentences is
+    // not the worker going quiet.
+    postMessage({ type: "working", id: job.id });
     try {
       await speak(job);
     } catch (error) {

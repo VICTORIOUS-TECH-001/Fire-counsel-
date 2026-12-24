@@ -7,7 +7,7 @@ import {
   readingTimeMinutes, renderMarkdown, resolveZipPath, saveAsHint, sha256Hex, speechUnits, splitPages, splitParagraphs, splitPhrases, splitSentences, splitWords,
 } from "../../library-core.mjs";
 import { docToText, parseCsv, rtfToText } from "../../library-formats.mjs";
-import { KOKORO_BYTES, KOKORO_FILES, KOKORO_MODEL, KOKORO_VOICES, missingBytes, normalizeForSpeech, styleOffset, toPhonemes, toTokens, wavBytes } from "../../library-kokoro.mjs";
+import { joinWavs, KOKORO_BYTES, KOKORO_FILES, KOKORO_MODEL, KOKORO_VOICES, missingBytes, normalizeForSpeech, styleOffset, toPhonemes, toTokens, wavBytes, wavHeader } from "../../library-kokoro.mjs";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -151,6 +151,36 @@ test("Kokoro: text becomes the sounds and numbers the voice was trained on", asy
   const wav = new Uint8Array(wavBytes(new Float32Array(100)));
   assert.equal(String.fromCharCode(...wav.slice(0, 4)), "RIFF");
   assert.equal(wav.length, 44 + 200);
+});
+
+test("library kokoro: sentences join into one downloadable WAV file", async () => {
+  const header = new DataView(wavHeader(1000));
+  assert.equal(header.getUint32(4, true), 36 + 2000, "RIFF size counts every byte after it");
+  assert.equal(header.getUint32(24, true), 24000, "the voice's own sample rate");
+  assert.equal(header.getUint32(40, true), 2000, "the data chunk counts every sample");
+  const first = wavBytes(new Float32Array([0, 0.5, -0.5]));
+  const second = wavBytes(new Float32Array(10).fill(0.25));
+  const joined = joinWavs([new Blob([first]), new Blob([second])]);
+  assert.equal(joined.type, "audio/wav");
+  assert.equal(joined.size, 44 + (3 + 10) * 2, "one header, then every sample");
+  const head = new DataView(await joined.slice(0, 44).arrayBuffer());
+  assert.equal(head.getUint32(40, true), 26, "the joined file counts both sentences");
+  assert.equal(head.getUint32(4, true), 36 + 26);
+  const samples = new DataView(await joined.slice(44).arrayBuffer());
+  assert.equal(samples.getInt16(0, true), 0, "the first sentence's samples come first");
+  assert.equal(samples.getInt16(2, true), Math.trunc(0.5 * 0x7fff));
+  assert.equal(samples.getInt16(6, true), Math.trunc(0.25 * 0x7fff), "the second sentence follows right after the first");
+});
+
+test("library voice: the player never waits for ever on a quiet worker", () => {
+  const voice = read("library-voice.mjs");
+  assert.match(voice, /stall: true/, "a sentence without an answer is rejected");
+  assert.match(voice, /restartKokoro/, "the engine is started again");
+  assert.match(voice, /voice-one-thread/, "with one processor core, the way the start already recovers");
+  assert.match(voice, /documentAudio/, "the document can be saved as audio");
+  assert.match(voice, /sentenceWav\(/, "playback and the file share one sentence maker");
+  assert.match(read("library-voice-worker.mjs"), /Warm up\./, "the first inference happens while the start is watched");
+  assert.match(read("library-reader.mjs"), /Download audio/, "the Listen sheet offers the file");
 });
 
 test("library core: every flashcard hides a word, whichever one is picked", (t) => {

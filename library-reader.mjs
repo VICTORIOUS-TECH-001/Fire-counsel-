@@ -16,7 +16,7 @@ import {
 import { findDocument, getSetting, library, remove, save, setSetting, uid, updateDocument } from "./library-store.mjs";
 import { KOKORO_VOICES } from "./library-kokoro.mjs";
 import { documentActions, readingTime, readStored } from "./library-shelf.mjs";
-import { connectMediaKeys, deviceVoices, hasDeviceVoice, kokoroMissing, kokoroState, loadKokoro, megabytes, Narrator, voiceCard } from "./library-voice.mjs";
+import { connectMediaKeys, deviceVoices, documentAudio, hasDeviceVoice, kokoroMissing, kokoroState, loadKokoro, megabytes, Narrator, voiceCard } from "./library-voice.mjs";
 
 const COLOURS = ["orange", "yellow", "green", "blue", "purple"];
 const THEMES = { night: "Black", white: "White", sepia: "Sepia", twilight: "Twilight", console: "Console" };
@@ -729,6 +729,57 @@ async function openVoices(after) {
     card.scrollIntoView({ block: "nearest", behavior: "smooth" });
   } });
   const device = deviceVoices();
+  // Turn the open document into one audio file, as an online converter does,
+  // but made here with the Kokoro voice heard in the reader: nothing is
+  // uploaded, and the file is kept on this device.
+  const saveRow = el("div", { class: "lib-row" });
+  const saveBtn = el("button", { class: "lib-btn is-primary", type: "button", html: `${icon("save")}<span>Download audio</span>` });
+  saveRow.append(saveBtn);
+  const saveFile = (blob, name) => {
+    const url = URL.createObjectURL(blob);
+    const link = el("a", { href: url, download: `${String(name || "document").replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.wav` });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000); // the download needs the file for a while
+  };
+  saveBtn.addEventListener("click", async () => {
+    const units = allUnits();
+    if (!units.length) { toast("There is no text here to turn into audio"); return; }
+    const voice = narrator.voice?.engine === "kokoro" ? narrator.voice : wanted;
+    if (!here()) {
+      if (kokoroState().stage === "off") getVoices();
+      toast("Download the voices first — tap Download audio again when they are ready.", { time: 5000 });
+      return;
+    }
+    const control = new AbortController();
+    const label = el("span", {}, `Making audio… 0 of ${units.length}`);
+    const meter = el("div", { class: "lib-meter" }, el("i"));
+    saveRow.replaceChildren(label, el("button", { class: "lib-btn is-small", type: "button", onclick: () => control.abort() }, "Stop"));
+    saveRow.before(meter);
+    try {
+      const blob = await documentAudio(units, {
+        voice,
+        speed: narrator.speed,
+        signal: control.signal,
+        onprogress: (done, total) => {
+          label.textContent = `Making audio… ${done} of ${total}`;
+          $("i", meter).style.width = `${(done / total) * 100}%`;
+        },
+      });
+      saveFile(blob, doc.title);
+      toast("Audio file saved");
+    } catch (error) {
+      if (error?.name === "AbortError" || error?.name === "Cancelled") toast("Stopped");
+      else {
+        console.warn("The audio file could not be made", error);
+        toast(error?.message || "The audio file could not be made", { time: 5000 });
+      }
+    } finally {
+      meter.remove();
+      saveRow.replaceChildren(saveBtn);
+    }
+  });
   body.append(
     card,
     el("h3", {}, "Kokoro voices"),
@@ -736,6 +787,9 @@ async function openVoices(after) {
     el("h3", {}, "Device voice"),
     el("p", { class: "lib-hint" }, hasDeviceVoice() ? "Starts at once with no download, but sounds less natural." : "This browser has no voice of its own."),
     hasDeviceVoice() ? el("div", { class: "lib-voices" }, device.length ? device.map((voice) => row({ engine: "device", id: voice.voiceURI }, voice.name.replace(/^(Microsoft|Google) /, ""), voice.lang.replace("_", "-"))) : row({ engine: "device", id: "" }, "Device voice", "The voice set on this device")) : "",
+    el("h3", {}, "Save as audio"),
+    el("p", { class: "lib-hint" }, `Turn this document into one audio file with the Kokoro voice chosen above, made on this device. A long document takes a while and makes a large file.`),
+    saveRow,
   );
 }
 
