@@ -161,9 +161,16 @@ function load(threads) {
     // watching this start, so a phone that cannot do them fails the start it
     // can report instead of the player waiting on a sentence for ever.
     await runtime.phonemize("Warm up.", "en-us");
+    // Any voice file will do for the warm-up: the one chosen later is fetched
+    // when it is chosen, so a missing default must not stop the engine.
+    let warmStyle = null;
+    for (const file of KOKORO_FILES.voices) {
+      try { warmStyle = await styleFor(file.id); break; } catch { /* the next voice file */ }
+    }
+    if (!warmStyle) throw new Error("No voice file arrived");
     await session.run({
       input_ids: new runtime.ort.Tensor("int64", BigInt64Array.from([0, 24n, 0n]), [1, 3]),
-      style: new runtime.ort.Tensor("float32", (await styleFor("af_heart")).slice(0, 256), [1, 256]),
+      style: new runtime.ort.Tensor("float32", warmStyle.slice(0, 256), [1, 256]),
       speed: new runtime.ort.Tensor("float32", Float32Array.of(1), [1]),
     });
     postMessage({ type: "ready" });

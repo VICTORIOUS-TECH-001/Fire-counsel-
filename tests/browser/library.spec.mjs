@@ -490,6 +490,42 @@ test.describe("on the production server", () => {
     await expect.poll(() => page.evaluate(() => caches.has("fire-counsel-speech-v1"))).toBe(false);
   });
 
+  test("the whole document is saved as one audio file from the Listen sheet", async ({ page }) => {
+    await hearWorker(page);
+    await page.route("**/library-voice-worker.mjs", voiceWorker(() => true));
+    await addFile(page, "speech.txt", Buffer.from("First sentence here. Second sentence here. Third sentence here."));
+    await card(page, "speech").getByRole("link", { name: "Listen to speech" }).click();
+    await page.getByRole("button", { name: /Emma/ }).click();
+    await expect(page.locator(".lib-download")).toContainText("The voices are ready");
+
+    // The sheet turns the open document into one file with the voice just
+    // chosen. Making it takes minutes on a real document, and a phone only
+    // starts a download from a fresh tap, so saving is its own step.
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toContainText("Save as audio");
+    await sheet.getByRole("button", { name: "Make audio file" }).click();
+    const save = sheet.getByRole("button", { name: "Save speech.wav" });
+    await expect(save).toBeVisible({ timeout: 15_000 });
+    const finished = page.waitForEvent("download");
+    await save.click();
+    const download = await finished;
+    expect(download.suggestedFilename()).toBe("speech.wav");
+    const wav = readFileSync(await download.path());
+    expect(wav.subarray(0, 4).toString()).toBe("RIFF");
+    expect(wav.subarray(8, 12).toString()).toBe("WAVE");
+    const dataBytes = wav.readUInt32LE(40);
+    expect(dataBytes).toBe(3 * 12000 * 2, "every sentence's samples, under one header");
+    expect(wav.length).toBe(44 + dataBytes);
+    await expect(page.locator(".lib-toast")).toContainText("Audio file saved");
+    // The button comes back for another file, and every sentence was made once.
+    await expect(sheet.getByRole("button", { name: "Make audio file" })).toBeVisible();
+    expect((await heard(page)).filter((line) => !line.startsWith("threads"))).toEqual([
+      "bf_emma: First sentence here.",
+      "bf_emma: Second sentence here.",
+      "bf_emma: Third sentence here.",
+    ]);
+  });
+
   test("a voice download that breaks off goes on from where it was", async ({ page }) => {
     const asked = [];
     await page.context().route(/cdn\.jsdelivr\.net|huggingface\.co/, (route) => {

@@ -733,7 +733,7 @@ async function openVoices(after) {
   // but made here with the Kokoro voice heard in the reader: nothing is
   // uploaded, and the file is kept on this device.
   const saveRow = el("div", { class: "lib-row" });
-  const saveBtn = el("button", { class: "lib-btn is-primary", type: "button", html: `${icon("save")}<span>Download audio</span>` });
+  const saveBtn = el("button", { class: "lib-btn is-primary", type: "button", html: `${icon("save")}<span>Make audio file</span>` });
   saveRow.append(saveBtn);
   const saveFile = (blob, name) => {
     const url = URL.createObjectURL(blob);
@@ -749,7 +749,7 @@ async function openVoices(after) {
     const voice = narrator.voice?.engine === "kokoro" ? narrator.voice : wanted;
     if (!here()) {
       if (kokoroState().stage === "off") getVoices();
-      toast("Download the voices first — tap Download audio again when they are ready.", { time: 5000 });
+      toast("Download the voices first — tap Make audio file again when they are ready.", { time: 5000 });
       return;
     }
     const control = new AbortController();
@@ -757,8 +757,9 @@ async function openVoices(after) {
     const meter = el("div", { class: "lib-meter" }, el("i"));
     saveRow.replaceChildren(label, el("button", { class: "lib-btn is-small", type: "button", onclick: () => control.abort() }, "Stop"));
     saveRow.before(meter);
+    let made = null;
     try {
-      const blob = await documentAudio(units, {
+      made = await documentAudio(units, {
         voice,
         speed: narrator.speed,
         signal: control.signal,
@@ -767,8 +768,6 @@ async function openVoices(after) {
           $("i", meter).style.width = `${(done / total) * 100}%`;
         },
       });
-      saveFile(blob, doc.title);
-      toast("Audio file saved");
     } catch (error) {
       if (error?.name === "AbortError" || error?.name === "Cancelled") toast("Stopped");
       else {
@@ -777,8 +776,21 @@ async function openVoices(after) {
       }
     } finally {
       meter.remove();
-      saveRow.replaceChildren(saveBtn);
     }
+    if (!made) { saveRow.replaceChildren(saveBtn); return; }
+    // Making a document takes minutes, and a phone only starts a download
+    // from a fresh tap: the file is ready, and the next tap keeps it.
+    const name = `${String(doc.title || "document").replace(/[\\/:*?"<>|]+/g, " ").trim() || "document"}.wav`;
+    saveRow.replaceChildren(el("button", {
+      class: "lib-btn is-primary",
+      type: "button",
+      html: `${icon("save")}<span>Save ${escapeHtml(name)}</span>`,
+      onclick: () => {
+        saveFile(made, doc.title);
+        toast("Audio file saved");
+        saveRow.replaceChildren(saveBtn);
+      },
+    }));
   });
   body.append(
     card,
@@ -788,7 +800,7 @@ async function openVoices(after) {
     el("p", { class: "lib-hint" }, hasDeviceVoice() ? "Starts at once with no download, but sounds less natural." : "This browser has no voice of its own."),
     hasDeviceVoice() ? el("div", { class: "lib-voices" }, device.length ? device.map((voice) => row({ engine: "device", id: voice.voiceURI }, voice.name.replace(/^(Microsoft|Google) /, ""), voice.lang.replace("_", "-"))) : row({ engine: "device", id: "" }, "Device voice", "The voice set on this device")) : "",
     el("h3", {}, "Save as audio"),
-    el("p", { class: "lib-hint" }, `Turn this document into one audio file with the Kokoro voice chosen above, made on this device. A long document takes a while and makes a large file.`),
+    el("p", { class: "lib-hint" }, `Turn this document into one audio file with the Kokoro voice chosen above, made on this device — then save it to keep or share. A long document takes a while and makes a large file.`),
     saveRow,
   );
 }

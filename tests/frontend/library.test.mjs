@@ -180,7 +180,8 @@ test("library voice: the player never waits for ever on a quiet worker", () => {
   assert.match(voice, /documentAudio/, "the document can be saved as audio");
   assert.match(voice, /sentenceWav\(/, "playback and the file share one sentence maker");
   assert.match(read("library-voice-worker.mjs"), /Warm up\./, "the first inference happens while the start is watched");
-  assert.match(read("library-reader.mjs"), /Download audio/, "the Listen sheet offers the file");
+  assert.match(read("library-reader.mjs"), /Make audio file/, "the Listen sheet offers the file");
+  assert.match(read("library-reader.mjs"), /fresh tap/, "saving waits for its own tap, as a phone needs");
 });
 
 test("library core: every flashcard hides a word, whichever one is picked", (t) => {
