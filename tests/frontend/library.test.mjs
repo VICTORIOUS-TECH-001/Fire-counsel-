@@ -25,6 +25,17 @@ test("library core: file formats, reading time and what counts as finished", () 
   assert.equal(isFinished({ progress: 0.97 }), true, "finished in the first version of the Library");
 });
 
+test("library shelf: every card shows the document's entire first page", () => {
+  const css = read("library.css");
+  assert.match(css, /\.lib-tile \{[^}]*width: 96px; height: 136px/, "the tile is shaped like a page");
+  assert.match(css, /\.lib-tile img \{[^}]*object-fit: contain/, "the whole cover is visible, never cropped");
+  assert.match(css, /\.lib-tile img \{[^}]*background: #fff/, "the page sits on white");
+  const shelf = read("library-shelf.mjs");
+  assert.match(shelf, /makeTextThumb/, "a document's words become a page too");
+  assert.match(shelf, /if \(doc\.textRead\) await updateDocument\(doc\.id, \{ thumb: "" \}\)/, "an empty document gives up once, not before its words are read");
+  assert.match(read("library-extract.mjs"), /export async function makeTextThumb/, "the page renderer exists");
+});
+
 test("library core: sections, trash, collections, search and sorting", () => {
   const docs = [
     { id: "a", title: "Alpha", format: "pdf", addedAt: 3, progress: 0, lastOpenedAt: null, deletedAt: null, collectionIds: ["c1"], size: 10, author: "Sagay" },
