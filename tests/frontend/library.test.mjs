@@ -1,64 +1,156 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-
+import { readdirSync, readFileSync } from "node:fs";
 import {
-  chunkText, epubChapterPaths, estimateProgress, exportLibraryPayload, extractiveAnswer,
-  filterDocuments, formatFromName, makeCloze, makeFlashcardsFromText, orpIndex, paragraphsFromText,
-  planLibraryRestore, readingStatus, readingTimeMinutes, renderMarkdown, sha256Hex, splitAtOrp, splitSentences,
+  compact, defaultSort, epubPackage, expandOffset, exportLibraryPayload, filterDocuments, findPassages, formatFromName, groupDocuments,
+  isFinished, looksLikeHeading, makeCloze, makeFlashcardsFromText, occurrences, pageParagraphs, phraseDelay, planLibraryRestore,
+  readingTimeMinutes, renderMarkdown, resolveZipPath, saveAsHint, sha256Hex, speechUnits, splitPages, splitParagraphs, splitPhrases, splitSentences, splitWords,
 } from "../../library-core.mjs";
+import { docToText, parseCsv, rtfToText } from "../../library-formats.mjs";
+import { KOKORO_BYTES, KOKORO_FILES, KOKORO_MODEL, KOKORO_VOICES, missingBytes, normalizeForSpeech, styleOffset, toPhonemes, toTokens, wavBytes } from "../../library-kokoro.mjs";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
-test("library core: formats, reading status and progress", () => {
-  assert.equal(formatFromName("Case.pdf"), "pdf");
-  assert.equal(formatFromName("Notes.MD"), "md");
-  assert.equal(formatFromName("image.png"), "unknown");
-  assert.equal(readingStatus(0, null), "unread");
-  assert.equal(readingStatus(0.4, Date.now()), "reading");
-  assert.equal(readingStatus(0.97, Date.now()), "finished");
-  assert.equal(estimateProgress(50, 200, 100), 0.5);
-  assert.equal(estimateProgress(0, 100, 100), 0);
+test("library core: file formats, reading time and what counts as finished", () => {
+  const formats = { "Case.pdf": "pdf", "Notes.MD": "md", "scan.PNG": "image", "page.jpg": "image", "old.doc": "doc", "essay.docx": "docx", "deck.pptx": "pptx", "marks.xlsx": "xlsx", "book.epub": "epub", "a.odt": "odt", "a.rtf": "rtf", "a.fb2": "fb2", "a.csv": "csv", "page.htm": "html" };
+  for (const [name, format] of Object.entries(formats)) assert.equal(formatFromName(name), format, name);
+  assert.equal(formatFromName("noextension", "application/pdf"), "pdf");
+  assert.equal(formatFromName("setup.exe"), "unknown");
+  assert.match(saveAsHint("old.ppt"), /pptx/);
+  assert.equal(formatFromName("photo.HEIC", "image/heic"), "unknown");
+  assert.equal(saveAsHint("photo.HEIC"), "JPG");
   assert.equal(readingTimeMinutes("word ".repeat(400)), 2);
+  assert.equal(isFinished({ progress: 0.4 }), false);
+  assert.equal(isFinished({ progress: 0.2, finishedAt: 5 }), true);
+  assert.equal(isFinished({ progress: 0.97 }), true, "finished in the first version of the Library");
 });
 
-test("library core: filtering, trash, collections and sorting", () => {
+test("library core: sections, trash, collections, search and sorting", () => {
   const docs = [
-    { id: "a", title: "Alpha", format: "pdf", addedAt: 3, progress: 0, lastOpenedAt: null, deletedAt: null, collectionIds: ["c1"], size: 10 },
-    { id: "b", title: "Beta", format: "txt", addedAt: 2, progress: 0.5, lastOpenedAt: 5, deletedAt: null, collectionIds: [], size: 20 },
-    { id: "c", title: "Gamma", format: "pdf", addedAt: 1, progress: 1, lastOpenedAt: 4, deletedAt: null, collectionIds: ["c1"], size: 5 },
-    { id: "d", title: "Delta", format: "md", addedAt: 4, progress: 0, lastOpenedAt: null, deletedAt: 9, collectionIds: [], size: 1 },
+    { id: "a", title: "Alpha", format: "pdf", addedAt: 3, progress: 0, lastOpenedAt: null, deletedAt: null, collectionIds: ["c1"], size: 10, author: "Sagay" },
+    { id: "b", title: "Beta", format: "txt", addedAt: 2, progress: 0.5, lastOpenedAt: 5, deletedAt: null, collectionIds: [], size: 20, text: "The snail in the bottle", favoriteAt: 1 },
+    { id: "c", title: "Gamma", format: "pdf", addedAt: 1, progress: 1, lastOpenedAt: 4, deletedAt: null, collectionIds: ["c1"], size: 5, author: "Sagay" },
+    { id: "d", title: "Delta", format: "md", addedAt: 4, progress: 0, lastOpenedAt: null, deletedAt: 9, collectionIds: [], size: 1, toReadAt: 1 },
   ];
-  assert.deepEqual(filterDocuments(docs, { status: "active" }).map((d) => d.id), ["a", "b", "c"]);
-  assert.deepEqual(filterDocuments(docs, { status: "trash" }).map((d) => d.id), ["d"]);
-  assert.deepEqual(filterDocuments(docs, { status: "reading" }).map((d) => d.id), ["b"]);
-  assert.deepEqual(filterDocuments(docs, { format: "pdf", sort: "title" }).map((d) => d.id), ["a", "c"]);
-  assert.deepEqual(filterDocuments(docs, { collection: "c1" }).map((d) => d.id), ["a", "c"]);
+  const ids = (options) => filterDocuments(docs, options).map((doc) => doc.id).join("");
+  assert.equal(ids({}), "abc", "the newest document comes first");
+  assert.equal(ids({ sort: "recent" }), "bca", "the last used document comes first");
+  assert.equal(defaultSort("reading"), "opened");
+  assert.equal(ids({ section: "trash" }), "d");
+  assert.equal(ids({ section: "reading" }), "b");
+  assert.equal(ids({ section: "finished" }), "c");
+  assert.equal(ids({ section: "favorites" }), "b");
+  assert.equal(ids({ section: "toread" }), "", "a document in the trash is nowhere else");
+  assert.equal(ids({ format: "pdf", sort: "title" }), "ac");
+  assert.equal(ids({ collection: "c1", sort: "largest" }), "ac");
+  assert.equal(ids({ query: "SNAIL" }), "b", "words inside a document are found");
+  assert.deepEqual(groupDocuments(docs, "author"), [{ value: "Sagay", count: 2 }]);
+  assert.deepEqual(groupDocuments(docs, "format").map(({ value, count }) => value + count), ["pdf2", "txt1"]);
 });
 
-test("library core: ORP, sentences and grounded Ask AI", () => {
-  assert.equal(orpIndex("a"), 0);
-  assert.equal(orpIndex("reader"), 2);
-  assert.deepEqual(splitAtOrp("reader"), { before: "re", pivot: "a", after: "der" });
-  const text = "The court held that a contract requires consideration. A defendant may challenge jurisdiction. The judgment sets out the ratio of the decision in full detail.";
-  assert.equal(splitSentences(text).length, 3);
-  const { answer, citations, found } = extractiveAnswer(text, "what does a contract require");
-  assert.equal(found, true);
-  assert.match(answer, /consideration/);
-  assert.equal(citations[0].n, 1);
-  assert.equal(extractiveAnswer(text, "quantum physics telescope").found, false);
-  assert.ok(chunkText(text, 40).length > 1);
+test("library core: a page's words become paragraphs and headings", () => {
+  const line = (str, y, { x = 50, width = 400, height = 12 } = {}) => ({ str, x, y, width, height });
+  const text = (items) => pageParagraphs(items).map((item) => item.text);
+  const page = [
+    line("Case 1: Storer v Manchester", 700, { height: 18, width: 250 }),
+    line("A. VERIFIED CITATION", 660, { width: 150 }),
+    line("The finding could not be sus-", 630), line("tained. There was no agreed date,", 614), line("so no contract.", 598, { width: 90 }),
+    line("G. RATIO DECIDENDI", 582, { width: 140 }), line("The date is an essential", 566), line("term of the lease.", 550, { width: 120 }),
+  ];
+  assert.deepEqual(text(page), ["Case 1: Storer v Manchester", "A. VERIFIED CITATION", "The finding could not be sustained. There was no agreed date, so no contract.", "G. RATIO DECIDENDI", "The date is an essential term of the lease."]);
+  assert.deepEqual(pageParagraphs(page).map((item) => item.heading), [true, true, false, true, false]);
+  // Pieces of one line are joined, with a space only where there is one on the page.
+  assert.deepEqual(text([line("con", 700, { width: 20 }), line("tract", 700, { x: 70, width: 30 }), line("law", 700, { x: 104, width: 20 })]), ["contract law"]);
+  assert.deepEqual(text([line("The court dismissed the appeal.", 700), line("Costs follow the event.", 670, { width: 300 })]), ["The court dismissed the appeal.", "Costs follow the event."], "two short paragraphs alone on a page");
+  assert.deepEqual(pageParagraphs([]), []);
+  assert.equal(looksLikeHeading("RATIO DECIDENDI"), true);
+  assert.equal(looksLikeHeading("The ratio of the case"), false);
 });
 
-test("library core: flashcards, markdown safety and paragraph splitting", () => {
+test("library core: a place in the text is the same however the spaces are written", () => {
+  assert.equal(compact("The  court\n held"), "thecourtheld");
+  assert.equal("The  court held".slice(expandOffset("The  court held", 3)).trim(), "court held");
+  assert.deepEqual(occurrences("abcabcab", "abc"), [0, 3]);
+  assert.deepEqual(splitPages("one\ftwo\f"), ["one", "two", ""]);
+  assert.deepEqual(splitParagraphs("One line\nstill one\n\nTwo"), ["One line\nstill one", "Two"]);
+  assert.deepEqual(splitParagraphs("One\nTwo"), ["One", "Two"]);
+});
+
+test("library core: speed reading shows phrases and loses no word", () => {
+  const phrasesOf = (text) => splitPhrases(splitWords(text).map((word) => ({ text: word })));
+  const phrases = (text) => phrasesOf(text).map((phrase) => phrase.map((word) => word.text).join(" "));
+  assert.deepEqual(phrases("He was convicted by the trial judge on the evidence of a single witness, and he appealed."),
+    ["He was convicted", "by the trial judge", "on the evidence", "of a single witness,", "and he appealed."]);
+  const text = "The appellant was charged with armed robbery contrary to section 1(2)(a) of the Robbery and Firearms Act. The Court of Appeal held that the identification, which nobody else supported, was poor; the conviction was quashed. Why? Because internationalisation notwithstanding, uncorroborated identification is dangerous.";
+  const found = phrases(text);
+  assert.equal(found.join(" "), text);
+  assert.ok(found.every((phrase) => phrase.split(" ").length <= 5), found.join(" | "));
+  assert.ok(found.filter((phrase) => phrase.includes(" ")).length > found.length * 0.7, "a single word is the exception");
+  assert.ok(found.every((phrase) => !/ (?:the|a|an|of|to)$/i.test(phrase)), "no phrase stops in the middle of a thought");
+  assert.ok(found.every((phrase) => !/[.;?,] /.test(phrase)), "a phrase does not run over the end of a clause");
+  assert.deepEqual(phrases(""), []);
+  // The chosen speed holds for the words shown together, with a breath at the end of a sentence.
+  const [first, last] = phrasesOf("The appeal was allowed by the court.").map((phrase) => phraseDelay(phrase, 300));
+  assert.ok(first >= 600 && first <= 1000, String(first));
+  assert.ok(last > first * 0.9, "the end of a sentence stays a little longer");
+});
+
+test("library core: sentences and answers from the document", () => {
+  const blocks = ["The court held that a contract requires consideration.", "A defendant may challenge jurisdiction.", "The judgment sets out the ratio of the decision in full detail."].map((text, index) => ({ text, page: index + 1 }));
+  assert.equal(splitSentences(blocks.map((block) => block.text).join(" ")).length, 3);
+  assert.deepEqual(splitSentences("In Carlill v. Carbolic Smoke Ball Co. the court held so. It was right."), ["In Carlill v. Carbolic Smoke Ball Co. the court held so.", "It was right."]);
+  assert.equal(findPassages(blocks, "what does a contract require")[0].page, 1);
+  assert.deepEqual(findPassages(blocks, "quantum physics telescope"), []);
+});
+
+test("library core: speech is cut into short pieces and loses no word", () => {
+  const long = `The plaintiff, who had relied on the statement, ${"and had acted on it to his detriment, ".repeat(12)}was entitled to damages. It was so ordered.`;
+  const units = speechUnits(long);
+  assert.equal(compact(units.join("")), compact(long));
+  assert.ok(units.length > 3 && units.every((unit) => unit.length <= 180), units.map((unit) => unit.length).join());
+});
+
+test("library core: flashcards and markdown safety", () => {
   const cards = makeFlashcardsFromText("A contract requires offer and acceptance from both parties involved. The court examined the evidence presented at trial.", 5);
   assert.ok(cards.length >= 1);
   assert.match(cards[0].front, /____/);
-  const html = renderMarkdown("# Heading\n\nText with **bold** and <script>alert(1)</script>");
+  const html = renderMarkdown("# Heading\n\nText with **bold** and <script>alert(1)</script> [x](javascript:alert(1))");
   assert.match(html, /<h1>Heading<\/h1>/);
   assert.match(html, /<strong>bold<\/strong>/);
-  assert.doesNotMatch(html, /<script>/);
-  assert.deepEqual(paragraphsFromText("First page\fSecond page", "pdf"), ["First page", "Second page"]);
+  assert.doesNotMatch(html, /<script>|href="javascript/);
+});
+
+test("library formats: RTF, CSV and a damaged Word 97 file", () => {
+  assert.equal(rtfToText("{\\rtf1\\ansi{\\fonttbl{\\f0 Times;}}{\\*\\generator X;}First \\b line\\b0 .\\par The client\\'92s \\u8220?claim\\u8221?.\\par}").trim().replace(/\n+/g, "|"), "First line.|The client’s “claim”.");
+  assert.deepEqual(parseCsv('Case,Year\r\n"Carlill, ""Smoke Ball""",1893\n').filter((row) => row.length > 1), [["Case", "Year"], ['Carlill, "Smoke Ball"', "1893"]]);
+  assert.throws(() => docToText(new Uint8Array(600).buffer));
+});
+
+test("Kokoro: text becomes the sounds and numbers the voice was trained on", async () => {
+  assert.equal(KOKORO_VOICES.length, 10);
+  assert.ok(KOKORO_VOICES.every((voice) => /^[ab][fm]_[a-z]+$/.test(voice.id) && voice.name && voice.detail));
+  assert.match(KOKORO_MODEL.sha256, /^[0-9a-f]{64}$/);
+  const files = [...KOKORO_FILES.model, KOKORO_FILES.engine, ...KOKORO_FILES.voices];
+  assert.equal(KOKORO_FILES.model.reduce((sum, { bytes }) => sum + bytes, 0), KOKORO_MODEL.bytes, "the parts make the whole model");
+  for (const url of [KOKORO_MODEL.whole, ...files.flatMap((file) => [file.url, ...file.sources])]) assert.match(url, /^(\/vendor\/ort\/|https:\/\/(cdn\.jsdelivr\.net|huggingface\.co)\/)/);
+  // What the reader is told to download is what is not on the device yet.
+  const cache = (urls) => ({ match: async (url) => urls.includes(url) });
+  assert.equal(await missingBytes(cache([])), KOKORO_BYTES);
+  assert.equal(await missingBytes(cache(files.slice(0, 6).map(({ url }) => url))), KOKORO_BYTES - KOKORO_MODEL.bytes);
+  assert.equal(await missingBytes(cache([KOKORO_MODEL.whole, ...files.slice(6).map(({ url }) => url)])), 0, "the file from Hugging Face will do as well");
+  assert.match(normalizeForSpeech("Dr. Ade paid $5 in 1974."), /Doctor Ade paid .*dollars?/);
+  const asked = [];
+  const phonemes = await toPhonemes("Hello, world.", "bf_emma", async (text, language) => { asked.push(language); return [text.toLowerCase()]; });
+  assert.deepEqual([...new Set(asked)], ["en"], "a British voice is given British sounds");
+  assert.match(phonemes, /,.*\.$/, "the pauses stay");
+  const tokens = toTokens("həlˈoʊ");
+  assert.equal(tokens[0], 0);
+  assert.equal(tokens.at(-1), 0);
+  assert.ok(tokens.length > 5 && toTokens("a".repeat(900)).length <= 512);
+  assert.equal(styleOffset(tokens), 256 * (tokens.length - 2));
+  const wav = new Uint8Array(wavBytes(new Float32Array(100)));
+  assert.equal(String.fromCharCode(...wav.slice(0, 4)), "RIFF");
+  assert.equal(wav.length, 44 + 200);
 });
 
 test("library core: every flashcard hides a word, whichever one is picked", (t) => {
@@ -80,9 +172,17 @@ test("library core: SHA-256 duplicate fingerprint", async () => {
 
 test("library is allowlisted, linked from nav data and every footer", () => {
   const manifest = JSON.parse(read("public-files.json"));
-  for (const file of ["library.html", "library.css", "library.mjs", "library-core.mjs"]) {
+  const modules = readdirSync(new URL("../..", import.meta.url)).filter((file) => /^library[.-]/.test(file));
+  assert.ok(modules.length > 10);
+  const offline = read("sw.js");
+  for (const file of modules) {
     assert.ok(manifest.files.includes(file), `${file} is in public-files.json`);
+    assert.ok(offline.includes(`"./${file}"`), `${file} opens offline`);
   }
+  for (const path of offline.match(/\.\/vendor\/[^"]+/g)) {
+    assert.ok(path.slice(1) in manifest.vendorFiles || path.startsWith("./vendor/pdfjs/"), `${path} is served`);
+  }
+  for (const file of manifest.isolatedFiles) assert.ok(manifest.files.includes(file), file);
   assert.equal(manifest.redirects["/library"], "/library.html");
   assert.equal(manifest.redirects["/reader"], "/library.html?view=reader");
 
@@ -109,10 +209,9 @@ test("library page is the reader.to destination and has no Admin link", () => {
   assert.match(page, /library\.css/);
   assert.doesNotMatch(page, /admin\.html/);
   assert.match(page, /fire-counsel-flame\.png/);
-  const app = read("library.mjs");
-  assert.match(app, /indexedDB/);
-  assert.match(app, /view=reader&doc=/);
-  assert.match(app, /SHA-256|sha256Hex/);
+  // The same database as the first version: documents already stored stay.
+  assert.match(read("library-store.mjs"), /fire-counsel-library/);
+  assert.match(read("library-shelf.mjs"), /view=reader&doc=/);
 });
 
 test("library core: EPUB chapters follow the spine through the manifest", () => {
@@ -120,9 +219,10 @@ test("library core: EPUB chapters follow the spine through the manifest", () => 
     <item id="nav" href="nav.xhtml" properties="nav"/>
     <item href="text/chapter%202.xhtml" id="two"/><item id='one' href='text/one.xhtml#top'/><item id="up" href="../shared/end.xhtml"/>
   </manifest><spine toc="ncx"><itemref idref="one"/><itemref linear="no" idref="two"/><itemref idref="missing"/><itemref idref="up"/></spine></package>`;
-  assert.deepEqual(epubChapterPaths(opf, "OEBPS/content.opf"), ["OEBPS/text/one.xhtml", "OEBPS/text/chapter 2.xhtml", "shared/end.xhtml"]);
-  assert.deepEqual(epubChapterPaths('<opf:manifest><opf:item id="a" href="a.xhtml"/></opf:manifest><opf:spine><opf:itemref idref="a"/></opf:spine>', "content.opf"), ["a.xhtml"]);
-  assert.deepEqual(epubChapterPaths("", "content.opf"), []);
+  assert.deepEqual(epubPackage(opf, "OEBPS/content.opf").chapters, ["OEBPS/text/one.xhtml", "OEBPS/text/chapter 2.xhtml", "shared/end.xhtml"]);
+  assert.deepEqual(epubPackage('<opf:manifest><opf:item id="a" href="a.xhtml"/></opf:manifest><opf:spine><opf:itemref idref="a"/></opf:spine>', "content.opf").chapters, ["a.xhtml"]);
+  assert.deepEqual(epubPackage("", "content.opf").chapters, []);
+  assert.equal(resolveZipPath("OEBPS/text/", "../images/a%20b.png"), "OEBPS/images/a b.png");
 });
 
 test("library core: a restored backup adds to the library and never removes a file", () => {
@@ -178,6 +278,8 @@ test("Cloudflare Pages build assembles a standalone library folder", async () =>
   try {
     assert.match(read("dist-library-test/_redirects"), /\/reader\/\*.*view=reader&doc=:splat/);
     assert.match(read("dist-library-test/library.html"), /Fire Counsel Library/);
+    assert.match(read("dist-library-test/library-voice-worker.mjs"), /Kokoro/);
+    assert.match(read("dist-library-test/_headers"), /\/library\.html\n {2}Cross-Origin-Opener-Policy: same-origin/);
   } finally {
     const { rmSync } = await import("node:fs");
     rmSync(new URL("../../dist-library-test", import.meta.url), { recursive: true, force: true });

@@ -4,26 +4,30 @@
 // Usage:  node tools/build-library-pages.mjs [output-dir]
 // Default output: dist-library/  (git-ignored; deploy this folder to Pages)
 //
-// The built site is standalone: library.html, library.css, library.mjs and
-// library-core.mjs, the Fire Counsel flame logo, the hero image and Cloudflare
-// _redirects / _headers. Pages has no /vendor folder, so the PDF engine (pdf.js)
-// and the EPUB/Word engine (JSZip) load from jsDelivr there. Documents stay in the visitor's IndexedDB — there is no server.
-import { copyFileSync, mkdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
+// The built site is standalone: every library file in public-files.json, the
+// Fire Counsel logo, the hero image and Cloudflare _redirects / _headers. Pages
+// has no /vendor folder, so the engines (PDF, Office files, text recognition,
+// speech) load from jsDelivr there. Documents stay in the visitor's IndexedDB:
+// there is no server.
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, process.argv[2] || "dist-library");
 
+const manifest = JSON.parse(readFileSync(join(root, "public-files.json"), "utf8"));
 const files = [
-  "library.html",
-  "library.css",
-  "library.mjs",
-  "library-core.mjs",
+  ...manifest.files.filter((file) => /^library[.-]/.test(file)),
   "assets/images/fire-counsel-flame.png",
-  "assets/images/law-bg-dark.jpg",
+  "assets/images/library-hero.jpg",
+  "assets/images/library-flame.svg",
+  "assets/fonts/figtree.woff2",
   "assets/fire-counsel-192.png",
+  "assets/fire-counsel-512.png",
 ];
+// Several threads make the voices faster; see isolatedFiles in backend/src/website.js.
+const isolated = ["/", "/reader", "/reader/*", ...manifest.isolatedFiles.map((file) => `/${file}`), ...manifest.isolatedFiles.filter((file) => file.endsWith(".html")).map((file) => `/${file.slice(0, -5)}`)];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -50,8 +54,9 @@ writeFileSync(join(out, "_headers"), [
   "  X-Content-Type-Options: nosniff",
   "  Referrer-Policy: same-origin",
   "  Permissions-Policy: camera=(), microphone=()",
-  "/library.*",
+  "/library*",
   "  Cache-Control: no-cache",
+  ...isolated.flatMap((path) => [path, "  Cross-Origin-Opener-Policy: same-origin", "  Cross-Origin-Embedder-Policy: require-corp"]),
   "/assets/*",
   "  Cache-Control: public, max-age=604800, immutable",
   "",

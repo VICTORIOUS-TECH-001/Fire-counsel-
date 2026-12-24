@@ -100,6 +100,15 @@ test("non-script shell assets use cache first and errors are not stored", async 
   assert.equal(sw.writes.length, 0);
 });
 
+test("the Library's styles are fetched with its page, and kept for offline use", async () => {
+  const online = worker({ network: async () => new Response("new-styles") });
+  online.stored.set("/library.css", "old-styles");
+  assert.equal(await (await online.get("/library.css")).text(), "new-styles");
+  const offline = worker({ network: async () => { throw new TypeError("offline"); } });
+  offline.stored.set("/library.css", "old-styles");
+  assert.equal(await offline.get("/library.css"), "old-styles");
+});
+
 test("the shell cache version is bumped beyond the stale examiner handoff", () => {
   assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v66";/);
   assert.doesNotMatch(source, /fire-counsel-shell-v51/);
@@ -126,7 +135,7 @@ test("examiner module keeps its cached copy only as offline fallback", async () 
   assert.equal(await sw.get("/examiner.mjs"), "cached-examiner");
 });
 
-test("PDF runtime modules remain cache-first", async () => {
+test("the engines for PDF, speech and text recognition remain cache-first", async () => {
   const sw = worker({ network: async () => ({ status: 404 }) });
   sw.stored.set("/vendor/pdfjs/build/pdf.min.mjs", "cached-pdf-engine");
   assert.equal(await sw.get("/vendor/pdfjs/build/pdf.min.mjs"), "cached-pdf-engine");
