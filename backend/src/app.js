@@ -189,7 +189,8 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   const parsedLater = (req) => LARGE_JSON_PATHS.some((pattern) => pattern.test(req.path))
     // Raw binary uploads keep express.raw in charge of their body.
     || (req.method === "POST" && (/^\/api\/v1\/admin\/cases\/[0-9a-f-]{36}\/pdf\/?$/i.test(req.path)
-      || req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images" || req.path === "/api/v1/admin/publications/images"));
+      || req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images"
+      || req.path === "/api/v1/admin/publications/images" || req.path === "/api/v1/admin/publications/import"));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
   const defaultJson = express.json({ limit: "2mb" });
   app.use((req, res, next) => (parsedLater(req) ? next() : defaultJson(req, res, next)));

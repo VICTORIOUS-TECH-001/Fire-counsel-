@@ -1,8 +1,8 @@
 // One question, asked once per database pool: does the live database already
-// have the Case Portal columns (migration 025)?
+// have the Case Portal columns (migration 026)?
 //
 // The search engine and the AI read legal_cases on every request. They must
-// keep working on a database where migration 025 has not run yet, so they ask
+// keep working on a database where migration 026 has not run yet, so they ask
 // this helper and fall back to the original (verified-only) case query instead
 // of failing with "column does not exist".
 const cache = new WeakMap();

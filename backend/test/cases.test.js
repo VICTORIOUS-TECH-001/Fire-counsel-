@@ -16,7 +16,7 @@ import { renderCasesPage, renderCasePage, renderCaseNotFound } from "../src/serv
 import { saveCaseFile, readCaseFile, isPdfBuffer, safeFileName } from "../src/services/cases/storage.js";
 import { portalColumnsReady } from "../src/services/cases/columns.js";
 
-const migration = readFileSync(new URL("../migrations/025_case_portal.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../migrations/026_case_portal.sql", import.meta.url), "utf8");
 const ENV = { PUBLIC_BASE_URL: "https://example.test" };
 
 const BASE_LEGAL_CASES = `
@@ -120,7 +120,7 @@ const DONOGHUE = {
 };
 
 // ------------------------------------------------------------------ migration
-test("migration 025 is additive, idempotent and creates the portal schema", async () => {
+test("migration 026 is additive, idempotent and creates the portal schema", async () => {
   await db.exec(migration); // second run must not fail
   const columns = await db.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'legal_cases'");
   const names = columns.rows.map((row) => row.column_name);

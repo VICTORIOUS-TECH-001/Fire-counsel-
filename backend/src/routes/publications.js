@@ -13,6 +13,9 @@ import {
 } from "../services/publications/repository.js";
 import { renderPublicationsPage, renderArticlePage, renderNotFoundPage } from "../services/publications/render.js";
 import { uploadPublicationImage } from "../services/publications/storage.js";
+import { draftFromDocument } from "../services/publications/documentImport.js";
+import { publicationAssist } from "../services/publications/aiAssist.js";
+import { adminExtractionEnv, generateAdmin } from "../services/documents/adminProviders.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,7 +89,7 @@ const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function dbError(res, error) {
   if (error?.status) return res.status(error.status).json({ error: error.message, code: error.code || "VALIDATION_ERROR" });
-  if (error?.code === "42P01") return res.status(503).json({ error: "The publications tables are not in Neon yet. Run the migration, then try again.", code: "PUBLICATIONS_SCHEMA_NOT_READY" });
+  if (error?.code === "42P01" || error?.code === "42703") return res.status(503).json({ error: "The publications tables are not ready in Neon yet. Run migrations 021–025, then try again.", code: "PUBLICATIONS_SCHEMA_NOT_READY" });
   if (error?.message === "DATABASE_URL is not configured.") return res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" });
   console.error("Publications request failed:", error?.code || error?.message);
   return res.status(500).json({ error: "The publications request could not be completed. Try again.", code: "PUBLICATIONS_FAILED" });
@@ -101,7 +104,7 @@ export function createPublicationsRouter({ poolProvider = getPool, configured = 
 
   router.get("/", async (req, res) => {
     try {
-      const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), page: req.query.page });
+      const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), tag: String(req.query.tag || req.query.hashtag || ""), page: req.query.page });
       res.json({ data: { articles, total, page, limit, base_url: publicBaseUrl(env) } });
     } catch (error) { dbError(res, error); }
   });
@@ -132,10 +135,15 @@ export function createPublicationsRouter({ poolProvider = getPool, configured = 
   return router;
 }
 
-export function createAdminPublicationsRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, adminGate = requireAdmin, requestGate = createAdminRequestGate(), configured = () => Boolean(String(process.env.DATABASE_URL || "").trim()), env = process.env } = {}) {
+export function createAdminPublicationsRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, adminGate = requireAdmin, requestGate = createAdminRequestGate(), configured = () => Boolean(String(process.env.DATABASE_URL || "").trim()), env = process.env, importDocumentFn = null, assistArticleFn = null, adminGenerateFn = generateAdmin, fetchImpl = fetch } = {}) {
   const router = express.Router();
   router.use(verifyToken, adminGate, requestGate);
-  router.use((req, res, next) => (configured() ? next() : res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" })));
+  // Reading a file and the AI editorial check do not need Neon, so they also
+  // work on a preview server; saving articles still requires the database.
+  router.use((req, res, next) => {
+    const dbFree = req.path === "/import" || req.path === "/ai-assist";
+    return (configured() || dbFree) ? next() : res.status(503).json({ error: "Neon is not configured on this server. Saving articles needs DATABASE_URL; file import and AI check still work.", code: "DATABASE_NOT_CONFIGURED" });
+  });
 
   router.get("/", async (req, res) => {
     try { return res.json({ data: { articles: await adminList({ poolProvider, q: String(req.query.q || ""), status: String(req.query.status || "") }) } }); }
@@ -154,6 +162,42 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
       if (error?.type === "entity.too.large") return res.status(413).json({ error: "This photo is larger than 8 MB.", code: "FILE_TOO_LARGE" });
       return dbError(res, error);
     }
+  });
+
+  // Upload an article file (PDF, Word .docx or .txt). The file arrives as
+  // the raw body like other admin uploads; its name travels in X-File-Name.
+  // Returns an editable draft — the admin completes the details and saves.
+  router.post("/import", express.raw({ type: () => true, limit: "20mb" }), async (req, res) => {
+    const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    let name = "article";
+    try { name = decodeURIComponent(String(req.get("x-file-name") || "article")); } catch { name = String(req.get("x-file-name") || "article"); }
+    name = name.replace(/.*[\\/]/, "").slice(0, 300) || "article";
+    const mimeType = String(req.get("content-type") || "").split(";")[0].trim();
+    try {
+      const draft = importDocumentFn
+        ? await importDocumentFn({ buffer, mimeType, name }, { env, fetchImpl })
+        : await draftFromDocument({ buffer, mimeType, name }, {
+          env: adminExtractionEnv(env),
+          generate: (request) => adminGenerateFn(request, { env, fetchImpl }),
+          fetchImpl
+        });
+      return res.json({ data: draft });
+    } catch (error) {
+      if (error?.type === "entity.too.large") return res.status(413).json({ error: "This file is larger than 20 MB. Split the PDF or compress it, then upload again.", code: "FILE_TOO_LARGE" });
+      return dbError(res, error);
+    }
+  });
+
+  // AI editorial help for the draft in the form: grammar fixes, a corrected
+  // version, better hashtags/keywords and an SEO title. Suggestions only —
+  // the admin chooses what to apply before saving.
+  router.post("/ai-assist", async (req, res) => {
+    try {
+      const result = assistArticleFn
+        ? await assistArticleFn(req.body || {}, { env, fetchImpl })
+        : await publicationAssist(req.body || {}, { env, fetchImpl });
+      return res.json({ data: result });
+    } catch (error) { return dbError(res, error); }
   });
 
   router.get("/:id", async (req, res) => {
@@ -197,10 +241,11 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
   return {
     async listing(req, res) {
       try {
-        const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), page: req.query.page, limit: 24 });
+        const tag = String(req.query.tag || req.query.hashtag || "");
+        const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), tag, page: req.query.page, limit: 24 });
         if (page > 1 && !articles.length) return res.status(404).type("text/html").send(renderNotFoundPage(env));
         res.set("Cache-Control", "public, max-age=60");
-        res.type("text/html").send(renderPublicationsPage({ articles, total, category: String(req.query.category || ""), q: String(req.query.q || ""), page, limit, env }));
+        res.type("text/html").send(renderPublicationsPage({ articles, total, category: String(req.query.category || ""), q: String(req.query.q || ""), tag, page, limit, env }));
       } catch (error) {
         res.status(503).type("text/html").send(renderNotFoundPage(env));
         console.error("Publications listing failed:", error?.code || error?.message);

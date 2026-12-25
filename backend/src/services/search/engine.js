@@ -214,7 +214,7 @@ export async function searchAll(db, { uid, filters, query: rawQuery } = {}) {
   const jobs = [];
   // Published cases from the Case Portal are part of what a student may read.
   // Their headnote and extracted judgment are searched too. On a database
-  // without migration 025 the original verified-only query runs unchanged.
+  // without migration 026 the original verified-only query runs unchanged.
   const portal = wants("cases") ? await portalColumnsReady(db) : false;
 
   if (wants("materials")) {

@@ -1,4 +1,4 @@
--- 025_case_portal.sql — the public Case Portal.
+-- 026_case_portal.sql — the public Case Portal.
 --
 -- The case library already lives in legal_cases (case name, citation, court,
 -- facts, issues, decision, ratio, obiter). This migration adds only what the

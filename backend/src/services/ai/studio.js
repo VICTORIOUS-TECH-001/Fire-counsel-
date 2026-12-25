@@ -300,7 +300,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     if (!term) return [];
     const portal = await portalColumnsReady(db);
     try {
-      // Published Case Portal cases (migration 025) join the verified library
+      // Published Case Portal cases (migration 026) join the verified library
       // rows here, and the extracted judgment is searchable, so the AI can
       // reach a case an administrator published with only its PDF.
       const result = portal

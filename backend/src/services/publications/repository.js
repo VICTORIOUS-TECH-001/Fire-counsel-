@@ -1,19 +1,20 @@
 // Data access for Publications. All writes go through one pool (Neon in
 // production) with transactions; slug uniqueness is enforced by the unique
 // index plus a de-duplication loop inside the transaction.
-import { slugify, renderMarkdown, readingMinutes } from "./core.js";
+import { slugify, renderMarkdown, readingMinutes, normalizeHashtags, hashtagsFromKeywords, articleHashtags, tagFromParam } from "./core.js";
 import { FALLBACK_ARTICLES } from "./fallback.js";
 
 export const SELECT_ARTICLE = `SELECT id, slug, title, excerpt, content_markdown, content_html, category,
   author_name, author_role, featured_image_url, featured_image_alt, status, featured,
   reading_minutes, views, seo_title, meta_description, primary_keyword, secondary_keywords,
-  related_phrases, jurisdiction, legal_subject, search_intent, authorities, indexable,
+  related_phrases, jurisdiction, legal_subject, search_intent, authorities, hashtags,
+  source_file_name, source_format, indexable,
   created_by, published_at, created_at, updated_at FROM publications`;
 
 const COLUMNS = ["slug", "title", "excerpt", "content_markdown", "content_html", "category", "author_name",
   "author_role", "featured_image_url", "featured_image_alt", "status", "featured", "reading_minutes",
   "seo_title", "meta_description", "primary_keyword", "secondary_keywords", "related_phrases",
-  "jurisdiction", "legal_subject", "search_intent", "authorities", "indexable", "created_by", "published_at"];
+  "jurisdiction", "legal_subject", "search_intent", "authorities", "hashtags", "source_file_name", "source_format", "indexable", "created_by", "published_at"];
 
 function normalise(row) {
   if (!row) return null;
@@ -22,6 +23,9 @@ function normalise(row) {
     secondary_keywords: Array.isArray(row.secondary_keywords) ? row.secondary_keywords : [],
     related_phrases: Array.isArray(row.related_phrases) ? row.related_phrases : [],
     authorities: Array.isArray(row.authorities) ? row.authorities : [],
+    hashtags: articleHashtags(row),
+    source_file_name: row.source_file_name || null,
+    source_format: row.source_format || null,
     views: Number(row.views || 0)
   };
 }
@@ -59,10 +63,17 @@ export function prepareArticle(input, { existing = null } = {}) {
     legal_subject: String(input.legal_subject || "").trim().slice(0, 120),
     search_intent: String(input.search_intent || "").trim().slice(0, 60),
     authorities: listArgs(input.authorities),
+    hashtags: [],
+    source_file_name: input.source_file_name ? String(input.source_file_name).slice(0, 300) : (existing?.source_file_name || null),
+    source_format: ["pdf", "docx", "text", "manual"].includes(input.source_format)
+      ? input.source_format
+      : (existing?.source_format || (input.source_file_name ? "manual" : null)),
     indexable: input.indexable !== false,
     published_at: status === "published" ? (existing?.published_at || new Date().toISOString()) : (existing?.published_at || null)
   };
   if (article.status !== "published") article.published_at = existing?.published_at || null;
+  const typedTags = normalizeHashtags(input.hashtags ?? "");
+  article.hashtags = typedTags.length ? typedTags : hashtagsFromKeywords(article);
   return article;
 }
 
@@ -77,15 +88,27 @@ async function uniqueSlug(client, base, excludeId = null) {
   }
 }
 
-export async function listPublished({ poolProvider, configured, q = "", category = "", page = 1, limit = 12 }) {
+export async function listPublished({ poolProvider, configured, q = "", category = "", tag = "", page = 1, limit = 12 }) {
   const safeLimit = Math.min(50, Math.max(1, Number(limit) || 12));
   const safePage = /^[1-9]\d{0,5}$/.test(String(page)) ? Number(page) : 1;
   const offset = (safePage - 1) * safeLimit;
-  if (!configured()) return { articles: FALLBACK_ARTICLES.slice(offset, offset + safeLimit), total: FALLBACK_ARTICLES.length, page: safePage, limit: safeLimit, fallback: true };
+  const wantedTag = tagFromParam(tag);
+  if (!configured()) {
+    const needle = String(q || "").toLowerCase();
+    const filtered = FALLBACK_ARTICLES.filter((a) =>
+      (!category || a.category === category)
+      && (!wantedTag || articleHashtags(a).some((t) => t.toLowerCase() === wantedTag.toLowerCase()))
+      && (!needle || [a.title, a.excerpt, a.primary_keyword, ...articleHashtags(a)].join(" ").toLowerCase().includes(needle)));
+    return { articles: filtered.slice(offset, offset + safeLimit), total: filtered.length, page: safePage, limit: safeLimit, fallback: true };
+  }
   const params = [];
   const where = ["status = 'published'"];
   if (category) { params.push(category); where.push(`category = $${params.length}`); }
-  if (q) { params.push(`%${q}%`); where.push(`(title ILIKE $${params.length} OR excerpt ILIKE $${params.length} OR primary_keyword ILIKE $${params.length})`); }
+  if (wantedTag) { params.push(wantedTag); where.push(`COALESCE(hashtags, '{}'::text[]) @> ARRAY[$${params.length}]::text[]`); }
+  if (q) {
+    params.push(`%${q}%`);
+    where.push(`(title ILIKE $${params.length} OR excerpt ILIKE $${params.length} OR primary_keyword ILIKE $${params.length} OR EXISTS (SELECT 1 FROM unnest(COALESCE(hashtags, '{}'::text[])) AS h WHERE h ILIKE $${params.length}))`);
+  }
   const { rows } = await poolProvider().query(
     `${SELECT_ARTICLE} WHERE ${where.join(" AND ")} ORDER BY featured DESC, published_at DESC NULLS LAST, created_at DESC, id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, safeLimit, offset]);
@@ -113,8 +136,8 @@ export async function findRedirect({ poolProvider, configured, slug }) {
 export async function listRelated({ poolProvider, configured, article, limit = 3 }) {
   if (!configured()) return FALLBACK_ARTICLES.filter((a) => a.slug !== article.slug).slice(0, limit);
   const { rows } = await poolProvider().query(
-    `${SELECT_ARTICLE} WHERE status = 'published' AND id <> $1 ORDER BY (category = $2) DESC, (primary_keyword = $3 AND $3 <> '') DESC, published_at DESC NULLS LAST LIMIT $4`,
-    [article.id, article.category, article.primary_keyword || "", limit]);
+    `${SELECT_ARTICLE} WHERE status = 'published' AND id <> $1 ORDER BY (category = $2) DESC, (COALESCE(hashtags, '{}'::text[]) && $5::text[]) DESC, (primary_keyword = $3 AND $3 <> '') DESC, published_at DESC NULLS LAST LIMIT $4`,
+    [article.id, article.category, article.primary_keyword || "", limit, articleHashtags(article)]);
   return rows.map(normalise);
 }
 

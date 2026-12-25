@@ -26,7 +26,7 @@ is unreachable.
 ## Where the data lives
 
 Everything is in Neon, in the existing `legal_cases` table. Migration
-`025_case_portal.sql` adds only what the portal needs:
+`026_case_portal.sql` adds only what the portal needs:
 
 | Column | Purpose |
 | --- | --- |
@@ -106,7 +106,7 @@ Published cases are part of what the AI may retrieve:
   reads the uploaded judgment text.
 
 These paths probe `information_schema` once per pool
-(`services/cases/columns.js`). On a database where migration 025 has not run,
+(`services/cases/columns.js`). On a database where migration 026 has not run,
 they keep the original verified-only query instead of failing.
 
 ## Tests

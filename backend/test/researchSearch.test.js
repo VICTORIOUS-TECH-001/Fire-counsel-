@@ -44,7 +44,7 @@ test("verified source search uses Neon-only retrieval and returns structured leg
   assert.equal(body.pipeline.externalProviderCalled, false);
   assert.equal(body.pipeline.aiGeneration, "disabled-pending-provider-review");
   // One extra read asks the database whether the Case Portal columns exist
-  // (migration 025). It is a catalogue lookup, runs once per pool, and carries
+  // (migration 026). It is a catalogue lookup, runs once per pool, and carries
   // no student data; every data query is still verified/approved and scoped.
   const probes = queries.filter((query) => /information_schema\.columns/.test(query.text));
   const reads = queries.filter((query) => !/information_schema\.columns/.test(query.text));
