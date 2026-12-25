@@ -458,6 +458,10 @@ test.describe("on the production server", () => {
   });
   const hearWorker = (page) => page.addInitScript(() => { window.spoken = []; new BroadcastChannel("spoken").onmessage = ({ data }) => window.spoken.push(data); });
   const heard = (page) => page.evaluate(() => window.spoken);
+  // The same log also holds what the engine was asked and what it made
+  // ("threads 4", "bf_emma: …"); the device voice's sentences are the rest.
+  const spokenByDevice = async (page) => (await page.evaluate(() => window.spoken))
+    .filter((line) => !line.startsWith("threads ") && !/^bf_[a-z0-9]+: /.test(line));
 
   test("Kokoro is downloaded once, reads aloud, follows the text and keeps its place", async ({ page }) => {
     await hearWorker(page);
@@ -607,7 +611,7 @@ test.describe("on the production server", () => {
     // A minute of silence is not a slow phone, it is a voice that is not coming.
     await page.clock.runFor(61_000);
     await expect(page.locator("#player-voice")).toContainText("Device voice");
-    await expect.poll(async () => (await page.evaluate(() => window.spoken)).filter((line) => !line.startsWith("threads"))).toEqual(["First sentence here."]);
+    await expect.poll(() => spokenByDevice(page)).toEqual(["First sentence here."]);
     await expect(page.locator(".lib-toast")).toContainText("Kokoro did not start in a minute");
   });
 
@@ -684,7 +688,7 @@ test.describe("on the production server", () => {
     await page.clock.runFor(61_000);
     await expect(page.locator("#player-voice")).toHaveText("Device voice");
     // The same log the engine's requests go into; only speech is interesting.
-    await expect.poll(async () => (await page.evaluate(() => window.spoken)).filter((line) => !line.startsWith("threads"))).toEqual(["First sentence here."]);
+    await expect.poll(() => spokenByDevice(page)).toEqual(["First sentence here."]);
     await expect(page.locator(".lib-toast")).toContainText("Kokoro did not start in a minute");
     await expect(page.locator("#player-text")).toHaveText("First sentence here.");
   });
