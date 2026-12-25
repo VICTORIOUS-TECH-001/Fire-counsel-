@@ -34,7 +34,6 @@
       <button class="admin-tab is-active" type="button" data-panel="overview"><span>⌂</span>Overview</button>
       <button class="admin-tab" type="button" data-panel="database"><span>▦</span>Database data</button>
       <button class="admin-tab" type="button" data-panel="courses"><span>§</span>Courses</button>
-      <button class="admin-tab" type="button" data-panel="workspace"><span>▣</span>Student workspace</button>
       <button class="admin-tab" type="button" data-panel="uploads"><span>⇪</span>Upload documents</button>
       <button class="admin-tab" type="button" data-panel="content"><span>▤</span>Pages & JSON</button>
       <button class="admin-tab" type="button" data-panel="media"><span>▧</span>Slides & images</button>
@@ -108,15 +107,6 @@
           <div class="fc-row"><button class="button button-primary" id="course-save" type="submit" disabled>Save course</button><button class="button button-light" id="course-cancel" type="button">Close</button><span class="fc-status" id="course-form-status" role="status" aria-live="polite"></span></div>
           <p><small>To remove a course from students, untick <b>Show to all students</b> and save. Its materials and past questions stay in the database.</small></p>
         </form>
-      </section>
-
-      <section class="admin-panel" id="panel-workspace" aria-labelledby="workspace-title" hidden>
-        <div class="admin-heading"><div><span class="eyebrow">STUDENT DASHBOARD · SHOWN TO EVERY STUDENT</span><h1 id="workspace-title">Student workspace.</h1><p>Edit everything on the students&rsquo; dashboard: the welcome banner, the menu, the tool tiles, the AI box, the quote card, progress goals, class deadlines and notices. Press <b>Preview</b> to see your changes, then <b>Publish to all students</b>.</p></div><span class="panel-status" id="ws-admin-state">SIGN IN AS ADMIN</span></div>
-        <p class="fc-status" id="ws-admin-status" role="status" aria-live="polite">Sign in as the administrator to edit the student workspace.</p>
-        <div class="fc-ws-actions"><button class="button button-light" id="ws-admin-preview" type="button" disabled>Preview</button><button class="button button-light" id="ws-admin-reset" type="button" disabled>Start again from the original design</button><button class="button button-primary" id="ws-admin-publish" type="button" disabled>Publish to all students</button></div>
-        <div class="fc-ws-editor" id="ws-admin-editor"></div>
-        <datalist id="ws-destinations"></datalist>
-        <div class="fc-ws-actions fc-ws-actions-bottom"><button class="button button-light" id="ws-admin-preview-2" type="button" disabled>Preview</button><button class="button button-primary" id="ws-admin-publish-2" type="button" disabled>Publish to all students</button></div>
       </section>
 
       <section class="admin-panel" id="panel-uploads" aria-labelledby="uploads-title" hidden>
@@ -275,6 +265,27 @@
           <div class="editor-footer"><span id="json-hint">Text is escaped before display. Do not paste passwords, provider API keys or student content.</span><span class="editor-status" id="editor-status" role="status" aria-live="polite">Loading…</span></div>
           <div class="editor-actions bottom-actions"><button class="button button-light button-disabled" id="save-draft" type="button" disabled aria-disabled="true">1 · Save draft</button><button class="button button-light" id="preview-site" type="button">2 · Preview ↗</button><label class="sr-only" for="publish-note">What changed (optional)</label><input id="publish-note" type="text" maxlength="200" placeholder="What changed? (optional)" disabled><button class="button button-primary button-disabled" id="publish-site" type="button" disabled aria-disabled="true">3 · Publish to live site</button><button class="button button-light button-disabled" id="clear-draft" type="button" disabled aria-disabled="true">Discard changes</button></div>
         </div>
+        <section class="integration-card" aria-labelledby="site-ai-assist-title" style="margin-top:16px">
+          <span class="eyebrow">VICTORIOUS AI COPY ASSISTANT · SINGLE RENDER KEY</span>
+          <h2 id="site-ai-assist-title">Draft or refine page &amp; footer copy with AI</h2>
+          <p>Powered by Fire Counsel Ai (Victorious Tech AI). Draft homepage sections, shared footer text, or legal education copy without needing any separate AI key.</p>
+          <div class="fc-row">
+            <label for="site-ai-target">Target</label>
+            <select id="site-ai-target" disabled>
+              <option value="hero.copy.introduction">Homepage introduction</option>
+              <option value="footer.description">Shared site footer description</option>
+              <option value="learning.intro">Learning section intro</option>
+              <option value="aiSpotlight.intro">AI spotlight intro</option>
+              <option value="about">Custom site page</option>
+            </select>
+            <label for="site-ai-prompt">What should the AI write or improve?</label>
+            <input id="site-ai-prompt" type="text" maxlength="400" placeholder="e.g. Write a crisp intro for Nigerian law students" style="flex:1" disabled>
+            <button class="button button-primary" id="site-ai-run" type="button" disabled>Generate with Victorious AI</button>
+          </div>
+          <p class="fc-status" id="site-ai-status" role="status" aria-live="polite">Sign in as an administrator to draft copy with Victorious AI.</p>
+          <label class="sr-only" for="site-ai-output">AI generated copy</label>
+          <textarea id="site-ai-output" rows="4" readonly placeholder="Victorious AI output will appear here so you can review and insert it."></textarea>
+        </section>
         <section class="integration-card" aria-labelledby="site-versions-title" style="margin-top:16px">
           <span class="eyebrow">PUBLISH HISTORY</span><h2 id="site-versions-title">Published versions</h2>
           <p>Made a mistake? Restore an earlier version and it goes live again immediately.</p>
@@ -301,6 +312,7 @@
             <span class="eyebrow">AI PROVIDERS</span><h2 id="ai-providers-title">Student AI connection status</h2>
             <p>Student chat and Examiner writing use Victorious Tech AI only. The test below probes configured providers for diagnostics and consumes a small amount of their quota; a healthy Gemini or other provider does not create student fallback. Admin document processing uses separate keys in <b>Upload documents → Counsel Working Station</b>.</p>
             <div id="ai-provider-status"><p>Sign in as an administrator to load the status.</p></div>
+            <div id="ai-unified-routes" style="margin-top:12px"><p>Sign in as an administrator to verify all connected AI routes.</p></div>
             <div class="fc-row"><button class="button button-primary" id="ai-test-button" type="button" disabled>Test AI connection</button><label><input id="ai-test-search" type="checkbox" checked> also test web search (uses provider quota)</label></div>
             <p class="fc-status" id="ai-test-result" role="status" aria-live="polite"></p>
             <div id="ai-test-models" class="fc-health-wrap"></div>
@@ -513,7 +525,7 @@
         </form>
       </section>
 
-      <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="https://student.fire-counsel-student-workspace.workers.dev/" target="_blank" rel="noopener">My Academics ↗</a> · Server-verified admin · Neon content · AI settings</span></footer>
+      <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="./complete-profile.html">Student Profile</a> · Server-verified admin · Neon content · AI settings</span></footer>
     </section>
   </main>
   <script src="./admin.js" defer></script>
@@ -523,7 +535,6 @@
   <script type="module" src="./admin-feedback.mjs"></script>
   <script type="module" src="./admin-authorities.mjs"></script>
   <script type="module" src="./admin-courses.mjs"></script>
-  <script type="module" src="./admin-workspace.mjs"></script>
   <script type="module" src="./admin-site.mjs"></script>
   <script type="module" src="./admin-homepage.mjs"></script>
   <script type="module" src="./admin-uploads.mjs"></script>

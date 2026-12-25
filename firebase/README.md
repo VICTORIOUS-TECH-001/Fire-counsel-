@@ -97,7 +97,7 @@ unreachable; no extra Google API call or separate profile is needed for identity
 display. Missing/unavailable photos use initials, and sign-out clears the display.
 
 Separately, when enabled, the app offers a prefilled **saved student profile** at
-`/study.html#profile`. The student confirms the details and browser-installation
+`/complete-profile.html`. The student confirms the details and browser-installation
 warning before that Neon profile is created. Students can then edit their saved
 name without selecting any course, paying, obtaining membership or asking an
 administrator. Displaying Google identity never grants those permissions or
@@ -131,10 +131,9 @@ Recover/link a password-only account through a trusted owner-controlled process;
 never delete/recreate an account or grant admin merely because emails match.
 No automatic linking or legacy password sign-in form is provided here.
 
-A browser with a previous Google sign-in may use local study tools offline when
-Firebase is unavailable. Explicit sign-out clears that convenience marker and
-locks the page, without clearing the separate installation marker or study data.
-Protected API access still requires online token verification.
+Explicit sign-out clears the session marker and locks private pages, without
+clearing the separate installation marker. Protected API access still requires
+online token verification.
 
 After creating a profile, students can explicitly request email verification.
 An unverified account can edit its basic profile but not access protected student

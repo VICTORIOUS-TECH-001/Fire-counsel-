@@ -26,3 +26,5 @@ ui-debug.log
 
 # Scratch dependency reviews and locally unpacked test runtimes.
 .cache/
+_imported/
+google_drive/

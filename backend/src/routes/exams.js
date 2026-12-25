@@ -7,13 +7,15 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { rateLimitReply } from "../middleware/adminRateLimit.js";
 import { AiError, clearWriterCooldowns } from "../services/ai/providers.js";
+import { generateExamWithVictorious, isVictoriousConfigured, transcribeAnswerImageWithVictorious, transcribeRenderedPdfPagesWithVictorious } from "../services/ai/victorious.js";
 import { createStudio } from "../services/ai/studio.js";
 import { reserveUsage, finishUsage } from "../services/ai/quota.js";
 import { validateAttachments } from "../services/ai/attachments.js";
-import { resolveExamFormat, examFormatView, examTotalMarks, listExamFormats, validateExamFormat } from "../services/examFormat.js";
+import { resolveExamFormat, examFormatView, examTotalMarks, listExamFormats, mockExamFormat, validateExamFormat } from "../services/examFormat.js";
 import { ocrSpace, readPdfText } from "../services/documents/extract.js";
 import { renderPdfPages } from "../services/documents/renderPdfPages.js";
 import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js";
+import { createHallExamRecord, ensureHallExamFromWorkspaceExam, resolveStudentInstitution } from "../services/exams/hallBridge.js";
 import { FEEDBACK_HELD_SQL, FEEDBACK_HELD_TEXT, heldResultData } from "../services/exams/feedbackRelease.js";
 import { adjudicateExamMark, createMarkingToken, examOutcome, markObjectiveAnswers, marksRecordInstruction } from "../services/exams/scoring.js";
 
@@ -158,7 +160,7 @@ async function inTransaction(db, work) {
   } finally { client.release(); }
 }
 
-export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, clock = () => new Date(), scheduleMarking = null, parseBody = (_req, _res, next) => next() } = {}) {
+export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, fetchImpl = (...args) => globalThis.fetch(...args), clock = () => new Date(), scheduleMarking = null, parseBody = (_req, _res, next) => next() } = {}) {
   const router = express.Router();
   const markingJobs = new Set();
   const markingQueue = [];
@@ -387,6 +389,207 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
           : "Every one of these candidates has already accepted this examination invitation.");
       }
       return res.status(201).json({ data: { invitations, already_accepted: alreadyAccepted } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // List all examinations owned by or assigned to the signed-in student in the built-in Exam Hall.
+  router.get("/mine", async (req, res) => {
+    try {
+      const db = database();
+      const { rows } = await db.query(
+        `SELECT e.id, e.course_name, e.institution, e.title, e.examination_type, e.status,
+                e.format_snapshot, e.instructions, e.synchronized, e.created_at, e.updated_at,
+                s.id AS session_id, s.status AS session_status, s.started_at, s.deadline_at, s.submitted_at,
+                r.id AS result_id, r.score, r.total_marks AS result_total_marks, r.status AS result_status, r.provider AS result_provider
+           FROM exams e
+           LEFT JOIN exam_sessions s ON s.exam_id = e.id AND s.student_uid = $1
+           LEFT JOIN exam_results r ON r.session_id = s.id
+          WHERE (e.owner_uid = $1 OR EXISTS (SELECT 1 FROM exam_sessions sx WHERE sx.exam_id = e.id AND sx.student_uid = $1))
+            AND e.expires_at > NOW()
+          ORDER BY e.created_at DESC
+          LIMIT 50`,
+        [req.user.uid]
+      );
+      const exams = rows.map((row) => {
+        const format = safeMeta(row.format_snapshot);
+        const durationSeconds = Number(format.duration_seconds) || 3600;
+        const questionCount = Number(format.question_count) || 0;
+        const totalMarks = Number(row.result_total_marks || format.total_marks) || 100;
+        return {
+          id: row.id,
+          title: row.title,
+          course: row.course_name,
+          institution: row.institution,
+          examination_type: row.examination_type,
+          status: row.session_status || row.status,
+          session_id: row.session_id || null,
+          session_status: row.session_status || row.status,
+          score: row.score == null ? null : Number(row.score),
+          total_marks: totalMarks,
+          result_id: row.result_id || null,
+          result_status: row.result_status || null,
+          provider: row.result_provider || "victorious",
+          duration_minutes: Math.max(1, Math.ceil(durationSeconds / 60)),
+          question_count: questionCount,
+          workspace_exam_id: format.workspace_exam_id || null,
+          synchronized: Boolean(row.synchronized),
+          created_at: row.created_at,
+          submitted_at: row.submitted_at || null,
+          source: "exam_hall"
+        };
+      });
+      return res.json({ data: { exams } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // Create a new examination directly in the built-in Examination Hall powered by Victorious AI.
+  router.post("/create-with-ai", async (req, res) => {
+    if (req.user.emailVerified === false) return res.status(403).json({ error: "Verify your email before creating an examination.", code: "EMAIL_NOT_VERIFIED" });
+    try {
+      const db = database();
+      const rawCourse = String(req.body?.courseName || req.body?.subject || "").trim();
+      const courseName = rawCourse.length >= 2
+        ? rawCourse.slice(0, 200)
+        : "Nigerian Law";
+      const rawTitle = String(req.body?.title || "").trim();
+      const title = (rawTitle.length >= 3 ? rawTitle : `${courseName} Examination`).slice(0, 200);
+      const rawInstitution = String(req.body?.institution || "").trim();
+      const institution = rawInstitution
+        ? rawInstitution.slice(0, 200)
+        : await resolveStudentInstitution(db, req.user.uid, "Fire Counsel Ai examination");
+
+      const toList = (val) => {
+        if (Array.isArray(val)) return val.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 25);
+        return String(val || "").split(/[;\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, 25);
+      };
+      const topics = toList(req.body?.topics);
+      const authorities = toList(req.body?.authorities);
+      const studyNotes = String(req.body?.studyNotes || req.body?.notes || "").trim().slice(0, 6000);
+      const questionCount = Math.min(15, Math.max(1, Math.floor(Number(req.body?.questionCount) || 5)));
+      const rawType = String(req.body?.questionType || "essay").trim().toLowerCase();
+      const questionType = ["essay", "problem", "mcq", "mixed"].includes(rawType) ? rawType : "essay";
+      const durationMinutes = Math.min(180, Math.max(2, Math.round(Number(req.body?.durationMinutes) || 60)));
+      const totalMarks = Math.min(200, Math.max(10, Math.round(Number(req.body?.totalMarks) || 100)));
+      const customInstructions = String(req.body?.instructions || "").trim().slice(0, 4000);
+      const synchronized = Boolean(req.body?.synchronized);
+      const workspaceExamId = req.body?.workspaceExamId ? String(req.body.workspaceExamId).trim().slice(0, 120) : null;
+      const difficulty = String(req.body?.difficulty || "intermediate").trim().slice(0, 40);
+      const academicLevel = String(req.body?.academicLevel || "200 Level").trim().slice(0, 60);
+
+      if (!topics.length && !authorities.length && studyNotes.length < 5 && !rawTitle) {
+        return res.status(400).json({
+          error: "Enter a course or topic (or paste syllabus notes) so Victorious AI can build your examination.",
+          code: "VALIDATION_ERROR"
+        });
+      }
+
+      const generated = await generateExamWithVictorious({
+        env,
+        db,
+        userId: req.user.uid,
+        title,
+        subjectName: courseName,
+        academicLevel,
+        jurisdiction: String(req.body?.jurisdiction || "Nigeria").trim().slice(0, 60) || "Nigeria",
+        difficulty,
+        questionCount,
+        totalMarks,
+        questionType,
+        questionFormats: questionType === "mcq" ? ["mcq"] : questionType === "mixed" ? ["essay", "problem", "mcq"] : questionType === "problem" ? ["problem"] : ["essay", "problem"],
+        topics,
+        authorities,
+        customNotes: studyNotes,
+        fetchImpl
+      });
+
+      const baseFormat = await resolveExamFormat(db, institution);
+      const hallQuestions = generated.questions.map((q) => {
+        const isMcq = q.questionType === "mcq" && Array.isArray(q.options) && q.options.length >= 2;
+        return {
+          content: q.questionText,
+          marks: Math.min(100, Math.max(1, Math.round(Number(q.marks) || 10))),
+          question_type: isMcq ? "mcq" : "essay",
+          options: isMcq ? q.options : [],
+          answer_key: isMcq && Number.isInteger(q.answerIndex) ? { answer: q.answerIndex, explanation: String(q.explanation || "").slice(0, 1500) } : null,
+          marking_guide: [
+            q.rubric?.modelAnswerOutline ? `Model Answer Outline:\n${q.rubric.modelAnswerOutline}` : "",
+            Array.isArray(q.rubric?.criteria) && q.rubric.criteria.length
+              ? `Marking Rubric:\n${q.rubric.criteria.map((c) => `- ${c.criterion} (${c.maxMarks} marks)${c.expectedPoints?.length ? `: ${c.expectedPoints.join("; ")}` : ""}`).join("\n")}`
+              : ""
+          ].filter(Boolean).join("\n\n").slice(0, 6000),
+          source_references: Array.isArray(q.sourceReferences) ? q.sourceReferences : []
+        };
+      });
+
+      const actualTotalMarks = hallQuestions.reduce((sum, q) => sum + q.marks, 0) || totalMarks;
+      const autoInstructions = `Answer ${hallQuestions.length === 1 ? "the question" : `all ${hallQuestions.length} questions`}. Total marks: ${actualTotalMarks}. Time allowed: ${durationMinutes} minutes.`;
+      const effectiveInstructions = customInstructions || autoInstructions;
+      const formatSnapshot = {
+        ...mockExamFormat(baseFormat, {
+          questions: hallQuestions.map((q) => ({ marks: q.marks })),
+          minutes: durationMinutes
+        }),
+        total_marks: actualTotalMarks,
+        workspace_exam_id: workspaceExamId || null,
+        created_by_provider: "victorious",
+        topics,
+        authorities,
+        instructions: effectiveInstructions
+      };
+      const allMcq = hallQuestions.every((q) => q.question_type === "mcq");
+      const hasMcq = hallQuestions.some((q) => q.question_type === "mcq");
+      const examinationType = allMcq ? "Objective" : hasMcq ? "Mixed" : "Theory";
+
+      const examId = await createHallExamRecord(db, {
+        ownerUid: req.user.uid,
+        courseName,
+        institution,
+        title: generated.examTitle && !rawTitle ? generated.examTitle : title,
+        examinationType,
+        baseFormat,
+        formatSnapshot,
+        instructions: effectiveInstructions,
+        synchronized,
+        questions: hallQuestions,
+        studentUids: [req.user.uid]
+      });
+
+      const exam = await findOwnedExam(examId, req.user.uid, db);
+      return res.status(201).json({
+        data: {
+          exam: await publicExam(exam, req.user.uid, db),
+          provider: "victorious",
+          model: generated.model,
+          coverage_warnings: generated.coverageWarnings,
+          server_time: clock().toISOString()
+        }
+      });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // Open any Student Workspace examination inside the already built-in Examination Hall.
+  router.post("/from-workspace", async (req, res) => {
+    if (req.user.emailVerified === false) return res.status(403).json({ error: "Verify your email before opening an examination.", code: "EMAIL_NOT_VERIFIED" });
+    try {
+      const db = database();
+      const workspaceExamId = String(req.body?.workspaceExamId || req.body?.examId || "").trim();
+      const { examId, created } = await ensureHallExamFromWorkspaceExam({
+        db,
+        env,
+        uid: req.user.uid,
+        workspaceExamId,
+        fetchImpl
+      });
+      const exam = await findOwnedExam(examId, req.user.uid, db);
+      return res.status(created ? 201 : 200).json({
+        data: {
+          exam: await publicExam(exam, req.user.uid, db),
+          hallExamId: examId,
+          created,
+          provider: "victorious",
+          server_time: clock().toISOString()
+        }
+      });
     } catch (error) { return sendError(res, error); }
   });
 
@@ -992,11 +1195,52 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             // its rendered originals are still included for visual checking.
             if (pdfHasCompleteText) continue;
             if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
+              const renderedForVictorious = visualInputs.filter((img) => img.name.startsWith(`Question ${questionNumber} — ${upload.file_name} —`));
+              if (!ocrKey && renderedForVictorious.length && isVictoriousConfigured(env)) {
+                try {
+                  const transcribed = await transcribeRenderedPdfPagesWithVictorious({
+                    env,
+                    pages: renderedForVictorious.map((img, idx) => ({ page: idx + 1, mimeType: img.mimeType, data: img.data })),
+                    filename: upload.file_name,
+                    questionText: `Question ${questionNumber}`
+                  });
+                  const text = String(transcribed?.text || "").trim();
+                  const storedText = text.slice(0, 20_000);
+                  if (storedText) {
+                    uploadedText.push(storedText);
+                    const hasUnclear = /\[\s*(?:illegible|unclear)\s*\]/i.test(storedText);
+                    const ocrStatus = hasUnclear || text.length > 20_000 ? "needs_review" : "complete";
+                    await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=$3,ocr_status=$4,ocr_provider='victorious' WHERE id=$1", [upload.id, storedText, 90, ocrStatus]);
+                    lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: Victorious Tech AI. Status: ${ocrStatus}. Compare with the attached original before marking; do not infer unclear handwriting.`);
+                    continue;
+                  }
+                } catch {
+                  // Fall through to unavailable notice so original rendered PDF pages still go directly to Victorious AI for visual marking.
+                }
+              }
               await db.query("UPDATE exam_uploads SET ocr_status='unavailable',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
               lines.push(`\nOCR.space supplemental transcription unavailable${!ocrKey ? " (OCR_SPACE_API_KEY is not configured)" : " (the file exceeds OCR.space's 1 MB request limit)"}. The preserved PDF page images are sent separately for direct visual assessment.`);
               continue;
             }
           } else if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
+            if (!ocrKey && upload.mime_type?.startsWith("image/") && isVictoriousConfigured(env)) {
+              try {
+                const dataUrl = `data:${upload.mime_type};base64,${bytes.toString("base64")}`;
+                const transcribed = await transcribeAnswerImageWithVictorious({ env, imageData: dataUrl, mimeType: upload.mime_type, filename: upload.file_name, questionText: `Question ${questionNumber}` });
+                const text = String(transcribed?.text || "").trim();
+                const storedText = text.slice(0, 20_000);
+                if (storedText) {
+                  uploadedText.push(storedText);
+                  const hasUnclear = /\[\s*(?:illegible|unclear)\s*\]/i.test(storedText);
+                  const ocrStatus = hasUnclear || text.length > 20_000 ? "needs_review" : "complete";
+                  await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=$3,ocr_status=$4,ocr_provider='victorious' WHERE id=$1", [upload.id, storedText, 90, ocrStatus]);
+                  lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: Victorious Tech AI. Status: ${ocrStatus}. Compare with the attached original before marking; do not infer unclear handwriting.`);
+                  continue;
+                }
+              } catch {
+                // Fall through to unavailable notice so original image visual assessment still runs.
+              }
+            }
             await db.query("UPDATE exam_uploads SET ocr_status='unavailable',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
             lines.push(`\nOCR.space supplemental transcription unavailable${!ocrKey ? " (OCR_SPACE_API_KEY is not configured)" : " (the file exceeds OCR.space's 1 MB request limit)"}. The preserved image is sent separately for direct visual assessment.`);
             continue;

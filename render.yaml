@@ -1,5 +1,5 @@
-# FIRE COUNSEL Ai — website + API on one Render Free web service (staging).
-# The website calls the API on its own address (/api/...), so both are served
+# FIRE COUNSEL Ai — unified website + student workspace + social + API on one Render service.
+# The website calls the API on its own address (/api/...), so everything is served
 # by the same Express process. Secrets marked `sync: false` are typed into the
 # Render dashboard when the Blueprint is created; they are never stored in Git.
 services:
@@ -10,9 +10,9 @@ services:
     region: ohio            # same AWS region as the Neon database (us-east-2)
     # Repo root (not backend/) so the public website files are available.
     buildCommand: npm --prefix backend ci --omit=dev
-    # Apply reviewed additive migrations before accepting API traffic on main.
-    # Preview branches must not change a shared production database; use the
-    # main-only Neon workflow for an explicit reviewed migration instead.
+    # Apply reviewed additive migrations (000–025, including 001_student_profiles.sql,
+    # 024_student_profile_completion.sql, and 025_unified_student_social_workspace.sql)
+    # before accepting API traffic on main.
     startCommand: 'set -e; if [ "$RENDER_GIT_BRANCH" = "main" ]; then npm --prefix backend run db:migrate; fi; npm --prefix backend start'
     # Process liveness only: this GET/HEAD route precedes API rate limits.
     # Keep an existing dashboard service's Health Check Path set to /healthz;
@@ -21,14 +21,18 @@ services:
     # Deploy a commit on main only after all of its GitHub checks passed.
     autoDeployTrigger: checksPass
     envVars:
+      - key: NODE_VERSION
+        value: "22.22.1"
       - key: NODE_ENV
-        value: staging
+        value: production
       - key: SERVE_WEBSITE
         value: "true"
       - key: FIREBASE_PROJECT_ID
         value: fire-counsel
+      # Student profiles + browser-installation binding enabled for production.
+      # Migration 001_student_profiles.sql runs automatically via db:migrate.
       - key: STUDENT_PROFILES_ENABLED
-        value: "false"
+        value: "true"
       # Publications: canonical public origin used in canonical URLs, OG tags
       # and the sitemap. Defaults to the service URL when unset.
       - key: PUBLIC_BASE_URL
@@ -132,5 +136,8 @@ services:
       - key: AI_TIMEZONE
         value: Africa/Lagos
       # Optional overrides are documented in backend/.env.example.
-      # Student chat and Examiner use only Victorious Tech AI; Admin Studio
-      # has independently configured Gemini, Cloudflare and optional Groq.
+      # Fire Counsel's single Victorious Tech AI key (AI_API_KEY / VICTORIOUS_API_KEY)
+      # powers ALL AI surfaces: Ai Tutor, Student Workspace (exam generation & marking,
+      # AI flashcards, legal author studio, study coach, reading group assistant),
+      # Fire Counsel Social AI, and Admin Studio AI authoring. Legacy ADMIN_* keys
+      # remain optional if you ever want a dedicated OCR/backup provider.

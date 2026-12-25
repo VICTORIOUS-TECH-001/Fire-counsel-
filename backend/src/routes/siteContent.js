@@ -41,39 +41,12 @@ function imageType(buffer) {
 }
 
 const STORAGE_LOCK_KEY = "fire-counsel:file-storage";
-const WORKSPACE_SAFE_LINK_RE = /^(?:\.\/|\/(?!\/)|#)[^\s"<>]*$|^https:\/\/[^\s"<>/@]+(?::\d+)?(?:[/?#][^\s"<>]*)?$/;
-
-function validateWorkspaceLinks(node, fail, path = "workspace") {
-  if (Array.isArray(node)) {
-    node.forEach((item, index) => validateWorkspaceLinks(item, fail, `${path}[${index}]`));
-    return;
-  }
-  if (!node || typeof node !== "object") return;
-  for (const [key, value] of Object.entries(node)) {
-    if ((key === "link" || key === "href") && typeof value === "string" && value.trim()) {
-      const trimmed = value.trim();
-      if (/^javascript:/i.test(trimmed)) fail(`A workspace link uses javascript:, which is not allowed (${path}.${key}).`);
-      if (!WORKSPACE_SAFE_LINK_RE.test(trimmed)) fail(`${path}.${key} must be a site-relative or https link.`);
-    } else if (value && typeof value === "object") {
-      validateWorkspaceLinks(value, fail, `${path}.${key}`);
-    }
-  }
-}
 
 /** Checks the homepage content against the single shared content schema. */
 export function validateSiteContent(content) {
   const fail = (message) => { throw new SiteError(400, message, "VALIDATION_ERROR"); };
   if (!content || typeof content !== "object" || Array.isArray(content)) fail("Website content must be a JSON object.");
   if (typeof content.brand?.name !== "string" || !content.brand.name.trim()) fail("brand.name (the site name) is required.");
-  if (content.workspace != null) {
-    const ws = content.workspace;
-    if (typeof ws !== "object" || Array.isArray(ws)) fail("workspace must be an object.");
-    for (const list of ["menu", "tiles", "notices"]) {
-      if (ws[list] != null && (!Array.isArray(ws[list]) || ws[list].length > 40)) fail(`workspace.${list} must be a list of at most 40 items.`);
-    }
-    if (ws.deadlines?.items != null && (!Array.isArray(ws.deadlines.items) || ws.deadlines.items.length > 40)) fail("workspace.deadlines.items must be a list of at most 40 items.");
-    validateWorkspaceLinks(ws, fail);
-  }
   const json = JSON.stringify(content);
   if (/"data:[^"]{0,40};base64,/i.test(json)) fail("A photo is pasted into the content as text (data:…base64). Re-upload it with the slide photo button so it is stored properly.");
   const check = validatePublicSiteContent(content);

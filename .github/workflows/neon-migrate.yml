@@ -3,7 +3,8 @@ name: Neon database migration (AI, website, uploads, examiner)
 # Creates/updates the reviewed Fire Counsel Ai Neon tables (additive and safe to re-run:
 # existing data is not replaced or deleted). The migration runner applies the files
 # listed in backend/scripts/migrate.js: 000 creates the original 27 tables when they
-# are missing (and leaves existing tables and rows alone), 001 stays out. The Render
+# are missing (and leaves existing tables and rows alone), 001_student_profiles.sql
+# and 024/025 run automatically alongside them. The Render
 # start command in render.yaml also runs this runner before starting the API, but a
 # dashboard-managed service only does that when its Start Command says so; this
 # main-only workflow remains the reviewed way to change the production database.
@@ -33,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22.22.1"
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm --prefix backend ci --omit=dev

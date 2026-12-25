@@ -76,7 +76,7 @@ function writeEditor(data) {
 }
 
 function setEnabled(on) {
-  for (const id of ["#save-draft", "#clear-draft", "#publish-site", "#add-slide-files"]) {
+  for (const id of ["#save-draft", "#clear-draft", "#publish-site", "#add-slide-files", "#site-ai-run"]) {
     const node = $(id);
     if (!node) continue;
     node.disabled = !on;
@@ -85,8 +85,15 @@ function setEnabled(on) {
   }
   const note = $("#publish-note");
   if (note) note.disabled = !on;
+  for (const id of ["#site-ai-target", "#site-ai-prompt"]) {
+    const node = $(id);
+    if (node) node.disabled = !on;
+  }
   setText("#site-publish-state", on ? "PUBLISH GOES LIVE VIA FIREBASE" : "SIGN IN AS ADMIN TO PUBLISH");
-  if (!on) setText("#slide-status", "Sign in as the administrator to upload photos.");
+  if (!on) {
+    setText("#slide-status", "Sign in as the administrator to upload photos.");
+    setText("#site-ai-status", "Sign in as an administrator to draft copy with Victorious AI.");
+  }
 }
 
 function renderVersions(versions = []) {
@@ -302,6 +309,36 @@ $("#add-slide-files")?.addEventListener("click", async () => {
   if (added && mySession === session) {
     writeEditor(data);
     setText("#slide-status", `${added} photo${added === 1 ? "" : "s"} uploaded and added as new slide${added === 1 ? "" : "s"}. Edit the slide text in Pages & JSON, then Preview and Publish.`, "ok");
+  }
+});
+
+// ---------------------------------------------------------------- Victorious AI Copy Assistant
+$("#site-ai-run")?.addEventListener("click", async () => {
+  if (!verified) return;
+  const target = $("#site-ai-target")?.value || "hero.copy.introduction";
+  const prompt = $("#site-ai-prompt")?.value.trim() || "";
+  const output = $("#site-ai-output");
+  const button = $("#site-ai-run");
+  if (!prompt) {
+    setText("#site-ai-status", "Describe what you want Victorious AI to write or improve.", "error");
+    return;
+  }
+  button.disabled = true;
+  setText("#site-ai-status", "Drafting copy with Victorious AI…", "");
+  try {
+    const existingText = target === "footer.description"
+      ? (readEditor().footer?.description || "")
+      : "";
+    const { data } = await api("/api/v1/site-pages/admin/ai-assist", {
+      method: "POST",
+      body: JSON.stringify({ mode: "site_page", target, prompt, text: existingText })
+    });
+    if (output) output.value = data?.text || "";
+    setText("#site-ai-status", `Generated via ${data?.provider || "victorious"}${data?.notes ? ` · ${data.notes}` : ""}. Copy into the editor above, then Save draft & Publish.`, "ok");
+  } catch (error) {
+    setText("#site-ai-status", error.message, "error");
+  } finally {
+    button.disabled = !verified;
   }
 });
 

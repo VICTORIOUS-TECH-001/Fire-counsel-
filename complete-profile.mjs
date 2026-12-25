@@ -277,14 +277,30 @@ async function runAutosave() {
 
 /* ---------------- success & submit ---------------- */
 
+function profileDestinationUrl() {
+  const raw = new URLSearchParams(location.search).get("next");
+  if (!raw) return "./student-workspace";
+  const trimmed = raw.trim();
+  if (trimmed === "student-workspace" || trimmed === "dashboard" || trimmed === "index.html") return "./student-workspace";
+  if (trimmed === "social" || trimmed === "social.html") return "./social.html";
+  if (["ai.html", "examiner.html", "exam-results.html", "library.html", "student-workspace"].includes(trimmed)) return `./${trimmed}`;
+  return "./student-workspace";
+}
+
 function showSuccess(studentId, already) {
   submitting = false;
   clearDraftLocal();
+  const destination = profileDestinationUrl();
   $("cp-form").hidden = true;
   $("cp-done").hidden = false;
   $("cp-done-id").textContent = studentId || "Issued on your dashboard";
-  setStatus(already ? "Your profile is already complete." : "Registration complete! Opening your dashboard…", "ok");
-  if (!already) setTimeout(() => location.assign("./study.html#dashboard"), 2600);
+  const dashLink = $("cp-dashboard");
+  if (dashLink) {
+    dashLink.href = destination;
+    dashLink.textContent = destination === "./social.html" ? "Open Fire Counsel Social" : "Open My Student Dashboard";
+  }
+  setStatus(already ? "Your profile is already complete." : "Registration complete! Opening your student dashboard…", "ok");
+  if (!already) setTimeout(() => location.assign(destination), 2000);
 }
 
 async function submitRegistration(event) {
@@ -554,7 +570,7 @@ async function boot() {
   if (profile.status === 404 && profile.body.code === "PROFILE_NOT_CREATED") return askForInstallation();
   if (profile.status === 200) return openForm(profile.body.data);
   if (profile.body.code === "STUDENT_PROFILES_DISABLED") {
-    return setStatus("Student registration is not open yet. You can use My Academics without it.", "error");
+    return setStatus("Student registration is not open yet. Please try again shortly.", "error");
   }
   // This account or browser may not register: a form could not be saved.
   if (profile.status === 401 || profile.status === 403) return setStatus(profile.body.error || "Please sign in again to continue.", "error");

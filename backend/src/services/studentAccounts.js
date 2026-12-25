@@ -11,6 +11,16 @@ import {
 export const INSTALLATION_HEADER = "X-Fire-Counsel-Installation";
 export const INSTALLATION_POLICY = "browser-installation-v1";
 
+/**
+ * Student profiles are enabled by default in production and local setups.
+ * Only an explicit false/0/no/off value turns them off (used in isolated tests).
+ */
+export function isStudentProfilesEnabled(env = process.env) {
+  const raw = String(env?.STUDENT_PROFILES_ENABLED ?? "").trim().replace(/^["']|["']$/g, "").toLowerCase();
+  if (!raw) return true;
+  return !(raw === "false" || raw === "0" || raw === "no" || raw === "off");
+}
+
 export class StudentAccountError extends Error {
   constructor(status, message, code) {
     super(message);
@@ -21,7 +31,7 @@ export class StudentAccountError extends Error {
 
 export function requireProfileSetup(configured, enabled) {
   if (!configured()) throw new StudentAccountError(503, "Neon is not configured on this server.", "DATABASE_NOT_CONFIGURED");
-  if (!enabled()) throw new StudentAccountError(503, "Student profiles are not enabled. Review the staging schema and profile migration first.", "STUDENT_PROFILES_DISABLED");
+  if (!enabled()) throw new StudentAccountError(503, "Student profiles are disabled on this server.", "STUDENT_PROFILES_DISABLED");
 }
 
 export function installationHash(req) {
@@ -363,6 +373,11 @@ export async function applyRegistration(pool, { uid, input }) {
       fresh.profile_completed = true;
       fresh.profile_completed_at = fresh.profile_completed_at || new Date().toISOString();
     }
+
+    // Sync confirmed profile facts into the same Neon database's unified AI
+    // learner memory and Fire Counsel Social profile row when those tables exist.
+    await syncRegisteredProfileToUnifiedNeon(client, fresh, membershipRows.rows[0] || null);
+
     await client.query("COMMIT");
     return { account: fresh, memberships: membershipRows.rows };
   } catch (error) {
@@ -376,11 +391,70 @@ export async function applyRegistration(pool, { uid, input }) {
   }
 }
 
+async function syncRegisteredProfileToUnifiedNeon(client, account, membership) {
+  const uid = account?.firebase_uid;
+  if (!uid) return;
+  const displayName = (account.preferred_name || account.full_name || "").trim();
+  const institutionName = (membership?.institution_name || account.institution_request || "").trim();
+  const academicLevel = (membership?.academic_level || account.academic_level || "").trim();
+  const memoryEntries = [
+    ["preferred_name", account.preferred_name || account.full_name],
+    ["level", academicLevel],
+    ["school", institutionName],
+    ["goal", account.learning_purpose ? account.learning_purpose.replace(/_/g, " ") : ""],
+    ["learning_style", account.preferred_learning_mode ? account.preferred_learning_mode.replace(/_/g, " ") : ""]
+  ].filter(([, val]) => typeof val === "string" && val.trim().length > 0);
+
+  if (memoryEntries.length) {
+    await client.query("SAVEPOINT sp_fc_learner_memory");
+    try {
+      for (const [key, value] of memoryEntries) {
+        await client.query(
+          `INSERT INTO ai_learner_memory (firebase_uid, key, value, source, confidence, times_seen, updated_at)
+           VALUES ($1, $2, $3, 'profile', 1.0, 1, NOW())
+           ON CONFLICT (firebase_uid, key) DO UPDATE SET
+             value = EXCLUDED.value, source = 'profile', confidence = 1.0, updated_at = NOW()`,
+          [uid, key, value.trim().slice(0, 400)]
+        );
+      }
+      await client.query("RELEASE SAVEPOINT sp_fc_learner_memory");
+    } catch (error) {
+      await client.query("ROLLBACK TO SAVEPOINT sp_fc_learner_memory").catch(() => {});
+      if (!["42P01", "42703", "23514"].includes(error?.code)) throw error;
+    }
+  }
+
+  if (displayName) {
+    await client.query("SAVEPOINT sp_fc_social_profile");
+    try {
+      const safeUsername = String(account.username || displayName)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 28) || `student_${uid.slice(0, 6)}`;
+      await client.query(
+        `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, institution, academic_level, role)
+         VALUES ($1, $2, $3, $4, $5, 'student')
+         ON CONFLICT (firebase_uid) DO UPDATE SET
+           display_name = EXCLUDED.display_name,
+           institution = CASE WHEN EXCLUDED.institution <> '' THEN EXCLUDED.institution ELSE fc_social.profiles.institution END,
+           academic_level = CASE WHEN EXCLUDED.academic_level <> '' THEN EXCLUDED.academic_level ELSE fc_social.profiles.academic_level END,
+           updated_at = NOW()`,
+        [uid, safeUsername, displayName.slice(0, 120), institutionName.slice(0, 160), academicLevel.slice(0, 60)]
+      );
+      await client.query("RELEASE SAVEPOINT sp_fc_social_profile");
+    } catch (error) {
+      await client.query("ROLLBACK TO SAVEPOINT sp_fc_social_profile").catch(() => {});
+      if (!["42P01", "42703", "3F000", "23505"].includes(error?.code)) throw error;
+    }
+  }
+}
+
 export function studentAccountError(res, error) {
   if (error instanceof RegistrationError) return res.status(error.status).json({ error: error.message, code: error.code, ...(error.fields ? { fields: error.fields } : {}) });
   if (error instanceof StudentAccountError) return res.status(error.status).json({ error: error.message, code: error.code });
   if (error?.code === "23505") return res.status(409).json({ error: "This Firebase identity conflicts with an existing profile. No accounts were linked or transferred.", code: "PROFILE_IDENTITY_CONFLICT" });
   if (["42P01", "42703"].includes(error?.code)) return res.status(503).json({ error: "The reviewed student-profile schema migration is not ready on this server.", code: "PROFILE_SCHEMA_NOT_READY" });
   console.error("Student profile service unavailable:", error?.code || error?.name || "unknown");
-  return res.status(503).json({ error: "Student profiles are temporarily unavailable. Your local study data is unaffected.", code: "PROFILE_UNAVAILABLE" });
+  return res.status(503).json({ error: "Student profiles are temporarily unavailable. Please try again shortly.", code: "PROFILE_UNAVAILABLE" });
 }

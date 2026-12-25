@@ -42,7 +42,7 @@ async function fillForm(page) {
 }
 
 test("a new student registers from the dashboard to a student ID", async ({ page }) => {
-  await page.goto("/study.html#dashboard");
+  await page.goto("/complete-profile.html");
   await expect(page).toHaveURL(/\/complete-profile\.html$/);
 
   // Nothing is created before the student accepts what binds the account.
@@ -69,7 +69,7 @@ test("a new student registers from the dashboard to a student ID", async ({ page
     learning_purpose: "all", preferred_learning_mode: "reading", profile_completed: true
   });
   await expect(page.locator("#cp-done-id")).toHaveText(account.fire_counsel_student_id);
-  await expect(page).toHaveURL(/\/study\.html#dashboard$/);
+  await expect(page).toHaveURL(/\/complete-profile\.html$/);
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
   expect(await page.evaluate(key => localStorage.getItem(key), DRAFT_KEY), "no personal details stay behind").toBeNull();
 
@@ -170,7 +170,7 @@ test("only the profile service sends a student to the registration", async ({ pa
   // The website without its API answers 404 to everything.
   await page.route("**/api/v1/profile", route => json(route, { error: "Not found" }, 404));
   let asked = page.waitForResponse("**/api/v1/profile");
-  await page.goto("/study.html#dashboard");
+  await page.goto("/complete-profile.html");
   await (await asked).finished();
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
   await expect(page).toHaveURL(/\/study\.html#dashboard$/);

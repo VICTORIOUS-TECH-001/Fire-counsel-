@@ -314,7 +314,7 @@ export async function searchAll(db, { uid, filters, query: rawQuery } = {}) {
           AND ($3::uuid IS NULL OR question.course_id = $3)
           AND ($4::int IS NULL OR question.examination_year >= $4)
           AND ($5::int IS NULL OR question.examination_year <= $5)
-          AND (question.course_id IS NULL OR EXISTS (
+          AND (question.course_id IS NULL OR question.university_id IS NULL OR EXISTS (
                 SELECT 1 FROM course_enrollments enrollment
                  WHERE enrollment.user_id = account.id AND enrollment.course_id = question.course_id
                    AND enrollment.enrollment_status IN ('active', 'completed')))

@@ -32,10 +32,11 @@ test("every migration in the directory runs in order on a fresh database", async
   const db = new PGlite({ extensions: { vector } });
   const files = readdirSync(DIR).filter(name => /^\d{3}_.*\.sql$/.test(name)).sort();
   for (const file of files) {
-    if (file.startsWith("001_")) continue; // 001 is applied separately; see migrate.js
     await db.exec(readFileSync(`${DIR}${file}`, "utf8"));
   }
-  assert.ok(files.length >= 10);
+  assert.ok(files.length >= 26);
+  const installTable = await db.query("SELECT to_regclass('public.student_account_installations') IS NOT NULL AS present");
+  assert.equal(installTable.rows[0].present, true, "001_student_profiles.sql creates student_account_installations on a fresh database");
 
   // The administrator's content editor reads these columns by name.
   for (const { table, fields, orderBy } of Object.values(ADMIN_DATABASE_CATALOG)) {

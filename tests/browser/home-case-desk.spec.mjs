@@ -32,17 +32,17 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
   const content = structuredClone(bundled);
   content.caseNotes.title = '<img src=x onerror="window.__retiredInjected=true">';
   content.caseNotes.ctaLabel = "Restore old exam button";
-  content.caseNotes.ctaHref = "./study.html#planner";
+  content.caseNotes.ctaHref = "./ai.html";
   content.caseNotes.status = "PUBLISHED CASE PREVIEW";
   content.navigation = [
     ...content.navigation.slice(0, 3),
     { label: "Old articles", href: "./index.html#articles" },
     { label: "Old sources", href: "/#resources" },
     { label: "Old privacy", href: "#privacy-note" },
-    { label: "Research", href: "./study.html#ai-chat" },
+    { label: "Research", href: "./ai.html" },
     { label: "External archive", href: "https://example.invalid/library#articles" }
   ];
-  content.footer.columns[2].items.push({ label: "Research", href: "./study.html#ai-chat" });
+  content.footer.columns[2].items.push({ label: "Research", href: "./ai.html" });
   content.footer.columns.push({ title: "Retired links", items: [
     { label: "Old articles", href: "./index.html#articles" },
     { label: "Old privacy", href: "/#privacy-note" }
@@ -52,11 +52,11 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
   await expect(page.locator("#case-status")).toHaveText(content.caseNotes.status);
   await expect(page.locator("#case-image")).toHaveAttribute("src", content.caseNotes.image);
   expect(await page.locator("#main-nav-links a").evaluateAll(nodes => nodes.map(node => node.getAttribute("href"))))
-    .toEqual(["#home", "./publications", "./library.html", "./study.html#ai-chat", "https://example.invalid/library#articles"]);
+    .toEqual(["#home", "./publications", "./library.html", "./ai.html", "https://example.invalid/library#articles"]);
   expect(await page.locator(".footer-column h3").allTextContents()).toEqual(["Explore", "Study space", "Information"]);
   expect(await page.locator(".footer-column a").allTextContents())
-    .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Open My Academics", "Personal library", "Exam practice", "Research"]);
-  expect(await page.locator(".footer-column a").last().getAttribute("href")).toBe("./study.html#ai-chat");
+    .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Student Portal", "Personal library", "Exam practice", "Research"]);
+  expect(await page.locator(".footer-column a").last().getAttribute("href")).toBe("./ai.html");
   await expect(page.locator("body")).not.toContainText("Restore old exam button");
   expect(await page.evaluate(() => window.__retiredInjected || false)).toBe(false);
   expect(await page.evaluate(() => {

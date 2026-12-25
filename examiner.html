@@ -49,6 +49,7 @@
   </span>
   <span class="ex-top-title" id="ex-top-title">Voice-guided examination hall</span>
   <div class="ex-top-meta">
+    <button class="ex-btn ex-top-create" id="ex-top-create" type="button" hidden>+ Create Exam</button>
     <span class="ex-top-progress" id="ex-top-progress" hidden></span>
     <div class="ex-voice-controls">
       <button class="ex-round ex-voice-btn" id="ex-voice-toggle" type="button" aria-label="Mute voice prompts" title="Mute voice prompts">
@@ -65,11 +66,135 @@
   <section class="ex-view" id="ex-waiting" hidden>
     <div class="ex-wait-card">
       <img class="ex-wait-logo" src="./assets/images/fire-counsel-flame.png" alt="" width="84" height="100">
-      <h1>No examination is selected</h1>
-      <p id="ex-waiting-note">Ask <b>Fire Counsel Ai</b> to set an explicit exam, then use <b>Open Examiner setup</b> on its <b>EXAM READY</b> card. Opening this page directly does not select a paper. The hall loads the saved course, questions, marks and instructions; the timer starts only after you confirm and the server starts the session.</p>
+      <h1>Examination Hall</h1>
+      <p id="ex-waiting-note">Create a new law examination right here with <b>Victorious AI</b>, reopen one of your saved papers below, or ask <b>Fire Counsel Ai</b> to set an explicit exam and choose <b>Open Examiner setup</b> on its <b>EXAM READY</b> card. The hall loads the saved course, questions, marks and instructions; the official timer starts only after you confirm and the server launches the session.</p>
       <p id="ex-waiting-account" class="ex-footnote" hidden></p>
       <button id="ex-invite-switch" class="ex-btn ex-btn-go" type="button" hidden>Sign out and use the invited account</button>
-      <a class="ex-btn ex-btn-go" href="./ai.html">Open Fire Counsel Ai</a>
+      <div class="ex-wait-actions">
+        <button id="ex-open-create" class="ex-btn ex-btn-create" type="button">Create examination with Victorious AI</button>
+        <a class="ex-btn ex-btn-go" href="./ai.html">Open Fire Counsel Ai</a>
+        <a class="ex-btn" href="./student-workspace">Student Dashboard</a>
+        <a class="ex-btn" href="./exam-results.html">Results Centre</a>
+      </div>
+      <section class="ex-saved-section" id="ex-saved-exams-section" hidden aria-labelledby="ex-saved-exams-title">
+        <h2 id="ex-saved-exams-title">Your examinations in Exam Hall</h2>
+        <div id="ex-saved-exams-list" class="ex-saved-list"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- create exam directly in the built-in Examination Hall powered by Victorious AI -->
+  <section class="ex-view" id="ex-create" hidden>
+    <div class="ex-brief">
+      <div class="ex-hall-top">
+        <div class="ex-hall-title">
+          <span class="ex-eyebrow">Victorious Tech AI · Examination Hall</span>
+          <h1>Create Examination</h1>
+          <p class="ex-hall-sub">Victorious AI builds your law questions, marking guide and rubrics, then opens the paper immediately inside this Examination Hall.</p>
+        </div>
+        <span class="ex-hall-pill">Victorious AI</span>
+      </div>
+
+      <form id="ex-create-form" class="ex-card ex-create-card">
+        <div class="ex-create-grid">
+          <div class="ex-create-field">
+            <label for="ex-create-course">Course / Subject</label>
+            <select id="ex-create-course">
+              <option value="Nigerian Constitutional Law">Nigerian Constitutional Law</option>
+              <option value="Law of Contract">Law of Contract</option>
+              <option value="Law of Torts">Law of Torts</option>
+              <option value="Land Law">Land Law</option>
+              <option value="Criminal Law">Criminal Law</option>
+              <option value="Commercial Law">Commercial Law</option>
+              <option value="Company Law">Company Law</option>
+              <option value="Equity and Trusts">Equity and Trusts</option>
+              <option value="Law of Evidence">Law of Evidence</option>
+              <option value="Jurisprudence and Legal Theory">Jurisprudence and Legal Theory</option>
+              <option value="Administrative Law">Administrative Law</option>
+              <option value="Family Law">Family Law</option>
+              <option value="Oil and Gas Law">Oil and Gas Law</option>
+              <option value="__custom__">Write my own course…</option>
+            </select>
+          </div>
+          <div class="ex-create-field" id="ex-create-custom-wrap" hidden>
+            <label for="ex-create-custom-course">Custom Course Name</label>
+            <input id="ex-create-custom-course" type="text" maxlength="160" placeholder="e.g. Intellectual Property Law, LAW 304">
+          </div>
+          <div class="ex-create-field" id="ex-create-title-wrap">
+            <label for="ex-create-title">Examination Title (Optional)</label>
+            <input id="ex-create-title" type="text" maxlength="200" placeholder="e.g. Constitutional Law — Fundamental Rights &amp; Separation of Powers">
+          </div>
+        </div>
+
+        <div class="ex-create-field">
+          <label for="ex-create-topics">Topics &amp; Syllabus Scope</label>
+          <input id="ex-create-topics" type="text" maxlength="600" placeholder="e.g. Chapter IV Fundamental Rights, s. 36 Fair Hearing, Locus Standi">
+        </div>
+
+        <div class="ex-create-grid">
+          <div class="ex-create-field">
+            <label for="ex-create-authorities">Specific Cases &amp; Statutes (Optional)</label>
+            <input id="ex-create-authorities" type="text" maxlength="600" placeholder="e.g. 1999 Constitution ss. 33–46; Bello v AG Oyo State; Abacha v Fawehinmi">
+          </div>
+          <div class="ex-create-field">
+            <label for="ex-create-mode">Examination Mode</label>
+            <select id="ex-create-mode">
+              <option value="individual">Individual Exam Hall (Start Immediately)</option>
+              <option value="hosted">Hosted Exam Hall (Review &amp; Invite Classmates)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ex-create-field">
+          <label for="ex-create-notes">Study Notes / Custom Syllabus Scope (Optional)</label>
+          <textarea id="ex-create-notes" rows="3" maxlength="4000" placeholder="Paste lecturer notes, key doctrines or syllabus emphasis for Victorious AI…"></textarea>
+        </div>
+
+        <div class="ex-create-grid ex-create-grid-4">
+          <div class="ex-create-field">
+            <label for="ex-create-count">Questions</label>
+            <input id="ex-create-count" type="number" min="1" max="15" value="5">
+          </div>
+          <div class="ex-create-field">
+            <label for="ex-create-type">Question Type</label>
+            <select id="ex-create-type">
+              <option value="essay">Essay &amp; Problem</option>
+              <option value="problem">Problem Questions</option>
+              <option value="mcq">Objective (MCQ)</option>
+              <option value="mixed">Mixed (Essay + MCQ)</option>
+            </select>
+          </div>
+          <div class="ex-create-field">
+            <label for="ex-create-duration">Duration (Minutes)</label>
+            <input id="ex-create-duration" type="number" min="2" max="180" value="60">
+          </div>
+          <div class="ex-create-field">
+            <label for="ex-create-marks">Total Marks</label>
+            <input id="ex-create-marks" type="number" min="10" max="200" value="100">
+          </div>
+        </div>
+
+        <div class="ex-create-field">
+          <label for="ex-create-instructions">Candidate Instructions (Optional)</label>
+          <textarea id="ex-create-instructions" rows="2" maxlength="4000" placeholder="Leave blank to generate clear Nigerian law exam instructions automatically."></textarea>
+        </div>
+
+        <p class="ex-create-status" id="ex-create-status" role="status" aria-live="polite" hidden></p>
+
+        <div class="ex-start-row ex-create-actions">
+          <button class="ex-btn ex-btn-go ex-btn-big" id="ex-create-submit" type="submit">Generate with Victorious AI &amp; Open Exam Hall</button>
+          <button class="ex-btn ex-btn-quiet" id="ex-create-cancel" type="button">Back to Exam Hall</button>
+          <a class="ex-btn" href="./student-workspace">Student Dashboard</a>
+        </div>
+      </form>
+
+      <section class="ex-card ex-saved-section" id="ex-create-saved-section" hidden aria-labelledby="ex-create-saved-title">
+        <div class="ex-section-head">
+          <h2 id="ex-create-saved-title">Or resume an existing examination</h2>
+          <a class="ex-footnote" href="./exam-results.html">Open Results Centre →</a>
+        </div>
+        <div id="ex-create-saved-list" class="ex-saved-list"></div>
+      </section>
     </div>
   </section>
 
@@ -324,7 +449,7 @@
               <input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden>
             </label>
           </div>
-          <p class="ex-upload-note" id="ex-upload-note">Attach handwritten pages at any time during the examination — up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; uploaded JPG, PNG, WebP and PDF files are preserved. When OCR is configured, uploaded scans are sent to OCR.space for transcription; low-confidence or unreadable text is held for human review.</p>
+          <p class="ex-upload-note" id="ex-upload-note">Attach handwritten pages at any time during the examination — up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; uploaded JPG, PNG, WebP and PDF files are preserved. Uploaded handwritten scans are transcribed by Victorious AI (or OCR.space when configured) and marked directly by Victorious AI against the saved marking guide.</p>
         </div>
       </section>
     </div>
@@ -427,7 +552,7 @@
 
 <div class="ex-toast" id="ex-toast" role="status" aria-live="polite"></div>
 
-<footer class="fc-page-footer"><span>FIRE COUNSEL Ai · Ignite your legal intelligence</span><nav aria-label="Footer"><a href="./index.html">Home</a><a href="./publications">Publications</a><a href="./library.html">Library</a><a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a></nav></footer>
+<footer class="fc-page-footer"><span>FIRE COUNSEL Ai · Ignite your legal intelligence</span><nav aria-label="Footer"><a href="./index.html">Home</a><a href="./publications">Publications</a><a href="./library.html">Library</a><a href="./auth.html">Student Portal</a></nav></footer>
 
 <script type="module" src="./examiner.mjs"></script>
 </body>

@@ -4,7 +4,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["**/node_modules/", "test-results/", "playwright-report/", "_site/", "dist-library/"] },
+  { ignores: ["**/node_modules/", "test-results/", "playwright-report/", "_site/", "dist-library/", "_imported/", "google_drive/", "assets/student-workspace/bundle/", "assets/student-workspace/src/assets/vendor/", "student-workspace/src/assets/vendor/", "student-workspace/dist/"] },
   js.configs.recommended,
   {
     rules: {

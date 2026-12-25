@@ -22,6 +22,14 @@
 - **The blue and violet home page reaches returning visitors.** `sw.js` is `v72`; without a new number a browser that had saved the orange styles would keep them.
 - **An account has no end date.** Decision of the owner, written into both drafts: a student stays signed in until they sign out, and signing out deletes nothing.
 
+## Current pass — Student profiles enabled & production-ready (`STUDENT_PROFILES_ENABLED=true`)
+
+- **Student profiles are enabled by default (`STUDENT_PROFILES_ENABLED=true`).** Shared `isStudentProfilesEnabled()` controls `/api/v1/profile`, `/api/v1/materials`, `/api/v1/search`, `/api/v1/research/search`, `requireStudentInstallation`, and `/api/v1/admin/health` (`student_profiles.enabled` + `environment.STUDENT_PROFILES_ENABLED`). Explicit `false`/`0`/`no`/`off` still cleanly disables for isolated tests.
+- **Migration `001_student_profiles.sql` runs automatically.** Added to `APPLY` in `backend/scripts/migrate.js` and `student_account_installations` added to `EXPECTED_TABLES` in `backend/src/config/schemaTables.js`, verified across `freshMigrations.test.js`, `regressions.test.js`, `sas.test.js`, and `studentProfilesEnabled.test.js`.
+- **Real Terms of Service and Privacy Policy pages published.** Added `terms.html` and `privacy.html`, listed in `public-files.json` and `_redirects`, and replaced all retired `./index.html#privacy-note` links in `complete-profile.html`, `complete-profile-preview.html`, and `index.html`.
+- **Course material access resolved.** `materialAccessSql()`, `search/engine.js`, and `researchSearch.js` now allow active bound students to read published `platform` course materials and platform-wide past questions without needing a manually inserted `course_enrollments` row, while keeping `institution`-scoped materials strictly gated by active `institution_memberships`.
+- **Unified Neon sync & Dashboard profile card.** Completing `/complete-profile.html` now syncs confirmed fields into `ai_learner_memory` and `fc_social.profiles` in the same Neon database; `/student-workspace` displays the student's Fire Counsel Student ID (`FC-...`) when verified or a direct **Complete Your Fire Counsel Student Profile** banner when incomplete.
+
 ## Previous pass — a student changes phone or browser
 
 - **Reset browser** in the Student Administration Suite (Student Directory, open a student). A student whose profile is tied to a lost or cleared browser gets it back: the administrator says how they confirmed who is asking, the binding is removed, and the next browser that signs in with the student's Google account takes its place. The profile, student ID and plan stay; notes and files in the old browser do not move. The reason is in the Audit Logs. No migration and no new setting. Rules: [backend/STUDENT_PROFILES.md](backend/STUDENT_PROFILES.md).

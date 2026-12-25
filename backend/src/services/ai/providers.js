@@ -1,7 +1,6 @@
 // RAG retrieval and writing use separate connector registries. Retrieval:
-// Tavily -> Brave -> SerpAPI -> Gemini. Writers: Victorious AI -> Gemini ->
-// Groq -> DeepSeek -> OpenRouter. No writer switch repeats retrieval or discards supplied evidence.
-// The two orders can be changed independently with server-owned settings.
+// Tavily -> Brave -> SerpAPI -> Gemini. Unified Writer (ALL Fire Counsel AI routes):
+// Victorious Tech AI only (AI_API_KEY / VICTORIOUS_API_KEY, AI_BASE_URL, AI_DEFAULT_MODEL).
 // Credentials stay on the server; presence does not prove provider acceptance.
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
@@ -128,7 +127,9 @@ function compatibleApiBase(value) {
     const host = url.hostname.replace(/^\[|\]$/g, "");
     if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash
       || (url.port && url.port !== "443") || !host || isIP(host) || /^(localhost|.*\.(local|internal))$/i.test(host)) return null;
-    url.pathname = url.pathname.replace(/\/+$/, "");
+    url.pathname = url.pathname
+      .replace(/\/chat\/completions\/?$/i, "")
+      .replace(/\/+$/, "");
     if (!url.pathname || url.pathname === "/") url.pathname = "/v1";
     return url.toString().replace(/\/$/, "");
   } catch { return null; }
@@ -151,14 +152,18 @@ export function aiConfig(env = process.env) {
   const deepseekFound = findKey(env, DEEPSEEK_KEY_NAMES);
   const deepseekKey = extractKey("deepseek", deepseekFound.value);
   // This OpenAI-compatible FIRE COUNSEL Ai engine is a distinct writer. Never
-  // discover/reuse unrelated credentials by prefix or scan browser settings.
+  // discover/reuse unrelated credentials by prefix, ADMIN_* keys, or browser settings.
   const directAiKey = cleanValue(env.AI_API_KEY);
-  const directIsAlias = /^\$\{?VICTORIOUS_API_KEY\}?$/i.test(directAiKey);
-  const victoriousAliasKey = cleanValue(env.VICTORIOUS_API_KEY);
+  const directIsAlias = /^\$\{?VICTORIOUS_(?:API|AI)?_?KEY\}?$/i.test(directAiKey);
+  const victoriousAliasEntry = [
+    ["VICTORIOUS_API_KEY", cleanValue(env.VICTORIOUS_API_KEY)],
+    ["VICTORIOUS_AI_KEY", cleanValue(env.VICTORIOUS_AI_KEY)],
+    ["VICTORIOUS_KEY", cleanValue(env.VICTORIOUS_KEY)]
+  ].find(([, val]) => Boolean(val));
   const victoriousKeyName = directAiKey && !directIsAlias && directAiKey
     ? "AI_API_KEY"
-    : victoriousAliasKey ? "VICTORIOUS_API_KEY" : (env.AI_API_KEY !== undefined ? "AI_API_KEY" : "VICTORIOUS_API_KEY");
-  const victoriousKey = victoriousKeyName === "AI_API_KEY" && !directIsAlias ? directAiKey : victoriousAliasKey;
+    : victoriousAliasEntry ? victoriousAliasEntry[0] : (env.AI_API_KEY !== undefined ? "AI_API_KEY" : "VICTORIOUS_API_KEY");
+  const victoriousKey = victoriousKeyName === "AI_API_KEY" && !directIsAlias ? directAiKey : (victoriousAliasEntry?.[1] || "");
   const victoriousBaseUrl = compatibleApiBase(env.AI_BASE_URL);
   const victoriousModel = list(env.AI_DEFAULT_MODEL || env.AI_MODELS, ["auto"]);
   const serpapiFound = findKey(env, SERPAPI_KEY_NAMES);
