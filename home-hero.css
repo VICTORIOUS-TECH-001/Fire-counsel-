@@ -365,7 +365,8 @@ body.home-streams::before {
     flex: 1 1 0;
     max-width: 170px;
     min-width: 0;
-    min-height: 40px;
+    /* The pill may shrink sideways on a phone, never below a thumb's 44px. */
+    min-height: 44px;
     padding: 8px 12px;
     font-size: 14px;
   }

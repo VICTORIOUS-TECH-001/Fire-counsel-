@@ -17,7 +17,9 @@ async function home(page, content = bundled) {
 async function expectTrimmedHome(page) {
   await expect(page.locator(removed)).toHaveCount(0);
   expect(await page.locator("main > section").evaluateAll(nodes => nodes.map(node => node.id)))
-    .toEqual(["home", "learning", "home-ai", "cases", "exam-ready"]);
+    // The About panel (with its FAQ) is part of the shipped homepage and sits
+    // between the case desk and the closing call to action.
+    .toEqual(["home", "learning", "home-ai", "cases", "about-fire-counsel", "exam-ready"]);
   await expect(page.locator("#case-cta")).toHaveText("Open case desk ↗");
   await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
   await expect(page.locator("#case-cta span")).toHaveAttribute("aria-hidden", "true");
