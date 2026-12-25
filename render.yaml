@@ -21,8 +21,10 @@ services:
     # Deploy a commit on main only after all of its GitHub checks passed.
     autoDeployTrigger: checksPass
     envVars:
+      # 22.22.1 cannot require() the ESM-only "jose" package that
+      # firebase-admin loads through jwks-rsa, so the API would not start.
       - key: NODE_VERSION
-        value: "22.22.1"
+        value: "22.22.3"
       - key: NODE_ENV
         value: production
       - key: SERVE_WEBSITE

@@ -328,13 +328,19 @@ test("Admin AI author, Site Pages AI assist, Admin OCR via single Victorious key
   }
 });
 
-test("Repository Node.js version pins are upgraded to 22.22.1 across packages, Render and GitHub workflows", () => {
-  assert.equal(JSON.parse(readRoot("package.json")).engines.node, ">=22.22.1");
-  assert.equal(JSON.parse(readRoot("backend/package.json")).engines.node, ">=22.22.1");
-  assert.equal(JSON.parse(readRoot("firebase/package.json")).engines.node, ">=22.22.1");
-  assert.match(readRoot("render.yaml"), /NODE_VERSION[\s\S]{0,40}"22\.22\.1"/);
+// Node 22.22.1 cannot require() the ESM-only "jose" package that
+// firebase-admin loads through jwks-rsa, so the API the browser step starts
+// died with "request for './jwe/compact/decrypt.js' is from a module not been
+// linked" and no browser test ever ran. Every pin is therefore 22.22.3, which
+// loads it correctly, and this test keeps all of them together.
+test("Repository Node.js version pins are 22.22.3 across packages, Render and GitHub workflows", () => {
+  assert.equal(JSON.parse(readRoot("package.json")).engines.node, ">=22.22.3");
+  assert.equal(JSON.parse(readRoot("backend/package.json")).engines.node, ">=22.22.3");
+  assert.equal(JSON.parse(readRoot("firebase/package.json")).engines.node, ">=22.22.3");
+  assert.match(readRoot("render.yaml"), /NODE_VERSION[\s\S]{0,40}"22\.22\.3"/);
   for (const wf of ["checks.yml", "neon-migrate.yml", "neon-tables.yml", "pages.yml"]) {
     const content = readRoot(`.github/workflows/${wf}`);
-    assert.match(content, /node-version:\s*["']?22\.22\.1["']?/, `${wf} pins Node 22.22.1`);
+    assert.match(content, /node-version:\s*["']?22\.22\.3["']?/, `${wf} pins Node 22.22.3`);
+    assert.doesNotMatch(content, /node-version:\s*["']?22\.22\.1["']?/, `${wf} does not pin the release that cannot start the API`);
   }
 });

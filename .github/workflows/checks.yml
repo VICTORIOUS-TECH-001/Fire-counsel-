@@ -24,7 +24,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.22.1"
+          # 22.22.1 cannot require() the ESM-only "jose" package that jwks-rsa
+          # (through firebase-admin) loads: the API then dies with "request for
+          # './jwe/compact/decrypt.js' is from a module not been linked", so the
+          # browser step could never start its API. 22.22.3 loads it correctly.
+          node-version: "22.22.3"
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -58,7 +62,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.22.1"
+          # 22.22.1 cannot require() the ESM-only "jose" package that jwks-rsa
+          # (through firebase-admin) loads: the API then dies with "request for
+          # './jwe/compact/decrypt.js' is from a module not been linked", so the
+          # browser step could never start its API. 22.22.3 loads it correctly.
+          node-version: "22.22.3"
           cache: npm
           cache-dependency-path: firebase/package-lock.json
       - uses: actions/setup-java@v5

@@ -5,7 +5,7 @@
   "description": "Node.js API foundation for FIRE COUNSEL Ai",
   "type": "module",
   "engines": {
-    "node": ">=22.22.1"
+    "node": ">=22.22.3"
   },
   "scripts": {
     "start": "node src/server.js",
