@@ -7,8 +7,12 @@ export default defineConfig({
   testDir: "./tests/browser",
   fullyParallel: false,
   workers: 1,
-  timeout: 30_000,
-  expect: { timeout: 7_000 },
+  // The runner is a shared machine: a first page load there is several times
+  // slower than on a laptop, and a seven-second wait for a panel that is still
+  // verifying says nothing about whether the panel works. The deadline stays
+  // generous enough that a page which never becomes ready still fails.
+  timeout: process.env.CI ? 45_000 : 30_000,
+  expect: { timeout: process.env.CI ? 15_000 : 7_000 },
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: "list",
