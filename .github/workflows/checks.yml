@@ -46,6 +46,17 @@ jobs:
       # A browser failure is only readable through the page it happened on: the
       # snapshot, the screenshot and the console. Keeping them makes the next
       # repair a reading job instead of a guess.
+      # The snapshot of the page at the moment of failure, in the log itself,
+      # where it can be read without downloading anything.
+      - name: Show what the browser saw
+        if: failure()
+        run: |
+          for file in test-results/*/error-context.md; do
+            [ -f "$file" ] || continue
+            echo "===== $file"
+            head -c 4000 "$file"
+            echo
+          done
       - name: Keep what the browser saw
         if: failure()
         uses: actions/upload-artifact@v4
