@@ -450,6 +450,13 @@ body.public-doc::before {
   line-height: 1.72;
 }
 
+/* Give the long-form copy under card headings an even edge on mobile. */
+.public-card p,
+.faq-item p {
+  text-align: justify;
+  text-justify: inter-word;
+}
+
 .public-card .card-action {
   display: inline-flex;
   align-items: center;
