@@ -103,7 +103,12 @@
     "library-voice.mjs",
     "library-voice-worker.mjs",
     "library-reader.mjs",
-    "library-shelf.mjs"
+    "library-shelf.mjs",
+    "cases.html",
+    "cases.css",
+    "cases.mjs",
+    "admin-cases.mjs",
+    "data/case-samples.json"
   ],
   "assetExtensions": [
     ".png",
@@ -135,7 +140,9 @@
     "/complete-profile": "/complete-profile.html",
     "/complete-profile/": "/complete-profile.html",
     "/dashboard": "/student-workspace",
-    "/dashboard/": "/student-workspace"
+    "/dashboard/": "/student-workspace",
+    "/cases": "/cases.html",
+    "/cases/": "/cases.html"
   },
   "studentWorkspaceBundle": "assets/student-workspace",
   "studentWorkspaceExtensions": [

@@ -3,6 +3,7 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { createStudentInstallationGate } from "../middleware/requireStudentInstallation.js";
 import { materialAccessSql } from "../services/materialAccess.js";
+import { portalColumnsReady } from "../services/cases/columns.js";
 import { isStudentProfilesEnabled } from "../services/studentAccounts.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -48,6 +49,21 @@ export function createResearchSearchRouter({
       const universityId = normalizeOptionalId(req.body?.university_id, "University");
       const db = poolProvider();
       const params = [req.user.uid, query, courseId, universityId];
+      // Published Case Portal cases are searchable even before an administrator
+      // ticks "verified": publishing on the portal is the administrator's own
+      // editorial sign-off. On a database without migration 025 the original
+      // verified-only query is used unchanged.
+      const portal = await portalColumnsReady(db);
+      const caseMatch = portal
+        ? `(fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts, case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta) @@ websearch_to_tsquery('english', $2)
+             OR fc_case_portal_doc(case_record.case_name, case_record.citation, case_record.summary, case_record.material_facts, case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta, case_record.full_text) @@ websearch_to_tsquery('english', $2))`
+        : `fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts, case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta) @@ websearch_to_tsquery('english', $2)`;
+      const caseWhere = portal
+        ? `(case_record.verification_status = 'verified' OR case_record.portal_status = 'published')`
+        : `case_record.verification_status = 'verified'`;
+      const caseSelected = portal
+        ? `case_record.slug, case_record.summary, case_record.portal_status`
+        : `NULL::text AS slug, NULL::text AS summary, NULL::text AS portal_status`;
 
       const [materials, cases, statutes, pastQuestions, mnemonics, summaries, rubrics] = await Promise.all([
         db.query(
@@ -78,11 +94,11 @@ export function createResearchSearchRouter({
           `SELECT case_record.id, case_record.case_name, case_record.citation, case_record.court,
                   case_record.jurisdiction, case_record.year, case_record.material_facts,
                   case_record.legal_issues, case_record.decision, case_record.ratio_decidendi,
-                  case_record.obiter_dicta, case_record.source_material_id
+                  case_record.obiter_dicta, case_record.source_material_id, ${caseSelected}
            FROM legal_cases case_record
            JOIN app_users account ON account.firebase_uid = $1 AND account.account_status = 'active'
-           WHERE case_record.verification_status = 'verified'
-             AND fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts, case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta) @@ websearch_to_tsquery('english', $2)
+           WHERE ${caseWhere}
+             AND ${caseMatch}
              AND (case_record.source_material_id IS NULL OR EXISTS (
                SELECT 1 FROM materials m WHERE m.id = case_record.source_material_id AND ${MATERIAL_ACCESS}
                  AND ($3::uuid IS NULL OR m.course_id = $3 OR m.course_id IS NULL)

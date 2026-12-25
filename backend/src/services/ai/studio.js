@@ -11,6 +11,7 @@ import { learnerBrief } from "../intelligence/learnerMemory.js";
 import { awarenessBrief } from "../learning/awareness.js";
 import { retrieveWisdom, wisdomBlock } from "../intelligence/wisdom.js";
 import { aiLibraryScopeSql, membersOnlySql } from "../materialAccess.js";
+import { portalColumnsReady } from "../cases/columns.js";
 
 // Records what was retrieved and whether printed library citations match it. Never blocks an answer.
 function evidenceMeta(rows, text) {
@@ -297,13 +298,27 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   async function findCases(query) {
     const term = termsFrom(query)[0];
     if (!term) return [];
+    const portal = await portalColumnsReady(db);
     try {
-      const result = await db.query(
-        `SELECT * FROM legal_cases
-          WHERE verification_status = 'verified'
-            AND (case_name ILIKE $1 ESCAPE '\\' OR citation ILIKE $1 ESCAPE '\\')
-          ORDER BY (case_name ILIKE $2 ESCAPE '\\') DESC, case_name LIMIT 3`,
-        [`%${escapeLike(term)}%`, `%${escapeLike(String(query || "").slice(0, 200))}%`]);
+      // Published Case Portal cases (migration 026) join the verified library
+      // rows here, and the extracted judgment is searchable, so the AI can
+      // reach a case an administrator published with only its PDF.
+      const result = portal
+        ? await db.query(
+          `SELECT * FROM legal_cases
+            WHERE (verification_status = 'verified' OR portal_status = 'published')
+              AND (case_name ILIKE $1 ESCAPE '\\' OR citation ILIKE $1 ESCAPE '\\'
+                   OR (portal_status = 'published'
+                       AND fc_case_portal_doc(case_name, citation, summary, material_facts, legal_issues,
+                             decision, ratio_decidendi, obiter_dicta, full_text) @@ websearch_to_tsquery('english', $3)))
+            ORDER BY (case_name ILIKE $2 ESCAPE '\\') DESC, (portal_status = 'published') DESC, case_name LIMIT 3`,
+          [`%${escapeLike(term)}%`, `%${escapeLike(String(query || "").slice(0, 200))}%`, String(query || "").slice(0, 200)])
+        : await db.query(
+          `SELECT * FROM legal_cases
+            WHERE verification_status = 'verified'
+              AND (case_name ILIKE $1 ESCAPE '\\' OR citation ILIKE $1 ESCAPE '\\')
+            ORDER BY (case_name ILIKE $2 ESCAPE '\\') DESC, case_name LIMIT 3`,
+          [`%${escapeLike(term)}%`, `%${escapeLike(String(query || "").slice(0, 200))}%`]);
       return result.rows;
     } catch {
       return [];
@@ -467,6 +482,44 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     return `[Library: ${row.title}${row.page_number ? `, p. ${row.page_number}` : ""}]`;
   }
 
+  // Published Case Portal cases are part of the database the AI may read: the
+  // headnote and judgment are searched exactly like library material, and the
+  // answer cites them as [Case Portal: name, citation].
+  async function casePortalExcerpts(query, { limit = 3, maxChars = 6_000 } = {}) {
+    const terms = librarySearchTerms(query);
+    if (!terms.length || !(await portalColumnsReady(db))) return [];
+    try {
+      const result = await db.query(
+        `SELECT slug, case_name, citation, court, year, summary, material_facts, legal_issues,
+                decision, ratio_decidendi, obiter_dicta,
+                ts_rank_cd(fc_case_portal_doc(case_name, citation, summary, material_facts, legal_issues,
+                  decision, ratio_decidendi, obiter_dicta, full_text), to_tsquery('english', $1)) AS score
+           FROM legal_cases
+          WHERE portal_status = 'published'
+            AND fc_case_portal_doc(case_name, citation, summary, material_facts, legal_issues,
+                  decision, ratio_decidendi, obiter_dicta, full_text) @@ to_tsquery('english', $1)
+          ORDER BY score DESC, views DESC NULLS LAST LIMIT $2`, [terms.join(" | "), limit]);
+      let remaining = maxChars;
+      const picked = [];
+      for (const row of result.rows) {
+        const body = [row.summary, row.material_facts, row.legal_issues, row.decision, row.ratio_decidendi, row.obiter_dicta]
+          .filter(Boolean).join("\n\n");
+        const content = truncate(body, Math.max(0, Math.min(2_400, remaining)));
+        if (!content) break;
+        remaining -= content.length;
+        picked.push({ ...row, content });
+      }
+      return picked;
+    } catch {
+      return [];
+    }
+  }
+
+  function caseBlock(excerpts) {
+    if (!excerpts.length) return "";
+    return `FIRE COUNSEL Ai CASE PORTAL (cases published by the administrators from Neon). Cite them as [Case Portal: case name, citation]:\n${excerpts.map((row) => `#### ${row.case_name}${row.citation ? ` — ${row.citation}` : ""}${row.court ? ` (${row.court})` : ""}\n${row.content}`).join("\n\n")}`;
+  }
+
   function libraryBlock(excerpts) {
     if (!excerpts.length) return "";
     return `FIRE COUNSEL Ai LIBRARY (course materials uploaded by the administrators). Use these where relevant and cite them as [Library: title, p. N]:\n${excerpts.map((row) => `#### ${libraryCite(row)} (${TYPE_LABEL[row.material_type] || "material"})\n${row.content}`).join("\n\n")}`;
@@ -538,10 +591,11 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const terms = termsFrom(text);
     // Library and web search run at the same time.
     onProgress(options.webSearch !== false ? "searching" : "library");
-    const [library, webResult, wisdom] = await Promise.all([
+    const [library, webResult, wisdom, caseQuotes] = await Promise.all([
       libraryExcerpts(text || attachments.map((a) => a.name).join(" "), { courseId: options.courseId || null }),
       options.webSearch !== false ? research(`Student question${task ? ` (${task.label})` : ""}: ${text}`, attachments, { timeoutMs: CHAT_RESEARCH_MS, searchQuery: `${truncate(text || attachments.map((a) => a.name).join(" "), 300)} Nigeria law` }) : null,
-      retrieveWisdom(db, learner?.uid || researchCacheScope, text, { courseId: options.courseId || null }).catch(() => [])
+      retrieveWisdom(db, learner?.uid || researchCacheScope, text, { courseId: options.courseId || null }).catch(() => []),
+      casePortalExcerpts(text || attachments.map((a) => a.name).join(" "), { limit: 3, maxChars: 6_000 })
     ]);
     if (options.webSearch !== false) requireResearch(webResult);
     if (webResult) {
@@ -555,8 +609,9 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       ? `\n\n---\nWEB RESEARCH EXCERPTS (${researchResult.provider || "search provider"}${researchResult.cached ? "; reused, originally retrieved " + researchResult.searchedAt : "; retrieved " + researchResult.searchedAt}):\n${truncate(researchResult.notes, 20000)}\n\nCHECKED SOURCES (cite only these, as Markdown links):\n${sourceBlock(checked)}`
       : options.webSearch !== false ? "\n\n---\nLive web search was unavailable for this answer. Do not include URLs; tell the student the answer is not web-verified." : "";
     const libraryContext = library.length ? `\n\n---\n${libraryBlock(library)}` : "";
+    const caseContext = caseQuotes.length ? `\n\n---\n${caseBlock(caseQuotes)}` : "";
     const savedWisdom = wisdomBlock(wisdom);
-    const messages = [...history.slice(-12), { role: "user", text: `${text || "(see the attached files)"}${libraryContext}${savedWisdom ? `\n\n---\n${savedWisdom}` : ""}${context}`, attachments }];
+    const messages = [...history.slice(-12), { role: "user", text: `${text || "(see the attached files)"}${libraryContext}${caseContext}${savedWisdom ? `\n\n---\n${savedWisdom}` : ""}${context}`, attachments }];
     onProgress("writing");
     const system = composeSystem("chat", custom, task ? task.instruction : "", background(saved, text, routing), personal);
     const answer = await gen({ system, messages, maxTokens: 8192, timeoutMs: CHAT_WRITER_MS, onText: onPartial });
@@ -565,7 +620,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       content: answer.text + (options.examMarking ? "" : lengthNote(answer)),
       sources: await finalSources(answer.text, checked, terms),
       provider: answer.provider, model: answer.model,
-      meta: { task: task ? options.task : null, truncated: Boolean(answer.truncated || answer.interrupted), instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, library_search: librarySearchStatus(), ...(library.some((row) => row.members_only) ? { members_only: true } : {}), wisdom_used: wisdom.length, memory_used: Object.keys(learner?.memories || {}).length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
+      meta: { task: task ? options.task : null, truncated: Boolean(answer.truncated || answer.interrupted), instructions: Object.keys(saved).length ? routing.intents : [], ...searchMeta([researchResult]), library_passages: library.length, case_portal_matches: caseQuotes.length, library_search: librarySearchStatus(), ...(library.some((row) => row.members_only) ? { members_only: true } : {}), wisdom_used: wisdom.length, memory_used: Object.keys(learner?.memories || {}).length, fallback: Boolean(answer.fallback), writer_attempts: answer.attempts || [] }
     };
   }
 
@@ -610,8 +665,13 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       }
     }
     if (!researched.some(({ research: result }) => result.ok)) requireResearch(researched[0]?.research);
-    const judgments = (await Promise.all(records.filter((r) => r.source_material_id).slice(0, 3)
-      .map(async (row) => ({ name: row.case_name, text: await materialText(row.source_material_id, 12_000) })))).filter((j) => j.text);
+    const judgments = (await Promise.all([
+      ...records.filter((r) => r.source_material_id).slice(0, 3)
+        .map(async (row) => ({ name: row.case_name, text: await materialText(row.source_material_id, 12_000) })),
+      // Case Portal cases keep their uploaded judgment text in Neon.
+      ...records.filter((r) => !r.source_material_id && r.full_text).slice(0, 3)
+        .map(async (row) => ({ name: row.case_name, text: truncate(row.full_text, 12_000) }))
+    ])).filter((j) => j.text);
     const terms = termsFrom(...selected.map((item) => item.name));
     const allSources = researched.flatMap(({ research: r }) => r.sources);
     onProgress("checking", `${allSources.length} sources`);
