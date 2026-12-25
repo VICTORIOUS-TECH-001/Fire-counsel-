@@ -80,10 +80,15 @@ function boot() {
   if (!gate || !message || !status || !signin) return;
 
   // Static hosts may canonicalize /ai.html to /ai (and /study.html to /study),
-  // so sign-in always returns to the file name the page is published as.
+  // so sign-in always returns to the file name the page is published as. The
+  // Results Centre is published at /exam-results/<attempt id> and
+  // /exam-results/dashboard while the file that answers is exam-results.html
+  // (see _redirects), so the name of the page can be an earlier segment.
   // Every private page carries this gate; anything unknown falls back to study.
-  const file = (location.pathname.split("/").filter(Boolean).at(-1) || "").replace(/\.html$/, "");
-  const page = GATED_PAGES.has(`${file}.html`) ? `${file}.html` : "study.html";
+  const segments = location.pathname.split("/").filter(Boolean).map(part => part.replace(/\.html$/, ""));
+  const named = segments.find(part => GATED_PAGES.has(`${part}.html`));
+  const page = named ? `${named}.html` : "study.html";
+  const lastSegment = segments.at(-1) || "";
   let returnPage = page;
   // An invitation, an open examination or a saved result survives both the
   // sign-in detour and the registration detour: only reviewed, well-formed
@@ -97,8 +102,10 @@ function boot() {
     else if (messageId && /^\d{1,18}$/.test(messageId)) returnPage += `?message_id=${encodeURIComponent(messageId)}`;
     else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) returnPage += `?exam_id=${encodeURIComponent(examId)}`;
   } else if (page === "exam-results.html") {
-    const attempt = query.get("attempt");
-    const view = query.get("view");
+    // The attempt may be in the query or, on /exam-results/<id>, in the path.
+    const inPath = segments.length > 1 ? lastSegment : "";
+    const attempt = query.get("attempt") || (inPath === "dashboard" ? "" : inPath);
+    const view = query.get("view") || (inPath === "dashboard" ? "list" : "");
     if (attempt && /^[0-9a-f-]{36}$/i.test(attempt)) returnPage += `?attempt=${encodeURIComponent(attempt)}`;
     else if (view && /^[a-z]{1,20}$/.test(view)) returnPage += `?view=${encodeURIComponent(view)}`;
   } else if (page === "study.html" && location.hash.slice(1) && /^[a-z-]{1,20}$/.test(location.hash.slice(1))) {

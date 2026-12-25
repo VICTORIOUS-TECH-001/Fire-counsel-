@@ -22,6 +22,19 @@ test("every private student page sends an unfinished registration back to the fo
   }
 });
 
+test("a saved result keeps its own address through the registration detour", async ({ page }) => {
+  await stubAuth(page, { user: student });
+  await page.route("**/api/v1/profile", route => json(route, incomplete));
+  const attempt = "ee3e4567-e89b-42d3-a456-426614174001";
+  // The Results Centre is published at /exam-results/<attempt id> but served by
+  // exam-results.html, so the gate must still know which page it is on — and
+  // must send the student back to the same result afterwards, not to study.html.
+  await page.goto(`/exam-results/${attempt}`);
+  await expect(page).toHaveURL(new RegExp(`/complete-profile\\.html\\?next=exam-results\\.html%3Fattempt%3D${attempt}$`), { timeout: 20000 });
+  await page.goto("/exam-results/dashboard");
+  await expect(page).toHaveURL(/\/complete-profile\.html\?next=exam-results\.html%3Fview%3Dlist$/, { timeout: 20000 });
+});
+
 test("no fragment keeps an unfinished student out of the registration form", async ({ page }) => {
   await stubAuth(page, { user: student });
   await page.route("**/api/v1/profile", route => json(route, incomplete));

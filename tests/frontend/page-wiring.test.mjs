@@ -24,6 +24,15 @@ const integrations = [
 const gatedPages = ["study.html", "ai.html", "examiner.html", "library.html", "exam-results.html", "sas.html", "admin.html", "student-dashboard.html"];
 const publicPages = ["index.html", "auth.html", "complete-profile.html"];
 
+// The Results Centre is also served at /exam-results/dashboard and
+// /exam-results/<attempt id>, where the host keeps the browser URL and "./"
+// would mean /exam-results/ — the gate would 404, leaving a private result page
+// with no sign-in and no registration check. It therefore loads the gate from
+// the site root, like every other URL in that file. An inline script is not an
+// option: the API serves the page with a CSP of script-src 'self'.
+const resultsGateStylesheet = '<link rel="stylesheet" href="/auth-gate.css">';
+const resultsGateModule = '<script type="module" src="/auth-gate.mjs"></script>';
+
 for (const page of gatedPages) {
   test(`${page} carries the shared sign-in gate`, () => {
     const html = read(page);
@@ -32,10 +41,18 @@ for (const page of gatedPages) {
       'id="auth-gate"',
       'id="auth-gate-status"',
       'id="auth-gate-message"',
-      'id="auth-gate-signin"',
-      '<link rel="stylesheet" href="./auth-gate.css">',
-      'type="module" src="./auth-gate.mjs"'
+      'id="auth-gate-signin"'
     ]) assert.ok(html.includes(token), `${page} includes ${token}`);
+    if (page === "exam-results.html") {
+      assert.ok(html.includes(resultsGateStylesheet), "the gate stylesheet is loaded from the site root");
+      assert.ok(html.includes(resultsGateModule), "the gate module is loaded from the site root");
+      assert.doesNotMatch(html, /type="module" src="\.\/auth-gate\.mjs"/, "a relative gate script would 404 on the pretty URL");
+      assert.doesNotMatch(html, /href="\.\/auth-gate\.css"/, "a relative gate stylesheet would 404 on the pretty URL");
+      assert.doesNotMatch(html, /<script>/, "the API serves this page with script-src 'self', so no inline script");
+    } else {
+      assert.ok(html.includes('<link rel="stylesheet" href="./auth-gate.css">'), `${page} includes the gate stylesheet`);
+      assert.ok(html.includes('type="module" src="./auth-gate.mjs"'), `${page} includes the gate module`);
+    }
   });
 }
 
@@ -52,7 +69,8 @@ for (const [page, modules] of integrations) {
     const html = read(page);
     const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
     for (const module of modules) {
-      assert.ok(html.includes(`type="module" src="./${module}"`) || html.includes(`type="module" src="/${module}"`), `${module} is mounted`);
+      const mounted = html.includes(`type="module" src="./${module}"`) || html.includes(`type="module" src="/${module}"`);
+      assert.ok(mounted, `${module} is mounted`);
       for (const match of read(module).matchAll(/["']#([a-z][a-z-]+)["']/g)) {
         assert.ok(ids.has(match[1]), `${module}: #${match[1]} exists in ${page}`);
       }
