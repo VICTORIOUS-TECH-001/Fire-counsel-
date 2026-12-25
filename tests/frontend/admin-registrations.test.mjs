@@ -30,6 +30,6 @@ test("the panel is locked until the server verifies the administrator", () => {
 });
 
 test("every rendered registration value is escaped", () => {
-  assert.match(mjs, /const escapeHTML = /);
+  assert.match(mjs, /import \{ escapeHTML \} from \"\.\/admin-escape\.mjs\"/, "escaping comes from the shared module");
   assert.ok(!/\$\{student\.[a-z_]+\}/.test(mjs.replace(/escapeHTML\([^)]*\)/g, "")), "no raw student value reaches innerHTML");
 });
