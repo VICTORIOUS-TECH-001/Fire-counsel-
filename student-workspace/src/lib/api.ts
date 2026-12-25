@@ -97,60 +97,98 @@ export async function apiFetch<T>(input: string, init: RequestInit = {}): Promis
   return body as T;
 }
 
+interface UnifiedUser {
+  id: string;
+  firebaseUid: string;
+  email: string;
+  fullName: string;
+  username: string;
+  role: 'student' | 'admin';
+  academicLevel: string;
+  institution?: string;
+  faculty?: string;
+  department?: string;
+  bio: string;
+  avatarUrl: string | null;
+  studentId?: string | null;
+}
+
+/** The raw Neon row is retained for backwards compatibility with older APIs. */
+interface UnifiedProfileRow {
+  id?: string;
+  firebase_uid?: string;
+  email?: string;
+  full_name?: string;
+  preferred_name?: string;
+  username?: string;
+  academic_level?: string;
+  membership_level?: string;
+  institution_name?: string;
+  faculty?: string;
+  department?: string;
+  bio?: string;
+  avatar_url?: string | null;
+  profile_photo_url?: string | null;
+  fire_counsel_student_id?: string | null;
+  created_at?: string;
+  universityName?: string;
+  facultyName?: string;
+  departmentName?: string;
+  level?: string;
+  matricNumber?: string;
+  avatarUrl?: string | null;
+}
+
 interface UnifiedProfileResponse {
-  user: {
-    id: string;
-    firebaseUid: string;
-    email: string;
-    fullName: string;
-    username: string;
-    role: 'student' | 'admin';
-    academicLevel: string;
-    institution?: string;
-    faculty?: string;
-    department?: string;
-    bio: string;
-    avatarUrl: string | null;
-    studentId?: string | null;
+  user?: UnifiedUser;
+  profile?: UnifiedProfileRow | null;
+  uid?: string;
+  registration?: {
+    completed?: boolean;
+    missing?: string[];
+    fireCounselStudentId?: string | null;
+    institutionName?: string | null;
+    academicLevel?: string | null;
+    status?: string;
   };
-  profile?: {
-    universityName?: string;
-    facultyName?: string;
-    departmentName?: string;
-    level?: string;
-    matricNumber?: string;
-    avatarUrl?: string | null;
-    bio?: string;
-  } | null;
-  registration?: { completed?: boolean; fireCounselStudentId?: string | null; status?: string };
   role?: 'student' | 'admin';
 }
 
 /** Maps Fire Counsel's unified Neon user profile into the workspace UserProfile shape. */
 export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse): UserProfile {
-  const u = payload.user;
-  const p = payload.profile;
+  if (!payload.user && !payload.profile) {
+    throw new Error('The profile service returned no student profile.');
+  }
+  // New servers return `user`; accepting the raw `profile` row as a fallback
+  // keeps an older deployment from crashing while it is being upgraded.
+  const u: Partial<UnifiedUser> = payload.user || {};
+  const p: UnifiedProfileRow = payload.profile || {};
   const role = payload.role === 'admin' || u.role === 'admin' ? 'admin' : 'student';
-  const fullName = u.fullName && u.fullName !== 'New Fire Counsel student' ? u.fullName : (u.username || 'Law Student');
-  const username = u.username || (u.email ? u.email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) : 'student');
-  const fireCounselStudentId = payload.registration?.fireCounselStudentId || u.studentId || undefined;
+  const email = u.email || p.email || '';
+  const emailUsername = email ? email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) : '';
+  const fullName = u.fullName && u.fullName !== 'New Fire Counsel student'
+    ? u.fullName
+    : (p.preferred_name || p.full_name || u.username || p.username || emailUsername || 'Law Student');
+  const username = u.username || p.username || emailUsername || 'student';
+  const fireCounselStudentId = payload.registration?.fireCounselStudentId
+    || u.studentId || p.fire_counsel_student_id || undefined;
   return {
-    id: u.firebaseUid || u.id,
-    email: u.email || '',
+    id: u.firebaseUid || u.id || p.firebase_uid || payload.uid || '',
+    email,
     username,
     fullName,
     role,
-    institution: p?.universityName || u.institution || '',
-    academicLevel: p?.level || u.academicLevel || '',
-    faculty: p?.facultyName || u.faculty || '',
-    department: p?.departmentName || u.department || '',
-    bio: p?.bio || u.bio || '',
-    headline: u.bio || (p?.facultyName ? `${p.facultyName} · ${p.universityName || 'Law Student'}` : 'Fire Counsel Law Student'),
-    avatarUrl: p?.avatarUrl || u.avatarUrl || null,
-    studentNumber: fireCounselStudentId || p?.matricNumber || undefined,
+    institution: p.universityName || u.institution || p.institution_name || payload.registration?.institutionName || '',
+    academicLevel: p.level || u.academicLevel || p.membership_level || p.academic_level || payload.registration?.academicLevel || '',
+    faculty: p.facultyName || u.faculty || p.faculty || '',
+    department: p.departmentName || u.department || p.department || '',
+    bio: p.bio || u.bio || '',
+    headline: u.bio || p.bio || (p.facultyName ? `${p.facultyName} · ${p.universityName || 'Law Student'}` : 'Fire Counsel Law Student'),
+    avatarUrl: p.avatarUrl || u.avatarUrl || p.avatar_url || p.profile_photo_url || null,
+    studentNumber: fireCounselStudentId || p.matricNumber || undefined,
     emailNotifications: true,
     inAppNotifications: true,
-    createdAt: new Date().toISOString(),
+    createdAt: p.created_at || new Date().toISOString(),
   };
 }
 
@@ -161,10 +199,15 @@ export async function loadCurrentStudentProfile(): Promise<{
   fireCounselStudentId: string | null;
 }> {
   const payload = await apiFetch<UnifiedProfileResponse>('/api/v1/student/profile');
-  const fireCounselStudentId = payload.registration?.fireCounselStudentId || payload.user?.studentId || null;
+  const fireCounselStudentId = payload.registration?.fireCounselStudentId
+    || payload.user?.studentId || payload.profile?.fire_counsel_student_id || null;
+  const registration = payload.registration;
   return {
     user: mapUnifiedUserToProfile(payload),
-    registrationCompleted: Boolean(payload.registration?.completed),
+    // A completion flag with a non-empty server missing-field list is not
+    // complete; the API sends the same list used by Complete Profile.
+    registrationCompleted: registration?.completed === true
+      && (!Array.isArray(registration.missing) || registration.missing.length === 0),
     fireCounselStudentId,
   };
 }

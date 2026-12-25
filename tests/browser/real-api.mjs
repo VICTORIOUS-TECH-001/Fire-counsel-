@@ -85,7 +85,8 @@ async function serve(routes) {
   };
 }
 
-// The migration runner leaves this file out: the owner applies it by hand.
+// The runner already applies 001. Reapply it idempotently here so the SAS
+// harness can also expose its explicit browser-binding setup helper.
 const applyStudentProfiles = pool => pool.query(readFileSync(new URL("../../backend/migrations/001_student_profiles.sql", import.meta.url), "utf8"));
 
 /** The real Student Administration Suite API, used by a platform administrator. */

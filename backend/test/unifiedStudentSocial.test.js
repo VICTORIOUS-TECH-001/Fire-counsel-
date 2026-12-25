@@ -20,6 +20,7 @@ before(async () => {
   const migDir = new URL("../migrations/", import.meta.url);
   for (const file of [
     "000_original_tables.sql",
+    "001_student_profiles.sql",
     "002_ai_studio.sql",
     "003_site_and_documents.sql",
     "005_premium.sql",
@@ -62,6 +63,7 @@ async function startHarness(t) {
   const users = {
     "student-1": { uid: "student-1", email: "ada@law.example", name: "Ada Nwosu", admin: false },
     "student-2": { uid: "student-2", email: "tunde@law.example", name: "Tunde Bello", admin: false },
+    "complete-1": { uid: "complete-1", email: "complete@law.example", name: "Complete Student", admin: false },
     "admin-1": { uid: "admin-1", email: "admin@firecounsel.example", name: "Fire Admin", admin: true }
   };
   const verifyToken = (req, res, next) => {
@@ -103,6 +105,11 @@ test("Unified student profile and Neon memory store everything about a user in o
   const p1 = await call("/api/v1/student/profile");
   assert.equal(p1.status, 200);
   assert.equal(p1.body.data.profile.full_name, "Ada Nwosu");
+  assert.equal(p1.body.data.user.firebaseUid, "student-1");
+  assert.equal(p1.body.data.user.fullName, "Ada Nwosu");
+  assert.equal(p1.body.data.user.role, "student");
+  assert.equal(p1.body.data.registration.completed, false);
+  assert.ok(p1.body.data.registration.missing.includes("phone_number"));
   assert.equal(p1.body.data.ai.provider, "victorious");
   assert.equal(p1.body.data.ai.configured, true);
 
@@ -113,6 +120,9 @@ test("Unified student profile and Neon memory store everything about a user in o
   assert.equal(patched.status, 200);
   assert.equal(patched.body.data.profile.preferred_name, "Ada");
   assert.equal(patched.body.data.profile.username, "adanwosu");
+  assert.equal(patched.body.data.user.fullName, "Ada");
+  assert.equal(patched.body.data.user.academicLevel, "300 Level");
+  assert.equal(patched.body.data.registration.missing.includes("phone_number"), true);
   assert.equal(patched.body.data.memory.some((m) => m.key === "preferred_name" && m.value === "Ada"), true);
 
   const addedMem = await call("/api/v1/student/memory", { method: "POST", body: { key: "struggling_topic", value: "Consideration and privity in Contract Law" } });
@@ -123,9 +133,57 @@ test("Unified student profile and Neon memory store everything about a user in o
   // Unified student dashboard endpoint aggregates live counts from Neon
   const dash = await call("/api/v1/student/dashboard");
   assert.equal(dash.status, 200);
+  assert.equal(dash.body.data.user.firebaseUid, "student-1");
+  assert.equal(dash.body.data.user.role, "student");
+  assert.equal(dash.body.data.registration.completed, false);
   assert.equal(dash.body.data.flashcardsDue, 0);
   assert.equal(dash.body.data.aiProvider, "victorious");
   assert.ok(Array.isArray(dash.body.data.announcements));
+
+  // The flag alone is not proof of registration: the same required-field
+  // calculation used by Complete Profile must still keep the dashboard closed.
+  await db.query("UPDATE app_users SET profile_completed = true WHERE firebase_uid = $1", ["student-1"]);
+  try {
+    const flagged = await call("/api/v1/student/profile");
+    assert.equal(flagged.status, 200);
+    assert.equal(flagged.body.data.registration.completed, false);
+    assert.ok(flagged.body.data.registration.missing.includes("phone_number"));
+  } finally {
+    await db.query("UPDATE app_users SET profile_completed = false WHERE firebase_uid = $1", ["student-1"]);
+  }
+});
+
+test("Unified registration completes only with every required field and the membership level", async (t) => {
+  const call = await startHarness(t);
+  const created = await call("/api/v1/student/profile", { user: "complete-1" });
+  assert.equal(created.status, 200);
+  assert.equal(created.body.data.registration.completed, false);
+
+  const university = await db.query(
+    "INSERT INTO universities (name, slug) VALUES ('Complete Test University', 'complete-test') RETURNING id"
+  );
+  const account = await db.query("SELECT id FROM app_users WHERE firebase_uid = $1", ["complete-1"]);
+  await db.query(
+    "INSERT INTO institution_memberships (user_id, university_id, academic_level) VALUES ($1, $2, '400 Level')",
+    [account.rows[0].id, university.rows[0].id]
+  );
+  await db.query(
+    `UPDATE app_users SET phone_number = '+2348031234567', state_of_origin = 'Delta',
+            local_government_area = 'Warri South', faculty = 'Law', department = 'Private Law',
+            programme = 'LL.B', academic_session = '2026/2027', learning_purpose = 'all',
+            preferred_learning_mode = 'reading', terms_consent_at = now(), profile_completed = true,
+            fire_counsel_student_id = 'FC-2026-COMPLETE'
+      WHERE id = $1`, [account.rows[0].id]
+  );
+
+  const complete = await call("/api/v1/student/profile", { user: "complete-1" });
+  assert.equal(complete.status, 200);
+  assert.equal(complete.body.data.registration.completed, true);
+  assert.deepEqual(complete.body.data.registration.missing, []);
+  assert.equal(complete.body.data.registration.institutionName, "Complete Test University");
+  assert.equal(complete.body.data.registration.academicLevel, "400 Level");
+  assert.equal(complete.body.data.user.institution, "Complete Test University");
+  assert.equal(complete.body.data.user.studentId, "FC-2026-COMPLETE");
 });
 
 test("Student workspace creates exams, runs Victorious AI exam generation & marking, flashcards, legal author studio, tutor memory & reading groups", async (t) => {

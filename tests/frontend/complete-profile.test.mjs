@@ -86,6 +86,9 @@ test("saving is server-confirmed, resumable, guarded against double submit, and 
   assert.match(mjs, /location\.replace\("\.\/auth\.html\?next=complete-profile\.html"\)/, "signed-out visitors return after Google sign-in");
   assert.match(mjs, /runAutosave/, "partial drafts autosave once the backend confirms them");
   assert.match(mjs, /terms_consent/, "the server's missing-field list is honoured");
+  assert.match(mjs, /function profileUnavailable/, "an unavailable service has an explicit state");
+  assert.match(mjs, /return profileUnavailable\(profile\)/, "failed reads never open the form");
+  assert.doesNotMatch(mjs, /openForm\(null\)/, "there is no unsavable-form fallback");
 });
 
 test("client validation mirrors the server rules for phone, session, LGA and institution", () => {

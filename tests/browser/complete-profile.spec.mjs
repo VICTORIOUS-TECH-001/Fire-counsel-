@@ -173,15 +173,26 @@ test("only the profile service sends a student to the registration", async ({ pa
   let asked = page.waitForResponse("**/api/v1/profile");
   await page.goto("/complete-profile.html");
   await (await asked).finished();
-  // Without a profile service there is nothing to complete, so the form opens
-  // and no one is sent away from it.
+  // Without a profile service there is nothing that can be saved. Stay on the
+  // page with an explanation, but never offer an unsavable form.
   await expect(page).toHaveURL(/\/complete-profile\.html$/);
-  await expect(page.locator("#cp-form")).toBeVisible();
+  await expect(page.locator("#cp-form")).toBeHidden();
+  await expect(page.locator("#cp-install")).toBeHidden();
+  await expect(status(page)).toContainText("could not reach your profile service");
 
   // Registration is switched off on the server: say so, and offer no form that cannot be saved.
   await page.route("**/api/v1/profile", route => json(route, { error: "Not enabled", code: "STUDENT_PROFILES_DISABLED" }, 503));
   await page.goto("/complete-profile.html");
   await expect(status(page)).toContainText("not open yet");
+  await expect(page.locator("#cp-form")).toBeHidden();
+  await expect(page.locator("#cp-install")).toBeHidden();
+
+  // A missing/partial Neon schema is also unavailable, never a reason to show
+  // a form whose registration request would fail.
+  await page.route("**/api/v1/profile", route => json(route, { error: "Migration required", code: "SCHEMA_NOT_READY" }, 503));
+  await page.goto("/complete-profile.html");
+  await expect(status(page)).toContainText("could not reach your profile service");
+  await expect(status(page)).toHaveAttribute("data-code", "SCHEMA_NOT_READY");
   await expect(page.locator("#cp-form")).toBeHidden();
   await expect(page.locator("#cp-install")).toBeHidden();
 });
