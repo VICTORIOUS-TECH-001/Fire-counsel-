@@ -22,6 +22,7 @@
 - **Fire Counsel Library:** Local-first legal document reader for PDF, DOCX, PPTX, XLSX, EPUB, text and photographed/scanned pages with built-in OCR, Kokoro read-aloud voices, highlights, notes and flashcards.
 - **Law Study Tools & My Academics:** Course organisation, active-recall flashcards, exam focus timers, study planner and student administration tools.
 - **Fire Counsel Publications:** Open-access Nigerian law articles, case notes and exam study guides readable without sign-in.
+- **Fire Counsel Case Portal:** A public case library at /cases. Each published case has its own page (/cases/<slug>) with citation, court, material facts, legal issues, decision, ratio decidendi, obiter dicta and the judgment PDF. No sign-in is needed to read a case; the AI Case Desk keeps its own student sign-in.
 
 ## Public Pages
 
@@ -29,6 +30,7 @@
 - [About Fire Counsel Ai](https://fire-counsel-2.onrender.com/about.html): Official brand overview, creator, audience and brand disambiguation.
 - [Fire Counsel Ai Features](https://fire-counsel-2.onrender.com/features.html): Detailed guide to all legal study tools and supported law subjects.
 - [Fire Counsel Publications](https://fire-counsel-2.onrender.com/publications): Public Nigerian law articles and study guides.
+- [Fire Counsel Case Portal](https://fire-counsel-2.onrender.com/cases): Public Nigerian and Commonwealth case library — search by case name, citation or topic and read every case free.
 - [Fire Counsel Library](https://fire-counsel-2.onrender.com/library.html): Private local-first legal document and voice reader.
 
 ## Frequently Asked Questions

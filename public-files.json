@@ -108,7 +108,12 @@
     "library-voice.mjs",
     "library-voice-worker.mjs",
     "library-reader.mjs",
-    "library-shelf.mjs"
+    "library-shelf.mjs",
+    "cases.html",
+    "cases.css",
+    "cases.mjs",
+    "admin-cases.mjs",
+    "data/case-samples.json"
   ],
   "assetExtensions": [
     ".png",
@@ -134,7 +139,9 @@
     "/reader": "/library.html?view=reader",
     "/reader/": "/library.html?view=reader",
     "/complete-profile": "/complete-profile.html",
-    "/complete-profile/": "/complete-profile.html"
+    "/complete-profile/": "/complete-profile.html",
+    "/cases": "/cases.html",
+    "/cases/": "/cases.html"
   },
   "readerLink": "^/reader/([A-Za-z0-9_-]{1,80})/?$",
   "vendorFiles": {

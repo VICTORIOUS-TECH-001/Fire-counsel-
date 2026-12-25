@@ -43,13 +43,42 @@ test("verified source search uses Neon-only retrieval and returns structured leg
   assert.deepEqual(body.data, { materials: [], cases: [], statutes: [], pastQuestions: [], mnemonics: [], summaries: [], rubrics: [] });
   assert.equal(body.pipeline.externalProviderCalled, false);
   assert.equal(body.pipeline.aiGeneration, "disabled-pending-provider-review");
-  assert.equal(queries.length, 7);
-  for (const query of queries) {
+  // One extra read asks the database whether the Case Portal columns exist
+  // (migration 025). It is a catalogue lookup, runs once per pool, and carries
+  // no student data; every data query is still verified/approved and scoped.
+  const probes = queries.filter((query) => /information_schema\.columns/.test(query.text));
+  const reads = queries.filter((query) => !/information_schema\.columns/.test(query.text));
+  assert.equal(reads.length, 7);
+  assert.ok(probes.length <= 1, "the Case Portal schema probe is cached per pool");
+  for (const query of reads) {
     assert.equal(query.values[0], "student-firebase-uid");
     assert.equal(query.values[1], "contract formation offer acceptance");
     assert.match(query.text, /verified|approved/);
     assert.doesNotMatch(query.text, /embedding|file_storage_path/);
   }
+});
+
+test("published Case Portal cases are searched alongside verified cases", async (t) => {
+  const queries = [];
+  const pool = {
+    async query(text, values) {
+      queries.push({ text, values });
+      if (/information_schema\.columns/.test(text)) return { rows: [{ present: 1 }] };
+      return { rows: [] };
+    }
+  };
+  const url = await serveRouter(t, makeRouter(pool));
+  const response = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: "neighbour principle duty of care" })
+  });
+  assert.equal(response.status, 200);
+  const caseQuery = queries.find((query) => /FROM legal_cases/.test(query.text));
+  assert.ok(caseQuery, "the case query ran");
+  assert.match(caseQuery.text, /case_record\.portal_status = 'published'/);
+  assert.match(caseQuery.text, /fc_case_portal_doc/);
+  assert.match(caseQuery.text, /case_record\.full_text/);
+  assert.equal(caseQuery.values[0], "student-firebase-uid");
 });
 
 test("source search validates query and optional course identifiers before querying Neon", async (t) => {

@@ -43,7 +43,7 @@ test("migrate.js applies 000–006 idempotently, tracks schema_migrations, and d
     assert.equal(second.skipped.length, 0);
 
     const third = await runMigrations({ pool, files: APPLY.slice(6), expectedTables: EXPECTED_TABLES });
-    assert.deepEqual(third.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "009_ai_reliability.sql", "010_library_search_indexes.sql", "011_synchronized_exam_schedule.sql", "012_synchronized_exam_host_start.sql", "013_persistent_exam_marking_jobs.sql", "014_learner_memory_and_wisdom.sql", "015_student_feedback.sql", "016_learning_intelligence.sql", "017_ai_authority_candidates.sql", "018_delete_exam_chats.sql", "019_sas_administration.sql", "020_seed_institutions.sql", "021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "024_student_profile_completion.sql"]);
+    assert.deepEqual(third.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "009_ai_reliability.sql", "010_library_search_indexes.sql", "011_synchronized_exam_schedule.sql", "012_synchronized_exam_host_start.sql", "013_persistent_exam_marking_jobs.sql", "014_learner_memory_and_wisdom.sql", "015_student_feedback.sql", "016_learning_intelligence.sql", "017_ai_authority_candidates.sql", "018_delete_exam_chats.sql", "019_sas_administration.sql", "020_seed_institutions.sql", "021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "024_student_profile_completion.sql", "025_case_portal.sql"]);
     assert.deepEqual(third.missing, []);
 
     const pending = await db.query("SELECT id, status FROM ai_messages WHERE conversation_id = $1 ORDER BY id", [convId]);

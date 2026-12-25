@@ -7,7 +7,7 @@ export const EXPECTED_TABLES = Object.freeze([
   "roles", "permissions", "role_permissions", "user_roles",
   "courses", "course_enrollments", "course_topics", "topic_learning_objectives",
   "materials", "material_versions", "material_chunks",
-  "legal_cases", "case_mnemonics", "case_memory_summaries", "statutes", "statute_sections",
+  "legal_cases", "case_mnemonics", "case_memory_summaries", "case_portal_files", "statutes", "statute_sections",
   "material_authorities", "past_questions", "question_topic_links",
   "marking_rubrics", "marking_criteria", "student_flash_cases",
   "ai_settings", "ai_prompts", "ai_instructions", "ai_user_limits", "ai_usage",

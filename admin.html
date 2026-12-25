@@ -44,6 +44,7 @@
       <button class="admin-tab" type="button" data-panel="authorities"><span>⚖</span>Authority review</button>
       <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
       <button class="admin-tab" type="button" data-panel="publications"><span>✎</span>Publications</button>
+      <button class="admin-tab" type="button" data-panel="cases"><span>⚖</span>Cases</button>
       <a class="admin-tab" id="sas-suite-link" href="./sas.html" hidden><span>⚑</span>Student Administration Suite</a>
       <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL Ai</a></div>
     </aside>
@@ -482,6 +483,75 @@
         </form>
       </section>
 
+      <section class="admin-panel" id="panel-cases" aria-labelledby="cases-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">PUBLIC · NO SIGN-IN TO READ</span><h1 id="cases-title">Cases.</h1><p>Post a case with its details and its judgment PDF. A published case gets a permanent public page (<code>/cases/&lt;slug&gt;</code>) that Google can index, appears in the sitemap, and is searchable by the Fire Counsel AI along with the rest of the database. Readers never sign in for a case; the AI tools keep their own sign-in.</p></div><span class="panel-status" id="cases-panel-status">SIGN IN AS ADMIN</span></div>
+        <div class="fc-row">
+          <button class="button button-primary" id="case-new" type="button" disabled>＋ Post a case</button>
+          <label class="sr-only" for="case-search">Search cases</label>
+          <input id="case-search" type="search" placeholder="Search case name, citation or slug" disabled>
+          <select id="case-status-filter" aria-label="Filter by status" disabled>
+            <option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
+          </select>
+          <button class="button button-light" id="case-refresh" type="button" disabled>Refresh</button>
+          <span class="fc-status" id="cases-summary" role="status" aria-live="polite">Sign in as an administrator to manage cases.</span>
+        </div>
+        <div class="fc-users-wrap"><table class="fc-users"><thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Court</th><th scope="col">Year</th><th scope="col">PDF</th><th scope="col">Views</th><th scope="col">Actions</th></tr></thead><tbody id="case-rows"><tr><td colspan="7">No cases loaded.</td></tr></tbody></table></div>
+        <form id="case-form" hidden class="fc-admin-card">
+          <span class="eyebrow" id="case-form-eyebrow">NEW CASE</span>
+          <h2 id="case-form-title">Post a case</h2>
+          <p class="fc-status">Upload the judgment PDF first or after saving: its text is extracted automatically so Google and the AI can read the case, not only download it.</p>
+          <div class="fc-limits">
+            <label>Case name *<input id="cc-name" type="text" maxlength="500" required placeholder="e.g. Donoghue v Stevenson"></label>
+            <label>Citation<input id="cc-citation" type="text" maxlength="4000" placeholder="e.g. [1932] AC 562"></label>
+            <label>Court<input id="cc-court" type="text" maxlength="255" placeholder="e.g. House of Lords / Supreme Court"></label>
+            <label>Jurisdiction<input id="cc-jurisdiction" type="text" maxlength="150" value="Nigeria"></label>
+            <label>Year<input id="cc-year" type="number" min="1000" max="3000" step="1" placeholder="e.g. 1932"></label>
+            <label>Judgment date<input id="cc-judgment-date" type="date"></label>
+            <label>Subject area<input id="cc-subject" type="text" maxlength="150" placeholder="e.g. Torts / Contract / Evidence"></label>
+            <label>Bench (judges)<input id="cc-bench" type="text" maxlength="500" placeholder="e.g. Lord Atkin; Lord Macmillan"></label>
+            <label>Counsel<input id="cc-counsel" type="text" maxlength="500" placeholder="e.g. Counsel for the appellant"></label>
+            <label>Status<select id="cc-status"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+            <label>Source check<select id="cc-verification"><option value="unverified">Not checked yet</option><option value="verified">Checked against the judgment</option><option value="disputed">Disputed</option></select></label>
+            <label>URL slug (auto from the case name)<input id="cc-slug" type="text" maxlength="130" placeholder="Generated automatically"></label>
+          </div>
+          <div class="fc-limits">
+            <label>Topics (comma-separated)<input id="cc-topics" type="text" placeholder="e.g. Negligence, Duty of care, Product liability"></label>
+            <label>Keywords for search (comma-separated)<input id="cc-keywords" type="text" placeholder="e.g. neighbour principle, snail in ginger beer"></label>
+            <label>Official judgment link (optional)<input id="cc-full-url" type="url" maxlength="2000" placeholder="https://…"></label>
+          </div>
+          <label class="fc-course-wide">Headnote — the short summary shown on the card and in Google<textarea id="cc-summary" rows="3" maxlength="8000" placeholder="One or two sentences a reader (or a search engine) can understand on its own."></textarea></label>
+          <label class="fc-course-wide">Material facts<textarea id="cc-facts" rows="5" maxlength="40000"></textarea></label>
+          <label class="fc-course-wide">Legal issues<textarea id="cc-issues" rows="4" maxlength="40000"></textarea></label>
+          <label class="fc-course-wide">Decision / holding<textarea id="cc-decision" rows="4" maxlength="40000"></textarea></label>
+          <label class="fc-course-wide">Ratio decidendi<textarea id="cc-ratio" rows="4" maxlength="40000"></textarea></label>
+          <label class="fc-course-wide">Obiter dicta (optional)<textarea id="cc-obiter" rows="3" maxlength="40000"></textarea></label>
+          <label class="fc-course-wide">Judgment PDF (max 20 MB)
+            <input id="cc-pdf" type="file" accept="application/pdf,.pdf">
+            <span class="fc-status" id="cc-pdf-status"></span>
+            <span class="fc-status" id="cc-file-info"></span>
+          </label>
+          <fieldset><legend>Google &amp; discovery</legend>
+            <div class="fc-limits">
+              <label>SEO title<input id="cc-seo-title" type="text" maxlength="200" placeholder="Auto-generated: case name, citation, summary"></label>
+              <label>Meta description<input id="cc-meta-description" type="text" maxlength="320" placeholder="Auto-generated from the headnote"></label>
+            </div>
+            <div class="fc-row"><label><input id="cc-indexable" type="checkbox" checked> Allow search engines to index this case</label></div>
+          </fieldset>
+          <div class="fc-row"><button class="button button-light" id="case-preview-toggle" type="button">Preview Google result</button><span class="fc-status" id="case-warnings" role="status" aria-live="polite"></span></div>
+          <div id="case-preview" hidden>
+            <div class="pub-google-preview"><a id="case-preview-url" href="#">/cases/…</a><h3 id="case-preview-title"></h3><p id="case-preview-description"></p></div>
+          </div>
+          <div class="fc-row">
+            <button class="button button-primary" id="case-save" type="submit">Save case</button>
+            <a class="button button-light" id="case-view-public" href="#" target="_blank" rel="noopener" hidden>View public page ↗</a>
+            <button class="button button-light" id="case-remove-pdf" type="button" hidden>Remove PDF</button>
+            <button class="button button-light" id="case-cancel" type="button">Close</button>
+            <button class="button button-light" id="case-delete" type="button" hidden>Delete case</button>
+            <span class="fc-status" id="case-form-status" role="status" aria-live="polite"></span>
+          </div>
+        </form>
+      </section>
+
       <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="https://student.fire-counsel-student-workspace.workers.dev/" target="_blank" rel="noopener">My Academics ↗</a> · Server-verified admin · Neon content · AI settings</span></footer>
     </section>
   </main>
@@ -498,6 +568,7 @@
   <script type="module" src="./admin-uploads.mjs"></script>
   <script type="module" src="./admin-workstation.mjs"></script>
   <script type="module" src="./admin-publications.mjs"></script>
+  <script type="module" src="./admin-cases.mjs"></script>
   <script type="module" src="./presence.mjs"></script>
 <script type="module" src="./auth-gate.mjs"></script>
 <div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
