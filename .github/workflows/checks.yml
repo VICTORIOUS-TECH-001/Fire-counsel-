@@ -6,6 +6,9 @@ on:
 
 permissions:
   contents: read
+  # A failing browser test keeps the page it failed on as a comment on the pull
+  # request, which is the only copy that can be read without downloading a zip.
+  pull-requests: write
 
 # A newer commit replaces the run of an older one on the same branch, so an older
 # commit on main can never finish last and be published over a newer one.
@@ -65,6 +68,28 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+      - name: Say what the browser saw on the pull request
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "Browser snapshots at the moment each test failed."
+            echo
+            for file in test-results/*/error-context.md; do
+              [ -f "$file" ] || continue
+              echo "<details><summary>${file}</summary>"
+              echo
+              echo '```'
+              head -c 3000 "$file"
+              echo
+              echo '```'
+              echo
+              echo "</details>"
+            done
+          } > browser-snapshots.md
+          gh pr comment "$PR_NUMBER" --body-file browser-snapshots.md
       - name: Audit frontend test and backend dependencies
         run: |
           npm audit --audit-level=moderate
