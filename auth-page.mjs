@@ -11,24 +11,37 @@ const mfaForm = $("#mfa-form");
 const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
-const requestedNext = new URLSearchParams(location.search).get("next") || "study.html#dashboard";
+const requestedNext = new URLSearchParams(location.search).get("next") || "student-workspace";
 // Homepage entry points: "login" sends an existing account straight in and
 // sends an account that does not exist yet to sign-up; "signup" creates one.
 const authMode = new URLSearchParams(location.search).get("mode");
 const loginMode = authMode === "login";
 const signupMode = authMode === "signup";
 const noAccountNotice = new URLSearchParams(location.search).get("notice") === "no-account";
-const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html"]);
+const allowedNextFiles = new Set(["admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html", "student-workspace", "dashboard", "social.html", "social"]);
 let authClient;
 const sessionScope = createRequestScope();
 
 function safeNextUrl(value) {
   try {
-    const url = new URL(value, location.href);
-    const file = url.pathname.split("/").filter(Boolean).at(-1) || "index.html";
-    if (url.origin !== location.origin || !allowedNextFiles.has(file)) return new URL("./study.html#dashboard", location.href);
+    const trimmed = String(value || "").trim();
+    if (!trimmed || trimmed === "student-workspace" || trimmed === "dashboard") {
+      return new URL("./student-workspace", location.href);
+    }
+    if (trimmed === "social" || trimmed === "social.html") {
+      return new URL("./social.html", location.href);
+    }
+    if (trimmed === "index.html") {
+      return new URL("./student-workspace", location.href);
+    }
+    const url = new URL(trimmed, location.href);
+    if (url.origin !== location.origin) return new URL("./student-workspace", location.href);
+    const parts = url.pathname.split("/").filter(Boolean);
+    const file = parts.at(-1) || "";
+    if (file === "student-workspace") return url;
+    if (!allowedNextFiles.has(file)) return new URL("./student-workspace", location.href);
     return url;
-  } catch { return new URL("./study.html#dashboard", location.href); }
+  } catch { return new URL("./student-workspace", location.href); }
 }
 
 const nextUrl = safeNextUrl(requestedNext);
@@ -36,6 +49,15 @@ const wantsAdmin = nextUrl.pathname.endsWith("/admin.html");
 const wantsAI = nextUrl.pathname.endsWith("/ai.html");
 const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html");
 const wantsResults = nextUrl.pathname.endsWith("/exam-results.html");
+const wantsDashboard = nextUrl.pathname.endsWith("/student-workspace");
+const wantsSocial = nextUrl.pathname.endsWith("/social.html");
+const nextForProfile = wantsDashboard
+  ? `student-workspace${nextUrl.search || ""}`
+  : wantsExaminer
+    ? `examiner.html${nextUrl.search || ""}`
+    : wantsSocial
+      ? "social.html"
+      : nextUrl.pathname.split("/").filter(Boolean).at(-1) || "student-workspace";
 let continueUrl = nextUrl;
 $("#manage-profile-link").hidden = wantsAdmin || wantsResults;
 if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";
@@ -43,11 +65,13 @@ if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administr
 if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel Ai. Your existing account and student profile checks still apply.";
 if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Ai Examiner and sit the theory examination set for you.";
 if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open saved exam results for this account. No separate student profile or Fire Counsel Ai registration is required.";
-if (!wantsAdmin && !wantsAI && !wantsExaminer && !wantsResults) {
-  if (loginMode) $("#auth-intro").textContent = "Sign in with the Google account you already use for FIRE COUNSEL Ai. Your existing account goes straight in.";
-  if (signupMode) $("#auth-intro").textContent = noAccountNotice
-    ? "No FIRE COUNSEL Ai account was found for that Google account. Create one to continue."
-    : "Create your FIRE COUNSEL Ai account with Google to get started.";
+if (wantsSocial) $("#auth-intro").textContent = "Sign in with your Fire Counsel Google account to open Fire Counsel Social.";
+if (!wantsAdmin && !wantsAI && !wantsExaminer && !wantsResults && !wantsSocial) {
+  if (loginMode) $("#auth-intro").textContent = "Sign in with the Google account you already use for FIRE COUNSEL Ai. You will land directly on your student dashboard.";
+  else if (signupMode) $("#auth-intro").textContent = noAccountNotice
+    ? "No FIRE COUNSEL Ai account was found for that Google account. Create one to open your student dashboard."
+    : "Create your FIRE COUNSEL Ai account with Google to open your student dashboard.";
+  else $("#auth-intro").textContent = "Sign in with your Fire Counsel Google account to open your student dashboard — AI study tools, flashcards, exams, library, and Fire Counsel Social in one place.";
 }
 
 function setMessage(text, kind = "") {
@@ -136,10 +160,14 @@ async function verifyServerAccess(user) {
       // at /complete-profile. The Examiner keeps its own profile-free flow.
       if (body.data.registration?.completed === false && !wantsExaminer) {
         setMessage(`Signed in as ${userLabel}. Finish your student registration before continuing.`, "ok");
-        return { label: "Complete my profile", url: new URL("./complete-profile.html", location.href), verified: true };
+        return { label: "Complete my profile", url: new URL(`./complete-profile.html?next=${encodeURIComponent(nextForProfile)}`, location.href), verified: true };
       }
-      setMessage(`Signed in as ${userLabel}. Your student profile is ready.`, "ok");
-      return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to study", url: nextUrl, verified: true };
+      setMessage(`Signed in as ${userLabel}. Your student profile is ready. Opening your dashboard…`, "ok");
+      return {
+        label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : wantsSocial ? "Open Fire Counsel Social" : wantsDashboard ? "Open Student Dashboard" : "Continue to Fire Counsel",
+        url: nextUrl,
+        verified: true
+      };
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED" && wantsExaminer) {
       // The Examiner does not need a student profile. Going to profile setup
@@ -155,18 +183,18 @@ async function verifyServerAccess(user) {
     }
     if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
       setMessage(`Signed in as ${userLabel}. Complete your student registration next. No course or payment is needed.`, "ok");
-      return { label: "Set up my student profile", url: new URL("./complete-profile.html", location.href) };
+      return { label: "Set up my student profile", url: new URL(`./complete-profile.html?next=${encodeURIComponent(nextForProfile)}`, location.href) };
     }
     if (response.status === 401 || response.status === 403) {
       setMessage(body.error || "The server could not authorize this account on this browser installation.", "error");
       return null;
     }
-    setMessage(`Firebase sign-in succeeded for ${userLabel}; student profiles are not ready on this server. Your local study space is still available.`);
+    setMessage(`Firebase sign-in succeeded for ${userLabel}; student profiles are not ready on this server yet.`);
   } catch (error) {
     if (!isCurrent()) return null;
-    setMessage(`Firebase sign-in succeeded for ${userLabel}, but its student profile could not be checked. ${error.message || "Local study remains available."}`, "error");
+    setMessage(`Firebase sign-in succeeded for ${userLabel}, but its student profile could not be checked. ${error.message || "Please try again."}`, "error");
   }
-  return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to local study", url: nextUrl };
+  return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : wantsSocial ? "Open Fire Counsel Social" : "Open Student Dashboard", url: nextUrl };
 }
 
 function showSignedIn(user) {
@@ -179,8 +207,12 @@ function showSignedIn(user) {
   continueButton.disabled = true;
   verifyServerAccess(user).then(result => {
     if (!result || !isCurrent()) return;
-    // Log In with a confirmed existing account: send them in without a second click.
+    // Students completing Fire Counsel Google sign-in land straight on their dashboard (or explicit next target).
     if (loginMode && result.verified) {
+      location.replace(result.url.href);
+      return;
+    }
+    if ((wantsDashboard || wantsSocial) && result.verified) {
       location.replace(result.url.href);
       return;
     }

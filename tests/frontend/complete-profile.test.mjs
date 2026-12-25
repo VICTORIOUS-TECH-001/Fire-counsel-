@@ -24,9 +24,9 @@ test("Google sign-in routes incomplete and missing profiles to /complete-profile
   assert.match(authPage, /registration\?\.completed === false && !wantsExaminer/, "completed Google sign-in alone is not registration");
   assert.match(authPage, /PROFILE_NOT_CREATED[\s\S]{0,400}complete-profile\.html/, "a missing profile continues at the page");
   const gate = read("auth-gate.mjs");
-  assert.match(gate, /redirectIncompleteProfile/, "the dashboard checks completion");
-  assert.match(gate, /access === "unlocked" && page === "study\.html"/, "only the study dashboard redirects");
-  assert.match(gate, /if \(!response\.ok\) return;/, "an unreachable profile API never blocks the dashboard");
+  assert.match(gate, /redirectIncompleteProfile/, "the auth gate checks completion");
+  assert.match(gate, /access === "unlocked" && page === "complete-profile\.html"/, "profile-gated routes check completion");
+  assert.match(gate, /if \(!response\.ok\) return;/, "an unreachable profile API never blocks access");
 });
 
 test("the page layout matches the design spec: dark tokens, two columns, four sections", () => {
@@ -72,7 +72,8 @@ test("saving is server-confirmed, resumable, guarded against double submit, and 
   assert.match(mjs, /payload\.terms_accepted = true/, "consent is sent with the save");
   assert.match(mjs, /if \(data\.completed\)/, "success only after the server confirms completion");
   assert.match(mjs, /Save failed — you are not registered yet\./, "failure states never claim completion");
-  assert.match(mjs, /location\.assign\("\.\/study\.html#dashboard"\)/, "success continues to the dashboard");
+  assert.match(mjs, /location\.assign\(destination\)/, "success continues to student dashboard after server confirmation");
+  assert.match(mjs, /"\.\/student-workspace"/, "default destination after registration is the student dashboard");
   assert.match(mjs, /location\.replace\("\.\/auth\.html\?next=complete-profile\.html"\)/, "signed-out visitors return after Google sign-in");
   assert.match(mjs, /runAutosave/, "partial drafts autosave once the backend confirms them");
   assert.match(mjs, /terms_consent/, "the server's missing-field list is honoured");
@@ -87,8 +88,37 @@ test("client validation mirrors the server rules for phone, session, LGA and ins
   assert.match(mjs, /searchInstitutions/, "searchable institution field");
 });
 
-test("the dashboard offers the full registration form alongside the quick card", () => {
-  const study = read("study.html");
-  assert.match(study, /href="\.\/complete-profile\.html"/, "link to the completion page");
+test("account and profile entry points link to the complete-profile registration page", () => {
+  const auth = read("auth.html");
+  const ai = read("ai.html");
+  assert.match(auth, /href="\.\/complete-profile\.html"/, "auth page links to complete-profile");
+  assert.match(ai, /href="\.\/complete-profile\.html"/, "AI studio links to complete-profile");
   assert.ok(existsSync(resolve(root, "tests/browser/sas-registration.spec.mjs")), "quick card spec still present");
+});
+
+test("student profiles are enabled for production, migration 001 is in APPLY, and Terms & Privacy pages are live", () => {
+  const envExample = read("backend/.env.example");
+  const renderYaml = read("render.yaml");
+  const migrateJs = read("backend/scripts/migrate.js");
+  const schemaTables = read("backend/src/config/schemaTables.js");
+  const redirects = read("_redirects");
+
+  assert.match(envExample, /^STUDENT_PROFILES_ENABLED=true$/m);
+  assert.match(renderYaml, /STUDENT_PROFILES_ENABLED[\s\S]{0,40}"true"/);
+  assert.match(migrateJs, /"001_student_profiles\.sql"/);
+  assert.match(schemaTables, /"student_account_installations"/);
+
+  for (const file of ["terms.html", "privacy.html"]) {
+    assert.ok(existsSync(resolve(root, file)), `${file} exists`);
+    assert.ok(JSON.parse(read("public-files.json")).files.includes(file), `${file} in public-files.json`);
+  }
+  assert.match(redirects, /^\/terms\s+\/terms\.html\s+301$/m);
+  assert.match(redirects, /^\/privacy\s+\/privacy\.html\s+301$/m);
+
+  for (const file of ["complete-profile.html", "complete-profile-preview.html", "index.html"]) {
+    const source = read(file);
+    assert.doesNotMatch(source, /href="(?:\.\/index\.html)?#privacy-note"/, `${file} has no retired #privacy-note link`);
+    assert.match(source, /href="\.\/terms\.html"/, `${file} links to terms.html`);
+    assert.match(source, /href="\.\/privacy\.html"/, `${file} links to privacy.html`);
+  }
 });

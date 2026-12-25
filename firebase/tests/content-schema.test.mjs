@@ -10,8 +10,6 @@ import {
   validateStudentPage
 } from "../content-schema.mjs";
 
-import { DEFAULT_WORKSPACE } from "../../workspace-config.mjs";
-
 const bundled = JSON.parse(readFileSync(new URL("../../data/site-content.json", import.meta.url), "utf8"));
 
 function validPage(overrides = {}) {
@@ -58,11 +56,8 @@ test("stored site content strips only Firestore metadata, never unknown editor f
   assert.equal(document.updatedBy, "synthetic-admin", "the stored snapshot is not mutated");
 });
 
-test("the optional workspace section can publish with homepage content and is bounded", () => {
-  const content = { ...bundled, workspace: structuredClone(DEFAULT_WORKSPACE) };
-  assert.deepEqual(validateSiteContent(content), { ok: true, errors: [] });
-  assert.deepEqual(siteContentFromDocument({ ...content, updatedAt: {}, updatedBy: "admin" }), content);
-  for (const workspace of [null, [], "not a map", { notices: ["x".repeat(SITE_CONTENT_LIMITS.DEEP_STRING + 1)] }, { menu: Array(41).fill({}) }]) {
+test("the retired workspace section is rejected by homepage content validation", () => {
+  for (const workspace of [null, [], "not a map", { welcome: { title: "old" } }, { menu: [] }]) {
     assert.equal(validateSiteContent({ ...bundled, workspace }).ok, false);
   }
 });

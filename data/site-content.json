@@ -24,7 +24,7 @@
     },
     {
       "label": "Community",
-      "href": "./study.html"
+      "href": "./student-workspace/"
     },
     {
       "label": "Fire Counsel Ai Chat",
@@ -58,38 +58,38 @@
     "eyebrow": "YOUR STUDY, BETTER ORGANISED",
     "title": "Tools for the work",
     "accent": "behind the law.",
-    "intro": "Everything has a place: course choice, personal notes, active recall and deliberate exam practice.",
+    "intro": "Everything has a place: Fire Counsel Ai, the legal library, timed AI examinations and curated publications.",
     "cards": [
       {
         "number": "01",
-        "title": "Course study",
-        "text": "Keep subjects and your selected course in one clear study space.",
+        "title": "Fire Counsel Ai",
+        "text": "Ask legal study questions, clarify doctrines and draft structured notes.",
         "icon": "\u00a7",
-        "href": "./study.html#subjects",
+        "href": "./ai.html",
         "tone": "violet"
       },
       {
         "number": "02",
-        "title": "Personal library",
-        "text": "Save PDFs and notes locally on this device. Nothing is uploaded in this preview.",
+        "title": "Legal library",
+        "text": "Read PDFs, cases and study materials privately in the Fire Counsel reader.",
         "icon": "\u25a4",
-        "href": "./study.html#library",
+        "href": "./library.html",
         "tone": "gold"
       },
       {
         "number": "03",
-        "title": "Case recall",
-        "text": "Build your own question-and-answer cards for active recall.",
+        "title": "AI Examiner",
+        "text": "Practise timed law theory examinations with structured marking and feedback.",
         "icon": "\u2727",
-        "href": "./study.html#memory",
+        "href": "./examiner.html",
         "tone": "teal"
       },
       {
         "number": "04",
-        "title": "Exam practice",
-        "text": "Use a focus timer and work through your revision at a steady pace.",
+        "title": "Publications",
+        "text": "Read open-access legal articles, case commentary and exam study guides.",
         "icon": "\u2197",
-        "href": "./study.html#exams",
+        "href": "./publications",
         "tone": "coral"
       }
     ]
@@ -120,8 +120,8 @@
       "Decision and reasoning",
       "Links to approved source material"
     ],
-    "ctaLabel": "Open exam practice",
-    "ctaHref": "./study.html#exams",
+    "ctaLabel": "Open AI Examiner",
+    "ctaHref": "./examiner.html",
     "image": "./assets/images/pexels-law-judge.jpg",
     "imageAlt": "Judge working at a desk in a law library",
     "videoUrl": "https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev/hipage%20(1).mp4"
@@ -144,7 +144,7 @@
         "title": "Turn revision into a repeatable routine",
         "excerpt": "Small sessions, active recall and a clear review plan can make revision easier to return to.",
         "readTime": "3 min",
-        "body": "Choose one topic, set a short timer, close your notes and recall the main points. Afterwards, reopen the material and correct gaps. Save the next action for your next session. FIRE COUNSEL Ai stores the personal study tools in your browser in this preview."
+        "body": "Choose one topic, set a short timer, close your notes and recall the main points. Afterwards, reopen the material and correct gaps. Save the next action for your next session. Keep your notes and practice routines organised inside Fire Counsel Ai and the Fire Counsel Library."
       },
       {
         "category": "Legal writing",
@@ -194,16 +194,16 @@
         "title": "Study space",
         "items": [
           {
-            "label": "Open My Academics",
-            "href": "https://student.fire-counsel-student-workspace.workers.dev/"
+            "label": "Fire Counsel Ai",
+            "href": "./ai.html"
           },
           {
-            "label": "Personal library",
-            "href": "./study.html#library"
+            "label": "Legal library",
+            "href": "./library.html"
           },
           {
-            "label": "Exam practice",
-            "href": "./study.html#exams"
+            "label": "AI Examiner",
+            "href": "./examiner.html"
           }
         ]
       },

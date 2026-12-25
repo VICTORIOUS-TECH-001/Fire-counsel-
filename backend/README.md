@@ -4,7 +4,7 @@ The backend is an Express API intended for a disposable Render Free staging depl
 
 ## Stack
 
-- Node.js 22.17+
+- Node.js 22.22.1+
 - Express
 - Neon PostgreSQL connection module (not required by the liveness endpoint)
 - Firebase Admin SDK for verifying Firebase ID tokens/trusted custom claims, retrieving profile identity and validated homepage publication
@@ -15,12 +15,12 @@ The backend is an Express API intended for a disposable Render Free staging depl
 
 ## Local setup
 
-1. Install Node.js 22.17 or newer (the same version the rest of the repository needs).
+1. Install Node.js 22.22.1 or newer (the same version the rest of the repository needs).
 2. From this directory, run `npm install`.
 3. Copy `.env.example` to `.env` (the local `.env` is Git-ignored).
 4. When ready to test Neon connectivity, put the Neon pooled URL in `DATABASE_URL` in that local `.env`; the API enforces TLS certificate and hostname validation. Do not paste the URL into chat or commit it.
 5. After reviewing the Firebase project, set `FIREBASE_PROJECT_ID` and the matching `FIREBASE_SERVICE_ACCOUNT_JSON` in the ignored `.env` or host secret manager.
-6. Set `CORS_ORIGINS` to the exact approved frontend origins. Leave `STUDENT_PROFILES_ENABLED=false` until reviewing the live schema and profile migration on disposable staging. See [STUDENT_PROFILES.md](STUDENT_PROFILES.md). Leave `TRUSTED_PROXY_CIDRS` empty unless the actual ingress has been reviewed; untrusted forwarding headers never determine a student IP.
+6. Set `CORS_ORIGINS` to the exact approved frontend origins. `STUDENT_PROFILES_ENABLED` defaults to `true` (set to `false` only for isolated tests); migration `001_student_profiles.sql` runs automatically via `npm run db:migrate`. See [STUDENT_PROFILES.md](STUDENT_PROFILES.md). Leave `TRUSTED_PROXY_CIDRS` empty unless the actual ingress has been reviewed; untrusted forwarding headers never determine a student IP.
 7. Run `npm run check`, `npm test`, then `npm run dev`.
 8. In a separate repository-root terminal, run `npm run dev` (or `python3 tools/dev_server.py`) for the restricted frontend server and same-origin API proxy. Do not serve the repository with an unrestricted static directory server.
 

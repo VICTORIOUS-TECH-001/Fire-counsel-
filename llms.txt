@@ -20,7 +20,7 @@
 - **Case Desk:** Structures judicial decisions into citation, court, material facts, legal issues, holding, ratio decidendi and reasoning.
 - **Examiner:** Voice-guided timed mock theory examinations with typed or photographed handwritten script marking and model-answer feedback.
 - **Fire Counsel Library:** Local-first legal document reader for PDF, DOCX, PPTX, XLSX, EPUB, text and photographed/scanned pages with built-in OCR, Kokoro read-aloud voices, highlights, notes and flashcards.
-- **Law Study Tools & My Academics:** Course organisation, active-recall flashcards, exam focus timers, study planner and student administration tools.
+- **Student Profile & Examinations:** Verified student profiles, timed mock examinations, exam results centre and student administration tools.
 - **Fire Counsel Publications:** Open-access Nigerian law articles, case notes and exam study guides readable without sign-in.
 - **Fire Counsel Case Portal:** A public case library at /cases. Each published case has its own page (/cases/<slug>) with citation, court, material facts, legal issues, decision, ratio decidendi, obiter dicta and the judgment PDF. No sign-in is needed to read a case; the AI Case Desk keeps its own student sign-in.
 

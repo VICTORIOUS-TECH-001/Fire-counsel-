@@ -27,11 +27,12 @@ test("website serves allowlisted pages, scripts and assets with popup-safe heade
   assert.equal(home.headers.get("cross-origin-opener-policy"), "same-origin-allow-popups");
   assert.equal(home.headers.get("cache-control"), "no-cache");
 
-  for (const [path, type] of [["/home-learning-video.mjs", /javascript/], ["/home-ending.css", /css/], ["/home-ending.mjs", /javascript/], ["/home-case-video.css", /css/], ["/home-case-video.mjs", /javascript/], ["/homepage-media.mjs", /javascript/], ["/home-hero.css", /css/], ["/home-learning.css", /css/], ["/home-ai.css", /css/], ["/home-ai.mjs", /javascript/], ["/home-ai-access.mjs", /javascript/], ["/home-hero.mjs", /javascript/], ["/homepage-copy.mjs", /javascript/], ["/admin-homepage.mjs", /javascript/], ["/branding.css", /css/], ["/study.html", /html/], ["/auth-page.mjs", /javascript/], ["/firebase/client.mjs", /javascript/], ["/data/site-content.json", /json/], ["/assets/fire-counsel-192.png", /png/], ["/sw.js", /javascript/]]) {
+  for (const [path, type] of [["/home-learning-video.mjs", /javascript/], ["/home-ending.css", /css/], ["/home-ending.mjs", /javascript/], ["/home-case-video.css", /css/], ["/home-case-video.mjs", /javascript/], ["/homepage-media.mjs", /javascript/], ["/home-hero.css", /css/], ["/home-learning.css", /css/], ["/home-ai.css", /css/], ["/home-ai.mjs", /javascript/], ["/home-ai-access.mjs", /javascript/], ["/home-hero.mjs", /javascript/], ["/homepage-copy.mjs", /javascript/], ["/admin-homepage.mjs", /javascript/], ["/branding.css", /css/], ["/auth.html", /html/], ["/complete-profile.html", /html/], ["/auth-page.mjs", /javascript/], ["/firebase/client.mjs", /javascript/], ["/data/site-content.json", /json/], ["/assets/fire-counsel-192.png", /png/], ["/sw.js", /javascript/]]) {
     const response = await fetch(`${base}${path}`);
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type"), type, path);
   }
+  assert.equal((await fetch(`${base}/study.html`)).status, 404, "removed legacy local-study page stays gone");
 });
 
 test("website never exposes backend, secrets, git metadata, packages or traversal paths", async t => {
@@ -154,4 +155,25 @@ test("the PDF reader engine is served from pdfjs-dist with a strict allowlist", 
   assert.equal(resolvePdfjsFile("/vendor/pdfjs/build/pdf.min.mjs"), "legacy/build/pdf.min.mjs");
   assert.equal(resolvePdfjsFile("/vendor/pdfjs/cmaps/78-H.bcmap"), "cmaps/78-H.bcmap");
   assert.equal(resolvePdfjsFile("/vendor/pdfjs/cmaps/../x.bcmap"), null);
+});
+
+test("student workspace is served from its built bundle while source and package files stay private", async t => {
+  const base = await serve(t, { SERVE_WEBSITE: "true" });
+  const dashRedirect = await fetch(`${base}/dashboard`, { redirect: "manual" });
+  assert.equal(dashRedirect.status, 301);
+  assert.equal(dashRedirect.headers.get("location"), "/student-workspace");
+  for (const path of ["/student-workspace", "/student-workspace/", "/student-workspace/index.html"]) {
+    const response = await fetch(`${base}${path}`);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type"), /text\/html/, path);
+    assert.match(await response.text(), /Fire Counsel Ai — Student Dashboard/, path);
+  }
+  const asset = await fetch(`${base}/student-workspace/src/assets/images/fire-counsel-justice-bg.png`);
+  assert.equal(asset.status, 200);
+  assert.match(asset.headers.get("content-type"), /png/);
+  assert.match(asset.headers.get("content-security-policy"), /fonts\.googleapis\.com/);
+  for (const path of ["/student-workspace/package.json", "/student-workspace/vite.config.ts", "/student-workspace/src/App.tsx", "/student-workspace/src/server/app.ts", "/student-workspace/../backend/.env"]) {
+    assert.equal((await fetch(`${base}${path}`)).status, 404, path);
+    assert.equal(resolvePublicFile(path), null, path);
+  }
 });

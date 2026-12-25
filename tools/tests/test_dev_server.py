@@ -78,13 +78,31 @@ class PreviewTests(unittest.TestCase):
             connection.close()
 
     def test_homepage_and_all_integration_assets_are_served(self):
-        for path in ["/", "/home-hero.css", "/home-learning.css", "/home-ai.css", "/home-ai.mjs", "/home-ai-access.mjs", "/home-hero.mjs", "/homepage-copy.mjs", "/admin-homepage.mjs", "/study.html", "/admin.html", "/auth.html", "/exam-results.html", "/exam-results.mjs", "/integrations.css", "/branding.css", "/request-scope.mjs", "/student-profile.mjs", "/installation.mjs", "/auth-gate.mjs", "/admin-database.mjs", "/admin-network.mjs", "/firebase/auth-client.mjs", "/firebase/auth-errors.mjs", "/firebase/client.mjs", "/firebase/firestore-client.mjs", "/firebase/content-schema.mjs", "/firebase/firebase-config.mjs"]:
+        for path in ["/", "/home-hero.css", "/home-learning.css", "/home-ai.css", "/home-ai.mjs", "/home-ai-access.mjs", "/home-hero.mjs", "/homepage-copy.mjs", "/admin-homepage.mjs", "/admin.html", "/auth.html", "/complete-profile.html", "/complete-profile.mjs", "/exam-results.html", "/exam-results.mjs", "/integrations.css", "/branding.css", "/request-scope.mjs", "/installation.mjs", "/auth-gate.mjs", "/admin-database.mjs", "/admin-network.mjs", "/firebase/auth-client.mjs", "/firebase/auth-errors.mjs", "/firebase/client.mjs", "/firebase/firestore-client.mjs", "/firebase/content-schema.mjs", "/firebase/firebase-config.mjs"]:
             with self.subTest(path=path):
                 status, headers, body = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertTrue(body)
                 self.assertEqual(headers["Cache-Control"], "no-store")
                 self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        for removed in ["/study.html", "/workspace.css", "/styles.css", "/app.js", "/workspace.mjs", "/workspace-config.mjs", "/admin-workspace.mjs", "/student-profile.mjs"]:
+            with self.subTest(removed=removed):
+                self.assertEqual(self.request(removed)[0], 404)
+
+    def test_student_workspace_bundle_is_served_and_source_stays_private(self):
+        for path in ["/student-workspace", "/student-workspace/", "/student-workspace/index.html"]:
+            with self.subTest(path=path):
+                status, headers, body = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertIn("text/html", headers["Content-Type"])
+                self.assertIn(b"Fire Counsel Ai \xe2\x80\x94 Student Dashboard", body)
+        status, headers, body = self.request("/student-workspace/src/assets/images/fire-counsel-justice-bg.png")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "image/png")
+        self.assertGreater(len(body), 1000)
+        for private in ["/student-workspace/package.json", "/student-workspace/vite.config.ts", "/student-workspace/src/App.tsx", "/student-workspace/src/server/app.ts"]:
+            with self.subTest(private=private):
+                self.assertEqual(self.request(private)[0], 404)
 
     def test_exam_results_attempt_and_dashboard_paths_serve_the_same_shell(self):
         for path in ["/exam-results/00000000-0000-4000-8000-000000000001", "/exam-results/dashboard"]:
@@ -146,7 +164,7 @@ class PreviewTests(unittest.TestCase):
                 self.assertEqual(self.request(path)[0], 404)
 
     def test_head_serves_static_headers_without_a_body(self):
-        status, headers, body = self.request("/study.html", method="HEAD")
+        status, headers, body = self.request("/auth.html", method="HEAD")
         self.assertEqual(status, 200)
         self.assertGreater(int(headers["Content-Length"]), 0)
         self.assertEqual(body, b"")

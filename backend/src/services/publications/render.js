@@ -83,14 +83,14 @@ function header() {
     <span class="pub-brand-text"><strong>Fire Counsel <em>AI</em></strong><small>Study Smart. Build Your Legal Future.</small></span>
   </a>
   <button type="button" class="pub-bell" aria-label="Notifications" data-menu-toggle><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22Zm7.5-6.2v.7H4.5v-.7l1.6-1.6v-4.6a6.4 6.4 0 0 1 4.3-6.1V2a1.7 1.7 0 0 1 3.4 0v1.8a6.4 6.4 0 0 1 4.3 6.1v4.6l1.4 1.6Z"/></svg></button>
-  <a class="pub-avatar" href="/study.html" aria-label="My account">M</a>
+  <a class="pub-avatar" href="/auth.html" aria-label="My account">M</a>
 </header>
 <nav class="pub-menu" id="pub-menu" aria-label="Publications menu" hidden>
   <a href="/">Home</a>
   <a class="is-active" href="/publications">Publications</a>
-  <a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a>
-  <a href="/study.html">Study Center</a>
-  <a href="/study.html">Community</a>
+  <a href="/ai.html">Fire Counsel Ai</a>
+  <a href="/library.html">Library</a>
+  <a href="/auth.html">Student Portal</a>
   <a href="/">More</a>
 </nav>`;
 }
@@ -99,8 +99,8 @@ function bottomNav(active = "publications") {
   const item = (key, label, href, icon) => `<a class="${active === key ? "is-active" : ""}" href="${href}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></a>`;
   return `<nav class="pub-bottom-nav" aria-label="Publications">
   ${item("publications", "Publications", "/publications", '<path d="M12 6.5C10.2 5.2 7.6 4.8 4.5 5v13c3.1-.2 5.7.2 7.5 1.5 1.8-1.3 4.4-1.7 7.5-1.5V5c-3.1-.2-5.7.2-7.5 1.5ZM12 7.2v12c-1.6-1-3.8-1.3-6.5-1.2V6.3c2.7-.1 4.9.2 6.5 1.1Z"/>')}
-  ${item("study", "Study Center", "/study.html", '<path d="M12 3 2 8.5 12 14l8.5-4.8L22 8.5 12 3Zm-8 10.2V17c0 1.7 3.6 3 8 3s8-1.3 8-3v-3.8l-8 4.5-8-4.5Z"/>')}
-  ${item("community", "Community", "/study.html", '<path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm8 2c-2.7 0-6 1.3-6 3.2V20h12v-3.8c0-1.9-3.3-3.2-6-3.2Zm-8 1.2c-1.9.4-3 1.2-3 2.1V20h3.4v-3.4c0-.5-.1-.9-.4-1.2Zm16 .9v3.2h-3.4v-3.4c0-.5-.1-.9-.4-1.2 1.6.3 3 .8 3.8 1.4Z"/>')}
+  ${item("ai", "AI Studio", "/ai.html", '<path d="M12 3 2 8.5 12 14l8.5-4.8L22 8.5 12 3Zm-8 10.2V17c0 1.7 3.6 3 8 3s8-1.3 8-3v-3.8l-8 4.5-8-4.5Z"/>')}
+  ${item("library", "Library", "/library.html", '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>')}
   ${item("more", "More", "/", '<path d="M4 4h7v7H4Zm9 0h7v7h-7ZM4 13h7v7H4Zm9 0h7v7h-7Z"/>')}
 </nav>`;
 }

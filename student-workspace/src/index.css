@@ -1,0 +1,110 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Deep polished black glass tiles canvas & surface cards */
+.dark .glass-tile-canvas {
+  background-color: #040406;
+  background-image:
+    radial-gradient(ellipse 70% 50% at 85% 5%, rgba(249, 115, 22, 0.08), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 10% 90%, rgba(255, 255, 255, 0.03), transparent 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+}
+
+.dark .glass-tile {
+  background: linear-gradient(155deg, rgba(18, 20, 27, 0.84) 0%, rgba(9, 10, 14, 0.92) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-color: rgba(255, 255, 255, 0.085);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.065),
+    0 14px 34px -14px rgba(0, 0, 0, 0.88);
+}
+
+.dark .glass-tile-inner {
+  background: linear-gradient(160deg, rgba(24, 26, 35, 0.78) 0%, rgba(12, 13, 18, 0.88) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 128, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(249, 115, 22, 0.5);
+}
+
+/* Fire Counsel Social — reels & stories motion */
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+@keyframes fc-kenburns {
+  from { transform: scale(1) translateY(0); }
+  to { transform: scale(1.14) translateY(-2.5%); }
+}
+.reel-kenburns { animation: fc-kenburns 16s ease-in-out infinite alternate; }
+
+@keyframes fc-reel-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.reel-progress {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+  background: linear-gradient(90deg, #EA580C, #F97316);
+  transform-origin: left;
+  animation: fc-reel-progress 15s linear forwards;
+}
+
+@keyframes fc-story-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.story-progress {
+  display: block; height: 100%;
+  animation: fc-story-progress 5s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-kenburns, .reel-progress, .story-progress { animation: none; }
+}

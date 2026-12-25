@@ -36,7 +36,7 @@ This map is based on the two user-supplied Neon exports dated 2026-11-15: public
 
 - `app_users` maps a Neon profile to Firebase using unique `firebase_uid` and `email`; it stores profile/status metadata, **not passwords**.
 - `roles`, `permissions`, `role_permissions` and `user_roles` are authorization tables. Changes to them must not be exposed as ordinary content CRUD; the verified Firebase `admin: true` claim remains the server-side gate.
-- `student_flash_cases` contains per-user notes and recall data. Do not expose every student's private study data in a general admin database browser, and do not migrate browser-local study records without a separate consent/data-preservation plan.
+- `student_flash_cases` contains per-user notes and recall data. Do not expose every student's private study data in a general admin database browser.
 
 ## Admin-panel boundary
 

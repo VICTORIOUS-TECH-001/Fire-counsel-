@@ -10,9 +10,8 @@
 - **Admin posting by file.** Admin Studio → **Cases** creates, edits, publishes, archives and deletes cases and uploads the judgment PDF (raw body, 20 MB, magic-byte checked) — the judgment text is extracted into `full_text` so the case is searchable, not only downloadable. Publishing assigns a permanent `/cases/<slug>` address and de-duplicates the slug inside the transaction. PDFs go to the Supabase `case-files` bucket when configured, otherwise to `case_portal_files` in Neon and are streamed by `/case-files/<slug>.pdf`.
 - **The AI and search cover cases too.** Published cases feed `/api/v1/research/search` student retrieval, the AI studio context (cited as `[Case Portal: name, citation]`), `findCases` and the website search engine; `/api/v1/public/cases` is a tokenless public JSON endpoint. Every published case joins the dynamic sitemap, `sitemap.xml` and `llms.txt`.
 - **Migrations.** The portal is additive-only `026_case_portal.sql` (`legal_cases` portal columns, `fc_case_portal_doc()`, the GIN index and `case_portal_files`); `migrate.js` now also applies `025_publication_hashtags_source.sql`, which `main` had left out of the runner. Both are idempotent and skip themselves when the columns already exist.
-- **Verification:** backend **551/551** (case suite 16/16, research search 4/4, migration list regression), frontend **255/255**, proxy 18/18, Firebase rules-compat 13/13, `npm run check` + lint clean, and migration 026 applied twice on PGlite to confirm it is idempotent.
-
-## Previous pass — Publications that an admin can finish from a file
+- **Community link repaired.** The homepage data (`data/site-content.json`) and the static nav still pointed *Community* at the retired `study.html`; both now go to the unified `./student-workspace/`, which also clears the long-standing `study-data-compat` failure.
+- **Verification:** backend **569/569** (case suite 16/16, research search 4/4, migration list regression), frontend **262/262**, proxy **19/19**, Firebase **14/14**, `npm run check` + lint clean, and migration 026 applied twice on PGlite to confirm it is idempotent.
 
 ## Previous pass — Publications that an admin can finish from a file
 
@@ -33,6 +32,14 @@
 - **Why the website was held back.** The sign-in screen on the Library, admin, exam results and Student Administration pages was merged without changes to the browser tests. The checks on `main` failed, so "Publish website" was skipped. The tests now sign in first and look at what a locked page still holds.
 - **The blue and violet home page reaches returning visitors.** `sw.js` is `v72`; without a new number a browser that had saved the orange styles would keep them.
 - **An account has no end date.** Decision of the owner, written into both drafts: a student stays signed in until they sign out, and signing out deletes nothing.
+
+## Current pass — Student profiles enabled & production-ready (`STUDENT_PROFILES_ENABLED=true`)
+
+- **Student profiles are enabled by default (`STUDENT_PROFILES_ENABLED=true`).** Shared `isStudentProfilesEnabled()` controls `/api/v1/profile`, `/api/v1/materials`, `/api/v1/search`, `/api/v1/research/search`, `requireStudentInstallation`, and `/api/v1/admin/health` (`student_profiles.enabled` + `environment.STUDENT_PROFILES_ENABLED`). Explicit `false`/`0`/`no`/`off` still cleanly disables for isolated tests.
+- **Migration `001_student_profiles.sql` runs automatically.** Added to `APPLY` in `backend/scripts/migrate.js` and `student_account_installations` added to `EXPECTED_TABLES` in `backend/src/config/schemaTables.js`, verified across `freshMigrations.test.js`, `regressions.test.js`, `sas.test.js`, and `studentProfilesEnabled.test.js`.
+- **Real Terms of Service and Privacy Policy pages published.** Added `terms.html` and `privacy.html`, listed in `public-files.json` and `_redirects`, and replaced all retired `./index.html#privacy-note` links in `complete-profile.html`, `complete-profile-preview.html`, and `index.html`.
+- **Course material access resolved.** `materialAccessSql()`, `search/engine.js`, and `researchSearch.js` now allow active bound students to read published `platform` course materials and platform-wide past questions without needing a manually inserted `course_enrollments` row, while keeping `institution`-scoped materials strictly gated by active `institution_memberships`.
+- **Unified Neon sync & Dashboard profile card.** Completing `/complete-profile.html` now syncs confirmed fields into `ai_learner_memory` and `fc_social.profiles` in the same Neon database; `/student-workspace` displays the student's Fire Counsel Student ID (`FC-...`) when verified or a direct **Complete Your Fire Counsel Student Profile** banner when incomplete.
 
 ## Previous pass — a student changes phone or browser
 

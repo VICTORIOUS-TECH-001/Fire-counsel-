@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 import { renderMarkdown } from "../../ai-markdown.mjs";
 import { resolveGateAccess } from "../../auth-gate.mjs";
-import { DEFAULT_WORKSPACE, safeImage } from "../../workspace-config.mjs";
 import { validateSiteContent, validateStudentPage } from "../../firebase/content-schema.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -64,13 +63,10 @@ test("firebase content schema blocks protocol-relative URLs, credentialed URLs, 
   assert.equal(badPage.ok, false);
 });
 
-test("workspace safeImage enforces trusted image origins and footer copy is multi-provider", () => {
-  assert.equal(safeImage("https://evil.example/tracker.png", "fallback"), "fallback");
-  assert.equal(safeImage("./assets/images/icon.svg", "fallback"), "fallback");
-  assert.equal(safeImage("./assets/../backend/secret.png", "fallback"), "fallback");
-  assert.equal(safeImage("./assets/images/workspace-hero.jpg", "fallback"), "./assets/images/workspace-hero.jpg");
-  assert.equal(safeImage("/media/123e4567-e89b-42d3-a456-426614174000.png", "fallback"), "/media/123e4567-e89b-42d3-a456-426614174000.png");
-  assert.doesNotMatch(DEFAULT_WORKSPACE.ai.footer, /Powered by Gemini/i);
+test("retired local-study workspace config and blue-background assets are permanently removed", () => {
+  for (const removed of ["study.html", "workspace.css", "styles.css", "app.js", "workspace.mjs", "workspace-config.mjs", "admin-workspace.mjs", "study-materials.mjs", "student-profile.mjs", "assets/images/workspace-hero.jpg", "assets/images/workspace-quote.jpg"]) {
+    assert.equal(existsSync(path.join(ROOT, removed)), false, `${removed} must stay removed`);
+  }
 });
 
 test("auth gate keeps AI studio locked offline even when a past Google marker exists", () => {

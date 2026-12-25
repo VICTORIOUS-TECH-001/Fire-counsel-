@@ -21,6 +21,20 @@ _MANIFEST = json.loads((ROOT / "public-files.json").read_text(encoding="utf-8"))
 PUBLIC_FILES = set(_MANIFEST["files"])
 ASSET_EXTENSIONS = set(_MANIFEST["assetExtensions"])
 REDIRECTS = dict(_MANIFEST["redirects"])
+STUDENT_WORKSPACE_BUNDLE = ROOT / _MANIFEST.get("studentWorkspaceBundle", "assets/student-workspace")
+STUDENT_WORKSPACE_EXTENSIONS = set(_MANIFEST.get("studentWorkspaceExtensions", [".html", ".js", ".mjs", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2"]))
+WORKSPACE_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
+}
 # Pages that may use several threads (see backend/src/website.js).
 ISOLATED_FILES = {f"/{name}" for name in _MANIFEST["isolatedFiles"]}
 
@@ -99,6 +113,26 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             # Preserve the browser URL (so the module can read the attempt ID),
             # but serve the single Results Centre shell through the public allowlist.
             self.path = "/exam-results.html"
+        if url_path == "/student-workspace" or url_path.startswith("/student-workspace/"):
+            inner = "index.html" if url_path in ("/student-workspace", "/student-workspace/") else url_path[len("/student-workspace/"):]
+            if not inner or "\\" in inner or "\x00" in inner or any(seg.startswith(".") for seg in inner.split("/")):
+                self.send_error(404)
+                return None
+            rel_target = (STUDENT_WORKSPACE_BUNDLE / inner).resolve()
+            try:
+                rel_inner = rel_target.relative_to(STUDENT_WORKSPACE_BUNDLE.resolve())
+            except ValueError:
+                self.send_error(404)
+                return None
+            if rel_target.is_dir() or not rel_target.is_file() or rel_target.suffix.lower() not in STUDENT_WORKSPACE_EXTENSIONS:
+                self.send_error(404)
+                return None
+            data = rel_target.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", WORKSPACE_TYPES.get(rel_target.suffix.lower(), "application/octet-stream"))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            return BytesIO(data)
         vendor = vendor_file(url_path)
         if vendor is not None:
             data = vendor.read_bytes()

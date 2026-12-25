@@ -1,24 +1,24 @@
-const CACHE_NAME = "fire-counsel-shell-v74";
+const CACHE_NAME = "fire-counsel-shell-v75";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
 const ENGINE_CACHE = "fire-counsel-engines-pdfjs6.5.438-jszip3.10.2-mammoth1.13.0-ort1.31.1-phonemizer1.2.1-tesseract7.0.0";
 const ENGINE_CACHE_PREFIX = "fire-counsel-engines-";
 const APP_SHELL = [
-  "./", "./index.html", "./study.html", "./ai.html", "./examiner.html",
-  "./site.css", "./home-hero.css", "./home-learning.css", "./home-ai.css", "./home-case-video.css", "./home-ending.css", "./public-pages.css", "./about.html", "./features.html", "./home-ending.mjs", "./branding.css", "./site.js", "./home-hero.mjs", "./home-learning-video.mjs", "./home-ai.mjs", "./home-ai-access.mjs", "./homepage-copy.mjs", "./homepage-media.mjs", "./home-case-video.mjs", "./styles.css", "./app.js", "./integrations.css", "./auth-gate.css",
-  "./study-materials.mjs", "./research-search.mjs", "./student-profile.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs",
+  "./", "./index.html", "./ai.html", "./examiner.html",
+  "./site.css", "./home-hero.css", "./home-learning.css", "./home-ai.css", "./home-case-video.css", "./home-ending.css", "./public-pages.css", "./about.html", "./features.html", "./home-ending.mjs", "./branding.css", "./site.js", "./home-hero.mjs", "./home-learning-video.mjs", "./home-ai.mjs", "./home-ai-access.mjs", "./homepage-copy.mjs", "./homepage-media.mjs", "./home-case-video.mjs", "./integrations.css", "./auth-gate.css",
+  "./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs",
+  "./auth.html", "./auth.css", "./auth-page.mjs", "./complete-profile.html", "./complete-profile.css", "./complete-profile.mjs",
   "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./presence.mjs", "./pdf-reader.mjs",
   "./examiner.css", "./examiner.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
-  "./preloader.css", "./preloader.js", "./workspace.css", "./workspace.mjs", "./workspace-config.mjs",
+  "./preloader.css", "./preloader.js",
   "./library.html", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs", "./library-pronounce.mjs",
   "./data/site-content.json", "./manifest.webmanifest",
   "./assets/fire-counsel-192.png", "./assets/fire-counsel-512.png",
   "./assets/images/fire-counsel-flame.png", "./assets/images/pexels-law-judge.jpg",
   "./assets/images/library-hero.jpg", "./assets/images/library-flame.svg", "./assets/fonts/figtree.woff2",
   "./assets/images/law-bg-dark.jpg", "./assets/images/law-bg-dark-portrait.jpg",
-  "./assets/images/flame-shape-mask.png",
-  "./assets/images/workspace-hero.jpg", "./assets/images/workspace-quote.jpg"
+  "./assets/images/flame-shape-mask.png"
 ];
 const SHELL_PATHS = new Set(APP_SHELL.map(path => new URL(path, self.location.href).pathname));
 // The Kokoro model, its 15 MB engine and its voices are not here: the Library
@@ -48,14 +48,11 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
   // Never cache authenticated replies, runtime Firebase config, admin pages, or
-  // arbitrary same-origin responses. Only the explicit public/study shell is cached.
-  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/") || request.headers.has("authorization") || request.cache === "no-store" || !(SHELL_PATHS.has(url.pathname) || ENGINE_PATHS.has(url.pathname))) return;
+  // arbitrary same-origin responses. Only the explicit public app shell is cached.
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/") || request.headers.has("authorization") || request.headers.has("x-fire-counsel-installation") || request.cache === "no-store" || request.headers.get("cache-control")?.includes("no-store") || !(SHELL_PATHS.has(url.pathname) || ENGINE_PATHS.has(url.pathname))) return;
 
-  // HTML, JSON, styles and shell scripts revalidate online. In particular, an old
-  // examiner.mjs must not keep redirecting submissions with the exam ID instead
-  // of the session/attempt ID required by Results Centre, and a cached stylesheet
-  // must never repaint a page in the previous design. Offline requests still use
-  // the cached copy; the engines remain cache-first.
+  // HTML, JSON, styles and shell scripts revalidate online. Offline requests
+  // still use the cached copy; the engines remain cache-first.
   const networkFirst = request.mode === "navigate"
     || url.pathname.endsWith(".html")
     || url.pathname.endsWith(".json")

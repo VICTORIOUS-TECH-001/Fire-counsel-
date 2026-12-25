@@ -240,8 +240,8 @@ export async function loadLearnerProfile(db, uid) {
   const profile = { uid: uid || null, name: "", firstName: "", memories: {}, courses: [], memoryCount: 0 };
   if (!db || !uid) return profile;
 
-  const [accountRows, presenceRows, memoryRows, courseRows] = await Promise.all([
-    safeQuery(db, "SELECT full_name FROM app_users WHERE firebase_uid = $1 LIMIT 1", [uid]),
+  const [extendedAccountRows, presenceRows, memoryRows, courseRows, schoolRows, socialProfileRows] = await Promise.all([
+    safeQuery(db, "SELECT full_name, preferred_name, academic_level, learning_purpose FROM app_users WHERE firebase_uid = $1 LIMIT 1", [uid]),
     safeQuery(db, "SELECT display_name FROM user_presence WHERE firebase_uid = $1 LIMIT 1", [uid]),
     safeQuery(db, "SELECT * FROM ai_learner_memory WHERE firebase_uid = $1", [uid]),
     safeQuery(db,
@@ -250,8 +250,19 @@ export async function loadLearnerProfile(db, uid) {
          JOIN courses course ON course.id = conversation.course_id
         WHERE conversation.firebase_uid = $1
         GROUP BY course.course_code, course.title
-        ORDER BY COUNT(*) DESC, course.title LIMIT 5`, [uid])
+        ORDER BY COUNT(*) DESC, course.title LIMIT 5`, [uid]),
+    safeQuery(db,
+      `SELECT u.name
+         FROM app_users au
+         JOIN institution_memberships im ON im.user_id = au.id
+         JOIN universities u ON u.id = im.university_id
+        WHERE au.firebase_uid = $1
+        ORDER BY im.joined_at DESC LIMIT 1`, [uid]),
+    safeQuery(db, "SELECT institution FROM fc_social.profiles WHERE firebase_uid = $1 LIMIT 1", [uid])
   ]);
+  const accountRows = extendedAccountRows.length
+    ? extendedAccountRows
+    : await safeQuery(db, "SELECT full_name FROM app_users WHERE firebase_uid = $1 LIMIT 1", [uid]);
 
   profile.name = cleanMemoryValue(accountRows[0]?.full_name || presenceRows[0]?.display_name || "", 120);
   for (const row of memoryRows) {
@@ -263,9 +274,17 @@ export async function loadLearnerProfile(db, uid) {
     const value = cleanMemoryValue(row.value);
     if (value) profile.memories[row.key] = value;
   }
-  profile.memoryCount = Object.keys(profile.memories).length;
+  // Seamlessly incorporate unified Neon student profile facts when not already overridden.
+  const regPreferred = cleanMemoryValue(accountRows[0]?.preferred_name || "", 80);
+  if (!profile.memories.preferred_name && regPreferred) profile.memories.preferred_name = regPreferred;
+  const regLevel = cleanMemoryValue(accountRows[0]?.academic_level || "", 60);
+  if (!profile.memories.level && regLevel) profile.memories.level = regLevel;
+  const regSchool = cleanMemoryValue(schoolRows[0]?.name || socialProfileRows[0]?.institution || "", 140);
+  if (!profile.memories.school && regSchool) profile.memories.school = regSchool;
+  const explicitMemoryCount = Object.keys(profile.memories).length;
   profile.memories.preferred_name ||= firstWord(profile.name) ? titleCase(firstWord(profile.name)) : "";
   if (!profile.memories.preferred_name) delete profile.memories.preferred_name;
+  profile.memoryCount = explicitMemoryCount;
   profile.firstName = firstNameOf(profile);
   profile.courses = courseRows
     .map((row) => [row.course_code, row.title].filter(Boolean).join(" — "))

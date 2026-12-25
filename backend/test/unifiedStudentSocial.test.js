@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { after, before, test } from "node:test";
+import express from "express";
+import { PGlite } from "@electric-sql/pglite";
+import { createUnifiedStudentRouter } from "../src/routes/unifiedStudent.js";
+import { createStudentWorkspaceRouter } from "../src/routes/studentWorkspace.js";
+import { createSocialRouter } from "../src/routes/social.js";
+import { createSitePagesRouter } from "../src/routes/sitePages.js";
+import { generateAdmin } from "../src/services/documents/adminProviders.js";
+import { runSocialAiWithVictorious, isVictoriousConfigured } from "../src/services/ai/victorious.js";
+
+let db;
+let pool;
+
+before(async () => {
+  db = new PGlite();
+  await db.exec("CREATE DOMAIN vector AS text; CREATE TABLE schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());");
+  const migDir = new URL("../migrations/", import.meta.url);
+  for (const file of [
+    "000_original_tables.sql",
+    "002_ai_studio.sql",
+    "003_site_and_documents.sql",
+    "005_premium.sql",
+    "006_indexes_and_constraints.sql",
+    "007_examiner_hall.sql",
+    "008_exam_upload_review.sql",
+    "009_ai_reliability.sql",
+    "011_synchronized_exam_schedule.sql",
+    "012_synchronized_exam_host_start.sql",
+    "013_persistent_exam_marking_jobs.sql",
+    "014_learner_memory_and_wisdom.sql",
+    "015_student_feedback.sql",
+    "016_learning_intelligence.sql",
+    "019_sas_administration.sql",
+    "024_student_profile_completion.sql",
+    "025_unified_student_social_workspace.sql"
+  ]) {
+    const sql = readFileSync(new URL(file, migDir), "utf8").replace(/CREATE EXTENSION IF NOT EXISTS vector;/gi, "");
+    await db.exec(sql);
+  }
+  await db.exec(`
+    INSERT INTO legal_cases (case_name, citation, court, year, ratio_decidendi, verification_status)
+    VALUES ('Carlill v Carbolic Smoke Ball Co', '[1893] 1 QB 256', 'Court of Appeal', 1893, 'Unilateral contract offer accepted by performance.', 'verified');
+  `);
+
+  await db.query("INSERT INTO legal_cases (case_name, citation, court, year, ratio_decidendi) VALUES ($1,$2,$3,$4,$5)",
+    ["Carlill v Carbolic Smoke Ball Co", "[1893] 1 QB 256", "Court of Appeal", 1893, "Unilateral contract offer accepted by performance."]);
+
+  pool = {
+    query: (text, values = []) => db.query(text, values),
+    connect: async () => ({ query: (text, values = []) => db.query(text, values), release() {} })
+  };
+});
+
+after(async () => { await db?.close(); });
+
+async function startHarness(t) {
+  const app = express();
+  app.use(express.json({ limit: "2mb" }));
+  const users = {
+    "student-1": { uid: "student-1", email: "ada@law.example", name: "Ada Nwosu", admin: false },
+    "student-2": { uid: "student-2", email: "tunde@law.example", name: "Tunde Bello", admin: false },
+    "admin-1": { uid: "admin-1", email: "admin@firecounsel.example", name: "Fire Admin", admin: true }
+  };
+  const verifyToken = (req, res, next) => {
+    const key = req.get("Authorization")?.replace("Bearer ", "");
+    if (!users[key]) return res.status(401).json({ error: "Unauthorized" });
+    req.user = users[key];
+    next();
+  };
+  const env = { DATABASE_URL: "postgres://mock", AI_API_KEY: "victorious-single-render-key", AI_BASE_URL: "https://new-engine.victorioustechaistudio.workers.dev/v1", AI_DEFAULT_MODEL: "auto", AI_LEARNER_MEMORY: "true" };
+  const configured = () => true;
+  const adminGate = (req, res, next) => (req.user?.admin ? next() : res.status(403).json({ error: "Admin required" }));
+  const noopGate = (_req, _res, next) => next();
+
+  app.use("/api/v1/student", createUnifiedStudentRouter({ env, poolProvider: () => pool, verifyToken, configured }));
+  app.use("/api/v1/workspace", createStudentWorkspaceRouter({ env, poolProvider: () => pool, verifyToken, configured }));
+  app.use("/api/v1/social", createSocialRouter({ env, poolProvider: () => pool, verifyToken, adminGate, requestGate: noopGate, configured }));
+  app.use("/api/v1/site-pages", createSitePagesRouter({ env, poolProvider: () => pool, verifyToken, adminGate, requestGate: noopGate, configured }));
+
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  return async (path, { method = "GET", user = "student-1", body } = {}) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      method,
+      headers: {
+        ...(user ? { Authorization: `Bearer ${user}` } : {}),
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {})
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  };
+}
+
+test("Unified student profile and Neon memory store everything about a user in one Neon DB", async (t) => {
+  const call = await startHarness(t);
+  const p1 = await call("/api/v1/student/profile");
+  assert.equal(p1.status, 200);
+  assert.equal(p1.body.data.profile.full_name, "Ada Nwosu");
+  assert.equal(p1.body.data.ai.provider, "victorious");
+  assert.equal(p1.body.data.ai.configured, true);
+
+  const patched = await call("/api/v1/student/profile", {
+    method: "PATCH",
+    body: { preferredName: "Ada", username: "adanwosu", academicLevel: "300 Level", headline: "Aspiring Barrister", bio: "Nigerian law student studying contract law.", interests: ["Contract Law", "Moot Court"] }
+  });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.data.profile.preferred_name, "Ada");
+  assert.equal(patched.body.data.profile.username, "adanwosu");
+  assert.equal(patched.body.data.memory.some((m) => m.key === "preferred_name" && m.value === "Ada"), true);
+
+  const addedMem = await call("/api/v1/student/memory", { method: "POST", body: { key: "struggling_topic", value: "Consideration and privity in Contract Law" } });
+  assert.equal(addedMem.status, 201);
+  const memList = await call("/api/v1/student/memory");
+  assert.equal(memList.body.data.items.some((i) => i.key === "struggling_topic"), true);
+
+  // Unified student dashboard endpoint aggregates live counts from Neon
+  const dash = await call("/api/v1/student/dashboard");
+  assert.equal(dash.status, 200);
+  assert.equal(dash.body.data.flashcardsDue, 0);
+  assert.equal(dash.body.data.aiProvider, "victorious");
+  assert.ok(Array.isArray(dash.body.data.announcements));
+});
+
+test("Student workspace creates exams, runs Victorious AI exam generation & marking, flashcards, legal author studio, tutor memory & reading groups", async (t) => {
+  const call = await startHarness(t);
+  const health = await call("/api/v1/workspace/health", { user: null });
+  assert.equal(health.status, 200);
+  assert.equal(health.body.data.providers.victorious, true);
+  assert.equal(health.body.data.providers.gemini, false);
+
+  // Create exam & generate with Victorious AI (mock fetch via globalThis during test)
+  const created = await call("/api/v1/workspace/exams", {
+    method: "POST",
+    body: { title: "Contract Law Practice Exam", subjectId: "contract-law", difficulty: "intermediate", totalMarks: 40, durationMinutes: 45, selections: [{ sourceId: "topic-consideration", sourceType: "topic", label: "Consideration" }] }
+  });
+  assert.equal(created.status, 201);
+  const examId = created.body.data.id;
+
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes("/chat/completions")) {
+        const joined = `${init?.body || ""}`;
+        if (joined.includes("Flashcard Creator")) {
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ deckTitle: "Consideration Flashcards", cards: [{ front: "Define valid consideration under Nigerian law.", back: "An act or forbearance at the desire of the promisee (Currie v Misa).", topic: "Consideration", citation: "Currie v Misa (1875)" }] }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (joined.includes("AI Legal Author Studio")) {
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: "IRAC Answer: Consideration", summary: "Structured IRAC answer", citations: ["Currie v Misa (1875) LR 10 Ex 153"], content: "ISSUE: Whether consideration exists.\nRULE: Currie v Misa." }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (joined.includes("Examination Evaluator")) {
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ awardedMarks: 16, confidence: 0.92, reviewRequired: false, criteriaScores: [{ criterion: "IRAC", awarded: 16, maxMarks: 20, comment: "Strong structure" }], strengths: ["Clear rule"], missingPoints: ["Add Nigerian citation"], errors: [], explanation: "Strong legal analysis.", suggestedModelAnswer: "See Currie v Misa.", citedAuthorities: ["Currie v Misa"], flaggedCitations: [] }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (joined.includes("REMEMBER:")) {
+          return new Response(JSON.stringify({ choices: [{ message: { content: "Great question, Ada! Under Nigerian contract law, consideration must be sufficient but need not be adequate.\nREMEMBER: school=University of Lagos" } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ examTitle: "Contract Law Practice Exam", coverageWarnings: [], questions: [{ questionType: "problem", questionText: "Discuss valid consideration under Nigerian law.", marks: 20, expectedOutcomes: ["Define consideration"], sourceReferences: ["Currie v Misa"], rubric: { criteria: [{ criterion: "Legal rule", maxMarks: 20, expectedPoints: ["Accurate definition"], sourceReferences: ["Currie v Misa"] }], modelAnswerOutline: "Apply Currie v Misa." } }] }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return origFetch(url, init);
+    };
+
+    const genExam = await call(`/api/v1/workspace/exams/${examId}/generate`, { method: "POST", body: { questionCount: 2, customStudyNotes: "Currie v Misa" } });
+    assert.equal(genExam.status, 200);
+    assert.equal(genExam.body.data.questions.length, 1);
+
+    const attempt = await call(`/api/v1/workspace/exams/${examId}/attempts`, { method: "POST" });
+    assert.equal(attempt.status, 201);
+    const qid = genExam.body.data.questions[0].id;
+    const attId = attempt.body.data.id;
+    const saveAns = await call(`/api/v1/workspace/exam-attempts/${attId}/answers/${qid}`, { method: "PUT", body: { answerText: "Consideration is the price for the promise (Currie v Misa)." } });
+    assert.equal(saveAns.status, 200);
+    const submitted = await call(`/api/v1/workspace/exam-attempts/${attId}/submit`, { method: "POST" });
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.body.data.status, "results_ready");
+    assert.equal(submitted.body.data.totalAwardedMarks, 16);
+
+    // Flashcards AI generation + SM-2 review
+    const deck = await call("/api/v1/workspace/flashcards/generate", { method: "POST", body: { topic: "Consideration", courseName: "Contract Law", count: 5 } });
+    assert.equal(deck.status, 201);
+    assert.equal(deck.body.data.cards.length, 1);
+    const rev = await call(`/api/v1/workspace/flashcards/${deck.body.data.cards[0].id}/review`, { method: "POST", body: { rating: "good" } });
+    assert.equal(rev.status, 200);
+    assert.equal(rev.body.data.repetitions, 1);
+
+    // Legal Author Studio ("many authors")
+    const opts = await call("/api/v1/workspace/authors/options");
+    assert.equal(opts.status, 200);
+    assert.ok(opts.body.data.types.length >= 5);
+    const draftRes = await call("/api/v1/workspace/authors/generate", { method: "POST", body: { docType: "irac_answer", authorStyle: "Nigerian Law Academic", topic: "Consideration" } });
+    assert.equal(draftRes.status, 201);
+    assert.equal(draftRes.body.data.draft.title, "IRAC Answer: Consideration");
+
+    // Study Coach Tutor + automatic Neon memory extraction
+    const tutor = await call("/api/v1/workspace/study/tutor", { method: "POST", body: { question: "Explain consideration" } });
+    assert.equal(tutor.status, 200);
+    assert.equal(tutor.body.data.remembered.some((r) => r.startsWith("school:")), true);
+    const memAfter = await call("/api/v1/student/memory");
+    assert.equal(memAfter.body.data.items.some((m) => m.key === "school" && m.value === "University of Lagos"), true);
+
+    // Reading group + Group AI Assistant
+    const grp = await call("/api/v1/workspace/groups", { method: "POST", body: { name: "Lagos Contract Study Circle", description: "Weekly IRAC drills" } });
+    assert.equal(grp.status, 201);
+    const grpAi = await call(`/api/v1/workspace/groups/${grp.body.data.id}/ai-assistant`, { method: "POST", body: { prompt: "Summarise shared authorities" } });
+    assert.equal(grpAi.status, 200);
+    assert.ok(grpAi.body.data.reply.length > 10);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("Fire Counsel Social launches clean_real_only with zero fake demo posts, real student interaction, and Victorious AI writing desk", async (t) => {
+  const call = await startHarness(t);
+  const pub = await call("/api/v1/social/public", { user: null });
+  assert.equal(pub.status, 200);
+  assert.equal(pub.body.data.settings.feedMode, "clean_real_only");
+  assert.equal(pub.body.data.announcements.length, 0);
+  assert.equal(pub.body.data.circles.length, 0);
+
+  const boot = await call("/api/v1/social/bootstrap");
+  assert.equal(boot.status, 200);
+  assert.equal(boot.body.data.mode, "clean_real_only");
+  assert.equal(boot.body.data.meId, "student-1");
+  assert.equal(boot.body.data.posts.length, 0);
+  assert.ok(boot.body.data.me.displayName);
+
+  const dir = await call("/api/v1/workspace/students", { user: "student-1" });
+  assert.equal(dir.status, 200);
+  assert.ok(dir.body.data.students.length >= 1);
+
+  // Admin posts official announcement & creates official Study Circle
+  const ann = await call("/api/v1/social/admin/announcements", { method: "POST", user: "admin-1", body: { title: "Welcome to Fire Counsel Social", body: "Share real study notes and join Study Circles." } });
+  assert.equal(ann.status, 201);
+  const circle = await call("/api/v1/social/admin/circles", { method: "POST", user: "admin-1", body: { name: "Nigerian Law Moot Circle", topic: "Constitutional Law" } });
+  assert.equal(circle.status, 201);
+
+  // Student creates real post, comments, reacts, joins circle, messages another student
+  const post = await call("/api/v1/social/posts", { method: "POST", user: "student-1", body: { title: "Offer & Acceptance Note", body: "Reviewing Carlill v Carbolic Smoke Ball Co tonight.", tags: ["Contract Law"] } });
+  assert.equal(post.status, 201);
+  const react = await call(`/api/v1/social/posts/${post.body.data.id}/react`, { method: "POST", user: "student-2" });
+  assert.equal(react.status, 200);
+  assert.equal(react.body.data.likeCount, 1);
+  const cmt = await call(`/api/v1/social/posts/${post.body.data.id}/comments`, { method: "POST", user: "student-2", body: { body: "Great case to review!" } });
+  assert.equal(cmt.status, 201);
+  const joined = await call(`/api/v1/social/groups/${circle.body.data.id}/join`, { method: "POST", user: "student-1" });
+  assert.equal(joined.status, 200);
+  assert.equal(joined.body.data.memberCount, 2);
+
+  const conv = await call("/api/v1/social/conversations", { method: "POST", user: "student-1", body: { targetUserId: "student-2" } });
+  const dm = await call(`/api/v1/social/conversations/${conv.body.data.id}/messages`, { method: "POST", user: "student-1", body: { body: "Ready for moot practice?" } });
+  assert.equal(dm.status, 201);
+
+  // Social AI writing desk works even when offline (graceful local fallback) & uses Victorious AI when configured
+  const aiFallback = await runSocialAiWithVictorious({ env: {}, db: pool, userId: "student-1", action: "draft", topic: "Nigerian Legal Education", text: "" });
+  assert.equal(aiFallback.provider, "local");
+  assert.ok(aiFallback.text.includes("Nigerian Legal Education"));
+  const aiRoute = await call("/api/v1/social/ai", { method: "POST", user: "student-1", body: { action: "draft", topic: "Constitutional Law" } });
+  assert.equal(aiRoute.status, 200);
+  assert.ok(aiRoute.body.data.text.length > 20);
+});
+
+test("Site pages & shared footer API exposes public pages and lets Admin Studio edit any page using Victorious AI", async (t) => {
+  const call = await startHarness(t);
+  const pubPages = await call("/api/v1/site-pages", { user: null });
+  assert.equal(pubPages.status, 200);
+  assert.ok(pubPages.body.data.pages.length >= 10);
+  assert.ok(pubPages.body.data.footer.copyright);
+
+  const forbidden = await call("/api/v1/site-pages/admin/footer_shared", { method: "PUT", user: "student-1", body: { content: {} } });
+  assert.equal(forbidden.status, 403);
+
+  const savedFooter = await call("/api/v1/site-pages/admin/footer_shared", {
+    method: "PUT", user: "admin-1",
+    body: { title: "Shared Site Footer", content: { description: "Unified Fire Counsel across Learn, Library and Social.", copyright: "© 2026 FIRE COUNSEL Ai. All rights reserved." } }
+  });
+  assert.equal(savedFooter.status, 200);
+  const refreshed = await call("/api/v1/site-pages/footer_shared", { user: null });
+  assert.equal(refreshed.body.data.content.copyright, "© 2026 FIRE COUNSEL Ai. All rights reserved.");
+
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes("/chat/completions")) {
+        return new Response(JSON.stringify({ choices: [{ message: { content: "Empowering Nigerian law students with grounded legal research, exams, flashcards and community." } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return origFetch(url, init);
+    };
+    const assist = await call("/api/v1/site-pages/admin/ai-assist", { method: "POST", user: "admin-1", body: { mode: "site_page", target: "about", prompt: "Write a concise intro paragraph" } });
+    assert.equal(assist.status, 200);
+    assert.equal(assist.body.data.provider, "victorious");
+    assert.ok(assist.body.data.text.includes("Nigerian law students"));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("Admin document AI automatically uses Render's single Victorious AI key when no separate ADMIN_* keys are set", async () => {
+  const env = { AI_API_KEY: "victorious-render-key", AI_BASE_URL: "https://new-engine.victorioustechaistudio.workers.dev/v1", AI_DEFAULT_MODEL: "auto" };
+  assert.equal(isVictoriousConfigured(env), true);
+  let seenAuth = "";
+  const mockFetch = async (_url, init) => {
+    seenAuth = init.headers.Authorization || "";
+    return new Response(JSON.stringify({ choices: [{ message: { content: "READY" } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const reply = await generateAdmin({
+    system: "Test",
+    messages: [{ role: "user", text: "Reply READY" }]
+  }, { env, fetchImpl: mockFetch });
+  assert.equal(reply.provider, "victorious");
+  assert.equal(reply.text, "READY");
+  assert.equal(seenAuth, "Bearer victorious-render-key");
+});
