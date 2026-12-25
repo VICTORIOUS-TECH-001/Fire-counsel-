@@ -466,6 +466,15 @@ const ACTIONS = {
     const front = await askText("New flashcard", { label: "Question side", value: splitWords(back).length > 3 ? makeCloze(back) || "" : `What is “${back}”?`, long: true, quote: back });
     if (front) { await save("flashcards", { id: uid(), docId: doc.id, front, back, source: back, page: picked?.page, again: 0 }); toast("Flashcard added to Study"); }
   },
+  // Holding a word and choosing Read from here plays the document on from that
+  // word, in the player, the way the Listen button reads it — not only the
+  // words under the finger. The place is taken now, because the selection goes
+  // away as soon as the bar is used.
+  read: () => {
+    const { page, at } = picked;
+    const units = allUnits();
+    withVoice(() => narrate(units, unitAt(units, { page, at }), true));
+  },
   speak: () => {
     const { text, page, at } = picked;
     withVoice(() => narrate(unitsFrom(text, page, at), 0, false));
@@ -882,6 +891,13 @@ function showPlayer() {
 }
 function onNarrator() {
   showPlayer();
+  // Kokoro said nothing for a minute, so the device voice took over. Say so
+  // once: the reader should know why the voice changed, and that the download
+  // they started is still going.
+  if (narrator.autoSwitched) {
+    narrator.autoSwitched = false;
+    toast("Kokoro did not start in a minute, so the device voice is reading now. Pick Kokoro again in Voice when it is ready.", { time: 7000 });
+  }
   const { status, unit } = narrator;
   if (status === "idle") { spoken = null; paintMarks(); return; }
   if (!unit || status !== "playing") return;

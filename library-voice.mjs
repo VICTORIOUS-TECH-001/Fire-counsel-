@@ -59,6 +59,10 @@ function stopKokoro(error) {
 // The engine normally starts in seconds. Some phones never finish starting it
 // with several threads and say nothing, so it is started again with one.
 const PATIENCE = { several: 40, one: 150 };
+// How long a Kokoro voice may leave the reader in silence before the device's
+// own voice reads instead. The sentences can be slow; a minute of nothing is
+// not slow, it is a voice that is not coming.
+const DEVICE_AFTER = 60_000;
 const threadsHere = () => (globalThis.crossOriginIsolated && !getSetting("voice-one-thread", false) ? Math.min(4, navigator.hardwareConcurrency || 1) : 1);
 
 // The engine's code is kept by the offline worker (sw.js), which is not in charge
@@ -371,6 +375,8 @@ export class Narrator {
     this.resumeAt = 0;
     this.keeper = null; // the silent loop that keeps the queue awake between sentences
     this.run = 0; // a new number stops everything started before it
+    this.fallback = 0; // the clock that gives up on a silence of Kokoro
+    this.autoSwitched = false; // the device voice took over because Kokoro said nothing
     latest = this;
     watchKokoro(() => { if (this.status === "loading") this.#set(kokoro.stage === "ready" ? "buffering" : "loading"); });
   }
@@ -445,7 +451,7 @@ export class Narrator {
     this.#set("idle");
   }
 
-  choose(voice) { this.voice = voice; setSetting("voice", voice); this.#restart(); }
+  choose(voice) { this.voice = voice; setSetting("voice", voice); this.autoSwitched = false; this.#restart(); }
   /** Another voice for now, without forgetting the chosen one. */
   borrow(voice) { this.voice = voice; this.#restart(); }
   setSpeed(speed) { this.speed = speed; setSetting("voice-speed", speed); this.#restart(); }
@@ -461,8 +467,29 @@ export class Narrator {
   #set(status, message = "") {
     this.status = status;
     this.message = message;
+    // A voice that says nothing for a minute is not going to read this book:
+    // the reader hears it with the device's own voice instead of waiting for
+    // ever. Kokoro keeps its download and stays the chosen voice for later.
+    if (status === "loading" || status === "buffering") this.#watchFallback();
+    else this.#stopFallback();
     try { navigator.mediaSession.playbackState = status === "playing" ? "playing" : status === "paused" ? "paused" : "none"; } catch { /* not on this browser */ }
     this.onchange(this);
+  }
+
+  /** Starts the one clock that gives up on a Kokoro voice that never speaks. */
+  #watchFallback() {
+    if (this.fallback || this.voice?.engine !== "kokoro" || !hasDeviceVoice()) return;
+    this.fallback = setTimeout(() => {
+      this.fallback = 0;
+      if (this.voice?.engine !== "kokoro" || !this.active) return; // it began reading after all
+      this.autoSwitched = true;
+      this.borrow({ engine: "device", id: "" }); // reads on from this sentence
+    }, DEVICE_AFTER);
+  }
+
+  #stopFallback() {
+    clearTimeout(this.fallback);
+    this.fallback = 0;
   }
 
   /** `goOn` keeps making the next sentences: a pause lets a slow phone get ahead. */

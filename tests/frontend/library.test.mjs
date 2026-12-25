@@ -240,6 +240,30 @@ test("library voice: a sentence is only late once it has begun, and a long one g
   assert.match(read("library.css"), /\.lib-player p\.lib-player-hint/, "quiet enough to read past");
 });
 
+test("library voice: a Kokoro voice that says nothing for a minute hands over to the device voice", () => {
+  const voice = read("library-voice.mjs");
+  assert.match(voice, /const DEVICE_AFTER = 60_000;/, "one minute of silence is the limit");
+  assert.match(voice, /#watchFallback\(\)/, "the clock is armed with the wait");
+  assert.match(voice, /this\.autoSwitched = true;\n {6}this\.borrow\(\{ engine: "device", id: "" \}\);/, "then the device voice reads on from that sentence");
+  assert.match(voice, /if \(this\.voice\?\.engine !== "kokoro" \|\| !this\.active\) return;/, "a voice that started, or a player that was stopped, is left alone");
+  assert.match(voice, /if \(status === "loading" \|\| status === "buffering"\) this\.#watchFallback\(\);/, "only the waiting states are timed");
+  assert.match(voice, /else this\.#stopFallback\(\)/, "and the clock stops as soon as there is sound");
+  assert.match(voice, /borrow\(voice\) \{ this\.voice = voice; this\.#restart\(\); \}/, "the chosen Kokoro voice is not forgotten, only lent");
+  const reader = read("library-reader.mjs");
+  assert.match(reader, /if \(narrator\.autoSwitched\)/, "the reader is told why the voice changed");
+  assert.match(reader, /Kokoro did not start in a minute, so the device voice is reading now/, "in words, once");
+});
+
+test("library reader: holding a word reads the document on from there", () => {
+  const reader = read("library-reader.mjs");
+  assert.match(reader, /read: \(\) => \{\n {4}const \{ page, at \} = picked;/, "the place is taken while the selection is still there");
+  assert.match(reader, /withVoice\(\(\) => narrate\(units, unitAt\(units, \{ page, at \}\), true\)\)/, "the whole document is read on from that word, in the player");
+  assert.match(reader, /speak: \(\) => \{\n {4}const \{ text, page, at \} = picked;/, "the selected words can still be spoken alone");
+  const html = read("library.html");
+  assert.match(html, /data-action="read" class="is-wide"><i data-icon="play"><\/i>Read from here <small id="popup-voice"><\/small>/, "the selection bar offers it first");
+  assert.match(html, /data-action="speak"><i data-icon="listen"><\/i>Speak<\/button>/, "beside the selection-only voice");
+});
+
 test("library voice: the reader is one continuous queue, not one playback per sentence", () => {
   const voice = read("library-voice.mjs");
   assert.match(voice, /createBufferSource/, "sounds are scheduled with Web Audio");

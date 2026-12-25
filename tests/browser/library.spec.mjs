@@ -576,13 +576,72 @@ test.describe("on the production server", () => {
     await expect(page.locator("#player-text")).toHaveText(/^[A-Z]\w+ sentence here\.$/);
 
     // Six sentences were prepared; the ones behind the first wait their turn.
-    await page.clock.runFor(60_000);
+    // (Fifty seconds: past the old flat allowance, short of the minute after
+    // which the device voice takes over.)
+    await page.clock.runFor(50_000);
     expect((await heard(page)).filter((line) => line.startsWith("threads")), "the engine was not restarted").toEqual(["threads 4"]);
     // The words being waited on stay on screen, with the count underneath.
     await expect(page.locator("#player-text")).toHaveText(/^[A-Z]\w+ sentence here\.$/);
     await expect(page.locator("#player-hint")).toContainText("Making the next sentence");
     await page.clock.runFor(3_000);
     await expect(page.locator("#player-hint")).toContainText("seconds");
+  });
+
+  test("a Kokoro voice that says nothing for a minute hands the reading to the device voice", async ({ page }) => {
+    await page.clock.install();
+    await page.addInitScript(() => {
+      window.spoken = [];
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel() {}, resume() {}, speak(utterance) { window.spoken.push(utterance.text); } } });
+    });
+    await hearWorker(page);
+    // The engine starts and then says nothing: no sentence ever arrives.
+    await page.route("**/library-voice-worker.mjs", voiceWorker(() => true, { answers: 0 }));
+    await addFile(page, "silent.txt", Buffer.from("First sentence here. Second sentence here."));
+    await card(page, "silent").getByRole("link", { name: "Listen to silent" }).click();
+    await page.getByRole("button", { name: /Emma/ }).click();
+    await expect(page.locator(".lib-download")).toContainText("The voices are ready");
+    await page.getByRole("button", { name: "Start listening" }).click();
+    await expect(page.locator("#player-voice")).toContainText("Emma");
+
+    // A minute of silence is not a slow phone, it is a voice that is not coming.
+    await page.clock.runFor(61_000);
+    await expect(page.locator("#player-voice")).toContainText("Device voice");
+    await expect.poll(() => page.evaluate(() => window.spoken)).toEqual(["First sentence here."]);
+    await expect(page.locator(".lib-toast")).toContainText("Kokoro did not start in a minute");
+  });
+
+  test("holding a word and choosing Read from here starts the player at that word", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.spoken = [];
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel() {}, resume() {}, speak(utterance) { window.spoken.push(utterance.text); } } });
+    });
+    await addFile(page, "hold.txt", Buffer.from("First sentence here.\n\nSecond sentence here.\n\nThird sentence here."));
+    await open(page, "hold");
+    // The device voice needs no download, so the words start at once.
+    await page.locator("#open-listen").click();
+    await page.getByRole("dialog").getByRole("button", { name: /Device voice/ }).click();
+    await page.keyboard.press("Escape");
+
+    // Holding the second paragraph: the browser's own selection opens the bar.
+    const second = page.locator("#paper .lib-text-page p").nth(1);
+    await expect(second).toContainText("Second sentence here.");
+    await second.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+    const bar = page.locator("#selection-bar");
+    await expect(bar).toBeVisible();
+    await bar.locator("[data-action=read]").click();
+
+    // The player opens on the words under the finger and reads on from there.
+    await expect(page.locator("#player")).toBeVisible();
+    await expect(page.locator("#player-text")).toHaveText("Second sentence here.");
+    await expect.poll(() => page.evaluate(() => window.spoken)).toEqual(["Second sentence here."]);
   });
 
   test("a voice engine that says nothing is started again with one thread, then given up", async ({ page }) => {
