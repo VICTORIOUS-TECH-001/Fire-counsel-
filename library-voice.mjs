@@ -375,7 +375,7 @@ export class Narrator {
     this.resumeAt = 0;
     this.keeper = null; // the silent loop that keeps the queue awake between sentences
     this.run = 0; // a new number stops everything started before it
-    this.fallback = 0; // the clock that gives up on a silence of Kokoro
+    this.fallback = 0; // the watch on a Kokoro reading that has not made a sound
     this.voiced = false; // this run of the reading has made a sound
     this.autoSwitched = false; // the device voice took over because Kokoro said nothing
     latest = this;
@@ -480,21 +480,28 @@ export class Narrator {
     this.onchange(this);
   }
 
-  /** Starts the one clock that gives up on a Kokoro voice that never speaks. */
+  /**
+   * Watches one Kokoro reading until it makes its first sound. A one-shot timer
+   * is enough only if nothing ever cancels it, and the player cancels things
+   * constantly as statuses change, so the reading looks at its own silence
+   * instead: every few seconds it asks how long it has been waiting.
+   */
   #watchFallback(run = this.run) {
     if (this.fallback || this.voiced || this.voice?.engine !== "kokoro" || !hasDeviceVoice()) return;
-    this.fallback = setTimeout(() => {
-      this.fallback = 0;
-      // It began reading after all, or this reading was stopped and another
-      // one started: the clock belongs to the reading that armed it.
-      if (run !== this.run || this.voiced || this.voice?.engine !== "kokoro") return;
+    const since = Date.now();
+    this.fallback = setInterval(() => {
+      // It began reading after all, or this reading was stopped and another one
+      // started: the clock belongs to the reading that armed it.
+      if (run !== this.run || this.voiced || this.voice?.engine !== "kokoro") { this.#stopFallback(); return; }
+      if (Date.now() - since < DEVICE_AFTER) return;
+      this.#stopFallback();
       this.autoSwitched = true;
       this.borrow({ engine: "device", id: "" }); // reads on from this sentence
-    }, DEVICE_AFTER);
+    }, 5_000);
   }
 
   #stopFallback() {
-    clearTimeout(this.fallback);
+    clearInterval(this.fallback);
     this.fallback = 0;
   }
 

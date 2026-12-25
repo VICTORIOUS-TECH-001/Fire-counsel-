@@ -245,7 +245,8 @@ test("library voice: a Kokoro voice that says nothing for a minute hands over to
   assert.match(voice, /const DEVICE_AFTER = 60_000;/, "one minute of silence is the limit");
   assert.match(voice, /this\.#watchFallback\(run\);\n {8}await this\.#runKokoro\(current, run\);/, "the clock is armed by the reading itself, not only by a status change");
   assert.match(voice, /this\.autoSwitched = true;\n {6}this\.borrow\(\{ engine: "device", id: "" \}\);/, "then the device voice reads on from that sentence");
-  assert.match(voice, /if \(run !== this\.run \|\| this\.voiced \|\| this\.voice\?\.engine !== "kokoro"\) return;/, "a voice that started, or a reading that was stopped, is left alone");
+  assert.match(voice, /if \(run !== this\.run \|\| this\.voiced \|\| this\.voice\?\.engine !== "kokoro"\) \{ this\.#stopFallback\(\); return; \}/, "a voice that started, or a reading that was stopped, is left alone");
+  assert.match(voice, /if \(Date\.now\(\) - since < DEVICE_AFTER\) return;/, "the reading counts its own silence, so no cancellation can hide it");
   assert.match(voice, /if \(status === "playing"\) \{ this\.voiced = true; this\.#stopFallback\(\); \}/, "the clock stops at the first sound");
   assert.match(voice, /this\.#stopFallback\(\); \/\/ a reading that has stopped cannot hand anything over/, "and a stop takes it with it");
   assert.match(voice, /borrow\(voice\) \{ this\.voice = voice; this\.#restart\(\); \}/, "the chosen Kokoro voice is not forgotten, only lent");
