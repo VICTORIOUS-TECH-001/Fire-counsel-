@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import test from "node:test";
 
+const root = resolve(import.meta.dirname, "../..");
 const read = (p) => readFile(new URL(`../../${p}`, import.meta.url), "utf8");
 
 test("built-in Examination Hall (examiner.html) provides native Create Exam and Saved Exams views", async () => {
@@ -40,7 +43,8 @@ test("auth-gate.mjs and auth-page.mjs preserve ?create=1 and from=student back t
   assert.match(gate, /create === "1"/);
   assert.match(gate, /from === "student"/);
   assert.match(auth, /wantsExaminer/);
-  assert.match(auth, /examiner\.html\$\{nextUrl\.search/);
+  assert.match(auth, /registrationUrl\(nextUrl\.href, location\.href\)/);
+  assert.match(readFileSync(resolve(root, "registration-gate.mjs"), "utf8"), /"examiner\.html"/, "the Examiner is an allowed return address");
 });
 
 test("Student Dashboard routes Create Exam and Open/Take Exam straight into the built-in Exam Hall powered by Victorious AI", async () => {

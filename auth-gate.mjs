@@ -1,6 +1,10 @@
 // Shared sign-in screen for private Fire Counsel pages. This is a UI
 // gate, not the security boundary: API tokens and direct Firebase writes are
 // independently checked on the server.
+import {
+  REGISTRATION_REQUIRED_PAGES, leavesForRegistration, registrationDecision, registrationUrl
+} from "./registration-gate.mjs";
+
 export const AUTH_GATE_SESSION_KEY = "fire-counsel-auth-gate-v2";
 
 /** A known non-Google session never unlocks, even with a past offline marker. */
@@ -12,21 +16,24 @@ export function resolveGateAccess({ user, googleSession = false, authReady, hadS
 
 const AUTH_IMPORT_TIMEOUT_MS = 8_000;
 
-// Registration completion is decided by the server. A definite "incomplete"
-// or "not created" answer redirects private student entry points to
-// /complete-profile; an unreachable, unconfigured or unauthorized profile API
-// never blocks access.
-async function redirectIncompleteProfile(authClient) {
+// Registration completion is decided by the server. A signed-in Google student whose
+// registration is unfinished is sent to /complete-profile from every private
+// student page, and comes back to the page they asked for once it is saved. An
+// unreachable, unconfigured or disabled profile API cannot answer, and never
+// traps a student on a form that could not be saved.
+async function enforceRegistration(authClient, user, returnTo) {
+  let admin = false;
+  try { admin = await authClient.hasAdminClaim(user); } catch { admin = false; }
+  if (admin) return; // a server-verified administrator is never sent to the student form.
+  let status = 0;
+  let body = null;
   try {
     const response = await authClient.apiRequest("/api/v1/profile");
-    const body = await response.json().catch(() => ({}));
-    if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
-      location.replace("./complete-profile.html");
-      return;
-    }
-    if (!response.ok) return;
-    if (body?.data?.registration?.completed === false) location.replace("./complete-profile.html");
-  } catch { /* unreachable API never blocks access */ }
+    status = response.status;
+    body = await response.json().catch(() => ({}));
+  } catch { /* offline or no profile service: the page stays available */ }
+  if (!leavesForRegistration(registrationDecision({ admin, status, body }))) return;
+  location.replace(registrationUrl(returnTo, location.href).href);
 }
 
 const MESSAGES = {
@@ -49,11 +56,22 @@ function boot() {
   const signin = document.querySelector("#auth-gate-signin");
   if (!gate || !message || !status || !signin) return;
 
-  const file = (location.pathname.split("/").filter(Boolean).at(-1) || "").replace(/\.html$/, "");
-  const page = GATED_PAGES.has(`${file}.html`) ? `${file}.html` : "ai.html";
+  // Static hosts may canonicalize /ai.html to /ai, so sign-in always returns
+  // to the file name the page is published as. The Results Centre is published
+  // at /exam-results/<attempt id> and /exam-results/dashboard while the file
+  // that answers is exam-results.html (see _redirects), so the name of the page
+  // can be an earlier segment. Every private page carries this gate; anything
+  // unknown falls back to the AI studio.
+  const segments = location.pathname.split("/").filter(Boolean).map(part => part.replace(/\.html$/, ""));
+  const named = segments.find(part => GATED_PAGES.has(`${part}.html`));
+  const page = named ? `${named}.html` : "ai.html";
+  const lastSegment = segments.at(-1) || "";
   let returnPage = page;
+  // An invitation, an open examination or a saved result survives both the
+  // sign-in detour and the registration detour: only reviewed, well-formed
+  // parameters are carried, never an arbitrary query string.
+  const query = new URLSearchParams(location.search);
   if (page === "examiner.html") {
-    const query = new URLSearchParams(location.search);
     const invite = query.get("invite");
     const messageId = query.get("message_id");
     const examId = query.get("exam_id");
@@ -64,6 +82,13 @@ function boot() {
     else if (messageId && /^\d{1,18}$/.test(messageId)) returnPage += `?message_id=${encodeURIComponent(messageId)}${fromSuffix}`;
     else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) returnPage += `?exam_id=${encodeURIComponent(examId)}${fromSuffix}`;
     else if (create === "1" || create === "true") returnPage += `?create=1${fromSuffix}`;
+  } else if (page === "exam-results.html") {
+    // The attempt may be in the query or, on /exam-results/<id>, in the path.
+    const inPath = segments.length > 1 ? lastSegment : "";
+    const attempt = query.get("attempt") || (inPath === "dashboard" ? "" : inPath);
+    const view = query.get("view") || (inPath === "dashboard" ? "list" : "");
+    if (attempt && /^[0-9a-f-]{36}$/i.test(attempt)) returnPage += `?attempt=${encodeURIComponent(attempt)}`;
+    else if (view && /^[a-z]{1,20}$/.test(view)) returnPage += `?view=${encodeURIComponent(view)}`;
   }
   signin.href = `./auth.html?next=${encodeURIComponent(returnPage)}`;
   let revision = 0;
@@ -126,7 +151,9 @@ function boot() {
           if (googleSession) remember(user); else forget();
           const access = resolveGateAccess({ user, googleSession, authReady: true, hadSession: false });
           apply(access);
-          if (access === "unlocked" && page === "complete-profile.html") void redirectIncompleteProfile(authClient);
+          // Every private student page checks the registration, and nothing
+          // on the page keeps an unfinished student out of it.
+          if (access === "unlocked" && REGISTRATION_REQUIRED_PAGES.has(page)) void enforceRegistration(authClient, user, returnPage);
         } catch {
           if (current === revision) unavailable(user);
         }

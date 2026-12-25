@@ -34,7 +34,8 @@ test("main Fire Counsel /auth.html Google sign-in lands students directly on the
   assert.match(authPage, /\(wantsDashboard \|\| wantsSocial\) && result\.verified/);
   assert.match(authPage, /Open Student Dashboard/);
 
-  assert.match(completeProfile, /"\.\/student-workspace"/);
+  assert.match(read("registration-gate.mjs"), /STUDENT_DASHBOARD_PAGE = "\.\/student-workspace"/, "the dashboard is the default destination");
+  assert.match(completeProfile, /STUDENT_DASHBOARD_PAGE/, "the registration form uses the shared destination");
   assert.match(completeHtml, /id="cp-dashboard" href="\.\/student-workspace"/);
 });
 

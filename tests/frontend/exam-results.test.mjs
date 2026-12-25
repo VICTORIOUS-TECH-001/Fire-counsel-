@@ -55,11 +55,37 @@ test("Results Centre scripts are served as same-origin public assets for Helmet 
   assert.match(read("tools/dev_server.py"), /Preserve the browser URL/);
 });
 
-test("results sign-in skips student-profile signup and returns to the private Results Centre", () => {
+test("results sign-in keeps the private Results Centre as the return address", () => {
   const auth = read("auth-page.mjs");
   assert.match(auth, /"exam-results\.html"/);
   assert.match(auth, /const wantsResults = nextUrl\.pathname\.endsWith\("\/exam-results\.html"\)/);
   assert.match(auth, /\$\("#manage-profile-link"\)\.hidden = wantsAdmin \|\| wantsResults/);
-  assert.match(auth, /No separate student profile or Fire Counsel Ai registration is required/);
-  assert.match(auth, /if \(wantsResults\)[\s\S]*?Open Results Centre/);
+  // A saved result still opens, but only after the one-off student registration:
+  // the sign-in page sends an unfinished student to the form with this return
+  // address, and the Results Centre itself is a registration-gated page.
+  assert.match(auth, /wantsResults \? "Open Results Centre"/);
+  assert.match(auth, /saved exam results for this account\. Your student registration is completed once/);
+  assert.match(read("registration-gate.mjs"), /"exam-results\.html"/, "the Results Centre is registration-gated");
+});
+
+test("the sign-in gate loads on the published result addresses, not only on the file name", () => {
+  const page = read("exam-results.html");
+  // /exam-results/dashboard and /exam-results/<attempt id> keep the browser URL
+  // (see _redirects and tools/dev_server.py), so a "./auth-gate.mjs" tag would
+  // request /exam-results/auth-gate.mjs and 404 — the page would then open with
+  // no sign-in gate and no student-registration check at all.
+  assert.match(read("_redirects"), /^\/exam-results\/\*\s+\/exam-results\.html\?attempt=:splat\s+200$/m);
+  assert.match(page, /<link rel="stylesheet" href="\/auth-gate\.css">/, "the gate stylesheet is root-absolute");
+  assert.match(page, /<script type="module" src="\/auth-gate\.mjs"><\/script>/, "the gate module is root-absolute");
+  assert.doesNotMatch(page, /src="\.\/auth-gate\.mjs"/);
+  assert.doesNotMatch(page, /href="\.\/auth-gate\.css"/);
+  // An inline script cannot be the answer either: the API serves this very page
+  // itself, with a content security policy of script-src 'self'.
+  assert.doesNotMatch(page, /<script>/);
+  // The gate itself must recognise the pretty URL and keep the attempt id, or a
+  // student would be sent back to study.html instead of their own result.
+  const gate = read("auth-gate.mjs");
+  assert.match(gate, /segments\.find\(part => GATED_PAGES\.has\(`\$\{part\}\.html`\)\)/);
+  assert.match(gate, /const attempt = query\.get\("attempt"\) \|\| \(inPath === "dashboard" \? "" : inPath\)/);
+  assert.match(gate, /REGISTRATION_REQUIRED_PAGES\.has\(page\)/);
 });

@@ -278,8 +278,13 @@ test("invitation errors name the reason, set the heading, and offer a safe accou
   assert.match(script, /A new link replaces the earlier link/, "the host is told that the old link stops working");
 });
 
-test("a new student opening an examination invitation is not sent to profile setup first", () => {
+test("an examination invitation is kept through the registration detour", () => {
   const auth = read("auth-page.mjs");
-  assert.match(auth, /PROFILE_NOT_CREATED" && wantsExaminer/, "the Examiner return address is kept");
-  assert.match(auth, /return \{ label: "Open the Examiner", url: nextUrl \};/);
+  // An invited student registers once and then lands back on the same
+  // invitation: the return address carries the invite parameter, and the
+  // registration page honours it.
+  assert.match(auth, /const wantsExaminer = nextUrl\.pathname\.endsWith\("\/examiner\.html"\)/);
+  assert.match(auth, /wantsExaminer \? "Open the Examiner"/);
+  assert.match(read("auth-gate.mjs"), /invite && \/\^\[A-Za-z0-9_-\]\{40,48\}\$\/\.test\(invite\)/, "an invitation survives the detour");
+  assert.match(read("registration-gate.mjs"), /"examiner\.html"/, "the Examiner is registration-gated");
 });

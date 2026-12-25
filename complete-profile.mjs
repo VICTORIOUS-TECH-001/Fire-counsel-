@@ -1,8 +1,12 @@
 import * as authClient from "./firebase/auth-client.mjs";
 import { INSTALLATION_POLICY } from "./installation.mjs";
+import { STUDENT_DASHBOARD_PAGE, safeReturnUrl } from "./registration-gate.mjs";
 
 const API = "/api/v1";
 const DRAFT_KEY = "fire-counsel-profile-draft-v1";
+// Where a finished registration continues: the page the student was sent here
+// from (an examination invitation, a saved result, the study workspace), or
+// their own student dashboard.
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,11 +56,13 @@ const MESSAGES = {
   consent: "Please confirm accuracy and accept the terms to continue."
 };
 
-function setStatus(message, tone = "") {
+function setStatus(message, tone = "", code = "") {
   const el = $("cp-status");
   el.textContent = message;
   if (tone) el.setAttribute("data-tone", tone);
   else el.removeAttribute("data-tone");
+  if (code) el.setAttribute("data-code", code);
+  else el.removeAttribute("data-code");
 }
 
 function fieldError(name, message) {
@@ -277,14 +283,12 @@ async function runAutosave() {
 
 /* ---------------- success & submit ---------------- */
 
+// Where a finished registration continues: the page the student was sent here
+// from (an examination invitation, a saved result, the AI studio, Fire Counsel
+// Social), or their own student dashboard. Only known same-origin pages are
+// honoured, so this can never be turned into an open redirect.
 function profileDestinationUrl() {
-  const raw = new URLSearchParams(location.search).get("next");
-  if (!raw) return "./student-workspace";
-  const trimmed = raw.trim();
-  if (trimmed === "student-workspace" || trimmed === "dashboard" || trimmed === "index.html") return "./student-workspace";
-  if (trimmed === "social" || trimmed === "social.html") return "./social.html";
-  if (["ai.html", "examiner.html", "exam-results.html", "library.html", "student-workspace"].includes(trimmed)) return `./${trimmed}`;
-  return "./student-workspace";
+  return safeReturnUrl(new URLSearchParams(location.search).get("next") || STUDENT_DASHBOARD_PAGE, location.href).href;
 }
 
 function showSuccess(studentId, already) {
@@ -297,7 +301,7 @@ function showSuccess(studentId, already) {
   const dashLink = $("cp-dashboard");
   if (dashLink) {
     dashLink.href = destination;
-    dashLink.textContent = destination === "./social.html" ? "Open Fire Counsel Social" : "Open My Student Dashboard";
+    dashLink.textContent = destination.endsWith("/social.html") ? "Open Fire Counsel Social" : "Open My Student Dashboard";
   }
   setStatus(already ? "Your profile is already complete." : "Registration complete! Opening your student dashboard…", "ok");
   if (!already) setTimeout(() => location.assign(destination), 2000);
@@ -570,11 +574,26 @@ async function boot() {
   if (profile.status === 404 && profile.body.code === "PROFILE_NOT_CREATED") return askForInstallation();
   if (profile.status === 200) return openForm(profile.body.data);
   if (profile.body.code === "STUDENT_PROFILES_DISABLED") {
-    return setStatus("Student registration is not open yet. Please try again shortly.", "error");
+    return setStatus("Student registration is not open yet. Please try again shortly.", "error", "STUDENT_PROFILES_DISABLED");
   }
+  // This account already belongs to another browser. Nothing is transferred,
+  // and there is no form here that could save anything.
+  if (profile.body.code === "INSTALLATION_MISMATCH") return explainInstallationMismatch(profile.body.error);
   // This account or browser may not register: a form could not be saved.
   if (profile.status === 401 || profile.status === 403) return setStatus(profile.body.error || "Please sign in again to continue.", "error");
   openForm(null);
+}
+
+/** The account belongs to another browser: never transfer it, explain the way out. */
+function explainInstallationMismatch(message) {
+  $("cp-install").hidden = true;
+  $("cp-form").hidden = true;
+  setStatus(
+    `${message || "This account is registered to another browser installation."} `
+    + "Open this page in the browser you registered, or ask a FIRE COUNSEL Ai administrator to reset your registered browser. "
+    + "Your saved notes and files stay on the device that made them.",
+    "error", "INSTALLATION_MISMATCH"
+  );
 }
 
 /** The profile is created only after the student has accepted what it binds. */

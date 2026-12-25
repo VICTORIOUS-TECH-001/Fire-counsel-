@@ -9,18 +9,27 @@ const pages = ["index.html", "admin.html", "auth.html", "ai.html", "examiner.htm
 const integrations = [
   ["ai.html", ["ai-studio.mjs", "research-search.mjs", "presence.mjs", "auth-gate.mjs"]],
   ["examiner.html", ["examiner.mjs", "auth-gate.mjs"]],
-  ["admin.html", ["auth-gate.mjs", "admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
+  ["admin.html", ["auth-gate.mjs", "admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-registrations.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
   ["library.html", ["auth-gate.mjs", "library.mjs"]],
   ["exam-results.html", ["auth-gate.mjs"]],
   ["sas.html", ["auth-gate.mjs"]],
   ["auth.html", ["auth-page.mjs"]],
-  ["complete-profile.html", ["complete-profile.mjs"]]
+  ["complete-profile.html", ["complete-profile.mjs"]],
 ];
 
 // Every private page wears the same lock screen as the AI studio. The public
 // landing and sign-in pages must never be gated, or nobody could get in.
 const gatedPages = ["ai.html", "examiner.html", "library.html", "exam-results.html", "sas.html", "admin.html"];
 const publicPages = ["index.html", "auth.html", "complete-profile.html"];
+
+// The Results Centre is also served at /exam-results/dashboard and
+// /exam-results/<attempt id>, where the host keeps the browser URL and "./"
+// would mean /exam-results/ — the gate would 404, leaving a private result page
+// with no sign-in and no registration check. It therefore loads the gate from
+// the site root, like every other URL in that file. An inline script is not an
+// option: the API serves the page with a CSP of script-src 'self'.
+const resultsGateStylesheet = '<link rel="stylesheet" href="/auth-gate.css">';
+const resultsGateModule = '<script type="module" src="/auth-gate.mjs"></script>';
 
 for (const page of gatedPages) {
   test(`${page} carries the shared sign-in gate`, () => {
@@ -30,10 +39,18 @@ for (const page of gatedPages) {
       'id="auth-gate"',
       'id="auth-gate-status"',
       'id="auth-gate-message"',
-      'id="auth-gate-signin"',
-      '<link rel="stylesheet" href="./auth-gate.css">',
-      'type="module" src="./auth-gate.mjs"'
+      'id="auth-gate-signin"'
     ]) assert.ok(html.includes(token), `${page} includes ${token}`);
+    if (page === "exam-results.html") {
+      assert.ok(html.includes(resultsGateStylesheet), "the gate stylesheet is loaded from the site root");
+      assert.ok(html.includes(resultsGateModule), "the gate module is loaded from the site root");
+      assert.doesNotMatch(html, /type="module" src="\.\/auth-gate\.mjs"/, "a relative gate script would 404 on the pretty URL");
+      assert.doesNotMatch(html, /href="\.\/auth-gate\.css"/, "a relative gate stylesheet would 404 on the pretty URL");
+      assert.doesNotMatch(html, /<script>/, "the API serves this page with script-src 'self', so no inline script");
+    } else {
+      assert.ok(html.includes('<link rel="stylesheet" href="./auth-gate.css">'), `${page} includes the gate stylesheet`);
+      assert.ok(html.includes('type="module" src="./auth-gate.mjs"'), `${page} includes the gate module`);
+    }
   });
 }
 
@@ -50,7 +67,8 @@ for (const [page, modules] of integrations) {
     const html = read(page);
     const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
     for (const module of modules) {
-      assert.ok(html.includes(`type="module" src="./${module}"`) || html.includes(`type="module" src="/${module}"`), `${module} is mounted`);
+      const mounted = html.includes(`type="module" src="./${module}"`) || html.includes(`type="module" src="/${module}"`);
+      assert.ok(mounted, `${module} is mounted`);
       for (const match of read(module).matchAll(/["']#([a-z][a-z-]+)["']/g)) {
         assert.ok(ids.has(match[1]), `${module}: #${match[1]} exists in ${page}`);
       }
@@ -92,7 +110,10 @@ test("all page logos and PWA icons use the supplied flame instead of the retired
   assert.ok(!existsSync(resolve(root, "assets/images/fire-counsel-brand.jpg")), "the old artwork is removed");
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes(`src="${image}"`), `${page}: the supplied logo is mounted`);
+    // The Results Centre is also served from /exam-results/<attempt id>, where
+    // "./" would mean /exam-results/, so its URLs are root-absolute.
+    const mounted = html.includes(`src="${image}"`) || html.includes(`src="/${image.slice(2)}"`);
+    assert.ok(mounted, `${page}: the supplied logo is mounted`);
     assert.doesNotMatch(html, /fire-counsel-brand\.jpg/);
   }
   for (const size of [192, 512]) {

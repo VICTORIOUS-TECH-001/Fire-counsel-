@@ -1,7 +1,10 @@
 // Applies the reviewed, additive migrations listed below to DATABASE_URL.
 // 000_original_tables.sql creates the 27 original tables when they are missing
 // and leaves existing tables and their rows untouched. 001_student_profiles.sql
-// creates the browser-installation binding table for enabled student profiles.
+// creates the browser-installation binding table for enabled student profiles:
+// without student_account_installations no student can register the browser
+// their profile is bound to. It is additive and idempotent (CREATE TABLE IF NOT
+// EXISTS only) and needs the app_users table from 000.
 // Each migration is idempotent and recorded in schema_migrations.
 //
 //   cd backend && npm run db:migrate

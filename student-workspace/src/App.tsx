@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, RefreshCw, AlertCircle } from 'lucide-react';
-import { ApiError, apiFetch, getStudentDashboardNextUrl, loadCurrentStudentProfile, redirectToMainFireCounselSignIn, signOutOfFireCounsel } from './lib/api.ts';
+import { ApiError, apiFetch, getStudentDashboardNextUrl, loadCurrentStudentProfile, redirectToCompleteRegistration, redirectToMainFireCounselSignIn, signOutOfFireCounsel } from './lib/api.ts';
 import { subscribeToFireCounselAuth } from './lib/firebase.ts';
 import { FIRE_COUNSEL_URL } from './lib/fireCounselSite.ts';
 import { openCreateExamInBuiltInHall, openExamInBuiltInHall } from './lib/examHall.ts';
@@ -226,11 +226,16 @@ export function App() {
       const profileResult = await loadCurrentStudentProfile();
       setUser(profileResult.user);
       setRegistrationCompleted(profileResult.registrationCompleted);
+      // A Google sign-in is not a registration: until the form is finished the
+      // dashboard does not open at all.
+      if (!profileResult.registrationCompleted) {
+        redirectToCompleteRegistration();
+        return;
+      }
       await loadWorkspaceData();
     } catch (err) {
       if (err instanceof ApiError && (err.status === 404 || err.code === 'PROFILE_NOT_CREATED')) {
-        const next = getStudentDashboardNextUrl();
-        window.location.replace(`${FIRE_COUNSEL_URL || ''}/complete-profile.html?next=${encodeURIComponent(next)}`);
+        redirectToCompleteRegistration();
         return;
       }
       if (err instanceof ApiError && err.status === 401) {

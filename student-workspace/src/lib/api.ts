@@ -188,6 +188,17 @@ export function redirectToMainFireCounselSignIn(nextOverride?: string): void {
   window.location.replace(fireCounselSignInUrl(currentNext));
 }
 
+/**
+ * An unfinished registration is not a banner the student may ignore: the
+ * dashboard closes and sends them to /complete-profile, remembering the tab
+ * they asked for. The server's own answer decides — a profile service that
+ * cannot answer never traps anyone on a form that could not be saved.
+ */
+export function redirectToCompleteRegistration(nextOverride?: string): void {
+  const next = encodeURIComponent(nextOverride || getStudentDashboardNextUrl());
+  window.location.replace(`${FIRE_COUNSEL_URL || ''}/complete-profile.html?next=${next}`);
+}
+
 export function getStudentDashboardNextUrl(): string {
   const params = new URLSearchParams(window.location.search);
   const tab = params.get('tab');

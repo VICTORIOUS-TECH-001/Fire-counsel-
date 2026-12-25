@@ -9,14 +9,18 @@ const baseProfile = {
 };
 const google = { ...student, email: "google@example.invalid", displayName: "Google Student", providerData: [{ providerId: "google.com" }] };
 
-test("complete-profile page loads with Google identity prefilled and shows verified email", async ({ page }) => {
+test("complete-profile shows the Google identity and says so when registration is switched off", async ({ page }) => {
   await stubAuth(page, { user: google });
   await page.route("**/api/v1/profile", route => json(route, { code: "STUDENT_PROFILES_DISABLED", error: "Student profiles are not enabled." }, 503));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/complete-profile.html");
-  await expect(page.locator("#cp-full-name")).toHaveValue("Google Student");
-  await expect(page.locator("#cp-email-field")).toContainText(google.email);
+  // The account is recognised and shown, but no form is offered that could not
+  // be saved — and the student is told why.
+  await expect(page.locator("#cp-email")).toHaveText(google.email);
   await expect(page.locator("#cp-status")).toContainText("not open yet");
+  await expect(page.locator("#cp-status")).toHaveAttribute("data-code", "STUDENT_PROFILES_DISABLED");
+  await expect(page.locator("#cp-form")).toBeHidden();
+  await expect(page.locator("#cp-install")).toBeHidden();
 });
 
 test("a binding denial on the auth screen cannot unlock student continuation", async ({ page }) => {

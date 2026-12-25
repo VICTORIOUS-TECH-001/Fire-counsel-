@@ -310,13 +310,13 @@ test("a stalled auth SDK import has a bounded check and falls back to the still-
   } finally { release(); }
 });
 
-test("new AI entry retains student-profile onboarding instead of bypassing an installation denial", async ({ page }) => {
+test("Google sign-in goes straight to the registration form, and never past an installation denial", async ({ page }) => {
   await stubAuth(page, { user: student });
   await page.route("**/api/v1/profile", route => json(route, { code: "PROFILE_NOT_CREATED" }, 404));
+  // No second click and no button to miss: an account with no student record
+  // lands on the registration form, remembering the page it asked for.
   await page.goto("/auth.html?next=ai.html");
-  await expect(page.locator("#continue-button")).toHaveText("Set up my student profile");
-  await page.locator("#continue-button").click();
-  await expect(page).toHaveURL(/\/complete-profile\.html$/);
+  await expect(page).toHaveURL(/\/complete-profile\.html\?next=ai\.html$/);
   await page.route("**/api/v1/profile", route => json(route, { error: "Different installation", code: "INSTALLATION_MISMATCH" }, 403));
   await page.goto("/auth.html?next=ai.html");
   await expect(page.locator("#auth-message")).toContainText("Different installation");

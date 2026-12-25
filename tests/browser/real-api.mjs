@@ -10,6 +10,7 @@ import { createExamResultsRouter } from "../../backend/src/routes/examResults.js
 import { createExamRouter } from "../../backend/src/routes/exams.js";
 import { createSasRouter } from "../../backend/src/routes/sas.js";
 import { createStudentProfileRouter } from "../../backend/src/routes/studentProfile.js";
+import { createAdminRegistrationsRouter } from "../../backend/src/routes/adminRegistrations.js";
 import { student } from "./fixtures.mjs";
 
 const fromBackend = createRequire(new URL("../../backend/package.json", import.meta.url));
@@ -118,6 +119,42 @@ export async function startProfileApi() {
     pool,
     signedInAgo(minutes) { signedInAt = minutes ? Date.now() - minutes * 60_000 : null; },
     connect: page => server.route(page, /\/api\/v1\/profile(?:\/|\?|$)/),
+    async close() {
+      await server.close();
+      await db.close();
+    }
+  };
+}
+
+/** The real administrator view of the student registrations stored in Neon. */
+export async function startRegistrationAdminApi() {
+  const { db, pool } = await newDatabase();
+  const server = await serve({ "/api/v1/admin/registrations": createAdminRegistrationsRouter({
+    poolProvider: () => pool, configured: () => true,
+    // The studio is opened by the synthetic administrator, so the bearer token
+    // the browser stub sends is verified as an administrator here.
+    verifyToken: signedInAs({ admin: true })
+  }) });
+  return {
+    pool,
+    /** A complete student record, exactly as /complete-profile writes it. */
+    async seedStudent({ uid = "ada", email = "ada@example.invalid", fullName = "Ada Obi", complete = true, studentId = "FC-2026-AB12CD34" } = {}) {
+      const row = await pool.query(
+        "INSERT INTO app_users (firebase_uid, email, full_name, account_status) VALUES ($1, $2, $3, 'active') RETURNING id",
+        [uid, email, fullName]);
+      if (!complete) return row.rows[0].id;
+      const university = await pool.query("SELECT id, name FROM universities ORDER BY name LIMIT 1");
+      await pool.query("INSERT INTO institution_memberships (user_id, university_id, academic_level) VALUES ($1, $2, '300 Level')",
+        [row.rows[0].id, university.rows[0].id]);
+      await pool.query(
+        `UPDATE app_users SET phone_number = '+2348031234567', state_of_origin = 'Enugu', local_government_area = 'Nsukka',
+                faculty = 'Law', department = 'Public Law', programme = 'LL.B', academic_session = '2026/2027',
+                learning_purpose = 'all', preferred_learning_mode = 'reading', terms_consent_at = NOW(),
+                profile_completed = true, profile_completed_at = NOW(), fire_counsel_student_id = $2
+          WHERE id = $1`, [row.rows[0].id, studentId]);
+      return row.rows[0].id;
+    },
+    connect: page => server.route(page, "**/api/v1/admin/registrations**"),
     async close() {
       await server.close();
       await db.close();

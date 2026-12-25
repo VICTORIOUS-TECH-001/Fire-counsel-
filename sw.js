@@ -7,7 +7,7 @@ const ENGINE_CACHE_PREFIX = "fire-counsel-engines-";
 const APP_SHELL = [
   "./", "./index.html", "./ai.html", "./examiner.html",
   "./site.css", "./home-hero.css", "./home-learning.css", "./home-ai.css", "./home-case-video.css", "./home-ending.css", "./public-pages.css", "./about.html", "./features.html", "./home-ending.mjs", "./branding.css", "./site.js", "./home-hero.mjs", "./home-learning-video.mjs", "./home-ai.mjs", "./home-ai-access.mjs", "./homepage-copy.mjs", "./homepage-media.mjs", "./home-case-video.mjs", "./integrations.css", "./auth-gate.css",
-  "./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs",
+  "./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs", "./registration-gate.mjs",
   "./auth.html", "./auth.css", "./auth-page.mjs", "./complete-profile.html", "./complete-profile.css", "./complete-profile.mjs",
   "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./presence.mjs", "./pdf-reader.mjs",
   "./examiner.css", "./examiner.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",

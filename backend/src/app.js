@@ -16,6 +16,7 @@ import { createStudentMaterialsRouter } from "./routes/studentMaterials.js";
 import { createResearchSearchRouter } from "./routes/researchSearch.js";
 import { createSearchRouter } from "./routes/search.js";
 import { createStudentProfileRouter } from "./routes/studentProfile.js";
+import { createAdminRegistrationsRouter } from "./routes/adminRegistrations.js";
 import { trustedProxyNetworks } from "./config/trustedProxy.js";
 import { createWebsiteHandler, createWebsiteHeaders } from "./website.js";
 import { createAiRouter } from "./routes/ai.js";
@@ -418,6 +419,9 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   };
   // Strictly allowlisted CRUD for administrator-managed Neon content.
   app.use("/api/v1/admin/database", createAdminDatabaseRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
+  // Every registration a student completes is stored in Neon; this is where the
+  // administrator reads them back.
+  app.use("/api/v1/admin/registrations", createAdminRegistrationsRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/sas", createSasRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/profile", createStudentProfileRouter(studentSetup));
   app.use("/api/v1/student", createUnifiedStudentRouter({ env, verifyToken, configured: databaseConfigured }));

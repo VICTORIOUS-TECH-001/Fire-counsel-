@@ -8,7 +8,13 @@
 <title>Fire Counsel Ai — Results Centre</title>
 <link rel="stylesheet" href="/examiner.css">
 <link rel="stylesheet" href="/exam-results.css">
-<link rel="stylesheet" href="./auth-gate.css">
+<!-- The Results Centre is also served at /exam-results/dashboard and
+     /exam-results/<attempt id>, where the host keeps the browser URL. There
+     "./" would mean /exam-results/, so the sign-in gate would 404 and this
+     private page would open with no gate and no student-registration check.
+     Its URLs are therefore root-absolute, like every other URL in this file.
+     No inline script: the API serves this page with script-src 'self'. -->
+<link rel="stylesheet" href="/auth-gate.css">
 </head>
 <body data-auth-gate="pending">
 
@@ -17,10 +23,10 @@
 <div id="paper-modal" class="paper-modal" hidden role="dialog" aria-modal="true" aria-label="Original answer paper"><header><strong id="paper-title">Original answer paper</strong><button class="btn" id="paper-close" type="button">Close</button></header><div id="paper-content"></div></div>
 <footer class="fc-page-footer"><span>FIRE COUNSEL Ai · Ignite your legal intelligence</span><nav aria-label="Footer"><a href="/">Home</a><a href="/publications">Publications</a><a href="/library.html">Library</a><a href="/auth.html">Student Portal</a></nav></footer>
 <script type="module" src="/exam-results.mjs"></script>
-<script type="module" src="./auth-gate.mjs"></script>
+<script type="module" src="/auth-gate.mjs"></script>
 <div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
   <div class="auth-gate-card">
-    <span class="auth-gate-emblem" aria-hidden="true"><img class="auth-gate-brand fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+    <span class="auth-gate-emblem" aria-hidden="true"><img class="auth-gate-brand fc-brand-emblem" src="/assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
     <p class="auth-gate-status" id="auth-gate-status" role="status" aria-live="polite">Checking your <strong>sign-in&hellip;</strong></p>
     <p class="auth-gate-wait">Please wait a moment</p>
     <div class="auth-gate-progress" aria-hidden="true"><i></i></div>
