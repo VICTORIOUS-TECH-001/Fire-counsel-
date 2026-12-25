@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Local development and regression checks for the FIRE COUNSEL Ai PWA",
   "engines": {
-    "node": ">=22.22.1"
+    "node": ">=22.22.3"
   },
   "scripts": {
     "dev": "python3 tools/dev_server.py",

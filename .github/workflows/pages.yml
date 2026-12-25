@@ -35,7 +35,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.22.1"
+          node-version: "22.22.3"
       - name: Collect the allowlisted public site
         run: |
           node -e '

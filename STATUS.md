@@ -1,8 +1,14 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 25 December 2026 (UTC), branch `arena/f38dac63-fire-counsel` (student registration switched on and enforced after Google sign-in, registrations shown in the Admin Studio, and the student dashboard closed to an unfinished registration)
+**Latest update:** 25 December 2026 (UTC), branch `arena/f38dac63-fire-counsel` (the pinned Node version that stopped the checks from starting the API)
 
-## Current pass — every student completes their registration
+## Current pass — the checks can start the API again
+
+- **What was failing.** Every "Local regression checks" run on `main` since the Node pin (`8f2b79d`) died in about 2½ minutes: the browser step could not start its API, so no browser test ran and the "Publish website" workflow, which waits for those checks, was skipped every time. The error was `request for './jwe/compact/decrypt.js' is from a module not been linked`, raised while `jwks-rsa` did `require('jose')` inside `firebase-admin`.
+- **Why.** `jose` is ESM-only (`"type": "module"`, and its entry imports `./jwe/compact/decrypt.js`), so that `require()` is Node's require-ESM path. Node **22.22.1** — the version pinned in `checks.yml`, `neon-migrate.yml`, `neon-tables.yml`, `pages.yml`, `render.yaml` and `engines` — fails on it; Node **22.22.3** runs the same API and the same browser suite without trouble. Before the pin (`node-version: 22`, which resolved higher) these jobs ran the full 14–28 minutes.
+- **What changed.** The pin is now `22.22.3` in all four workflows and in `render.yaml`, and `engines` in `package.json` / `backend/package.json` (with their lock files) is `>=22.22.3`, so neither CI nor Render can land on the broken release again. Nothing else was touched. Verified on Node 22.22.3: the API starts, `npm test` (276 frontend, 575 backend, 14 local Firebase, 18 proxy), lint and `check` all pass.
+
+## Previous pass — every student completes their registration
 
 - **Why students were not being sent to the registration form.** The redirect gave up on every answer that was not a clean "200 and incomplete" — a 503, a 403, a network error or an API without the `registration` block all returned silently — and it dropped the page the student was going to. Nothing forced the continuation either: an unfinished registration only offered a button on some destinations, the Examiner was exempt, a saved result said "no registration is required", and the student dashboard merely showed a banner. This pass closes all of that.
 - **Student registration is enabled.** `STUDENT_PROFILES_ENABLED=true` in `render.yaml` and `backend/.env.example`; `001_student_profiles.sql` (the browser-installation binding) and `024_student_profile_completion.sql` (the registration fields) are in `APPLY` and `EXPECTED_TABLES` in `backend/scripts/migrate.js`. Until the running service really has the variable (Render dashboard, not just the blueprint) `/api/v1/profile` answers `503 STUDENT_PROFILES_DISABLED` and nothing can be enforced — `/complete-profile.html` says so in words.
