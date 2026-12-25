@@ -104,11 +104,6 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return BytesIO(b"")
-        # A public case page keeps its clean address (/cases/<slug>) so the
-        # module can read the slug from location.pathname, exactly as the
-        # server-rendered page does in production.
-        if re.fullmatch(r"/cases/[a-z0-9]+(?:-[a-z0-9]+)*", url_path):
-            self.path = "/cases.html"
         if re.fullmatch(r"/exam-results/(?:dashboard|[0-9a-fA-F-]{36})", url_path):
             # Preserve the browser URL (so the module can read the attempt ID),
             # but serve the single Results Centre shell through the public allowlist.

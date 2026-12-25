@@ -115,20 +115,6 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(status, 301)
         self.assertEqual(headers["Location"], "/exam-results/dashboard")
 
-    def test_public_case_pages_keep_their_clean_address_in_the_preview(self):
-        status, _headers, body = self.request("/cases/donoghue-v-stevenson-1932")
-        self.assertEqual(status, 200)
-        self.assertIn(b"cases.mjs", body)
-        # The module reads the slug from location.pathname, exactly as in
-        # production, so the address bar is not rewritten to cases.html.
-        self.assertIn(b"<h1>Case <span>Search</span></h1>", body)
-        status, headers, _body = self.request("/cases")
-        self.assertEqual(status, 301)
-        self.assertEqual(headers["Location"], "/cases.html")
-        status, _headers, body = self.request("/cases.html")
-        self.assertEqual(status, 200)
-        self.assertIn(b"Free to read", body)
-
     def test_backend_git_tools_rules_test_files_and_package_metadata_are_private(self):
         for server in [self.main, self.admin]:
             for path in ["/.git/HEAD", "/%2egit/HEAD", "/backend/package.json", "/backend/.env", "/backend/%2eenv", "/tools/dev_server.py", "/firebase/firestore.rules", "/firebase/package.json", "/firebase/tests/security.rules.test.mjs", "/package.json", "/package-lock.json", "/tests/frontend/page-wiring.test.mjs", "/README.md"]:

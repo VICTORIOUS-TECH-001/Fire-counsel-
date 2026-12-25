@@ -21,5 +21,3 @@
 /complete-profile  /complete-profile.html  301
 /dashboard  /student-workspace  301
 /dashboard/ /student-workspace  301
-/cases      /cases.html  200
-/cases/*    /cases.html  200
