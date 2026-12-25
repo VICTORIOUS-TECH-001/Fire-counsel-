@@ -30,7 +30,7 @@ function dbError(res, error) {
   }
   if (error?.code === "42P01" || error?.code === "42703") {
     return res.status(503).json({
-      error: "The Case Portal tables are not in Neon yet. Run the migration (026_case_portal.sql), then try again.",
+      error: "The Case Portal tables are not in Neon yet. Run the migration (027_case_portal.sql), then try again.",
       code: "CASES_SCHEMA_NOT_READY"
     });
   }

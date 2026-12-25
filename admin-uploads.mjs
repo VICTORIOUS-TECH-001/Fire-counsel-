@@ -5,7 +5,7 @@
 import { adminResponse, statusRetryDelay } from "./admin-network.mjs";
 
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch]);
+import { escapeHTML } from "./admin-escape.mjs";
 const PURPOSE_LABEL = { material: "Course material", case: "Case judgment", past_questions: "Past-question paper", material_version: "New version" };
 const STATUS_LABEL = { uploaded: "Waiting", processing: "Reading…", ready: "Check the text", saved: "Saved", failed: "Failed" };
 const METHOD_LABEL = { pdf_text: "PDF text (no AI needed)", docx: "Word file", text: "Text file", admin_workstation: "Reviewed in Counsel Working Station", ocr_space: "OCR.space" };

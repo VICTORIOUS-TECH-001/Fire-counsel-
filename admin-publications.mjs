@@ -9,7 +9,7 @@
 // The AI check button asks the server for grammar fixes, a corrected draft
 // and better hashtags/SEO — suggestions only, applied on the admin's click.
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>\"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+import { escapeHTML } from "./admin-escape.mjs";
 
 let authClient = null;
 let verified = false;

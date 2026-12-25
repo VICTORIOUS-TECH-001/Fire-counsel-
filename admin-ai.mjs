@@ -1,8 +1,8 @@
 // Admin Studio: AI provider status, private prompts, default daily limits and
 // the account list with Active/Offline badges. Every call is checked by the
 // server (Firebase token + admin claim); nothing here is trusted on its own.
+import { escapeHTML } from "./admin-escape.mjs";
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch]);
 const FEATURES = [["chat", "Chats"], ["case", "Cases"], ["notes", "Notes"], ["questions", "Questions"]];
 
 let authClient = null;

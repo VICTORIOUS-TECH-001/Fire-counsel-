@@ -36,7 +36,7 @@ before(async () => {
     "016_learning_intelligence.sql",
     "019_sas_administration.sql",
     "024_student_profile_completion.sql",
-    "025_unified_student_social_workspace.sql"
+    "026_unified_student_social_workspace.sql"
   ]) {
     const sql = readFileSync(new URL(file, migDir), "utf8").replace(/CREATE EXTENSION IF NOT EXISTS vector;/gi, "");
     await db.exec(sql);

@@ -10,6 +10,10 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
+// If no AI_BASE_URL is configured, the server falls back to this default endpoint.
+// SECURITY NOTE: This creates a hidden dependency on an external Cloudflare Worker.
+// For production deployments, explicitly set AI_BASE_URL in the environment to avoid
+// silent routing to this default. The default is provided for development convenience.
 const DEFAULT_AI_BASE_URL = "https://new-engine.victorioustechaistudio.workers.dev/v1";
 const SERPAPI_URL = "https://serpapi.com/search.json";
 const TAVILY_URL = "https://api.tavily.com/search";

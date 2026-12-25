@@ -1,7 +1,7 @@
 // Admin Studio: the student feedback inbox. Every read and update goes through
 // the same authenticated admin API; the browser never decides who is an admin.
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+import { escapeHTML } from "./admin-escape.mjs";
 const STATUS_LABELS = { new: "New", reviewing: "Reviewing", planned: "Planned", done: "Done" };
 const SOURCE_LABELS = { exam_result: "After an exam", chat: "From the AI", general: "General" };
 

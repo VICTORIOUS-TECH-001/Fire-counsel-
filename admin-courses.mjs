@@ -3,7 +3,7 @@
 // Firebase admin claim on every call). Published courses appear on every
 // student's "My courses" page and in the AI studio course list.
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch]);
+import { escapeHTML } from "./admin-escape.mjs";
 const NEW_UNIVERSITY = "__new__";
 
 let authClient = null;

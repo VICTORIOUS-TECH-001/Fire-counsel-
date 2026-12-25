@@ -2,11 +2,10 @@
 // All text is HTML-escaped first; only http(s)/mailto links are kept and they
 // open in a new tab without referrer. No raw HTML from the AI is ever inserted.
 
-const MAX_BLOCKQUOTE_DEPTH = 12;
+// Re-export escapeHTML from the shared module for backwards compatibility.
+export { escapeHTML } from "./admin-escape.mjs";
 
-export function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch]);
-}
+const MAX_BLOCKQUOTE_DEPTH = 12;
 
 export function safeHref(raw) {
   try {

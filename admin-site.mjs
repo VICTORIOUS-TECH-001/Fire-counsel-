@@ -3,7 +3,7 @@
 // Firestore document; Neon holds drafts, version archives and photos. Every
 // API write independently enforces Google/admin. The editor uses admin.js.
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch]);
+import { escapeHTML } from "./admin-escape.mjs";
 const editor = $("#json-editor");
 
 let authClient = null;

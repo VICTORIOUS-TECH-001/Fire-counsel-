@@ -1,3 +1,12 @@
+// Admin database CRUD router — manages education/legal content tables in Neon.
+//
+// SECURITY CONTRACT: Table and column names are interpolated into SQL queries
+// (e.g., `SELECT ${columns} FROM ${dataset.table}`). This is safe because:
+//   1. All table names come from the frozen ADMIN_DATABASE_CATALOG in databaseCatalog.js.
+//   2. All column names come from dataset.fields, which are defined in the catalog.
+//   3. Both are validated against IDENTIFIER_RE = /^[a-z_][a-z0-9_]*$/ before interpolation.
+//   4. User-supplied VALUES are always parameterized ($1, $2, ...) — never interpolated.
+// If you add a new dataset to the catalog, ensure its table and field names match IDENTIFIER_RE.
 import express from "express";
 import { getPool } from "../config/database.js";
 import { getAdminDatabaseCatalog, getAdminDataset } from "../config/databaseCatalog.js";

@@ -16,7 +16,7 @@ import { renderCasesPage, renderCasePage, renderCaseNotFound } from "../src/serv
 import { saveCaseFile, readCaseFile, isPdfBuffer, safeFileName } from "../src/services/cases/storage.js";
 import { portalColumnsReady } from "../src/services/cases/columns.js";
 
-const migration = readFileSync(new URL("../migrations/026_case_portal.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../migrations/027_case_portal.sql", import.meta.url), "utf8");
 const ENV = { PUBLIC_BASE_URL: "https://example.test" };
 
 const BASE_LEGAL_CASES = `
