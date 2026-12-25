@@ -551,7 +551,9 @@ test.describe("on the production server", () => {
     await open(page, "speech");
     await page.locator("#open-listen").click();
     await expect(page.locator(".lib-download")).toContainText("Finish the voice download");
-    await page.getByRole("button", { name: "Download (72 MB)" }).click();
+    // The engine and two model parts are kept, so only the rest is left: the
+    // name carries that figure, whatever it is after a change of file sizes.
+    await page.getByRole("button", { name: /^Download \(\d+ MB\)$/ }).click();
     await expect(page.locator(".lib-download")).toContainText("The download stopped", { timeout: 20_000 });
     expect(asked.filter((part) => part < 2)).toEqual([0, 1]);
   });
