@@ -1,8 +1,8 @@
 // Admin Studio: review AI-detected and student-supplied legal authorities.
 // A candidate is never published by this module's read path. Approval requires
 // an administrator-confirmed source and goes through the server-side admin API.
+import { escapeHTML } from "./admin-escape.mjs";
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 const STATUS_LABELS = {
   pending: "Pending", requires_review: "Needs review", verified_match: "Name matches approved authority",
   approved: "Approved", rejected: "Rejected", duplicate: "Duplicate", conflict: "Conflict"

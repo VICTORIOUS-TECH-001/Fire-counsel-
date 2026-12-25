@@ -6,7 +6,7 @@
 // Google can index and the AI can search.
 
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+import { escapeHTML } from "./admin-escape.mjs";
 
 let authClient = null;
 let verified = false;

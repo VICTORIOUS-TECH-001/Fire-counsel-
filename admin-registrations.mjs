@@ -4,7 +4,7 @@
 // every request. Read-only: corrections and browser resets stay in the Student
 // Administration Suite, where they are audited.
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+import { escapeHTML } from "./admin-escape.mjs";
 const PAGE_SIZE = 25;
 
 let authClient = null;
