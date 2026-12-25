@@ -2,13 +2,21 @@
 // public articles. Every call goes through the server, which verifies the
 // Firebase admin claim. Featured images upload to Supabase Storage when the
 // server has it configured, otherwise to the existing Neon media store.
+//
+// An article can also start from an uploaded file: PDF, Word (.docx) or
+// text is read on the server and fills this form (title, excerpt, content,
+// suggested category and hashtags) for the admin to check and complete.
+// The AI check button asks the server for grammar fixes, a corrected draft
+// and better hashtags/SEO — suggestions only, applied on the admin's click.
 const $ = (selector) => document.querySelector(selector);
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+const escapeHTML = (value) => String(value ?? "").replace(/[&<>\"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 let authClient = null;
 let verified = false;
 let editingId = null;
 let articles = [];
+let pendingSource = null;
+let lastAssist = null;
 
 async function api(path, options = {}) {
   const response = await authClient.apiRequest(path, options);
@@ -23,8 +31,40 @@ function slugify(title) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "article";
 }
 
+/** “NigerianLaw” → “Nigerian Law” for the hashtags text field. */
+function humaniseTag(tag) {
+  return String(tag || "").replace(/^#/, "").replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+}
+
+/** Mirror of the server hashtag format, for the live “#Chip” preview. */
+function toHashtag(phrase) {
+  const words = String(phrase || "").normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .replace(/&/g, " and ").replace(/#/g, " ").split(/[^A-Za-z0-9]+/).filter(Boolean)
+    .map((w) => {
+      if (w.length < 2) return w.toUpperCase();
+      if (/[a-z][A-Z]/.test(w)) return w.charAt(0).toUpperCase() + w.slice(1);
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    });
+  const tag = words.join("").slice(0, 60);
+  return /^[A-Za-z0-9]+$/.test(tag) && /[A-Za-z]/.test(tag) ? tag : null;
+}
+
+function hashtagPhrasesFromField() {
+  return $("#pub-hashtags") ? [...new Set(
+    String($("#pub-hashtags").value || "").split(/[,;]+/).map((p) => p.trim()).filter(Boolean)
+  )] : [];
+}
+
+function updateHashtagPreview() {
+  const node = $("#pub-hashtags-preview");
+  if (!node) return;
+  const tags = hashtagPhrasesFromField().map(toHashtag).filter(Boolean);
+  node.textContent = tags.length ? `On the article: ${tags.map((t) => `#${t}`).join(" ")}` : "";
+}
+
 function setEnabled(on) {
-  for (const id of ["#publication-new", "#publication-search", "#publication-status-filter", "#publication-refresh"]) {
+  for (const id of ["#publication-new", "#publication-upload", "#publication-search", "#publication-status-filter", "#publication-refresh"]) {
     const node = $(id); if (node) node.disabled = !on;
   }
   const status = $("#publications-panel-status");
@@ -35,13 +75,16 @@ function renderList() {
   const tbody = $("#publication-rows");
   if (!tbody) return;
   $("#publications-summary").textContent = `${articles.length} article${articles.length === 1 ? "" : "s"} shown.`;
-  tbody.innerHTML = articles.length ? articles.map((a) => `<tr>
-    <td><strong>${escapeHTML(a.title)}</strong><br><small>/publications/${escapeHTML(a.slug)} · ${escapeHTML(a.author_name || "")}</small></td>
+  tbody.innerHTML = articles.length ? articles.map((a) => {
+    const tags = (a.hashtags || []).slice(0, 3).map((t) => `#${escapeHTML(t)}`).join(" ");
+    return `<tr>
+    <td><strong>${escapeHTML(a.title)}</strong><br><small>/publications/${escapeHTML(a.slug)} · ${escapeHTML(a.author_name || "")}${tags ? `<br>${tags}` : ""}${a.source_file_name ? `<br>From file: ${escapeHTML(a.source_file_name)}` : ""}</small></td>
     <td>${escapeHTML(a.status)}</td><td>${escapeHTML(a.category)}</td><td>${Number(a.views || 0).toLocaleString()}</td>
     <td>${a.updated_at ? new Date(a.updated_at).toLocaleDateString() : ""}</td>
     <td><button type="button" class="button button-light" data-edit-publication="${a.id}">Edit</button>
-    ${a.status === "published" ? `<a class="button button-light" href="/publications/${escapeHTML(a.slug)}" target="_blank" rel="noopener">View ↗</a>` : ""}</td></tr>`).join("")
-    : `<tr><td colspan="6">No articles yet. Press “New article”.</td></tr>`;
+    ${a.status === "published" ? `<a class="button button-light" href="/publications/${escapeHTML(a.slug)}" target="_blank" rel="noopener">View ↗</a>` : ""}</td></tr>`;
+  }).join("")
+    : `<tr><td colspan="6">No articles yet. Press “New article” or upload a PDF/Word file.</td></tr>`;
 }
 
 async function load() {
@@ -69,13 +112,31 @@ async function loadAnalytics() {
   } catch { /* analytics are best-effort */ }
 }
 
+function resetAiResults() {
+  lastAssist = null;
+  const box = $("#publication-ai-results");
+  if (box) box.hidden = true;
+  const status = $("#publication-ai-status");
+  if (status) status.textContent = "";
+  for (const id of ["#publication-ai-grammar", "#publication-ai-hashtags"]) {
+    const node = $(id); if (node) node.innerHTML = "";
+  }
+  for (const id of ["#publication-ai-apply-corrected", "#publication-ai-apply-seo"]) {
+    const node = $(id); if (node) node.hidden = true;
+  }
+}
+
 function fillForm(article) {
   editingId = article?.id || null;
+  pendingSource = article?.source_file_name
+    ? { file_name: article.source_file_name, format: article.source_format || null }
+    : null;
   $("#publication-form-eyebrow").textContent = article ? "EDIT ARTICLE" : "NEW ARTICLE";
   $("#publication-form-title").textContent = article ? "Edit article" : "Write an article";
   $("#publication-delete").hidden = !article;
   $("#pub-title").value = article?.title || "";
   $("#pub-slug").value = article?.slug || "";
+  if ($("#pub-slug")) $("#pub-slug").dataset.touched = article ? "1" : "";
   $("#pub-category").value = article?.category || "General";
   $("#pub-status").value = article?.status || "draft";
   $("#pub-author").value = article?.author_name || "Fire Counsel AI";
@@ -86,6 +147,11 @@ function fillForm(article) {
   $("#pub-content").value = article?.content_markdown || "";
   $("#pub-image-url").value = article?.featured_image_url || "";
   $("#pub-image-alt").value = article?.featured_image_alt || "";
+  const previewImage = $("#pub-image-preview");
+  if (previewImage) {
+    previewImage.hidden = !article?.featured_image_url;
+    if (article?.featured_image_url) previewImage.src = article.featured_image_url;
+  }
   $("#pub-seo-title").value = article?.seo_title || "";
   $("#pub-meta-description").value = article?.meta_description || "";
   $("#pub-primary-keyword").value = article?.primary_keyword || "";
@@ -93,9 +159,20 @@ function fillForm(article) {
   $("#pub-secondary-keywords").value = (article?.secondary_keywords || []).join(", ");
   $("#pub-related-phrases").value = (article?.related_phrases || []).join(", ");
   $("#pub-authorities").value = (article?.authorities || []).join(", ");
+  $("#pub-hashtags").value = (article?.hashtags || []).map(humaniseTag).join(", ");
   $("#pub-featured").checked = Boolean(article?.featured);
   $("#pub-indexable").checked = article?.indexable !== false;
+  const fileStatus = $("#pub-file-status");
+  if (fileStatus) {
+    fileStatus.textContent = article?.source_file_name
+      ? `This article was started from "${article.source_file_name}". Edit anything below, or upload a new file to replace the text.`
+      : "";
+  }
+  const imageStatus = $("#pub-image-status");
+  if (imageStatus) imageStatus.textContent = "";
+  resetAiResults();
   $("#publication-form").hidden = false;
+  updateHashtagPreview();
   updatePreview();
 }
 
@@ -113,11 +190,12 @@ function updatePreview() {
   if ($("#pub-image-url").value) { img.src = $("#pub-image-url").value; img.hidden = false; } else { img.hidden = true; }
   const warnings = [];
   if (!$("#pub-title").value.trim()) warnings.push("title missing");
-  if (!$("#pub-content").value.trim()) warnings.push("content missing");
+  if (!$("#pub-content").value.trim()) warnings.push("content missing (upload a PDF/Word file above, or type here)");
   if (!$("#pub-image-url").value) warnings.push("no featured image (a fallback image will be used)");
   if (!$("#pub-seo-title").value.trim()) warnings.push("SEO title will be auto-generated");
   if (!$("#pub-meta-description").value.trim()) warnings.push("meta description will be auto-generated");
   if (!$("#pub-primary-keyword").value.trim()) warnings.push("no primary keyword");
+  if (!$("#pub-hashtags")?.value.trim()) warnings.push("no hashtags yet — the AI check can suggest them");
   $("#publication-warnings").textContent = warnings.length ? `Warnings: ${warnings.join("; ")}.` : "Ready to publish.";
 }
 
@@ -131,7 +209,9 @@ function payload() {
     seo_title: $("#pub-seo-title").value, meta_description: $("#pub-meta-description").value,
     primary_keyword: $("#pub-primary-keyword").value, search_intent: $("#pub-search-intent").value,
     secondary_keywords: $("#pub-secondary-keywords").value, related_phrases: $("#pub-related-phrases").value,
-    authorities: $("#pub-authorities").value, featured: $("#pub-featured").checked, indexable: $("#pub-indexable").checked
+    authorities: $("#pub-authorities").value, hashtags: $("#pub-hashtags").value,
+    source_file_name: pendingSource?.file_name || null, source_format: pendingSource?.format || null,
+    featured: $("#pub-featured").checked, indexable: $("#pub-indexable").checked
   };
 }
 
@@ -196,6 +276,10 @@ document.addEventListener("fire-counsel:admin-panel", (event) => {
 });
 
 $("#publication-new")?.addEventListener("click", () => fillForm(null));
+$("#publication-upload")?.addEventListener("click", () => {
+  fillForm(null);
+  $("#pub-file")?.click();
+});
 $("#publication-refresh")?.addEventListener("click", load);
 $("#publication-status-filter")?.addEventListener("change", load);
 let searchTimer;
@@ -210,6 +294,62 @@ $("#pub-title")?.addEventListener("input", () => {
   if (!editingId && !slug.dataset.touched) slug.value = slugify($("#pub-title").value);
 });
 $("#pub-slug")?.addEventListener("input", (event) => { event.target.dataset.touched = "1"; updatePreview(); });
+$("#pub-hashtags")?.addEventListener("input", () => { updateHashtagPreview(); updatePreview(); });
+
+// --- Start from an uploaded PDF / Word file ---------------------------------
+$("#pub-file")?.addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const status = $("#pub-file-status");
+  event.target.value = "";
+  if (!verified || !authClient) { status.textContent = "Sign in as admin first."; return; }
+  if ($("#pub-content").value.trim()
+    && !window.confirm("Replace the current article text with the uploaded file? Your other details stay as they are.")) {
+    status.textContent = "Upload cancelled — the current text was kept.";
+    return;
+  }
+  status.textContent = `Reading “${file.name}”…`;
+  try {
+    const response = await authClient.apiRequest("/api/v1/admin/publications/import", {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) },
+      body: file
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || `Upload failed (${response.status}).`);
+    const draft = body.data;
+    pendingSource = { file_name: draft.file_name, format: draft.format };
+    if (draft.title_suggestion) {
+      $("#pub-title").value = draft.title_suggestion;
+      const slug = $("#pub-slug");
+      if (!editingId) { slug.value = draft.slug_suggestion || slugify(draft.title_suggestion); slug.dataset.touched = ""; }
+    }
+    if (draft.excerpt_suggestion) $("#pub-excerpt").value = draft.excerpt_suggestion;
+    if (draft.category_suggestion) $("#pub-category").value = draft.category_suggestion;
+    $("#pub-content").value = draft.content_markdown || "";
+    $("#pub-hashtags").value = (draft.suggested_hashtags || []).map(humaniseTag).join(", ");
+    resetAiResults();
+    const pages = draft.page_count ? `, ${draft.page_count} page${draft.page_count === 1 ? "" : "s"}` : "";
+    status.textContent = `Filled from ${draft.file_name} (${String(draft.format).toUpperCase()}${pages}, ${Number(draft.characters || 0).toLocaleString()} characters). Now check the details below, add a featured image if you like, then Save / Publish.`
+      + (draft.warnings?.length ? ` ${draft.warnings.join(" ")}` : "");
+    updateHashtagPreview();
+    updatePreview();
+  } catch (error) { status.textContent = error.message; }
+});
+
+// --- Featured image upload (photo file, no typing a URL) --------------------
+async function uploadImageFile(file) {
+  const response = await authClient.apiRequest("/api/v1/admin/publications/images", {
+    method: "POST", headers: { "Content-Type": file.type }, body: file
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Upload failed (${response.status}).`);
+  return body.data;
+}
+
+function altFromFileName(name) {
+  return String(name || "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+}
 
 $("#pub-image")?.addEventListener("change", async (event) => {
   const file = event.target.files?.[0];
@@ -217,17 +357,161 @@ $("#pub-image")?.addEventListener("change", async (event) => {
   const status = $("#pub-image-status");
   status.textContent = "Uploading…";
   try {
-    const response = await authClient.apiRequest("/api/v1/admin/publications/images", {
-      method: "POST", headers: { "Content-Type": file.type }, body: file
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || `Upload failed (${response.status}).`);
-    $("#pub-image-url").value = body.data.url;
-    status.textContent = `Uploaded to ${body.data.storage}.`;
+    const data = await uploadImageFile(file);
+    $("#pub-image-url").value = data.url;
+    if (!$("#pub-image-alt").value.trim()) $("#pub-image-alt").value = altFromFileName(file.name);
+    const preview = $("#pub-image-preview");
+    if (preview) { preview.src = data.url; preview.hidden = false; }
+    status.textContent = `Uploaded to ${data.storage}.`;
     updatePreview();
   } catch (error) { status.textContent = error.message; }
 });
 
+// --- Picture inside the article text ----------------------------------------
+$("#pub-inline-image")?.addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const status = $("#pub-inline-image-status");
+  status.textContent = "Uploading picture…";
+  try {
+    const data = await uploadImageFile(file);
+    const alt = altFromFileName(file.name) || "Article image";
+    const markdown = `![${alt}](${data.url})`;
+    const content = $("#pub-content");
+    const start = typeof content.selectionStart === "number" ? content.selectionStart : content.value.length;
+    const end = typeof content.selectionEnd === "number" ? content.selectionEnd : start;
+    const needsBreaksBefore = start > 0 && !/\n\s*$/.test(content.value.slice(0, start));
+    const insertion = `${needsBreaksBefore ? "\n\n" : ""}${markdown}\n\n`;
+    content.value = `${content.value.slice(0, start)}${insertion}${content.value.slice(end)}`;
+    content.focus();
+    content.setSelectionRange(start + insertion.length, start + insertion.length);
+    status.textContent = `Picture inserted into the article text (stored in ${data.storage}).`;
+    updatePreview();
+  } catch (error) { status.textContent = error.message; }
+  event.target.value = "";
+});
+
+// --- AI check: grammar + hashtags + SEO -------------------------------------
+function replaceFirst(text, original, suggestion) {
+  const index = text.indexOf(original);
+  if (index < 0) return null;
+  return `${text.slice(0, index)}${suggestion}${text.slice(index + original.length)}`;
+}
+
+function renderAssist(data) {
+  lastAssist = data;
+  const box = $("#publication-ai-results");
+  const summary = $("#publication-ai-summary");
+  const grammarBox = $("#publication-ai-grammar");
+  const tagsBox = $("#publication-ai-hashtags");
+  box.hidden = false;
+  const corrections = data.grammar_suggestions?.length || 0;
+  const providerLabels = { victorious: "Victorious AI", gemini: "Admin Gemini", cloudflare: "Admin Cloudflare", groq: "Admin Groq" };
+  const providerLabel = providerLabels[data.provider] || data.provider || "Victorious AI";
+  summary.textContent = `Victorious AI suggestions ready (${providerLabel}${data.model ? ` · ${data.model}` : ""}): ${corrections} grammar fix${corrections === 1 ? "" : "es"}, ${(data.hashtags || []).length} hashtags. Nothing is changed until you apply it.`;
+  grammarBox.innerHTML = corrections
+    ? `<p><strong>Grammar suggestions</strong></p>` + data.grammar_suggestions.map((fix, index) =>
+      `<div class="fc-row"><span>“${escapeHTML(fix.original)}” → “${escapeHTML(fix.suggestion)}” <small>${escapeHTML(fix.reason || "")}</small></span><button type="button" class="button button-light" data-ai-fix="${index}">Apply</button></div>`).join("")
+    : `<p class="fc-status">No grammar problems spotted. Nice work.</p>`;
+  tagsBox.innerHTML = (data.hashtags || []).length
+    ? `<p><strong>Suggested hashtags</strong> <small>(click to add to the Hashtags field)</small></p><p>${
+      data.hashtags.map((tag) => `<button type="button" class="button button-light" data-ai-hashtag="${escapeHTML(tag)}">#${escapeHTML(tag)}</button>`).join(" ")
+    }</p>`
+      + (data.suggested_primary_keyword ? `<p class="fc-status">Suggested primary keyword: ${escapeHTML(data.suggested_primary_keyword)}</p>` : "")
+    : "";
+  $("#publication-ai-apply-corrected").hidden = !data.corrected_content_markdown;
+  $("#publication-ai-apply-seo").hidden = !(
+    (data.hashtags || []).length || data.suggested_primary_keyword || data.suggested_seo_title
+    || data.suggested_meta_description || data.suggested_secondary_keywords?.length
+  );
+  if (data.warnings?.length) summary.textContent += ` ${data.warnings.join(" ")}`;
+}
+
+$("#publication-ai-check")?.addEventListener("click", async () => {
+  const status = $("#publication-ai-status");
+  const button = $("#publication-ai-check");
+  if (!$("#pub-content").value.trim() && !$("#pub-title").value.trim()) {
+    status.textContent = "Write or upload some article text first, then run the AI check.";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "Victorious AI is reading your article… (this can take a minute)";
+  try {
+    const body = await api("/api/v1/admin/publications/ai-assist", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("#pub-title").value, content_markdown: $("#pub-content").value,
+        excerpt: $("#pub-excerpt").value, category: $("#pub-category").value,
+        primary_keyword: $("#pub-primary-keyword").value,
+        secondary_keywords: $("#pub-secondary-keywords").value,
+        related_phrases: $("#pub-related-phrases").value,
+        legal_subject: $("#pub-legal-subject").value,
+        meta_description: $("#pub-meta-description").value
+      })
+    });
+    renderAssist(body.data);
+    status.textContent = "";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#publication-ai-results")?.addEventListener("click", (event) => {
+  const fixButton = event.target.closest("[data-ai-fix]");
+  if (fixButton && lastAssist) {
+    const fix = lastAssist.grammar_suggestions?.[Number(fixButton.dataset.aiFix)];
+    const content = $("#pub-content");
+    const replaced = fix ? replaceFirst(content.value, fix.original, fix.suggestion) : null;
+    if (replaced == null) {
+      $("#publication-ai-status").textContent = "That exact wording was not found — the text may have changed. Run AI check again.";
+      return;
+    }
+    content.value = replaced;
+    fixButton.closest(".fc-row")?.remove();
+    $("#publication-ai-status").textContent = "Fix applied. Run AI check again to refresh the remaining suggestions.";
+    updatePreview();
+    return;
+  }
+  const tagButton = event.target.closest("[data-ai-hashtag]");
+  if (tagButton) {
+    const phrase = humaniseTag(tagButton.dataset.aiHashtag);
+    const field = $("#pub-hashtags");
+    const existing = hashtagPhrasesFromField().map((p) => p.toLowerCase());
+    if (!existing.includes(phrase.toLowerCase())) {
+      field.value = [...hashtagPhrasesFromField(), phrase].join(", ");
+    }
+    updateHashtagPreview();
+    updatePreview();
+    $("#publication-ai-status").textContent = `#${tagButton.dataset.aiHashtag} added to Hashtags.`;
+  }
+});
+
+$("#publication-ai-apply-corrected")?.addEventListener("click", () => {
+  if (!lastAssist?.corrected_content_markdown) return;
+  if (!window.confirm("Replace the article text with the AI-corrected version? Your title, image and other details stay.")) return;
+  $("#pub-content").value = lastAssist.corrected_content_markdown;
+  $("#publication-ai-status").textContent = "Corrected text applied — check it before saving.";
+  updatePreview();
+});
+
+$("#publication-ai-apply-seo")?.addEventListener("click", () => {
+  if (!lastAssist) return;
+  const data = lastAssist;
+  if ((data.hashtags || []).length) $("#pub-hashtags").value = data.hashtags.map(humaniseTag).join(", ");
+  if (data.suggested_primary_keyword) $("#pub-primary-keyword").value = data.suggested_primary_keyword;
+  if (data.suggested_secondary_keywords?.length) $("#pub-secondary-keywords").value = data.suggested_secondary_keywords.join(", ");
+  if (data.suggested_related_phrases?.length) $("#pub-related-phrases").value = data.suggested_related_phrases.join(", ");
+  if (data.suggested_seo_title) $("#pub-seo-title").value = data.suggested_seo_title;
+  if (data.suggested_meta_description) $("#pub-meta-description").value = data.suggested_meta_description;
+  if (data.suggested_excerpt && !$("#pub-excerpt").value.trim()) $("#pub-excerpt").value = data.suggested_excerpt;
+  updateHashtagPreview();
+  updatePreview();
+  $("#publication-ai-status").textContent = "Suggested hashtags & SEO applied — edit them if you like, then Save.";
+});
+
+// --- Save / delete -----------------------------------------------------------
 $("#publication-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const status = $("#publication-form-status");
@@ -237,6 +521,7 @@ $("#publication-form")?.addEventListener("submit", async (event) => {
       ? await api(`/api/v1/admin/publications/${editingId}`, { method: "PUT", body: JSON.stringify(payload()) })
       : await api("/api/v1/admin/publications", { method: "POST", body: JSON.stringify(payload()) });
     status.textContent = body.canonical_url ? `Saved. Public URL: ${body.canonical_url}` : "Saved.";
+    pendingSource = null;
     $("#publication-form").hidden = true;
     await load();
     await loadAnalytics();

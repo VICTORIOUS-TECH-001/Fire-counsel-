@@ -19,8 +19,16 @@
       "href": "./library.html"
     },
     {
-      "label": "Case notes",
+      "label": "Cases",
       "href": "#cases"
+    },
+    {
+      "label": "Community",
+      "href": "./study.html"
+    },
+    {
+      "label": "Fire Counsel Ai Chat",
+      "href": "./ai.html"
     }
   ],
   "hero": {

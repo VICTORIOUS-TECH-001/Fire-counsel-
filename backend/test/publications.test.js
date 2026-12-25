@@ -7,8 +7,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { createPublicationsRouter, createAdminPublicationsRouter, createPublicationPageHandlers } from "../src/routes/publications.js";
 import { cardImage, renderPublicationsPage } from "../src/services/publications/render.js";
 import { resolvePublicFile } from "../src/website.js";
-import { PUBLICATION_CATEGORIES, slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown } from "../src/services/publications/core.js";
+import { Document, HeadingLevel, Packer, Paragraph } from "docx";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PUBLICATION_CATEGORIES, slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags } from "../src/services/publications/core.js";
 import { uploadToSupabaseStorage, supabaseStorageConfig } from "../src/services/publications/storage.js";
+import { publicationAssist } from "../src/services/publications/aiAssist.js";
 
 const migration = (file) => readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8");
 let db;
@@ -16,7 +19,7 @@ let pool;
 
 before(async () => {
   db = new PGlite();
-  for (const file of ["021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql"]) await db.exec(migration(file));
+  for (const file of ["021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "025_publication_hashtags_source.sql"]) await db.exec(migration(file));
   await db.exec("CREATE TABLE IF NOT EXISTS site_images (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), file_name text, mime_type text, size_bytes bigint, data bytea, uploaded_by text)");
   let tail = Promise.resolve();
   async function acquire() {
@@ -41,11 +44,11 @@ const verify = (req, res, next) => {
   return res.status(401).json({ error: "Authentication required." });
 };
 
-async function serve(t) {
+async function serve(t, adminOptions = {}) {
   const app = express();
   app.use(express.json({ limit: "2mb" }));
   app.use("/api/v1/publications", createPublicationsRouter({ poolProvider: () => pool, configured: () => true, env: ENV }));
-  app.use("/api/v1/admin/publications", createAdminPublicationsRouter({ poolProvider: () => pool, verifyToken: verify, configured: () => true, env: ENV }));
+  app.use("/api/v1/admin/publications", createAdminPublicationsRouter({ poolProvider: () => pool, verifyToken: verify, configured: () => true, env: ENV, ...adminOptions }));
   const pages = createPublicationPageHandlers({ poolProvider: () => pool, configured: () => true, env: ENV });
   app.get("/publications", pages.listing);
   app.get("/publications/:slug", pages.article);
@@ -259,4 +262,168 @@ test("Supabase Storage upload builds a public URL from the service key", async (
   });
   assert.match(url, /https:\/\/proj\.supabase\.co\/storage\/v1\/object\/public\/publication-images\/.+\.png/);
   assert.equal(request.opts.headers.Authorization, "Bearer secret");
+});
+
+test("hashtags are normalised and derived for search and bots", () => {
+  assert.equal(toHashtag("Nigerian Law"), "NigerianLaw");
+  assert.equal(toHashtag("#NigerianLaw"), "NigerianLaw");
+  assert.deepEqual(normalizeHashtags("Nigerian Law, #Contract, judicial precedent"), ["NigerianLaw", "Contract", "JudicialPrecedent"]);
+  assert.deepEqual(articleHashtags({ title: "Anything", primary_keyword: "valid contract Nigeria" }), ["ValidContractNigeria"]);
+  assert.ok(articleHashtags({ title: "Understanding Judicial Precedent", category: "Constitution" }).includes("Constitution"));
+  assert.ok(articleHashtags({ title: "Understanding Judicial Precedent" }).includes("JudicialPrecedent"));
+});
+
+test("typed hashtags are stored, filter the listing and appear in page tags", async (t) => {
+  const base = await serve(t);
+  const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
+  const created = await (await fetch(`${base}/api/v1/admin/publications`, {
+    method: "POST", headers,
+    body: JSON.stringify({ ...article("Hashtagged Contract Guide"), hashtags: "Nigerian Law, Contract Law" })
+  })).json();
+  assert.deepEqual(created.data.hashtags, ["NigerianLaw", "ContractLaw"]);
+  const tagged = await (await fetch(`${base}/api/v1/publications?tag=NigerianLaw`)).json();
+  assert.ok(tagged.data.articles.some((row) => row.slug === created.data.slug), "tag filter finds the article");
+  const untagged = await (await fetch(`${base}/api/v1/publications?tag=NoSuchTag`)).json();
+  assert.equal(untagged.data.articles.some((row) => row.slug === created.data.slug), false);
+  const html = await (await fetch(`${base}/publications/${created.data.slug}`)).text();
+  assert.match(html, /href="\/publications\?tag=NigerianLaw">#NigerianLaw<\/a>/);
+  assert.match(html, /<meta name="keywords" content="[^"]*#NigerianLaw/);
+  assert.match(html, /<meta property="article:tag" content="NigerianLaw">/);
+  const jsonLd = [...html.matchAll(/ld\+json">(.*?)<\/script>/g)].map(([, json]) => JSON.parse(json));
+  assert.match(jsonLd[0].keywords || "", /#NigerianLaw/);
+  const listing = await (await fetch(`${base}/publications?tag=ContractLaw`)).text();
+  assert.match(listing, /#ContractLaw/);
+  assert.match(listing, /Hashtagged Contract Guide/);
+});
+
+test("an article saved without hashtags gets keyword-derived hashtags", async (t) => {
+  const base = await serve(t);
+  const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
+  const created = await (await fetch(`${base}/api/v1/admin/publications`, {
+    method: "POST", headers, body: JSON.stringify(article("Derived Tags Article"))
+  })).json();
+  assert.ok(created.data.hashtags.length >= 1, "hashtags derived automatically");
+  assert.match(created.data.hashtags.join(" "), /JudicialPrecedent|NigerianLaw/);
+});
+
+test("admin imports a Word file and the form draft is filled", async (t) => {
+  const base = await serve(t);
+  const doc = new Document({ sections: [{ children: [
+    new Paragraph({ text: "Elements of a Valid Contract in Nigerian Law", heading: HeadingLevel.HEADING_1 }),
+    new Paragraph({ text: "A valid contract needs offer, acceptance and consideration between competent parties." }),
+    new Paragraph({ text: "Offer and Acceptance", heading: HeadingLevel.HEADING_2 }),
+    new Paragraph({ text: "An offer is a proposal that the offeree may accept." })
+  ] }] });
+  const buffer = Buffer.from(await Packer.toBuffer(doc));
+  const headers = { Authorization: "Bearer admin", "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "X-File-Name": encodeURIComponent("my contract notes.docx") };
+  const response = await fetch(`${base}/api/v1/admin/publications/import`, { method: "POST", headers, body: buffer });
+  assert.equal(response.status, 200);
+  const draft = (await response.json()).data;
+  assert.equal(draft.format, "docx");
+  assert.equal(draft.file_name, "my contract notes.docx");
+  assert.match(draft.title_suggestion, /Valid Contract/);
+  assert.match(draft.content_markdown, /offer, acceptance and consideration/);
+  assert.ok(draft.suggested_hashtags.length >= 1);
+  assert.equal((await fetch(`${base}/api/v1/admin/publications/import`, { method: "POST", headers: { "Content-Type": headers["Content-Type"], "X-File-Name": headers["X-File-Name"] }, body: buffer })).status, 401);
+});
+
+test("admin imports a PDF and a text file into drafts", async (t) => {
+  const base = await serve(t);
+  const headers = { Authorization: "Bearer admin" };
+  const pdfDoc = await PDFDocument.create();
+  const page = pdfDoc.addPage([595, 842]);
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  page.drawText("The Law of Contract in Nigeria", { x: 50, y: 780, size: 18, font });
+  page.drawText("A contract needs offer acceptance and consideration.", { x: 50, y: 740, size: 12, font });
+  const pdfBytes = await pdfDoc.save();
+  const pdfResponse = await fetch(`${base}/api/v1/admin/publications/import`, {
+    method: "POST", headers: { ...headers, "Content-Type": "application/pdf", "X-File-Name": encodeURIComponent("contract law.pdf") }, body: Buffer.from(pdfBytes)
+  });
+  assert.equal(pdfResponse.status, 200);
+  const pdfDraft = (await pdfResponse.json()).data;
+  assert.equal(pdfDraft.format, "pdf");
+  assert.match(pdfDraft.content_markdown, /offer acceptance and consideration/);
+
+  const textResponse = await fetch(`${base}/api/v1/admin/publications/import`, {
+    method: "POST", headers: { ...headers, "Content-Type": "text/plain", "X-File-Name": "precedent.txt" },
+    body: Buffer.from("Understanding Judicial Precedent\n\nCourts follow decisions of higher courts in Nigeria.\n\nRatio Decidendi\n\nThe ratio is the reason for the decision.")
+  });
+  assert.equal(textResponse.status, 200);
+  const textDraft = (await textResponse.json()).data;
+  assert.equal(textDraft.format, "text");
+  assert.equal(textDraft.title_suggestion, "Understanding Judicial Precedent");
+  assert.match(textDraft.content_markdown, /## Ratio Decidendi/);
+
+  // A photo is not an article file and must be rejected with guidance.
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+  const photoResponse = await fetch(`${base}/api/v1/admin/publications/import`, {
+    method: "POST", headers: { ...headers, "Content-Type": "image/png", "X-File-Name": "photo.png" }, body: png
+  });
+  assert.equal(photoResponse.status, 415);
+});
+
+test("AI assist reports honestly when Victorious AI is not configured — no local substitute", async (t) => {
+  const base = await serve(t);
+  const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
+  const response = await fetch(`${base}/api/v1/admin/publications/ai-assist`, {
+    method: "POST", headers,
+    body: JSON.stringify({ title: "Valid Contract", content_markdown: "The the court has teh final say on contracts in Nigeria." })
+  });
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.code, "PUBLICATIONS_AI_UNAVAILABLE");
+  assert.match(body.error, /Victorious AI did not answer/);
+  assert.match(body.error, /AI_API_KEY or VICTORIOUS_API_KEY/);
+  assert.equal((await fetch(`${base}/api/v1/admin/publications/ai-assist`, { method: "POST", body: "{}" })).status, 401);
+});
+
+const victoriousReply = JSON.stringify({
+  grammar_suggestions: [{ original: "teh court", suggestion: "the court", reason: "Spelling" }],
+  corrected_content_markdown: "The court decides contract cases in Nigeria.",
+  hashtags: ["ContractLaw", "NigerianLaw"],
+  primary_keyword: "contract law Nigeria",
+  secondary_keywords: ["valid contract"],
+  related_phrases: ["What is contract law in Nigeria?"],
+  seo_title: "Contract Law in Nigeria | Fire Counsel",
+  meta_description: "How contracts work in Nigeria.",
+  excerpt: "Contract law in Nigeria explained."
+});
+
+test("AI assist uses Victorious AI first and never calls the admin writers when it answers", async (t) => {
+  let adminCalled = false;
+  const base = await serve(t, {
+    assistArticleFn: async (input) => publicationAssist(input, {
+      env: ENV,
+      generateStudentFn: async () => ({ text: victoriousReply, provider: "victorious", model: "auto" }),
+      generateAdminFn: async () => { adminCalled = true; throw new Error("admin writer must not be called first"); }
+    })
+  });
+  const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
+  const assist = (await (await fetch(`${base}/api/v1/admin/publications/ai-assist`, {
+    method: "POST", headers,
+    // The repeated "teh teh" would be caught by a local checker; only the
+    // Victorious reply's own fix may appear, proving no local merge happens.
+    body: JSON.stringify({ title: "Contract Law", content_markdown: "teh teh court decides contract cases in Nigeria." })
+  })).json()).data;
+  assert.equal(adminCalled, false);
+  assert.equal(assist.mode, "ai");
+  assert.equal(assist.provider, "victorious");
+  assert.deepEqual(assist.hashtags.slice(0, 2), ["ContractLaw", "NigerianLaw"]);
+  assert.equal(assist.suggested_primary_keyword, "contract law Nigeria");
+  assert.match(assist.corrected_content_markdown, /The court decides/);
+  assert.deepEqual(assist.grammar_suggestions, [{ original: "teh court", suggestion: "the court", reason: "Spelling" }]);
+});
+
+test("AI assist falls back to an admin writer only when Victorious does not answer", async () => {
+  const assist = await publicationAssist(
+    { title: "Contract Law", content_markdown: "teh court decides contract cases in Nigeria." },
+    {
+      env: ENV,
+      generateStudentFn: async () => { throw Object.assign(new Error("not set"), { code: "AI_NOT_CONFIGURED" }); },
+      generateAdminFn: async () => ({ text: victoriousReply, provider: "gemini", model: "admin-model" })
+    }
+  );
+  assert.equal(assist.mode, "ai");
+  assert.equal(assist.provider, "gemini");
+  assert.match(assist.warnings.join(" "), /Victorious AI did not answer \(victorious:AI_NOT_CONFIGURED\)/);
 });

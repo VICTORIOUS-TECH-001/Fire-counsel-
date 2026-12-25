@@ -100,6 +100,80 @@ export function shareUrls({ title, excerpt, url, imageUrl } = {}) {
   };
 }
 
+/**
+ * Hashtags help readers, sharing apps and search bots connect related
+ * articles. Stored WITHOUT the leading "#" as one searchable word each
+ * (for example "NigerianLaw"), and displayed with the "#" added.
+ */
+export function toHashtag(value) {
+  const words = String(value || "")
+    .normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/#/g, " ")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => {
+      if (word.length < 2) return word.toUpperCase();
+      // Keep an existing CamelCase hashtag readable ("NigerianLaw").
+      if (/[a-z][A-Z]/.test(word)) return word.charAt(0).toUpperCase() + word.slice(1);
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    });
+  const tag = words.join("").slice(0, 60).replace(/-+$/g, "");
+  return /^[A-Za-z0-9]+$/.test(tag) && /[A-Za-z]/.test(tag) ? tag : null;
+}
+
+export function normalizeHashtags(input, limit = 15) {
+  const items = Array.isArray(input)
+    ? input
+    : String(input || "").split(/[,;]+/).flatMap((part) => {
+      // A comma-separated field holds phrases ("Nigerian Law, Contract").
+      // A single space-separated run of #-tags holds separate hashtags.
+      const trimmed = part.trim();
+      if (!trimmed) return [];
+      return trimmed.includes("#") && !trimmed.includes(",") && trimmed.split(/\s+/).length > 1 && trimmed.split(/\s+/).every((w) => w.startsWith("#") || /^[A-Za-z0-9]+$/.test(w) && w.length > 2 && /[A-Z]/.test(w.slice(1)))
+        ? trimmed.split(/\s+/)
+        : [trimmed];
+    });
+  const seen = new Set();
+  const tags = [];
+  for (const item of items) {
+    const tag = toHashtag(item);
+    if (!tag || seen.has(tag.toLowerCase())) continue;
+    seen.add(tag.toLowerCase());
+    tags.push(tag);
+    if (tags.length >= limit) break;
+  }
+  return tags;
+}
+
+/** Hashtags derived from an article's own keywords when none were typed. */
+export function hashtagsFromKeywords(article = {}) {
+  const list = (...values) => values.flatMap((v) => Array.isArray(v) ? v : v ? [v] : []);
+  const tags = normalizeHashtags([
+    ...list(article.primary_keyword),
+    ...list(article.legal_subject),
+    ...list(article.secondary_keywords),
+    ...(article.category && article.category !== "General" ? [article.category] : []),
+    ...list(article.related_phrases).slice(0, 3)
+  ]);
+  if (tags.length) return tags;
+  const titleWords = String(article.title || "").split(/[^A-Za-z0-9]+/)
+    .filter((w) => w.length > 2 && !/^(with|from|under|about|their|there|which|would|the|and|for|essentials)$/i.test(w));
+  const bigrams = titleWords.slice(0, 6).flatMap((w, i, arr) => i + 1 < arr.length ? [`${w} ${arr[i + 1]}`] : []);
+  return normalizeHashtags([...bigrams, ...titleWords.filter((w) => w.length > 4).slice(0, 2), article.category, "NigerianLaw"]);
+}
+
+/** The hashtags to show and index for an article (stored ones win). */
+export function articleHashtags(article = {}) {
+  const stored = normalizeHashtags(article.hashtags || []);
+  return stored.length ? stored : hashtagsFromKeywords(article);
+}
+
+/** One hashtag from a ?tag= value, in stored form (no "#"). */
+export function tagFromParam(value) {
+  return toHashtag(String(value || "").replace(/^#/, "")) || "";
+}
+
 export function articleJsonLd(article, related = [], env = process.env) {
   const { seoTitle, metaDescription } = seoDefaults(article);
   const base = publicBaseUrl(env);
@@ -127,7 +201,7 @@ export function articleJsonLd(article, related = [], env = process.env) {
     dateModified: article.updated_at || article.created_at,
     mainEntityOfPage: { "@type": "WebPage", "@id": canonicalUrl(article.slug, env) },
     articleSection: article.category || undefined,
-    keywords: [article.primary_keyword, ...(article.secondary_keywords || []), ...(article.related_phrases || [])].filter(Boolean).join(", ") || undefined,
+    keywords: [article.primary_keyword, ...(article.secondary_keywords || []), ...(article.related_phrases || []), ...articleHashtags(article).map((tag) => `#${tag}`)].filter(Boolean).join(", ") || undefined,
     inLanguage: "en-NG",
     ...(related.length ? { relatedLink: related.map((r) => canonicalUrl(r.slug, env)) } : {})
   };

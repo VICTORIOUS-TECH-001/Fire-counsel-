@@ -97,6 +97,11 @@
 .pub-content { font-size: 1.02rem; }
 .pub-content h2 { color: #ff9a3d; }
 .pub-content a { color: #ff9a3d; }
+.pub-hashtags { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: 1.2rem 0 0; color: #a49e93; font-size: .9rem; }
+.pub-hashtag { color: #ff9a3d; font-weight: 700; text-decoration: none; background: #1d130b; border: 1px solid #4a2b14; border-radius: 999px; padding: .2rem .65rem; font-size: .82rem; }
+.pub-hashtag:hover { background: #c2410c; color: #111; }
+.pub-card-tags { margin: .35rem 0 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.pub-card-tags .pub-hashtag { font-size: .72rem; padding: .1rem .5rem; }
 .pub-related { margin-top: 2rem; }
 .pub-related h2 { margin-bottom: .8rem; }
 .pub-article-foot { color: #a49e93; }

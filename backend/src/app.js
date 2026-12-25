@@ -183,7 +183,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     /^\/api\/v1\/admin\/workstation\/jobs(?:\/|$)/i
   ];
   const parsedLater = (req) => LARGE_JSON_PATHS.some((pattern) => pattern.test(req.path))
-    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images" || req.path === "/api/v1/admin/publications/images"));
+    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images" || req.path === "/api/v1/admin/publications/images" || req.path === "/api/v1/admin/publications/import"));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
   const defaultJson = express.json({ limit: "2mb" });
   app.use((req, res, next) => (parsedLater(req) ? next() : defaultJson(req, res, next)));
