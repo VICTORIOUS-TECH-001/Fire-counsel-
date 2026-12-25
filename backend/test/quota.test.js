@@ -1,6 +1,6 @@
-import { describe, it, beforeEach } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { FEATURES, STALE_JOB_MINUTES, MAX_JOB_DEADLINE_MS, timezone, getDefaultLimits, getAllowance, reserveUsage, finishUsage } from "../src/services/ai/quota.js";
+import { FEATURES, STALE_JOB_MINUTES, MAX_JOB_DEADLINE_MS, timezone, getDefaultLimits, getAllowance, reserveUsage } from "../src/services/ai/quota.js";
 
 describe("quota", () => {
   describe("FEATURES", () => {

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { extractUrls, isPrivateAddress, assertPublicUrl, checkLink, verifySources, termsFrom } from "../src/services/ai/linkCheck.js";
+import { extractUrls, isPrivateAddress, assertPublicUrl, checkLink, termsFrom } from "../src/services/ai/linkCheck.js";
 
 describe("linkCheck", () => {
   describe("extractUrls", () => {
