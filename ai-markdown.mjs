@@ -2,7 +2,9 @@
 // All text is HTML-escaped first; only http(s)/mailto links are kept and they
 // open in a new tab without referrer. No raw HTML from the AI is ever inserted.
 
-// Re-export escapeHTML from the shared module for backwards compatibility.
+// escapeHTML lives in the shared module; it is imported here for local use and
+// re-exported for backwards compatibility.
+import { escapeHTML } from "./admin-escape.mjs";
 export { escapeHTML } from "./admin-escape.mjs";
 
 const MAX_BLOCKQUOTE_DEPTH = 12;

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  createMarkingToken, markObjectiveAnswers, readMarksRecord,
+  createMarkingToken, markObjectiveAnswers,
   adjudicateExamMark, examOutcome, marksRecordInstruction
 } from "../src/services/exams/scoring.js";
 
