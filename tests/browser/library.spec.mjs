@@ -428,7 +428,7 @@ test.describe("on the production server", () => {
     await expect(page.locator(".lib-pdf-page")).toHaveCount(1);
   });
 
-  // The real voice is a 112 MB download, so the worker is replaced: it keeps empty
+  // The real voice is a 108 MB download, so the worker is replaced: it keeps empty
   // files under the right names and answers each sentence with half a second of silence.
   const voiceWorker = (starts, { answers = Infinity } = {}) => (route) => route.fulfill({
     contentType: "text/javascript", headers: { "cross-origin-embedder-policy": "require-corp" },
@@ -465,9 +465,9 @@ test.describe("on the production server", () => {
     await addFile(page, "speech.txt", Buffer.from("First sentence here. Second sentence here. Third sentence here. Fourth sentence here."));
     await card(page, "speech").getByRole("link", { name: "Listen to speech" }).click();
     const box = page.locator(".lib-download");
-    await expect(box).toContainText("112 MB one time");
+    await expect(box).toContainText("108 MB once");
     await page.getByRole("button", { name: /Emma/ }).click();
-    await expect(box).toContainText("46 of 112 MB");
+    await expect(box).toContainText("46 of 108 MB");
     await expect(box).toContainText("The voices are ready");
     await page.getByRole("button", { name: "Start listening" }).click();
     await expect(page.locator("#player-text")).toHaveText("Second sentence here.", { timeout: 15_000 });
@@ -545,13 +545,13 @@ test.describe("on the production server", () => {
     await addFile(page, "speech.txt", Buffer.from("First sentence here."));
     await open(page, "speech");
     await page.locator("#open-listen").click();
-    await page.getByRole("button", { name: "Download (112 MB)" }).click();
+    await page.getByRole("button", { name: "Download (108 MB)" }).click();
     await expect(page.locator(".lib-download")).toContainText("The download stopped", { timeout: 20_000 });
     // The engine and two parts of the model are here, also after the page was closed.
     await open(page, "speech");
     await page.locator("#open-listen").click();
     await expect(page.locator(".lib-download")).toContainText("Finish the voice download");
-    await page.getByRole("button", { name: "Download (62 MB)" }).click();
+    await page.getByRole("button", { name: "Download (72 MB)" }).click();
     await expect(page.locator(".lib-download")).toContainText("The download stopped", { timeout: 20_000 });
     expect(asked.filter((part) => part < 2)).toEqual([0, 1]);
   });
