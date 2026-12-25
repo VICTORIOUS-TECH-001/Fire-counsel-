@@ -4,7 +4,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
-import { checkDatabase, databaseErrorCode } from "./config/database.js";
+import { checkDatabase, databaseErrorCode, getPool } from "./config/database.js";
 import { verifyFirebaseToken } from "./middleware/verifyFirebaseToken.js";
 import { requireAdmin } from "./middleware/requireAdmin.js";
 import { createAdminAbuseGate, createAdminRequestGate, rateLimitReply } from "./middleware/adminRateLimit.js";
@@ -32,6 +32,8 @@ import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
 import { createAdminSiteRouter, createPublicSiteHandlers } from "./routes/siteContent.js";
 import { createPublicationsRouter, createAdminPublicationsRouter, createPublicationPageHandlers } from "./routes/publications.js";
+import { createCasesRouter, createAdminCasesRouter, createCasePageHandlers } from "./routes/cases.js";
+import { sitemapCases } from "./services/cases/repository.js";
 import { createUnifiedStudentRouter } from "./routes/unifiedStudent.js";
 import { createStudentWorkspaceRouter } from "./routes/studentWorkspace.js";
 import { createSocialRouter } from "./routes/social.js";
@@ -103,13 +105,24 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // Public Publications: server-rendered pages, dynamic sitemap and robots.
   // Registered before the static handler so article HTML (title, content,
   // Open Graph, JSON-LD) is generated server-side from the database.
-  const publications = createPublicationPageHandlers({ configured: databaseConfigured, env });
+  const publications = createPublicationPageHandlers({
+    configured: databaseConfigured, env,
+    // Published cases join the same sitemap, so Google finds every case page.
+    caseSitemap: () => sitemapCases({ poolProvider: getPool, configured: databaseConfigured })
+  });
   app.get("/sitemap.xml", websiteHeaders, publicMediaLimiter, publications.sitemap);
   app.get("/robots.txt", websiteHeaders, publicMediaLimiter, publications.robots);
   app.get("/llms.txt", websiteHeaders, publicMediaLimiter, publications.llms);
   app.get("/publications", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications.html", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.article);
+  // Public Case Portal: the search page, one page per case and the judgment
+  // PDF. All three are open to visitors and crawlers — no sign-in.
+  const casePages = createCasePageHandlers({ configured: databaseConfigured, env });
+  app.get("/cases", websiteHeaders, publicMediaLimiter, casePages.listing);
+  app.get("/cases.html", websiteHeaders, publicMediaLimiter, casePages.listing);
+  app.get("/cases/:slug", websiteHeaders, publicMediaLimiter, casePages.detail);
+  app.get("/case-files/:file", websiteHeaders, publicMediaLimiter, casePages.file);
   // Optional: serve the allowlisted public website from the same origin so its
   // same-origin /api/ calls reach this server (e.g. one Render web service).
   if (serveWebsite) app.use(createWebsiteHandler({ root: env.WEBSITE_ROOT || undefined, websiteHeaders }));
@@ -159,6 +172,9 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   const publicReadPaths = (req) => (req.method === "GET" || req.method === "HEAD") && (
     /^\/api\/v1\/courses\/?$/.test(req.path)
     || /^\/api\/v1\/publications(\/[^/]+)?\/?$/.test(req.path)
+    // The Case Portal is readable without an account, exactly like the pages
+    // it renders: a visitor from Google reads a case before signing in.
+    || /^\/api\/v1\/public\/cases(\/[a-z0-9-]+|\/filters)?\/?$/.test(req.path)
     || /^\/api\/v1\/site-pages(\/[^/]+)?\/?$/.test(req.path)
     || /^\/api\/v1\/social\/(public|ai\/status)\/?$/.test(req.path)
     || /^\/api\/v1\/workspace\/(config|health)\/?$/.test(req.path)
@@ -183,7 +199,10 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     /^\/api\/v1\/admin\/workstation\/jobs(?:\/|$)/i
   ];
   const parsedLater = (req) => LARGE_JSON_PATHS.some((pattern) => pattern.test(req.path))
-    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images" || req.path === "/api/v1/admin/publications/images" || req.path === "/api/v1/admin/publications/import"));
+    // Raw binary uploads keep express.raw in charge of their body.
+    || (req.method === "POST" && (/^\/api\/v1\/admin\/cases\/[0-9a-f-]{36}\/pdf\/?$/i.test(req.path)
+      || req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images"
+      || req.path === "/api/v1/admin/publications/images" || req.path === "/api/v1/admin/publications/import"));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
   const defaultJson = express.json({ limit: "2mb" });
   app.use((req, res, next) => (parsedLater(req) ? next() : defaultJson(req, res, next)));
@@ -382,6 +401,10 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/admin/site", createAdminSiteRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, onPublish: site.invalidate, env }));
   app.use("/api/v1/publications", createPublicReadGate({ env }), createPublicationsRouter({ configured: databaseConfigured, env }));
   app.use("/api/v1/admin/publications", createAdminPublicationsRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, env }));
+  // Case Portal: public reading/search (no token) and the administrator's
+  // Cases management portal (Firebase-verified admin claim).
+  app.use("/api/v1/public/cases", createPublicReadGate({ env }), createCasesRouter({ configured: databaseConfigured, env }));
+  app.use("/api/v1/admin/cases", createAdminCasesRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured, env }));
 
   app.locals.onServerReady = () => {
     if (databaseConfigured()) adminDocumentsRouter.requeuePending?.();

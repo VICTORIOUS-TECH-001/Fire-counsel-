@@ -1,0 +1,83 @@
+[
+  {
+    "slug": "donoghue-v-stevenson-1932-ac-562",
+    "case_name": "Donoghue v Stevenson",
+    "citation": "[1932] AC 562",
+    "court": "House of Lords",
+    "jurisdiction": "United Kingdom",
+    "year": 1932,
+    "subject_area": "Torts",
+    "topics": [
+      "Negligence",
+      "Duty of care",
+      "Product liability"
+    ],
+    "summary": "A consumer who drank ginger beer bought for her by a friend found a decomposed snail in the opaque bottle. She had no contract with the manufacturer, so the House of Lords had to decide whether a duty of care could exist without one.",
+    "material_facts": "Mrs Donoghue's friend bought a bottle of ginger beer for her in a café in Paisley. The bottle was opaque, so the contents could not be seen. After drinking part of it, Mrs Donoghue poured out the rest and a decomposed snail came out. She fell ill and sued the manufacturer in negligence. She had bought nothing herself, so there was no contract between them.",
+    "legal_issues": "Does a manufacturer owe a duty of care to the ultimate consumer of its product when there is no contract between them?",
+    "decision": "The House of Lords held that the manufacturer owed a duty of care to the ultimate consumer. Mrs Donoghue could sue in negligence even without a contract.",
+    "ratio_decidendi": "The neighbour principle: you must take reasonable care to avoid acts or omissions which you can reasonably foresee would be likely to injure your neighbour — persons so closely and directly affected by your act that you ought reasonably to have them in contemplation.",
+    "obiter_dicta": "Lord Atkin's statement of the neighbour principle became the foundation of the modern law of negligence in the common-law world.",
+    "sample": true
+  },
+  {
+    "slug": "carlill-v-carbolic-smoke-ball-co-1893",
+    "case_name": "Carlill v Carbolic Smoke Ball Co",
+    "citation": "[1893] 1 QB 256",
+    "court": "Court of Appeal",
+    "jurisdiction": "United Kingdom",
+    "year": 1893,
+    "subject_area": "Contract",
+    "topics": [
+      "Offer and acceptance",
+      "Consideration",
+      "Unilateral contract"
+    ],
+    "summary": "A newspaper advertisement promised £100 to anyone who used the company's smoke ball as directed and still caught influenza. Mrs Carlill used it as directed, caught influenza, and sued for the reward.",
+    "material_facts": "The company advertised that £100 reward would be paid to any person who contracted influenza after using the smoke ball three times daily for two weeks according to the printed directions, and said it had deposited £1,000 with its bankers to show sincerity. Mrs Carlill bought a smoke ball, used it as directed, and still caught influenza. The company argued the advertisement was a mere puff and that no one had notified acceptance.",
+    "legal_issues": "Was the advertisement a binding offer capable of acceptance by performance? Was there consideration moving from Mrs Carlill? Did she need to notify the company of her acceptance?",
+    "decision": "The Court of Appeal held the advertisement was a unilateral offer to the whole world, accepted by performing the conditions. Mrs Carlill was entitled to the £100.",
+    "ratio_decidendi": "An advertisement can be a unilateral offer. Performance of the stated conditions is both the acceptance and the consideration; separate notification is not required where the offeror dispenses with it.",
+    "sample": true
+  },
+  {
+    "slug": "salomon-v-salomon-1897",
+    "case_name": "Salomon v A Salomon & Co Ltd",
+    "citation": "[1897] AC 22",
+    "court": "House of Lords",
+    "jurisdiction": "United Kingdom",
+    "year": 1897,
+    "subject_area": "Company Law",
+    "topics": [
+      "Corporate personality",
+      "Separate legal entity",
+      "Limited liability"
+    ],
+    "summary": "Mr Salomon incorporated his boot-making business as a limited company, took debentures for most of its value, and on liquidation claimed priority over unsecured creditors. The House of Lords confirmed that the company was a separate legal person.",
+    "material_facts": "Mr Salomon transferred his successful sole-trader boot business to a company he formed with his family. He was paid partly in shares and partly in secured debentures. When the business failed, the liquidator argued the company was a mere agent or sham for Mr Salomon, so he should pay its unsecured creditors personally.",
+    "legal_issues": "Once a company is validly incorporated, is it a legal person separate from its controlling shareholder, so that the shareholder is not personally liable for its debts?",
+    "decision": "The House of Lords held that the company was validly incorporated and was a separate legal entity from Mr Salomon, who was therefore entitled to be treated as a secured creditor.",
+    "ratio_decidendi": "A company is a distinct legal person from its members. Incorporation is not a sham simply because one person holds the controlling interest; the company's acts and liabilities are its own.",
+    "sample": true
+  },
+  {
+    "slug": "ridge-v-baldwin-1964",
+    "case_name": "Ridge v Baldwin",
+    "citation": "[1964] AC 40",
+    "court": "House of Lords",
+    "jurisdiction": "United Kingdom",
+    "year": 1964,
+    "subject_area": "Administrative Law",
+    "topics": [
+      "Natural justice",
+      "Fair hearing",
+      "Public authority decisions"
+    ],
+    "summary": "A chief constable was dismissed by a watch committee without being told the charges against him or given a hearing. The House of Lords held the dismissal void.",
+    "material_facts": "Mr Ridge was chief constable of Brighton. After a criminal trial in which he was acquitted, the watch committee dismissed him without notice of the grounds and without hearing him. He challenged the dismissal.",
+    "legal_issues": "Does a public body exercising a statutory power to dismiss an office-holder have to observe the rules of natural justice? What is the effect of a decision taken in breach of them?",
+    "decision": "The House of Lords held that the committee had to act fairly and give Mr Ridge a hearing. The dismissal was void.",
+    "ratio_decidendi": "Where a statute confers a power to decide that affects a person's rights or office, the decision-maker must observe natural justice — notice of the case and a fair opportunity to be heard — unless the statute clearly excludes it.",
+    "sample": true
+  }
+]

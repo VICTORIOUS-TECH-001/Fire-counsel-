@@ -236,7 +236,7 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
 
 // SSR handlers for /publications and /publications/:slug (registered before
 // the static website handler so article HTML is generated server-side).
-export function createPublicationPageHandlers({ poolProvider = getPool, configured = () => Boolean(String(process.env.DATABASE_URL || "").trim()), env = process.env } = {}) {
+export function createPublicationPageHandlers({ poolProvider = getPool, configured = () => Boolean(String(process.env.DATABASE_URL || "").trim()), env = process.env, caseSitemap = null } = {}) {
   return {
     async listing(req, res) {
       try {
@@ -287,13 +287,23 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
           { loc: `${base}/about.html`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.9" },
           { loc: `${base}/features.html`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "0.9" },
           { loc: `${base}/publications`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
+          { loc: `${base}/cases`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
           { loc: `${base}/library.html`, lastmod: "2026-12-23", changefreq: "weekly", priority: "0.8" }
         ];
+        // One entry per published case page, so a search engine discovers
+        // every case without waiting for a link to be crawled.
+        let caseEntries = [];
+        if (typeof caseSitemap === "function") {
+          try { caseEntries = (await caseSitemap()) || []; } catch (error) {
+            console.error("Case sitemap entries skipped:", error?.code || error?.message);
+          }
+        }
         res.set("Cache-Control", "public, max-age=3600");
         res.type("application/xml").send(
           `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
           staticEntries.map((entry) => `<url><loc>${escapeHtml(entry.loc)}</loc><lastmod>${entry.lastmod}</lastmod><changefreq>${entry.changefreq}</changefreq><priority>${entry.priority}</priority></url>`).join("\n") +
           (urls.length ? "\n" + urls.map((u) => `<url><loc>${escapeHtml(canonicalUrl(u.slug, env))}</loc>${u.lastmod ? `<lastmod>${new Date(u.lastmod).toISOString().slice(0, 10)}</lastmod>` : ""}<changefreq>weekly</changefreq><priority>0.8</priority></url>`).join("\n") : "") +
+          (caseEntries.length ? "\n" + caseEntries.map((c) => `<url><loc>${escapeHtml(`${base}/cases/${c.slug}`)}</loc>${c.updated_at || c.published_at ? `<lastmod>${new Date(c.updated_at || c.published_at).toISOString().slice(0, 10)}</lastmod>` : ""}<changefreq>monthly</changefreq><priority>0.7</priority></url>`).join("\n") : "") +
           "\n</urlset>");
       } catch (error) {
         console.error("Sitemap failed:", error?.code || error?.message);

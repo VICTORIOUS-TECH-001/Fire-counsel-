@@ -21,6 +21,7 @@
 // so they can be unit-tested without a database.
 
 import { materialAccessSql } from "../materialAccess.js";
+import { portalColumnsReady } from "../cases/columns.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MATERIAL_ACCESS = materialAccessSql("m", "account");
@@ -211,6 +212,10 @@ export async function searchAll(db, { uid, filters, query: rawQuery } = {}) {
 
   const wants = (type) => f.types.includes(type);
   const jobs = [];
+  // Published cases from the Case Portal are part of what a student may read.
+  // Their headnote and extracted judgment are searched too. On a database
+  // without migration 026 the original verified-only query runs unchanged.
+  const portal = wants("cases") ? await portalColumnsReady(db) : false;
 
   if (wants("materials")) {
     jobs.push(["materials", safeQuery(db,
@@ -246,21 +251,46 @@ export async function searchAll(db, { uid, filters, query: rawQuery } = {}) {
   }
 
   if (wants("cases")) {
-    jobs.push(["cases", safeQuery(db,
-      `SELECT case_record.id, case_record.case_name, case_record.citation, case_record.court,
-              case_record.jurisdiction, case_record.year, case_record.ratio_decidendi,
-              case_record.material_facts, case_record.decision,
+    const caseExtras = portal
+      ? `case_record.slug, case_record.summary,
               ts_rank_cd(
                 fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts,
                   case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta),
                 to_tsquery('english', $2)
-              ) AS score
-         FROM legal_cases case_record
-         JOIN app_users account ON account.firebase_uid = $1 AND account.account_status = 'active'
-        WHERE case_record.verification_status = 'verified'
-          AND fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts,
+              ) + ts_rank_cd(
+                fc_case_portal_doc(case_record.case_name, case_record.citation, case_record.summary,
+                  case_record.material_facts, case_record.legal_issues, case_record.decision,
+                  case_record.ratio_decidendi, case_record.obiter_dicta, case_record.full_text),
+                to_tsquery('english', $2)
+              ) AS score`
+      : `NULL::text AS slug, NULL::text AS summary,
+              ts_rank_cd(
+                fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts,
+                  case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta),
+                to_tsquery('english', $2)
+              ) AS score`;
+    const caseScope = portal
+      ? `(case_record.verification_status = 'verified' OR case_record.portal_status = 'published')`
+      : `case_record.verification_status = 'verified'`;
+    const caseMatch = portal
+      ? `(fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts,
                 case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta)
               @@ to_tsquery('english', $2)
+            OR fc_case_portal_doc(case_record.case_name, case_record.citation, case_record.summary,
+                case_record.material_facts, case_record.legal_issues, case_record.decision,
+                case_record.ratio_decidendi, case_record.obiter_dicta, case_record.full_text)
+              @@ to_tsquery('english', $2))`
+      : `fc_case_search_doc_full(case_record.case_name, case_record.citation, case_record.material_facts,
+                case_record.legal_issues, case_record.decision, case_record.ratio_decidendi, case_record.obiter_dicta)
+              @@ to_tsquery('english', $2)`;
+    jobs.push(["cases", safeQuery(db,
+      `SELECT case_record.id, case_record.case_name, case_record.citation, case_record.court,
+              case_record.jurisdiction, case_record.year, case_record.ratio_decidendi,
+              case_record.material_facts, case_record.decision, ${caseExtras}
+         FROM legal_cases case_record
+         JOIN app_users account ON account.firebase_uid = $1 AND account.account_status = 'active'
+        WHERE ${caseScope}
+          AND ${caseMatch}
           AND ($3::uuid IS NULL OR EXISTS (
                 SELECT 1 FROM materials m WHERE m.id = case_record.source_material_id AND ${MATERIAL_ACCESS}
                   AND (m.course_id IS NULL OR m.course_id = $3)))
@@ -389,9 +419,11 @@ export async function searchAll(db, { uid, filters, query: rawQuery } = {}) {
       id: row.id,
       title: row.case_name || "Case",
       subtitle: [row.citation, row.court, row.jurisdiction, row.year].filter(Boolean).join(" · "),
-      snippet: makeSnippet(row.ratio_decidendi || row.decision || row.material_facts, f.query),
+      snippet: makeSnippet(row.summary || row.ratio_decidendi || row.decision || row.material_facts, f.query),
       citation: row.citation,
-      year: row.year
+      year: row.year,
+      slug: row.slug || null,
+      url: row.slug ? `/cases/${row.slug}` : null
     })),
     statutes: (rawByType.statutes || []).slice(0, f.perPage).map((row) => ({
       id: `${row.statute_id}:${row.section_id}`,
@@ -438,6 +470,8 @@ export async function suggest(db, uid, { q = "", limit = 8 } = {}) {
   const query = String(q || "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (query.length < 2) return [];
   const prefix = likePrefix(query);
+  const portal = await portalColumnsReady(db);
+  const caseScope = portal ? "(verification_status = 'verified' OR portal_status = 'published')" : "verification_status = 'verified'";
   const [materials, cases, questions, courses] = await Promise.all([
     safeQuery(db,
       `SELECT m.title FROM materials m
@@ -446,7 +480,8 @@ export async function suggest(db, uid, { q = "", limit = 8 } = {}) {
         GROUP BY m.title ORDER BY m.title LIMIT 4`, [uid, prefix]),
     safeQuery(db,
       `SELECT case_name FROM legal_cases
-        WHERE verification_status = 'verified' AND case_name ILIKE $1 ESCAPE '\\'
+        WHERE ${caseScope}
+          AND case_name ILIKE $1 ESCAPE '\\'
         ORDER BY case_name LIMIT 4`, [prefix]),
     safeQuery(db,
       `SELECT DISTINCT course.title
