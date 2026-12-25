@@ -159,7 +159,7 @@ test("the static navigation/footer have no links to retired sections and legacy 
   assert.doesNotMatch(read("index.html"), /href="(?:\.\/index\.html)?#(?:articles|resources|privacy-note)"/);
   assert.equal(validateSiteContent(bundled).ok, true);
   assert.ok(bundled.articles.items.length, "archived article content is preserved, not erased from the data contract");
-  assert.equal(bundled.caseNotes.ctaLabel, "Open exam practice", "old content remains readable without writes");
+  assert.equal(bundled.caseNotes.ctaLabel, "Open AI Examiner", "current content remains readable without writes");
   assert.equal(bundled.caseNotes.videoUrl, DEFAULT_CASE_VIDEO_URL);
 });
 

@@ -1,8 +1,8 @@
 // Applies the reviewed, additive migrations listed below to DATABASE_URL.
 // 000_original_tables.sql creates the 27 original tables when they are missing
-// and leaves existing tables and their rows untouched. Only files in APPLY are
-// run (001_student_profiles.sql still needs separate review). Each migration is
-// idempotent and recorded in schema_migrations.
+// and leaves existing tables and their rows untouched. 001_student_profiles.sql
+// creates the browser-installation binding table for enabled student profiles.
+// Each migration is idempotent and recorded in schema_migrations.
 //
 //   cd backend && npm run db:migrate
 import "dotenv/config";
@@ -16,6 +16,7 @@ export { EXPECTED_TABLES };
 
 export const APPLY = [
   "000_original_tables.sql",
+  "001_student_profiles.sql",
   "002_ai_studio.sql",
   "003_site_and_documents.sql",
   "004_ai_instructions.sql",
@@ -38,7 +39,8 @@ export const APPLY = [
   "021_publications.sql",
   "022_seed_sample_publication.sql",
   "023_unpublish_sample_publication.sql",
-  "024_student_profile_completion.sql"
+  "024_student_profile_completion.sql",
+  "025_unified_student_social_workspace.sql"
 ];
 
 

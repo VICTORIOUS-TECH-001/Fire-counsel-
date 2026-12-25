@@ -51,6 +51,8 @@ export function materialAccessSql(materialAlias = "m", accountAlias = "account")
     )
     AND (
       ${materialAlias}.course_id IS NULL
+      OR ${materialAlias}.access_scope = 'platform'
+      OR ${materialAlias}.access_scope = 'institution'
       OR EXISTS (
         SELECT 1 FROM course_enrollments enrollment
         WHERE enrollment.user_id = ${accountAlias}.id

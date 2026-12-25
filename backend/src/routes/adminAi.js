@@ -5,6 +5,7 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { createAdminProviderTestGate, createAdminRequestGate } from "../middleware/adminRateLimit.js";
 import { AiError, aiConfig, describeProviders, providerHealth, testModels } from "../services/ai/providers.js";
+import { describeUnifiedAi, runAdminAuthorWithVictorious } from "../services/ai/victorious.js";
 import { BUILT_IN_PROMPTS, PROMPT_KINDS, clearPromptCache } from "../services/ai/prompts.js";
 import { INSTRUCTION_KEYS, clearInstructionCache, ensureInstructionsTable, parseInstructionFile, validInstruction } from "../services/ai/instructions.js";
 import { FEATURES, STALE_JOB_MINUTES, getDefaultLimits, timezone, validateLimit } from "../services/ai/quota.js";
@@ -26,7 +27,7 @@ export function createAdminAiRouter({
   providerTestGate = createAdminProviderTestGate(),
   authProvider = getFirebaseAuth,
   env = process.env,
-  fetchImpl = fetch,
+  fetchImpl = (...args) => globalThis.fetch(...args),
   configured = () => Boolean(String(env.DATABASE_URL || "").trim())
 } = {}) {
   const router = express.Router();
@@ -35,7 +36,8 @@ export function createAdminAiRouter({
 
   router.get("/status", async (req, res) => {
     const providers = describeProviders(env);
-    const data = { providers, skipped_models: providerHealth(), database: configured() ? "configured" : "not_configured", schema_ready: false, missing_tables: [], prompts: [], limits: null, today: {}, timezone: timezone(env), render_service: env.RENDER_SERVICE_NAME ? String(env.RENDER_SERVICE_NAME).slice(0, 100) : null };
+    const unifiedAi = describeUnifiedAi(env);
+    const data = { providers, unified_ai: unifiedAi, skipped_models: providerHealth(), database: configured() ? "configured" : "not_configured", schema_ready: false, missing_tables: [], prompts: [], limits: null, today: {}, timezone: timezone(env), render_service: env.RENDER_SERVICE_NAME ? String(env.RENDER_SERVICE_NAME).slice(0, 100) : null };
     if (!configured()) return res.json({ data });
     try {
       const db = poolProvider();
@@ -436,6 +438,29 @@ export function createAdminAiRouter({
       if (!r.rows[0]) return res.status(404).json({ error: "Format not found.", code: "NOT_FOUND" });
       res.status(200).json({ data: r.rows[0] });
     } catch (e) { res.status(500).json({ error: e.message, code: "SERVER_ERROR" }); }
+  });
+
+  // Unified Admin Studio AI Authoring using Render's single Victorious AI key
+  // (drafts/improves site pages, footer copy, publication articles, library notes & social announcements).
+  router.post("/author", async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const result = await runAdminAuthorWithVictorious({
+        env,
+        task: body.task,
+        mode: body.mode,
+        title: body.title,
+        target: body.target,
+        instructions: body.instructions,
+        prompt: body.prompt,
+        text: body.text || "",
+        context: body.context || "",
+        fetchImpl
+      });
+      return res.json({ data: result });
+    } catch (error) {
+      publicAiError(res, error);
+    }
   });
 
   return router;

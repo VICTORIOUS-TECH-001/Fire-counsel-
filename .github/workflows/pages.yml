@@ -35,7 +35,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22.22.1"
       - name: Collect the allowlisted public site
         run: |
           node -e '
@@ -61,6 +61,24 @@ jobs:
               }
             };
             if (fs.existsSync("assets")) walk("assets");
+            const swDir = manifest.studentWorkspaceBundle || "assets/student-workspace";
+            const swExts = new Set(manifest.studentWorkspaceExtensions || [".html", ".js", ".mjs", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2"]);
+            if (fs.existsSync(swDir)) {
+              const walkSw = (dir, rel) => {
+                for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                  if (entry.name.startsWith(".")) continue;
+                  const full = path.join(dir, entry.name);
+                  const nextRel = path.posix.join(rel, entry.name);
+                  if (entry.isDirectory()) walkSw(full, nextRel);
+                  else if (entry.isFile() && swExts.has(path.extname(entry.name).toLowerCase())) {
+                    const dest = path.join(out, "student-workspace", nextRel);
+                    fs.mkdirSync(path.dirname(dest), { recursive: true });
+                    fs.copyFileSync(full, dest);
+                  }
+                }
+              };
+              walkSw(swDir, "");
+            }
             fs.writeFileSync(path.join(out, ".nojekyll"), "");
           '
       - uses: actions/configure-pages@v5

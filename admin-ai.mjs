@@ -43,6 +43,7 @@ function setEnabled(on) {
   setText("#ai-panel-status", on ? "LIVE · SERVER VERIFIED" : "SIGN IN AS ADMIN", undefined);
   setText("#ai-incidents-panel-status", on ? "ADMIN ACCESS VERIFIED" : "SIGN IN AS ADMIN", undefined);
   setText("#plans-panel-status", on ? "LIVE · ENFORCED BY SERVER" : "SIGN IN AS ADMIN", undefined);
+  if (!on && $("#ai-unified-routes")) $("#ai-unified-routes").innerHTML = "<p>Sign in as an administrator to verify all connected AI routes.</p>";
 }
 
 // ---------------------------------------------------------------- status
@@ -71,9 +72,19 @@ function renderStatus(data) {
   if (data.render_service && $("#ai-render-service")) $("#ai-render-service").textContent = data.render_service;
   $("#ai-provider-status").insertAdjacentHTML("beforeend", `<p class="fc-status">KEY ADDED means the running server sees a setting, not that the provider accepted it. Use the connection test below for authentication, quota and actual source results. Web search is separate from the answer-writing model.</p>`);
   const independentSearch = Boolean(p.tavily?.configured || p.brave?.configured || p.serpapi?.configured);
-  if (!independentSearch) $("#ai-provider-status").insertAdjacentHTML("beforeend", `<p class="fc-status" data-kind="error">No independent web-search key is configured. Add <code>TAVILY_API_KEY</code>, <code>BRAVE_SEARCH_API_KEY</code> or <code>SERPAPI_API_KEY</code> (multiple keys enable failover). Gemini grounding can also work if this project's model/quota supports it; a Groq or DeepSeek writer alone does not enable web retrieval in this app.</p>`);
-  if (!p.configured || !independentSearch) {
-    $("#ai-provider-status").insertAdjacentHTML("beforeend", `<p class="fc-status">Configure the keys on the API service <b>${escapeHTML(data.render_service || "fire-counsel-2")}</b>, not just a local file or GitHub Actions. In Render use <b>Environment → Save and deploy</b>. Link any environment group to this exact service and check for blank/stale service-level overrides. Confirm the deployment becomes <b>Live</b>, then check the signed-in admin diagnostics at <code>/api/v1/admin/health</code> (via this panel) for canonical <b>missing / empty / present</b> states and the deployed commit.</p>`);
+  if (!independentSearch) {
+    const searchKind = p.victorious?.configured ? "" : "error";
+    $("#ai-provider-status").insertAdjacentHTML("beforeend", `<p class="fc-status"${searchKind ? ` data-kind="${searchKind}"` : ""}>${p.victorious?.configured ? "Optional live web search is not configured (<code>TAVILY_API_KEY</code>, <code>BRAVE_SEARCH_API_KEY</code> or <code>SERPAPI_API_KEY</code>). All Fire Counsel AI writing, exams, flashcards, authoring, study coach and social routes run normally on your single Render Victorious AI key." : "No independent web-search key is configured. Add <code>TAVILY_API_KEY</code>, <code>BRAVE_SEARCH_API_KEY</code> or <code>SERPAPI_API_KEY</code> (multiple keys enable failover)."}</p>`);
+  }
+  if (!p.configured) {
+    $("#ai-provider-status").insertAdjacentHTML("beforeend", `<p class="fc-status">Configure <code>AI_API_KEY</code> (or <code>VICTORIOUS_API_KEY</code>) on the API service <b>${escapeHTML(data.render_service || "fire-counsel")}</b> in Render → <b>Environment → Save and deploy</b>. Confirm the deployment becomes <b>Live</b>, then check the signed-in admin diagnostics at <code>/api/v1/admin/health</code>.</p>`);
+  }
+  const unified = data.unified_ai;
+  if (unified && $("#ai-unified-routes")) {
+    const routes = Array.isArray(unified.routes) ? unified.routes : [];
+    $("#ai-unified-routes").innerHTML = `<h3 style="margin:0 0 8px">Unified Victorious AI Routes (${escapeHTML(unified.configured ? "CONNECTED" : "NEEDS AI_API_KEY")})</h3>
+      <p class="fc-status" data-kind="${unified.configured ? "ok" : "error"}">One Render key (<code>${escapeHTML(unified.key_name || "AI_API_KEY")}</code> · ${escapeHTML(unified.base_url || "default")}) powers every Fire Counsel AI module below.</p>
+      <dl class="fc-kv">${routes.map((route) => `<dt>${escapeHTML(route.label)}</dt><dd>${state(Boolean(route.connected), "CONNECTED", "NO KEY")} <code>${escapeHTML(route.method)} ${escapeHTML(route.endpoint)}</code>${route.neon_memory ? " <small>· Unified Neon memory</small>" : ""}</dd>`).join("")}</dl>`;
   }
   const today = data.today || {};
   $("#ai-today").innerHTML = `<dl class="fc-kv">${FEATURES.map(([key, label]) => `<dt>${label}</dt><dd>${today[key]?.used || 0} used${today[key]?.failed ? ` · ${today[key].failed} failed` : ""}</dd>`).join("")}</dl><p>Time zone: ${escapeHTML(data.timezone)}</p>`;

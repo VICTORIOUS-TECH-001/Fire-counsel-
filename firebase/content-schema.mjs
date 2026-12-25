@@ -51,7 +51,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const CONTROL_CHARS_MULTILINE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 export const SITE_CONTENT_KEYS = Object.freeze(["brand", "navigation", "hero", "quickFacts", "learning", "caseNotes", "articles", "resources", "footer"]);
-export const SITE_CONTENT_OPTIONAL_KEYS = Object.freeze(["workspace", "aiSpotlight"]);
+export const SITE_CONTENT_OPTIONAL_KEYS = Object.freeze(["aiSpotlight"]);
 export const SLIDE_KEYS = Object.freeze(["eyebrow", "title", "accent", "body", "image", "imageAlt", "imageCredit", "primaryLabel", "primaryHref", "secondaryLabel", "secondaryHref"]);
 export const STUDENT_PAGE_KEYS = Object.freeze(["displayName", "headline", "bio", "links", "focusAreas", "published", "createdAt", "updatedAt"]);
 
@@ -196,7 +196,6 @@ export function validateSiteContent(content) {
     && content.caseNotes.videoUrl !== "" && !safeCaseVideoUrl(content.caseNotes.videoUrl)) {
     errors.push("caseNotes.videoUrl must be empty or a public HTTPS MP4/WebM URL in the configured R2 media bucket (up to 2000 characters).");
   }
-  if ("workspace" in content && !isPlainObject(content.workspace)) errors.push("workspace must be an object.");
   // Deep safety caps for the shallowly-checked sections (text size, list size,
   // nesting depth) so a malformed editor import cannot create a huge document.
   for (const key of ["quickFacts", "learning", "caseNotes", "articles", "resources", "footer", ...SITE_CONTENT_OPTIONAL_KEYS]) {

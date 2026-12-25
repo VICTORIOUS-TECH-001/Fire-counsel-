@@ -135,6 +135,49 @@ function payload() {
   };
 }
 
+$("#pub-ai-draft")?.addEventListener("click", async () => {
+  if (!verified || !authClient) return;
+  const status = $("#pub-ai-status");
+  const button = $("#pub-ai-draft");
+  const title = $("#pub-title").value.trim();
+  const existingContent = $("#pub-content").value.trim();
+  if (!title && !existingContent) {
+    status.textContent = "Enter an article title first so Victorious AI knows what to write about.";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "Drafting article with Victorious AI…";
+  try {
+    const { data } = await api("/api/v1/admin/ai/author", {
+      method: "POST",
+      body: JSON.stringify({
+        task: "publication_article",
+        title: title || "Nigerian Legal Education Article",
+        instructions: existingContent
+          ? "Improve and polish this legal article while preserving accuracy and clear markdown headings. Also suggest a concise 2-sentence excerpt."
+          : "Write a clear, accurate Nigerian legal education article in Markdown with headings, an engaging introduction, doctrinal analysis (never inventing unverified case citations), and a concise 2-sentence excerpt.",
+        text: existingContent,
+        context: `Category: ${$("#pub-category").value || "General"} | Jurisdiction: ${$("#pub-jurisdiction").value || "Nigeria"}`
+      })
+    });
+    if (data?.text) {
+      $("#pub-content").value = data.text;
+      if (!$("#pub-excerpt").value.trim()) {
+        $("#pub-excerpt").value = data.text.replace(/^#+\s*/gm, "").split(/\n\n+/).map((s) => s.trim()).filter(Boolean).slice(0, 2).join(" ").slice(0, 280);
+      }
+      if (!$("#pub-meta-description").value.trim()) {
+        $("#pub-meta-description").value = ($("#pub-excerpt").value || data.text).replace(/^#+\s*/gm, "").replace(/\s+/g, " ").trim().slice(0, 160);
+      }
+      updatePreview();
+    }
+    status.textContent = `Drafted via ${data?.provider || "victorious"}${data?.notes ? ` · ${data.notes}` : ""}. Review carefully before saving.`;
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = !verified;
+  }
+});
+
 document.addEventListener("fire-counsel:admin-state", async (event) => {
   const state = event.detail?.state;
   if (state === "verified") {

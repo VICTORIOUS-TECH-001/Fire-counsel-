@@ -4,6 +4,7 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { rateLimitReply } from "../middleware/adminRateLimit.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
+import { describeUnifiedAi } from "../services/ai/victorious.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
 import { assembleAwareness, awarenessBrief } from "../services/learning/awareness.js";
 import { captureAuthorityMentions } from "../services/learning/authorities.js";
@@ -255,6 +256,7 @@ export function createAiRouter({
       ]);
       res.json({ data: {
         configured: config.configured,
+        unified_ai: describeUnifiedAi(env),
         web_search: config.search.configured,
         search_providers: config.search.order.filter((name) => config[name].configured),
         email_verified: req.user.emailVerified,

@@ -14,7 +14,7 @@ export function authErrorText(error) {
   if (["auth/popup-blocked", "auth/operation-not-supported-in-this-environment"].includes(error?.code)) return "The sign-in popup was blocked. Allow popups for this site, or retry. A framed preview uses Google redirect instead.";
   if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(error?.code)) return "Google sign-in was closed before it finished. If Google said the app is in testing, add this Google account as a test user on the OAuth consent screen.";
   if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(error?.code)) return "Email or password was not accepted.";
-  if (error?.code === "auth/user-disabled") return "This Firebase account has been disabled. Contact the administrator; local study data in this browser is unaffected.";
+  if (error?.code === "auth/user-disabled") return "This Firebase account has been disabled. Contact the administrator.";
   if (["auth/invalid-email", "auth/missing-email"].includes(error?.code)) return "Enter a valid email address.";
   if (error?.code === "auth/email-already-in-use") return "An account could not be created with those details. Try signing in or requesting a password reset instead.";
   if (error?.code === "auth/weak-password" || error?.code === "auth/password-does-not-meet-requirements") return "Choose a stronger password that meets this Firebase project's password policy.";

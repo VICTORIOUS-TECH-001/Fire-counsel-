@@ -3,6 +3,7 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { createStudentInstallationGate } from "../middleware/requireStudentInstallation.js";
 import { materialAccessSql } from "../services/materialAccess.js";
+import { isStudentProfilesEnabled } from "../services/studentAccounts.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ACCESS_FILTER = materialAccessSql("m", "account");
@@ -29,7 +30,7 @@ export function createStudentMaterialsRouter({
   poolProvider = getPool,
   verifyToken = verifyFirebaseToken,
   configured = () => Boolean(process.env.DATABASE_URL),
-  enabled = () => process.env.STUDENT_PROFILES_ENABLED === "true",
+  enabled = () => isStudentProfilesEnabled(),
   installationGate
 } = {}) {
   const router = express.Router();

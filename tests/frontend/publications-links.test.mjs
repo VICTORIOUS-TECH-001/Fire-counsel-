@@ -23,7 +23,7 @@ test("site.js keeps the Publications link even when published content is stale",
 
 test("every page has a Publications link in its footer or static navigation", () => {
   // Pages with a real footer.
-  for (const page of ["index.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "sas.html", "admin.html"]) {
+  for (const page of ["index.html", "features.html", "ai.html", "examiner.html", "exam-results.html", "sas.html", "admin.html"]) {
     assert.match(read(page), /href="\.?\/publications"/, `${page} links to Publications`);
   }
   // The homepage keeps a static nav fallback (site.js re-renders it from JSON).

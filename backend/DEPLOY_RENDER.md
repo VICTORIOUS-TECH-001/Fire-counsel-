@@ -23,8 +23,9 @@ the dashboard does not read that file: choose **Settings → Auto-Deploy → Aft
 Checks Pass** there. **Manual Deploy** still works at any time.
 
 Notes: Render Free sleeps after 15 minutes idle (first visit can take ~1
-minute). Student profiles stay off (`STUDENT_PROFILES_ENABLED=false`) until the
-migration is applied. Staging only — not for real student data yet.
+minute). Student profiles are enabled (`STUDENT_PROFILES_ENABLED=true`), and
+`npm --prefix backend run db:migrate` applies `001_student_profiles.sql` through
+`025_unified_student_social_workspace.sql` automatically on `main`.
 
 ## Run Neon migrations (required for AI/Examiner features)
 

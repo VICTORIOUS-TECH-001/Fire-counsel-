@@ -13,7 +13,7 @@ This guide explains why **Fire Counsel Ai** can appear low on searches for `fire
 
 2. **Too little factual, crawlable content existed on the website**
    - Previously, the homepage only had ~150 words of marketing copy, with no clear definition of what Fire Counsel Ai is, who built it (Victorious Tech Institute), who it serves (Nigerian and Commonwealth law students), or how it differs from a law firm or `fire.org`.
-   - Almost every inner tool page (`ai.html`, `study.html`, `examiner.html`) is private (`noindex, nofollow`), `library.html` showed only "Library locked", and `/publications` had zero published articles ("No published articles yet"). Google AI has nothing concrete to quote or cite when a site has only one thin page.
+   - Almost every inner tool page (`ai.html`, `examiner.html`) is private (`noindex, nofollow`), `library.html` showed only "Library locked", and `/publications` had zero published articles ("No published articles yet"). Google AI has nothing concrete to quote or cite when a site has only one thin page.
 
 3. **Free staging subdomain (`fire-counsel-2.onrender.com`) + Render Free sleep**
    - A free `onrender.com` subdomain with `-2` looks temporary and carries low domain authority compared to an owned domain (`firecounsel.ng`, `firecounselai.com`, `firecounsel.com.ng`).

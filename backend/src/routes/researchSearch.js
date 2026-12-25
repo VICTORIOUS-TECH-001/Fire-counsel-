@@ -3,6 +3,7 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { createStudentInstallationGate } from "../middleware/requireStudentInstallation.js";
 import { materialAccessSql } from "../services/materialAccess.js";
+import { isStudentProfilesEnabled } from "../services/studentAccounts.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MATERIAL_ACCESS = materialAccessSql("m", "account");
@@ -29,7 +30,7 @@ export function createResearchSearchRouter({
   poolProvider = getPool,
   verifyToken = verifyFirebaseToken,
   configured = () => Boolean(process.env.DATABASE_URL),
-  enabled = () => process.env.STUDENT_PROFILES_ENABLED === "true",
+  enabled = () => isStudentProfilesEnabled(),
   installationGate
 } = {}) {
   const router = express.Router();
@@ -124,10 +125,10 @@ export function createResearchSearchRouter({
              AND to_tsvector('english', question.question_text) @@ websearch_to_tsquery('english', $2)
              AND ($3::uuid IS NULL OR question.course_id = $3 OR question.course_id IS NULL)
              AND ($4::uuid IS NULL OR question.university_id = $4 OR question.university_id IS NULL)
-             AND (question.course_id IS NULL OR EXISTS (
-               SELECT 1 FROM course_enrollments enrollment WHERE enrollment.user_id = account.id
-                 AND enrollment.course_id = question.course_id AND enrollment.enrollment_status IN ('active', 'completed')
-             ))
+            AND (question.course_id IS NULL OR question.university_id IS NULL OR EXISTS (
+              SELECT 1 FROM course_enrollments enrollment WHERE enrollment.user_id = account.id
+                AND enrollment.course_id = question.course_id AND enrollment.enrollment_status IN ('active', 'completed')
+            ))
              AND (question.university_id IS NULL OR EXISTS (
                SELECT 1 FROM institution_memberships membership WHERE membership.user_id = account.id
                  AND membership.university_id = question.university_id AND membership.membership_status = 'active'
@@ -202,16 +203,16 @@ export function createResearchSearchRouter({
              AND ($3::uuid IS NULL OR rubric.course_id = $3 OR question.course_id = $3
                   OR (rubric.course_id IS NULL AND question.course_id IS NULL))
              AND ($4::uuid IS NULL OR question.university_id = $4 OR question.university_id IS NULL)
-             AND (rubric.course_id IS NULL OR EXISTS (
-               SELECT 1 FROM course_enrollments enrollment WHERE enrollment.user_id = account.id
-                 AND enrollment.course_id = rubric.course_id
-                 AND enrollment.enrollment_status IN ('active', 'completed')
-             ))
-             AND (question.course_id IS NULL OR EXISTS (
-               SELECT 1 FROM course_enrollments enrollment WHERE enrollment.user_id = account.id
-                 AND enrollment.course_id = question.course_id
-                 AND enrollment.enrollment_status IN ('active', 'completed')
-             ))
+            AND (rubric.course_id IS NULL OR question.university_id IS NULL OR EXISTS (
+              SELECT 1 FROM course_enrollments enrollment WHERE enrollment.user_id = account.id
+                AND enrollment.course_id = rubric.course_id
+                AND enrollment.enrollment_status IN ('active', 'completed')
+            ))
+            AND (question.course_id IS NULL OR question.university_id IS NULL OR EXISTS (
+              SELECT 1 FROM course_enrollments enrollment WHERE enrollment.user_id = account.id
+                AND enrollment.course_id = question.course_id
+                AND enrollment.enrollment_status IN ('active', 'completed')
+            ))
              AND (question.university_id IS NULL OR EXISTS (
                SELECT 1 FROM institution_memberships membership WHERE membership.user_id = account.id
                  AND membership.university_id = question.university_id AND membership.membership_status = 'active'

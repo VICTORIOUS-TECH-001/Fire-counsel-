@@ -13,6 +13,7 @@ import express from "express";
 import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { createStudentInstallationGate } from "../middleware/requireStudentInstallation.js";
+import { isStudentProfilesEnabled } from "../services/studentAccounts.js";
 import { SearchError, parseSearchFilters, searchAll, suggest } from "../services/search/engine.js";
 
 function publicError(error) {
@@ -33,7 +34,7 @@ export function createSearchRouter({
   poolProvider = getPool,
   verifyToken = verifyFirebaseToken,
   configured = () => Boolean(process.env.DATABASE_URL),
-  enabled = () => process.env.STUDENT_PROFILES_ENABLED === "true",
+  enabled = () => isStudentProfilesEnabled(),
   installationGate
 } = {}) {
   const router = express.Router();

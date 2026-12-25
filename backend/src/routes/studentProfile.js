@@ -2,7 +2,7 @@ import express from "express";
 import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import {
-  applyRegistration, firebaseProfileIdentity, installationHash, observedAddress, profileResponse,
+  applyRegistration, firebaseProfileIdentity, installationHash, isStudentProfilesEnabled, observedAddress, profileResponse,
   readBoundStudent, readRegistrationFields, registrationState, requireProfileSetup, studentAccountError,
   StudentAccountError, validateProfileName, writeStudentProfile, INSTALLATION_POLICY
 } from "../services/studentAccounts.js";
@@ -31,7 +31,7 @@ export function createStudentProfileRouter({
   poolProvider = getPool, verifyToken = verifyFirebaseToken,
   identityProvider = firebaseProfileIdentity,
   configured = () => Boolean(process.env.DATABASE_URL),
-  enabled = () => process.env.STUDENT_PROFILES_ENABLED === "true"
+  enabled = () => isStudentProfilesEnabled()
 } = {}) {
   async function verifiedIdentity(uid) {
     const identity = await identityProvider(uid);
@@ -116,7 +116,7 @@ export function createStudentProfileRouter({
     try {
       const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
       if (Object.keys(body).some((key) => !REGISTRATION_KEYS.has(key))) {
-        throw new StudentAccountError(400, "The registration form accepts only the six registration fields.", "VALIDATION_ERROR");
+        throw new StudentAccountError(400, "The registration form accepts only supported profile registration fields.", "VALIDATION_ERROR");
       }
       const hash = installationHash(req);
       const db = poolProvider();

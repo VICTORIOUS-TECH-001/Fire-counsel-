@@ -96,43 +96,6 @@ test("the sign-in page uses an uncropped side-by-side brand lockup", async ({ pa
   }
 });
 
-test("workspace branding follows navigation/profile controls in the mobile masthead and sidebar", async ({ page }) => {
-  await stubStudent(page);
-  await page.goto("/study.html#dashboard");
-  await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
-  await expect(page.locator("#today-label")).not.toHaveText("Today");
-  for (const width of widths) {
-    await page.setViewportSize({ width, height: 844 });
-    if (width <= 900) {
-      await sideLogo(page, "#ws-top-logo", ".ws-topbar", "#ws-top-brand-name");
-      const [profile, menu, brand] = await Promise.all([page.locator("#student-profile-link").boundingBox(), page.locator("#menu-toggle").boundingBox(), page.locator(".ws-top-brand").boundingBox()]);
-      expect(profile.y + profile.height, "the student's profile row comes before the mobile logo").toBeLessThanOrEqual(brand.y);
-      expect(menu.y + menu.height, "navigation controls also come first").toBeLessThanOrEqual(brand.y);
-      if (process.env.SHOT_DIR && width === 390) {
-        await mkdir(process.env.SHOT_DIR, { recursive: true });
-        await expect(page.locator("#fc-preloader")).toBeHidden();
-        await page.screenshot({ path: join(process.env.SHOT_DIR, "workspace-profile-before-brand.png") });
-      }
-      await page.locator("#menu-toggle").click();
-    }
-    await sideLogo(page, "#ws-logo", "#sidebar", "#ws-brand-name");
-    expect(await page.locator("#ws-logo").evaluate(logo => Boolean(document.querySelector("#student-nav").compareDocumentPosition(logo) & Node.DOCUMENT_POSITION_FOLLOWING)), "sidebar links precede the brand in document and keyboard order").toBe(true);
-    const [nav, brand] = await Promise.all([page.locator("#student-nav").boundingBox(), page.locator(".ws-brand").boundingBox()]);
-    expect(nav.y + nav.height, "sidebar branding sits below the entire navigation").toBeLessThanOrEqual(brand.y);
-    if (width <= 900) {
-      await page.locator("#scrim").click({ position: { x: width - 8, y: 40 } });
-      await expect(page.locator("#sidebar")).not.toHaveClass(/\bopen\b/);
-    }
-    await sideLogo(page, ".footer-mark img", "#site-footer", ".footer-mark strong");
-    await page.locator(".ws-ai-head").scrollIntoViewIfNeeded();
-    const flame = await page.locator(".ws-mini-fire").boundingBox();
-    const heading = await page.locator("#ws-ai-title").boundingBox();
-    expect(flame.x + flame.width, "the AI card's animated flame sits beside its title again").toBeLessThanOrEqual(heading.x);
-    expect(heading.y).toBeLessThan(flame.y + flame.height);
-    await expectNoHorizontalOverflow(page);
-  }
-});
-
 test("AI keeps the reference layout: text-only top bar, left-aligned flame/greeting and original composer", async ({ page }) => {
   await stubStudent(page);
   await page.goto("/ai.html");
@@ -216,7 +179,7 @@ test("admin branding stays on the left beside preview controls, with navigation 
 
 test("signed-out workspace and AI gates show the full brand artwork on the side", async ({ page }) => {
   await stubAuth(page);
-  for (const path of ["/study.html", "/ai.html"]) {
+  for (const path of ["/ai.html", "/examiner.html"]) {
     await page.goto(path);
     await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
     for (const width of widths) {
@@ -231,16 +194,13 @@ test("older published/cached gavel paths resolve to the supplied flame without a
   const requested = [];
   page.on("request", request => requested.push(new URL(request.url()).pathname));
   await stubStudent(page);
-  await stubFirestore(page, { content: { ...bundled, brand: { ...bundled.brand, markImage: "./assets/images/fire-counsel-brand.jpg" }, workspace: { brand: { logo: "./assets/images/fire-counsel-brand.jpg" } } } });
+  await stubFirestore(page, { content: { ...bundled, brand: { ...bundled.brand, markImage: "./assets/images/fire-counsel-brand.jpg" } } });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("#learning-cards > *")).toHaveCount(4);
   await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
   await sideLogo(page, "#brand-image", ".site-header", "#brand-name");
   await sideLogo(page, ".footer-mark img", "#site-footer", ".footer-mark strong");
-  await page.goto("/study.html");
-  await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
-  await sideLogo(page, "#ws-top-logo", ".ws-topbar", "#ws-top-brand-name");
   expect(requested.filter(path => path.endsWith("fire-counsel-brand.jpg")), "no retired image is requested even with old server settings").toEqual([]);
   expect(await page.evaluate(() => window.__firestore.writes)).toEqual([]);
 });
@@ -248,16 +208,11 @@ test("older published/cached gavel paths resolve to the supplied flame without a
 test("published custom brand names wrap beside side-aligned logos without overflowing", async ({ page }) => {
   const name = "FIRE COUNSEL Ai LEGAL LEARNING AND RESEARCH";
   await stubStudent(page);
-  await stubFirestore(page, { content: { ...bundled, brand: { ...bundled.brand, name }, workspace: { brand: { name, tagline: "Your legal study and research companion", logo: bundled.brand.markImage } } } });
+  await stubFirestore(page, { content: { ...bundled, brand: { ...bundled.brand, name } } });
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/");
   await expect(page.locator("#brand-name")).toHaveText(name);
   await sideLogo(page, "#brand-image", ".site-header", "#brand-name");
   await sideLogo(page, ".footer-mark img", "#site-footer", ".footer-mark strong");
-  await expectNoHorizontalOverflow(page);
-  await page.goto("/study.html");
-  await expect(page.locator("#ws-top-brand-name")).toHaveText(name);
-  await expect(page.locator("#ws-brand-name")).toHaveText(name);
-  await sideLogo(page, "#ws-top-logo", ".ws-topbar", "#ws-top-brand-name");
   await expectNoHorizontalOverflow(page);
 });
