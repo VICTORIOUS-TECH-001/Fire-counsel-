@@ -13,8 +13,11 @@
     "sas.html",
     "auth.html",
     "complete-profile.mjs",
+    "student-dashboard.mjs",
     "complete-profile.css",
+    "student-dashboard.css",
     "complete-profile.html",
+    "student-dashboard.html",
     "ai.html",
     "examiner.html",
     "exam-results.html",
@@ -65,6 +68,7 @@
     "student-profile.mjs",
     "installation.mjs",
     "auth-gate.mjs",
+    "registration-gate.mjs",
     "ai-studio.mjs",
     "ai-markdown.mjs",
     "examiner.mjs",
@@ -84,6 +88,7 @@
     "workspace.mjs",
     "workspace-config.mjs",
     "admin-workspace.mjs",
+    "admin-registrations.mjs",
     "data/site-content.json",
     "firebase/client.mjs",
     "firebase/auth-client.mjs",
@@ -134,7 +139,9 @@
     "/reader": "/library.html?view=reader",
     "/reader/": "/library.html?view=reader",
     "/complete-profile": "/complete-profile.html",
-    "/complete-profile/": "/complete-profile.html"
+    "/complete-profile/": "/complete-profile.html",
+    "/dashboard": "/student-dashboard.html",
+    "/dashboard/": "/student-dashboard.html"
   },
   "readerLink": "^/reader/([A-Za-z0-9_-]{1,80})/?$",
   "vendorFiles": {

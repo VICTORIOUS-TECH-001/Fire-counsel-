@@ -41,9 +41,8 @@ before(async () => {
   };
   const migrated = await runMigrations({ pool, files: APPLY, expectedTables: EXPECTED_TABLES });
   assert.deepEqual(migrated.missing, []);
-  // 001 is applied separately in production (it is deliberately not in APPLY
-  // because the GitHub action still runs the legacy file); tests need the
-  // installation-binding table it provides.
+  // The runner now applies 001 itself; running the file again here proves it is
+  // idempotent for a database where it was applied by hand before.
   await db.exec(readFileSync(new URL("../migrations/001_student_profiles.sql", import.meta.url), "utf8"));
 });
 after(async () => { await db?.close(); });

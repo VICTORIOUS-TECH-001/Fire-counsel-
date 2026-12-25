@@ -35,6 +35,7 @@
       <button class="admin-tab" type="button" data-panel="database"><span>▦</span>Database data</button>
       <button class="admin-tab" type="button" data-panel="courses"><span>§</span>Courses</button>
       <button class="admin-tab" type="button" data-panel="workspace"><span>▣</span>Student workspace</button>
+      <button class="admin-tab" type="button" data-panel="registrations"><span>✎</span>Student registrations</button>
       <button class="admin-tab" type="button" data-panel="uploads"><span>⇪</span>Upload documents</button>
       <button class="admin-tab" type="button" data-panel="content"><span>▤</span>Pages & JSON</button>
       <button class="admin-tab" type="button" data-panel="media"><span>▧</span>Slides & images</button>
@@ -117,6 +118,39 @@
         <div class="fc-ws-editor" id="ws-admin-editor"></div>
         <datalist id="ws-destinations"></datalist>
         <div class="fc-ws-actions fc-ws-actions-bottom"><button class="button button-light" id="ws-admin-preview-2" type="button" disabled>Preview</button><button class="button button-primary" id="ws-admin-publish-2" type="button" disabled>Publish to all students</button></div>
+      </section>
+
+      <section class="admin-panel" id="panel-registrations" aria-labelledby="registrations-title" hidden>
+        <div class="admin-heading"><div><span class="eyebrow">NEON · COMPLETED ON /complete-profile</span><h1 id="registrations-title">Student registrations.</h1><p>Every student who signs in with Google and completes the registration form appears here. Their answers are stored in Neon on their own account record, with their Fire Counsel Student ID. Nothing here is typed in by an administrator.</p></div><span class="panel-status" id="registrations-panel-status">SIGN IN AS ADMIN</span></div>
+        <section class="fc-admin-card" aria-labelledby="registrations-summary-heading">
+          <span class="eyebrow">TOTALS</span><h2 id="registrations-summary-heading">Registrations so far</h2>
+          <div class="fc-reg-stats" id="registrations-stats">
+            <p class="fc-reg-stat"><strong id="registrations-total">—</strong><span>Students</span></p>
+            <p class="fc-reg-stat"><strong id="registrations-completed">—</strong><span>Registered</span></p>
+            <p class="fc-reg-stat"><strong id="registrations-incomplete">—</strong><span>Not finished</span></p>
+            <p class="fc-reg-stat"><strong id="registrations-recent">—</strong><span>Finished in the last 7 days</span></p>
+          </div>
+        </section>
+        <section class="fc-admin-card" aria-labelledby="registrations-list-heading" style="margin-top:16px">
+          <span class="eyebrow">REGISTRATION RECORDS</span><h2 id="registrations-list-heading">Who has registered</h2>
+          <div class="fc-row">
+            <label class="sr-only" for="registrations-search">Search registrations</label>
+            <input id="registrations-search" type="search" placeholder="Name, email, phone or student ID" disabled>
+            <label class="sr-only" for="registrations-filter">Registration state</label>
+            <select id="registrations-filter" disabled><option value="all">All students</option><option value="complete">Registration complete</option><option value="incomplete">Registration not finished</option></select>
+            <button class="button button-light" id="registrations-refresh" type="button" disabled>Refresh</button>
+            <button class="button button-primary" id="registrations-export" type="button" disabled>Export CSV</button>
+          </div>
+          <p class="fc-status" id="registrations-status" role="status" aria-live="polite">Sign in as an administrator to load registrations.</p>
+          <div class="fc-users-wrap"><table class="fc-users"><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Institution &amp; course</th><th scope="col">Contact</th><th scope="col">State</th><th scope="col">Action</th></tr></thead><tbody id="registrations-rows"><tr><td colspan="6">No registrations loaded.</td></tr></tbody></table></div>
+          <div class="fc-row"><span class="fc-status" id="registrations-page-status">No records loaded</span><button class="button button-light" id="registrations-prev" type="button" disabled>Previous</button><button class="button button-light" id="registrations-next" type="button" disabled>Next</button></div>
+        </section>
+        <form class="fc-admin-card" id="registrations-detail" hidden style="margin-top:16px" aria-labelledby="registrations-detail-title">
+          <div class="database-form-heading"><div><span class="eyebrow" id="registrations-detail-eyebrow">REGISTRATION RECORD</span><h2 id="registrations-detail-title">Registration</h2><p id="registrations-detail-note"></p></div><button class="button button-light" id="registrations-detail-close" type="button">Close</button></div>
+          <div class="fc-reg-detail" id="registrations-detail-fields"></div>
+          <p class="fc-status" id="registrations-detail-missing" role="status" aria-live="polite"></p>
+        </form>
+        <div class="info-card"><span class="info-mark">i</span><p>Registrations are read-only here. To correct a student's record or reset their registered browser, open them in the <a href="./sas.html">Student Administration Suite</a>, where every change is written to the audit log.</p></div>
       </section>
 
       <section class="admin-panel" id="panel-uploads" aria-labelledby="uploads-title" hidden>
@@ -493,6 +527,7 @@
   <script type="module" src="./admin-authorities.mjs"></script>
   <script type="module" src="./admin-courses.mjs"></script>
   <script type="module" src="./admin-workspace.mjs"></script>
+  <script type="module" src="./admin-registrations.mjs"></script>
   <script type="module" src="./admin-site.mjs"></script>
   <script type="module" src="./admin-homepage.mjs"></script>
   <script type="module" src="./admin-uploads.mjs"></script>

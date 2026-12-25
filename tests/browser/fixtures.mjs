@@ -45,7 +45,7 @@ export async function expectNoHorizontalOverflow(page) {
 }
 
 export const student = { uid: "synthetic-student", email: "student@example.invalid", displayName: "Synthetic Student", emailVerified: true, providerData: [{ providerId: "google.com" }, { providerId: "password" }], signInProvider: "google.com" };
-export const admin = { uid: "synthetic-admin", email: "admin@example.invalid", providerData: [{ providerId: "google.com" }], signInProvider: "google.com" };
+export const admin = { uid: "synthetic-admin", email: "admin@example.invalid", providerData: [{ providerId: "google.com" }], signInProvider: "google.com", adminClaim: true };
 export const rowId = "223e4567-e89b-42d3-a456-426614174000";
 
 export async function stubAuth(page, { user = null } = {}) {
@@ -70,6 +70,7 @@ export async function stubAuth(page, { user = null } = {}) {
       export function hasPasswordProvider(user = firebaseAuth.currentUser) { return Boolean(user?.providerData?.some(provider => provider.providerId === 'password')); }
       export async function getRedirectResult() { return null; }
       export async function hasGoogleSession(user = firebaseAuth.currentUser) { return window.__auth.checkGoogleSession(user); }
+      export async function hasAdminClaim(user = firebaseAuth.currentUser) { return user?.adminClaim === true; }
       export async function signInWithGoogle() { window.__auth.googleCalls++; window.__auth.setUser({ uid: 'synthetic-student', email: 'google@example.invalid', displayName: 'Google Student', emailVerified: true, providerData: [{ providerId: 'google.com' }], signInProvider: 'google.com' }); }
       export async function requestAccountEmailChange(email) { window.__auth.emailChanges.push(email); }
       export async function changeAccountPassword() { window.__auth.passwordChanges++; }

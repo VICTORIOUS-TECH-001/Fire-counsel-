@@ -1,13 +1,13 @@
-const CACHE_NAME = "fire-counsel-shell-v74";
+const CACHE_NAME = "fire-counsel-shell-v75";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
 const ENGINE_CACHE = "fire-counsel-engines-pdfjs6.5.438-jszip3.10.2-mammoth1.13.0-ort1.31.1-phonemizer1.2.1-tesseract7.0.0";
 const ENGINE_CACHE_PREFIX = "fire-counsel-engines-";
 const APP_SHELL = [
-  "./", "./index.html", "./study.html", "./ai.html", "./examiner.html",
+  "./", "./index.html", "./study.html", "./ai.html", "./examiner.html", "./student-dashboard.html", "./student-dashboard.css", "./student-dashboard.mjs", "./complete-profile.html", "./complete-profile.css", "./complete-profile.mjs", "./auth.html", "./auth.css", "./auth-page.mjs",
   "./site.css", "./home-hero.css", "./home-learning.css", "./home-ai.css", "./home-case-video.css", "./home-ending.css", "./public-pages.css", "./about.html", "./features.html", "./home-ending.mjs", "./branding.css", "./site.js", "./home-hero.mjs", "./home-learning-video.mjs", "./home-ai.mjs", "./home-ai-access.mjs", "./homepage-copy.mjs", "./homepage-media.mjs", "./home-case-video.mjs", "./styles.css", "./app.js", "./integrations.css", "./auth-gate.css",
-  "./study-materials.mjs", "./research-search.mjs", "./student-profile.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs",
+  "./study-materials.mjs", "./research-search.mjs", "./student-profile.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs", "./registration-gate.mjs",
   "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./presence.mjs", "./pdf-reader.mjs",
   "./examiner.css", "./examiner.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
   "./preloader.css", "./preloader.js", "./workspace.css", "./workspace.mjs", "./workspace-config.mjs",

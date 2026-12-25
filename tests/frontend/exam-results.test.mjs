@@ -55,11 +55,15 @@ test("Results Centre scripts are served as same-origin public assets for Helmet 
   assert.match(read("tools/dev_server.py"), /Preserve the browser URL/);
 });
 
-test("results sign-in skips student-profile signup and returns to the private Results Centre", () => {
+test("results sign-in keeps the private Results Centre as the return address", () => {
   const auth = read("auth-page.mjs");
   assert.match(auth, /"exam-results\.html"/);
   assert.match(auth, /const wantsResults = nextUrl\.pathname\.endsWith\("\/exam-results\.html"\)/);
   assert.match(auth, /\$\("#manage-profile-link"\)\.hidden = wantsAdmin \|\| wantsResults/);
-  assert.match(auth, /No separate student profile or Fire Counsel Ai registration is required/);
-  assert.match(auth, /if \(wantsResults\)[\s\S]*?Open Results Centre/);
+  // A saved result still opens, but only after the one-off student registration:
+  // the sign-in page sends an unfinished student to the form with this return
+  // address, and the Results Centre itself is a registration-gated page.
+  assert.match(auth, /wantsResults \? "Open Results Centre"/);
+  assert.match(auth, /saved exam results for this account\. Your student registration is completed once/);
+  assert.match(read("registration-gate.mjs"), /"exam-results\.html"/, "the Results Centre is registration-gated");
 });

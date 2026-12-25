@@ -44,6 +44,7 @@ export const DESTINATIONS = [
   ["#exams", "Examination centre (past questions, focus timer)"],
   ["#planner", "Study planner & progress"],
   ["#profile", "My profile & settings"],
+  ["./student-dashboard.html", "My student dashboard (student ID and registration)"],
   ["./ai.html", "Fire Counsel Ai — chat"],
   ["./ai.html?mode=case", "Fire Counsel Ai — case analysis"],
   ["./ai.html?mode=notes", "Fire Counsel Ai — exam-ready notes"],

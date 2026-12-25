@@ -26,6 +26,7 @@ const PUBLIC_DISALLOWED_PATHS = [
   "/admin.html",
   "/auth.html",
   "/complete-profile.html",
+  "/student-dashboard.html",
   "/study.html",
   "/ai.html",
   "/examiner.html",

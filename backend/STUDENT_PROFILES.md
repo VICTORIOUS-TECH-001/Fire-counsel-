@@ -1,12 +1,12 @@
 # Student accounts, editable profiles and browser-installation policy
 
-**Implemented locally; not enabled or verified against live Firebase/Neon.** No live migration or account creation was performed. Render Free remains disposable staging only, with no real student data or payments.
+**Enabled.** `STUDENT_PROFILES_ENABLED=true` in `render.yaml` and `backend/.env.example`, and migrations `001` and `024` are in the runner, so a student who signs in with Google is sent to `/complete-profile` and their registration is stored in Neon and shown in Admin Studio → Student registrations. The local tests run against PGlite with synthetic identities; the first live deployment is still the owner's to verify with a real Google account and the real Neon database.
 
 ## Student flow — no course onboarding
 
 1. Open `/auth.html` and choose **Continue with Google**. Google is the only accepted sign-in method for students and administrators; legacy password sessions are refused by the API and cannot unlock the app pages. Firebase owns the credentials.
 2. A first successful Google sign-in normally creates the Firebase identity and supplies its available name, email and Google photo. The app immediately displays those details in the profile/header and says **Welcome, <name>!**, even while the optional Neon profile loads or is disabled. This basic identity display needs no separate student profile or additional Google API permission. It never supplies Google's password. Sign-in alone does not silently bind a browser or create Neon enrollment records.
-3. Separately, when saved server profiles are enabled, choose **Set up my student profile** or open **My profile** at `/study.html#profile`. Available name/email are prefilled; a Google image or initials are used. Review the installation warning, check the consent box, then choose **Create my student profile**. First binding requires a Firebase sign-in within five minutes; sign out/in on this browser if that window expires.
+3. **The registration is not optional.** As soon as Google sign-in is verified, an account with no student record — or with an unfinished one — is taken straight to `/complete-profile` from `/auth.html`, and every private student page (`study.html`, `ai.html`, `library.html`, `examiner.html`, `exam-results.html`, `student-dashboard.html`) sends them back there until the server says the registration is complete. Available name/email are prefilled; a Google image or initials are used. Review the installation warning, check the consent box, then choose **Continue to my registration**. First binding requires a Firebase sign-in within five minutes; sign out/in on this browser if that window expires. Administrators (the server-verified `admin: true` claim) are never sent to the student form, and `admin.html`/`sas.html` are never gated by it.
 4. Edit the saved name with **Save profile**. Your chosen name survives subsequent Google sign-ins and unrelated administrator content writes. There is no institution/course/plan/role selector, payment, or administrator-approval requirement.
 5. The security area manages Firebase email/password actions. Email changes require reauthentication and Firebase's verification-before-update email. Finish verification, then **Refresh account** to force a new token and sync the address from Firebase Admin. Password accounts can change their Firebase password after confirming the current password. Google-only accounts instead link to Google security; no Google password is collected, displayed or stored. Verification emails are sent only on the student's explicit request.
 6. Unverified-email users may create/edit their own basic profile. Protected student material/search APIs additionally require verified email. Existing institution/course/publication checks still apply to content; creating a profile grants none of those entitlements.
@@ -40,10 +40,50 @@ Only the latest IP and first-bound/last-sync timestamps are stored. No IP histor
 1. Review the existing Firebase project/providers/domains and actual Neon `app_users` definition privately. The schema summary is an offline export, not a live check. Confirm UUID `app_users.id`, unique `firebase_uid` and `email`, profile columns and an allowed `active` account status. New basic profiles receive that server-controlled status explicitly; existing inactive/suspended rows are never reactivated. Take a backup and use a disposable staging database, not production.
 2. Review `migrations/001_student_profiles.sql` against that schema. It adds only `student_account_installations`, referencing `app_users`; it changes no roles, memberships, enrollments, billing or private study tables. Apply it manually to staging with the owner's approved database tooling. **Server startup and deployment do not run migrations.** The migration deliberately fails rather than silently accepting an existing, incompatible table.
 3. Configure the ignored backend environment and Firebase Web file privately as described in the READMEs. Do not paste credentials into chat. Enable Google and disable unused providers after verifying legacy account linking and administrator UID continuity; email/password sign-in is no longer offered or accepted. No provider is enabled by this code change.
-4. Leave `STUDENT_PROFILES_ENABLED=false` until schema review/migration/testing are ready. Then set it to exactly `true` in disposable staging and restart the API. The default is fail-closed: disabled profiles also block protected student material/search requests rather than leaving a device-check bypass. This intentionally changes those endpoints' prerequisites.
+4. `STUDENT_PROFILES_ENABLED` is `true`. Setting it back to `false` is the deliberate pause switch: every profile request then answers `503 STUDENT_PROFILES_DISABLED`, protected student material/search requests are refused, and the browser cannot check a registration (so it does not force anyone to the form, and says "Student registration is not open yet" on the page itself).
 5. Keep `TRUSTED_PROXY_CIDRS` empty unless a reviewed ingress requires it. Configure exact CORS origins and preserve the installation header in the same-origin hosting proxy. Browser code must never call a backend localhost address.
 6. Test with disposable accounts: Google sign-in → consent → create → edit → sign-out/reload; verify email and account-security changes; confirm password/custom sessions are rejected; retry on a second installation and ensure denial without rebinding; test IP changes independently; test two UIDs, suspended accounts, expired/revoked tokens and existing unbound users. Confirm no entitlement/role records are created and seeded local documents/cards/settings remain unchanged.
 7. Test the loss and the administrator's reset only with disposable accounts. Do not clear real students' storage to test it. Test the real Neon transaction/index behavior and real Firebase provider/action-email behavior; local stubs/PGlite are not evidence that these live services work.
+
+## Where a registration goes
+
+- **Stored in Neon.** `POST /api/v1/profile/registration` writes the student's own
+  `app_users` row (the registration columns from migration `024`) and their
+  `institution_memberships` row in one transaction, and records a
+  `student_self_registered` entry in `sas_audit_logs`. The Fire Counsel Student
+  ID (`FC-<year>-<8 characters>`) is issued once, when the record first becomes
+  complete.
+- **Shown to the administrator.** Admin Studio → **Student registrations**
+  (`admin.html`, `admin-registrations.mjs`) reads them back through
+  `GET /api/v1/admin/registrations`, which requires the verified Firebase
+  `admin: true` claim, is `Cache-Control: no-store`, and is read-only: the list,
+  the totals, the `status=complete|incomplete` filter, the search and the CSV
+  export. Corrections and browser resets stay in the Student Administration
+  Suite, where they are audited.
+- **Shown to the student.** `/student-dashboard.html` (also `/dashboard`) reads
+  the same record through `GET /api/v1/profile` and shows the student ID, the
+  registration, the account and the registered browser. It stores nothing in
+  the browser.
+
+## The registration gate
+
+`registration-gate.mjs` holds the rule; `auth-gate.mjs` (every private page),
+`auth-page.mjs` (the sign-in page) and `student-dashboard.mjs` all use it.
+
+| Server answer to `GET /api/v1/profile` | What the page does |
+| --- | --- |
+| `200` and `registration.completed === true` | The page opens. |
+| `200` and `registration.completed === false` | `./complete-profile.html?next=<this page>`. |
+| `404 PROFILE_NOT_CREATED` | `./complete-profile.html?next=<this page>`. |
+| `403 INSTALLATION_MISMATCH` | `./complete-profile.html?next=<this page>`, which explains the administrator reset. |
+| `503 STUDENT_PROFILES_DISABLED` / `DATABASE_NOT_CONFIGURED`, `401`, network failure, or a `200` without a `registration` block | The page stays open. A service that cannot answer must never trap a student on a form that could not be saved. |
+
+The pages that require it are `study.html`, `ai.html`, `library.html`,
+`examiner.html`, `exam-results.html` and `student-dashboard.html`. The
+administration pages (`admin.html`, `sas.html`) and any account whose verified
+token carries `admin: true` are never sent to the student form. The `next=`
+return address is same-origin and allowlisted, so an examination invitation or
+a saved result still opens after the registration is saved.
 
 ## API contract
 
@@ -54,6 +94,9 @@ All routes require a revocation-checked Firebase Bearer token with `firebase.sig
 | `GET /api/v1/profile` | none | Read only the caller's bound, active profile. 404 `PROFILE_NOT_CREATED` if unbound; 403 `INSTALLATION_MISMATCH` for another installation. |
 | `POST /api/v1/profile` | `{ "installation_policy": "browser-installation-v1", "full_name": "Optional chosen name" }` | Idempotently create/bind or sync the same account/installation; 201 on first profile/binding, otherwise 200. Omitting name preserves an existing edited name. |
 | `PATCH /api/v1/profile` | `{ "full_name": "Chosen name" }` | Edit only the authenticated caller's name and sync current Firebase email; never accept a UID, email, password, role, status, course, or client IP. |
+| `POST /api/v1/profile/registration` | The registration fields, plus `terms_accepted` | One transaction: the registration columns, the institution membership, the student ID when it first completes, and an audit record. Answers the same `registration` block as `GET /api/v1/profile`. |
+| `GET /api/v1/admin/registrations` | none (admin) | Every student's registration, `status=all\|complete\|incomplete`, `q`, `limit`, `offset`, plus the totals. Requires the verified `admin: true` claim. |
+| `GET /api/v1/admin/registrations/export` | none (admin) | The same records as a CSV file with formula-safe cells. |
 
 Names must be 1–120 trimmed characters without control characters. Unknown body keys are rejected. Suspended/inactive rows cannot reactivate themselves. Missing configuration/disabled feature/migration failure returns 503 without partially creating users or bindings. Firebase email uniqueness conflicts return 409 without linking identities. There is no arbitrary user-ID route.
 

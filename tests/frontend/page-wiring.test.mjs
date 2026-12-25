@@ -5,22 +5,23 @@ import test from "node:test";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
-const pages = ["index.html", "study.html", "admin.html", "auth.html", "ai.html", "examiner.html", "complete-profile.html"];
+const pages = ["index.html", "study.html", "admin.html", "auth.html", "ai.html", "examiner.html", "complete-profile.html", "student-dashboard.html"];
 const integrations = [
   ["study.html", ["study-materials.mjs", "research-search.mjs", "student-profile.mjs", "presence.mjs", "workspace.mjs", "auth-gate.mjs"]],
   ["ai.html", ["ai-studio.mjs", "research-search.mjs", "presence.mjs", "auth-gate.mjs"]],
   ["examiner.html", ["examiner.mjs", "auth-gate.mjs"]],
-  ["admin.html", ["auth-gate.mjs", "admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
+  ["admin.html", ["auth-gate.mjs", "admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-registrations.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
   ["library.html", ["auth-gate.mjs", "library.mjs"]],
   ["exam-results.html", ["auth-gate.mjs"]],
   ["sas.html", ["auth-gate.mjs"]],
   ["auth.html", ["auth-page.mjs"]],
-  ["complete-profile.html", ["complete-profile.mjs"]]
+  ["complete-profile.html", ["complete-profile.mjs"]],
+  ["student-dashboard.html", ["auth-gate.mjs", "student-dashboard.mjs"]]
 ];
 
 // Every private page wears the same lock screen as the AI studio. The public
 // landing and sign-in pages must never be gated, or nobody could get in.
-const gatedPages = ["study.html", "ai.html", "examiner.html", "library.html", "exam-results.html", "sas.html", "admin.html"];
+const gatedPages = ["study.html", "ai.html", "examiner.html", "library.html", "exam-results.html", "sas.html", "admin.html", "student-dashboard.html"];
 const publicPages = ["index.html", "auth.html", "complete-profile.html"];
 
 for (const page of gatedPages) {

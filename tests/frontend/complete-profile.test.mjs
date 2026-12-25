@@ -18,15 +18,19 @@ test("the completion page ships through the public manifest and redirect map", (
   assert.match(read("_redirects"), /^\/complete-profile\s+\/complete-profile\.html\s+301$/m);
 });
 
-test("Google sign-in routes incomplete and missing profiles to /complete-profile", () => {
+test("every Google sign-in of an unfinished student goes to /complete-profile", () => {
   const authPage = read("auth-page.mjs");
   assert.match(authPage, /allowedNextFiles = new Set\(\[[^\]]*"complete-profile\.html"/, "the next= parameter may target the page");
-  assert.match(authPage, /registration\?\.completed === false && !wantsExaminer/, "completed Google sign-in alone is not registration");
-  assert.match(authPage, /PROFILE_NOT_CREATED[\s\S]{0,400}complete-profile\.html/, "a missing profile continues at the page");
+  assert.match(authPage, /registrationDecision\(\{ admin: false, status: response\.status, body \}\)/, "the server's own answer decides");
+  assert.match(authPage, /if \(decision === "redirect"\)/, "an unfinished registration is never a choice");
+  assert.match(authPage, /return \{ label: "Complete my registration", url: destination, verified: true, redirect: true \}/,
+    "the registration form is the continuation for every destination, Examiner and Results Centre included");
+  assert.match(authPage, /if \(result\.redirect \|\| \(loginMode && result\.verified\)\)/, "the page navigates on its own after Google sign-in");
+  assert.match(authPage, /registrationUrl\(nextUrl\.href, location\.href\)/, "the requested page is remembered for after registration");
   const gate = read("auth-gate.mjs");
-  assert.match(gate, /redirectIncompleteProfile/, "the dashboard checks completion");
-  assert.match(gate, /access === "unlocked" && page === "study\.html"/, "only the study dashboard redirects");
-  assert.match(gate, /if \(!response\.ok\) return;/, "an unreachable profile API never blocks the dashboard");
+  assert.match(gate, /enforceRegistration/, "every private student page checks completion");
+  assert.match(gate, /REGISTRATION_REQUIRED_PAGES\.has\(page\)/, "the rule covers every student page, not only the dashboard");
+  assert.match(gate, /if \(admin\) return;/, "a server-verified administrator is never sent to the student form");
 });
 
 test("the page layout matches the design spec: dark tokens, two columns, four sections", () => {
@@ -72,7 +76,8 @@ test("saving is server-confirmed, resumable, guarded against double submit, and 
   assert.match(mjs, /payload\.terms_accepted = true/, "consent is sent with the save");
   assert.match(mjs, /if \(data\.completed\)/, "success only after the server confirms completion");
   assert.match(mjs, /Save failed — you are not registered yet\./, "failure states never claim completion");
-  assert.match(mjs, /location\.assign\("\.\/study\.html#dashboard"\)/, "success continues to the dashboard");
+  assert.match(mjs, /location\.assign\(destination\.href\)/, "success continues to the student dashboard or the page the student came from");
+  assert.match(mjs, /safeReturnUrl\(new URLSearchParams\(location\.search\)\.get\("next"\) \|\| STUDENT_DASHBOARD_PAGE/, "the return address is allowlisted");
   assert.match(mjs, /location\.replace\("\.\/auth\.html\?next=complete-profile\.html"\)/, "signed-out visitors return after Google sign-in");
   assert.match(mjs, /runAutosave/, "partial drafts autosave once the backend confirms them");
   assert.match(mjs, /terms_consent/, "the server's missing-field list is honoured");
@@ -91,4 +96,16 @@ test("the dashboard offers the full registration form alongside the quick card",
   const study = read("study.html");
   assert.match(study, /href="\.\/complete-profile\.html"/, "link to the completion page");
   assert.ok(existsSync(resolve(root, "tests/browser/sas-registration.spec.mjs")), "quick card spec still present");
+});
+
+test("an account registered to another browser is explained, never transferred", () => {
+  assert.match(mjs, /if \(profile\.body\.code === "INSTALLATION_MISMATCH"\) return explainInstallationMismatch\(profile\.body\.error\);/,
+    "the denial is recognised before any form is drawn");
+  assert.match(mjs, /function explainInstallationMismatch\(message\) \{[\s\S]*?\$\("cp-form"\)\.hidden = true;/,
+    "no form is left open that could not be saved");
+  assert.match(mjs, /ask a FIRE COUNSEL Ai administrator to reset your registered browser/,
+    "the student is told who can release the account");
+  assert.match(mjs, /"error", "INSTALLATION_MISMATCH"/, "the status carries the server's code");
+  assert.match(mjs, /el\.setAttribute\("data-code", code\)/, "the code is on the page for assistive tools and tests");
+  assert.doesNotMatch(mjs, /method: "PATCH"/, "the page never rebinds an installation on its own");
 });

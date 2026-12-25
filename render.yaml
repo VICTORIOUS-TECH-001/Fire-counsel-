@@ -27,8 +27,13 @@ services:
         value: "true"
       - key: FIREBASE_PROJECT_ID
         value: fire-counsel
+      # Student registration (/complete-profile) and the student dashboard run
+      # against this. Off, every /api/v1/profile request answers 503 and no
+      # student can register, so it stays on. The registration columns arrive
+      # with migration 024 and the browser binding with 001; both are in the
+      # migration runner that this start command applies on main.
       - key: STUDENT_PROFILES_ENABLED
-        value: "false"
+        value: "true"
       # Publications: canonical public origin used in canonical URLs, OG tags
       # and the sitemap. Defaults to the service URL when unset.
       - key: PUBLIC_BASE_URL

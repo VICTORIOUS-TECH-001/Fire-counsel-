@@ -15,3 +15,5 @@
 /reader/ /library.html?view=reader  301
 /reader/*  /library.html?view=reader&doc=:splat  301
 /complete-profile  /complete-profile.html  301
+/dashboard  /student-dashboard.html  301
+/dashboard/  /student-dashboard.html  301

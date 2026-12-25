@@ -15,6 +15,8 @@ import { APPLY, EXPECTED_TABLES, escapeGithubAnnotation, runMigrations } from ".
 
 test("migrate.js applies 000–006 idempotently, tracks schema_migrations, and deduplicates pending assistant replies", async () => {
   assert.ok(APPLY.includes("006_indexes_and_constraints.sql"));
+  assert.ok(APPLY.includes("001_student_profiles.sql"), "student registration needs the installation-binding table");
+  assert.ok(EXPECTED_TABLES.includes("student_account_installations"));
   assert.ok(EXPECTED_TABLES.includes("ai_instructions"));
   assert.equal(escapeGithubAnnotation("50% done\r\nnext"), "50%25 done%0D%0Anext");
 
@@ -29,8 +31,8 @@ test("migrate.js applies 000–006 idempotently, tracks schema_migrations, and d
         };
       }
     };
-    const first = await runMigrations({ pool, files: APPLY.slice(0, 5), expectedTables: ["app_users", "ai_settings", "ai_prompts", "ai_instructions", "ai_user_limits", "ai_usage", "user_presence", "ai_conversations", "ai_messages", "schema_migrations", "site_content", "site_content_versions", "site_images", "uploaded_files"] });
-    assert.deepEqual(first.applied, ["000_original_tables.sql", "002_ai_studio.sql", "003_site_and_documents.sql", "004_ai_instructions.sql", "005_premium.sql"]);
+    const first = await runMigrations({ pool, files: APPLY.slice(0, 5), expectedTables: ["app_users", "student_account_installations", "ai_settings", "ai_prompts", "ai_instructions", "ai_user_limits", "ai_usage", "user_presence", "ai_conversations", "ai_messages", "schema_migrations", "site_content", "site_content_versions", "site_images", "uploaded_files"] });
+    assert.deepEqual(first.applied, ["000_original_tables.sql", "001_student_profiles.sql", "002_ai_studio.sql", "003_site_and_documents.sql", "004_ai_instructions.sql"]);
     assert.deepEqual(first.missing, []);
 
     // Seed two stale duplicate pending assistant rows in one conversation before running 006.
@@ -38,11 +40,11 @@ test("migrate.js applies 000–006 idempotently, tracks schema_migrations, and d
     const convId = conv.rows[0].id;
     await db.query("INSERT INTO ai_messages (conversation_id, role, content, status) VALUES ($1, 'assistant', '', 'pending'), ($1, 'assistant', '', 'pending')", [convId]);
 
-    const second = await runMigrations({ pool, files: APPLY.slice(5, 6), expectedTables: ["ai_messages"] });
-    assert.deepEqual(second.applied, ["006_indexes_and_constraints.sql"]);
+    const second = await runMigrations({ pool, files: APPLY.slice(5, 7), expectedTables: ["ai_messages"] });
+    assert.deepEqual(second.applied, ["005_premium.sql", "006_indexes_and_constraints.sql"]);
     assert.equal(second.skipped.length, 0);
 
-    const third = await runMigrations({ pool, files: APPLY.slice(6), expectedTables: EXPECTED_TABLES });
+    const third = await runMigrations({ pool, files: APPLY.slice(7), expectedTables: EXPECTED_TABLES });
     assert.deepEqual(third.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "009_ai_reliability.sql", "010_library_search_indexes.sql", "011_synchronized_exam_schedule.sql", "012_synchronized_exam_host_start.sql", "013_persistent_exam_marking_jobs.sql", "014_learner_memory_and_wisdom.sql", "015_student_feedback.sql", "016_learning_intelligence.sql", "017_ai_authority_candidates.sql", "018_delete_exam_chats.sql", "019_sas_administration.sql", "020_seed_institutions.sql", "021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "024_student_profile_completion.sql"]);
     assert.deepEqual(third.missing, []);
 

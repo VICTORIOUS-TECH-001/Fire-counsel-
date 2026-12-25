@@ -712,7 +712,8 @@ test("admin sign-in cannot continue after a server denial or redirect to another
   await page.goto("/auth.html?next=https://attacker.invalid/admin.html");
   await expect(page.locator("#continue-button")).toBeVisible();
   await page.locator("#continue-button").click();
-  await expect(page).toHaveURL(/\/study\.html#dashboard$/);
+  // The unsafe destination is dropped, so the student's own dashboard opens.
+  await expect(page).toHaveURL(/\/student-dashboard\.html$/);
 });
 
 test("offline PWA reload keeps the study page and personal flashcards", async ({ browser, baseURL }) => {

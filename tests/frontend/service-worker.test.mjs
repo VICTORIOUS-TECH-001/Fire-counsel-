@@ -118,8 +118,14 @@ test("stylesheets revalidate so a redeployed design is never served from cache",
 });
 
 test("the shell cache version is bumped beyond the stale examiner handoff", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v74";/);
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v75";/);
   assert.doesNotMatch(source, /fire-counsel-shell-v51/);
+});
+
+test("the shell carries the registration and student dashboard modules", () => {
+  for (const path of ["./registration-gate.mjs", "./student-dashboard.html", "./student-dashboard.mjs", "./student-dashboard.css", "./complete-profile.html", "./auth.html"]) {
+    assert.ok(source.includes(`"${path}"`), `${path} is cached for offline use`);
+  }
 });
 
 test("examiner module revalidates online and replaces the stale exam-ID handoff", async () => {

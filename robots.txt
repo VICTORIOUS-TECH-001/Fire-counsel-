@@ -2,7 +2,7 @@
 # Public marketing and informational pages are open to search engines and AI
 # assistants (Google Search, Google AI Overviews / Google-Extended, Bing,
 # ChatGPT / OAI-SearchBot, Perplexity, Claude and Applebot). App screens
-# (admin, SAS, study, AI, examiner, auth) keep their own "noindex" meta tags
+# (admin, SAS, study, AI, examiner, student dashboard, auth) keep their own "noindex" meta tags
 # and stay out of search results. API data, uploads and vendor code stay out.
 
 User-agent: Googlebot
@@ -11,6 +11,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -26,6 +27,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -41,6 +43,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -56,6 +59,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -71,6 +75,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -86,6 +91,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -101,6 +107,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -116,6 +123,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html
@@ -131,6 +139,7 @@ Disallow: /api/
 Disallow: /admin.html
 Disallow: /auth.html
 Disallow: /complete-profile.html
+Disallow: /student-dashboard.html
 Disallow: /study.html
 Disallow: /ai.html
 Disallow: /examiner.html

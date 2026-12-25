@@ -43,7 +43,7 @@ async function fillForm(page) {
 
 test("a new student registers from the dashboard to a student ID", async ({ page }) => {
   await page.goto("/study.html#dashboard");
-  await expect(page).toHaveURL(/\/complete-profile\.html$/);
+  await expect(page).toHaveURL(/\/complete-profile\.html\?next=study\.html%23dashboard$/);
 
   // Nothing is created before the student accepts what binds the account.
   await expect(page.locator("#cp-install")).toBeVisible();
@@ -142,7 +142,7 @@ test("a student with a new browser is told what to do, and after a reset gets th
   await api.pool.query("UPDATE app_users SET full_name = 'Ada Obi'");
 
   // The browser's data is gone, as on a new phone.
-  await page.waitForURL(/\/study\.html/);
+  await page.waitForURL(/\/student-dashboard\.html/);
   await page.evaluate(() => localStorage.clear());
   await page.goto("/complete-profile.html");
   await expect(status(page)).toContainText("ask a FIRE COUNSEL Ai administrator to reset it");
