@@ -607,7 +607,7 @@ test.describe("on the production server", () => {
     // A minute of silence is not a slow phone, it is a voice that is not coming.
     await page.clock.runFor(61_000);
     await expect(page.locator("#player-voice")).toContainText("Device voice");
-    await expect.poll(() => page.evaluate(() => window.spoken)).toEqual(["First sentence here."]);
+    await expect.poll(async () => (await page.evaluate(() => window.spoken)).filter((line) => !line.startsWith("threads"))).toEqual(["First sentence here."]);
     await expect(page.locator(".lib-toast")).toContainText("Kokoro did not start in a minute");
   });
 
@@ -683,7 +683,8 @@ test.describe("on the production server", () => {
     // for it, the device voice takes over where it stands.
     await page.clock.runFor(61_000);
     await expect(page.locator("#player-voice")).toHaveText("Device voice");
-    await expect.poll(() => page.evaluate(() => window.spoken)).toEqual(["First sentence here."]);
+    // The same log the engine's requests go into; only speech is interesting.
+    await expect.poll(async () => (await page.evaluate(() => window.spoken)).filter((line) => !line.startsWith("threads"))).toEqual(["First sentence here."]);
     await expect(page.locator(".lib-toast")).toContainText("Kokoro did not start in a minute");
     await expect(page.locator("#player-text")).toHaveText("First sentence here.");
   });

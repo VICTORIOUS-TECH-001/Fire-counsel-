@@ -761,6 +761,14 @@ export class Narrator {
       // Nobody has tapped on this page yet, so the browser will not play sound.
       if (/not-?allowed/i.test(`${error.name} ${error.message}`)) { this.#set("paused", "tap"); return; }
       console.warn("Reading aloud stopped", error);
+      // Kokoro never made a single sound: the reader is waiting to hear the
+      // book, not to read an explanation of why the voice failed. The device's
+      // own voice reads it instead, and Kokoro stays chosen for next time.
+      if (this.voice?.engine === "kokoro" && !this.voiced && hasDeviceVoice()) {
+        this.autoSwitched = true;
+        this.borrow({ engine: "device", id: "" });
+        return;
+      }
       this.#set("failed", this.voice?.engine === "kokoro" ? `The Kokoro voice could not be used. ${kokoro.missing ? "Check your connection" : "Close other tabs and apps"} and try again, or listen with the device voice.` : "This browser has no voice for reading aloud. Choose a Kokoro voice instead.");
     }
   }

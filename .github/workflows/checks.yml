@@ -82,7 +82,9 @@ jobs:
               echo "<details><summary>${file}</summary>"
               echo
               echo '```'
-              head -c 3000 "$file"
+              # The page as it stood at the failure is the part worth reading;
+              # the instructions and the test source above it are not.
+              awk 'f || /^# (Page snapshot|Error details)/ { f = 1 } f' "$file" | head -c 6000
               echo
               echo '```'
               echo

@@ -247,6 +247,7 @@ test("library voice: a Kokoro voice that says nothing for a minute hands over to
   assert.match(voice, /this\.autoSwitched = true;\n {6}this\.borrow\(\{ engine: "device", id: "" \}\);/, "then the device voice reads on from that sentence");
   assert.match(voice, /if \(run !== this\.run \|\| this\.voiced \|\| this\.voice\?\.engine !== "kokoro"\) \{ this\.#stopFallback\(\); return; \}/, "a voice that started, or a reading that was stopped, is left alone");
   assert.match(voice, /if \(Date\.now\(\) - since < DEVICE_AFTER\) return;/, "the reading counts its own silence, so no cancellation can hide it");
+  assert.match(voice, /if \(this\.voice\?\.engine === "kokoro" && !this\.voiced && hasDeviceVoice\(\)\) \{/, "an engine that gives up before it says anything is replaced, not reported");
   assert.match(voice, /if \(status === "playing"\) \{ this\.voiced = true; this\.#stopFallback\(\); \}/, "the clock stops at the first sound");
   assert.match(voice, /this\.#stopFallback\(\); \/\/ a reading that has stopped cannot hand anything over/, "and a stop takes it with it");
   assert.match(voice, /borrow\(voice\) \{ this\.voice = voice; this\.#restart\(\); \}/, "the chosen Kokoro voice is not forgotten, only lent");
