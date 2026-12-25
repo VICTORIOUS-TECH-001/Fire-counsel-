@@ -56,8 +56,10 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
   expect(await page.locator("#main-nav-links a").evaluateAll(nodes => nodes.map(node => node.getAttribute("href"))))
     .toEqual(["#home", "./publications", "./library.html", "./ai.html", "https://example.invalid/library#articles"]);
   expect(await page.locator(".footer-column h3").allTextContents()).toEqual(["Explore", "Study space", "Information"]);
+  // The footer's own labels, as published; the retired column above is not
+  // one of them because every link in it points at a block this page omits.
   expect(await page.locator(".footer-column a").allTextContents())
-    .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Student Portal", "Personal library", "Exam practice", "Research"]);
+    .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Fire Counsel Ai", "Fire Counsel Social", "Legal library", "AI Examiner", "Research"]);
   expect(await page.locator(".footer-column a").last().getAttribute("href")).toBe("./ai.html");
   await expect(page.locator("body")).not.toContainText("Restore old exam button");
   expect(await page.evaluate(() => window.__retiredInjected || false)).toBe(false);
