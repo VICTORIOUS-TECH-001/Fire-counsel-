@@ -243,11 +243,11 @@ test("library voice: a sentence is only late once it has begun, and a long one g
 test("library voice: a Kokoro voice that says nothing for a minute hands over to the device voice", () => {
   const voice = read("library-voice.mjs");
   assert.match(voice, /const DEVICE_AFTER = 60_000;/, "one minute of silence is the limit");
-  assert.match(voice, /#watchFallback\(\)/, "the clock is armed with the wait");
+  assert.match(voice, /this\.#watchFallback\(run\);\n {8}await this\.#runKokoro\(current, run\);/, "the clock is armed by the reading itself, not only by a status change");
   assert.match(voice, /this\.autoSwitched = true;\n {6}this\.borrow\(\{ engine: "device", id: "" \}\);/, "then the device voice reads on from that sentence");
-  assert.match(voice, /if \(this\.voice\?\.engine !== "kokoro" \|\| !this\.active\) return;/, "a voice that started, or a player that was stopped, is left alone");
-  assert.match(voice, /if \(status === "loading" \|\| status === "buffering"\) this\.#watchFallback\(\);/, "only the waiting states are timed");
-  assert.match(voice, /else this\.#stopFallback\(\)/, "and the clock stops as soon as there is sound");
+  assert.match(voice, /if \(run !== this\.run \|\| this\.voiced \|\| this\.voice\?\.engine !== "kokoro"\) return;/, "a voice that started, or a reading that was stopped, is left alone");
+  assert.match(voice, /if \(status === "playing"\) \{ this\.voiced = true; this\.#stopFallback\(\); \}/, "the clock stops at the first sound");
+  assert.match(voice, /this\.#stopFallback\(\); \/\/ a reading that has stopped cannot hand anything over/, "and a stop takes it with it");
   assert.match(voice, /borrow\(voice\) \{ this\.voice = voice; this\.#restart\(\); \}/, "the chosen Kokoro voice is not forgotten, only lent");
   const reader = read("library-reader.mjs");
   assert.match(reader, /if \(narrator\.autoSwitched\)/, "the reader is told why the voice changed");

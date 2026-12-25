@@ -376,6 +376,7 @@ export class Narrator {
     this.keeper = null; // the silent loop that keeps the queue awake between sentences
     this.run = 0; // a new number stops everything started before it
     this.fallback = 0; // the clock that gives up on a silence of Kokoro
+    this.voiced = false; // this run of the reading has made a sound
     this.autoSwitched = false; // the device voice took over because Kokoro said nothing
     latest = this;
     watchKokoro(() => { if (this.status === "loading") this.#set(kokoro.stage === "ready" ? "buffering" : "loading"); });
@@ -470,18 +471,23 @@ export class Narrator {
     // A voice that says nothing for a minute is not going to read this book:
     // the reader hears it with the device's own voice instead of waiting for
     // ever. Kokoro keeps its download and stays the chosen voice for later.
-    if (status === "loading" || status === "buffering") this.#watchFallback();
+    // The clock only covers a reading that has not made a sound yet: a slow
+    // sentence in the middle of a working voice gets its own, longer, patience.
+    if (status === "playing") { this.voiced = true; this.#stopFallback(); }
+    else if (status === "loading" || status === "buffering") this.#watchFallback(this.run);
     else this.#stopFallback();
     try { navigator.mediaSession.playbackState = status === "playing" ? "playing" : status === "paused" ? "paused" : "none"; } catch { /* not on this browser */ }
     this.onchange(this);
   }
 
   /** Starts the one clock that gives up on a Kokoro voice that never speaks. */
-  #watchFallback() {
-    if (this.fallback || this.voice?.engine !== "kokoro" || !hasDeviceVoice()) return;
+  #watchFallback(run = this.run) {
+    if (this.fallback || this.voiced || this.voice?.engine !== "kokoro" || !hasDeviceVoice()) return;
     this.fallback = setTimeout(() => {
       this.fallback = 0;
-      if (this.voice?.engine !== "kokoro" || !this.active) return; // it began reading after all
+      // It began reading after all, or this reading was stopped and another
+      // one started: the clock belongs to the reading that armed it.
+      if (run !== this.run || this.voiced || this.voice?.engine !== "kokoro") return;
       this.autoSwitched = true;
       this.borrow({ engine: "device", id: "" }); // reads on from this sentence
     }, DEVICE_AFTER);
@@ -498,6 +504,7 @@ export class Narrator {
     this.queueAlive = false;
     this.autoPaused = false;
     this.scheduledEnd = 0;
+    this.#stopFallback(); // a reading that has stopped cannot hand anything over
     this.#sleep();
     for (const source of this.sources) { try { source.stop(); } catch { /* had already ended */ } }
     this.sources.clear();
@@ -732,9 +739,15 @@ export class Narrator {
     this.run += 1;
     const run = this.run;
     const current = () => run === this.run;
+    this.voiced = false; // a new reading starts silent, whatever the last one did
     try {
-      if (this.voice?.engine === "kokoro") await this.#runKokoro(current, run);
-      else await this.#runDevice(current);
+      if (this.voice?.engine === "kokoro") {
+        // Armed here, not only where the status changes: a sentence can be
+        // waiting to be made without the player ever leaving its last status,
+        // and that wait is exactly the silence this clock exists for.
+        this.#watchFallback(run);
+        await this.#runKokoro(current, run);
+      } else await this.#runDevice(current);
       if (current()) { this.index = 0; this.#set("idle", "finished"); }
     } catch (error) {
       if (!current()) return;

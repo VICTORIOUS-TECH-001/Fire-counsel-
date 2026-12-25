@@ -623,6 +623,9 @@ test.describe("on the production server", () => {
     await page.locator("#open-listen").click();
     await page.getByRole("dialog").getByRole("button", { name: /Device voice/ }).click();
     await page.keyboard.press("Escape");
+    // Choosing the voice started reading the page from its first words; only
+    // what the bar reads from now on is interesting.
+    await page.evaluate(() => { window.spoken = []; });
 
     // Holding the second paragraph: the browser's own selection opens the bar.
     const second = page.locator("#paper .lib-text-page p").nth(1);
@@ -644,9 +647,16 @@ test.describe("on the production server", () => {
     await expect.poll(() => page.evaluate(() => window.spoken)).toEqual(["Second sentence here."]);
   });
 
-  test("a voice engine that says nothing is started again with one thread, then given up", async ({ page }) => {
+  test("a voice engine that says nothing is started again with one thread, then handed over", async ({ page }) => {
     await page.clock.install();
     await page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 }));
+    // A device voice that is there and says what it is given, so the handover
+    // at the end can be seen as well as read about.
+    await page.addInitScript(() => {
+      window.spoken = [];
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel() {}, resume() {}, speak(utterance) { window.spoken.push(utterance.text); } } });
+    });
     await hearWorker(page);
     await page.route("**/library-voice-worker.mjs", voiceWorker((data) => data.threads === 1));
     await addFile(page, "speech.txt", Buffer.from("First sentence here. Second sentence here."));
@@ -669,10 +679,13 @@ test.describe("on the production server", () => {
     await page.getByRole("button", { name: "Start listening" }).click();
     await expect(page.locator("#player-text")).toHaveText(/Starting the voice/);
     await expect.poll(() => heard(page)).toEqual(["threads 1"]);
-    await page.clock.runFor(155_000);
-    await expect(page.locator("#player-text")).toContainText("could not be used. Close other tabs");
-    await page.locator("#player-voice").click();
-    await expect(box).toContainText("The voice engine did not start");
+    // A minute of an engine that never starts: the reading is not left waiting
+    // for it, the device voice takes over where it stands.
+    await page.clock.runFor(61_000);
+    await expect(page.locator("#player-voice")).toHaveText("Device voice");
+    await expect.poll(() => page.evaluate(() => window.spoken)).toEqual(["First sentence here."]);
+    await expect(page.locator(".lib-toast")).toContainText("Kokoro did not start in a minute");
+    await expect(page.locator("#player-text")).toHaveText("First sentence here.");
   });
 
   test("listens with the device voice when Kokoro cannot be downloaded", async ({ page }) => {
