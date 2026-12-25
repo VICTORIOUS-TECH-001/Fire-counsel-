@@ -419,9 +419,10 @@
       </section>
 
       <section class="admin-panel" id="panel-publications" aria-labelledby="publications-title" hidden>
-        <div class="admin-heading"><div><span class="eyebrow">PUBLIC · NO SIGN-IN TO READ</span><h1 id="publications-title">Publications.</h1><p>Write, publish and share Nigerian legal articles. Published articles get a permanent public URL, appear in the sitemap and can be shared on WhatsApp, Facebook, X, LinkedIn, Telegram and more. Featured images upload to Supabase Storage when configured.</p></div><span class="panel-status" id="publications-panel-status">SIGN IN AS ADMIN</span></div>
+        <div class="admin-heading"><div><span class="eyebrow">PUBLIC · NO SIGN-IN TO READ</span><h1 id="publications-title">Publications.</h1><p>Write, publish and share Nigerian legal articles — or upload a finished PDF or Word file and let the editor fill the form for you to check. Published articles get a permanent public URL, appear in the sitemap, carry hashtags search engines and bots can follow, and can be shared on WhatsApp, Facebook, X, LinkedIn, Telegram and more. Featured images upload to Supabase Storage when configured.</p></div><span class="panel-status" id="publications-panel-status">SIGN IN AS ADMIN</span></div>
         <div class="fc-row">
           <button class="button button-primary" id="publication-new" type="button" disabled>＋ New article</button>
+          <button class="button button-light" id="publication-upload" type="button" disabled>⬆ Upload PDF / Word</button>
           <label class="sr-only" for="publication-search">Search articles</label>
           <input id="publication-search" type="search" placeholder="Search title, slug or author" disabled>
           <select id="publication-status-filter" aria-label="Filter by status" disabled>
@@ -435,6 +436,13 @@
         <form id="publication-form" hidden class="fc-admin-card">
           <span class="eyebrow" id="publication-form-eyebrow">NEW ARTICLE</span>
           <h2 id="publication-form-title">Write an article</h2>
+          <fieldset><legend>Start from a file — PDF, Word (.docx) or text</legend>
+            <p class="fc-status">Already wrote it in Word or exported a PDF? Upload the file here: we read the text and fill the title, excerpt and content below. Then check the details, add a featured image and hashtags, and Save / Publish. Scanned PDFs are read with the admin AI/OCR when configured.</p>
+            <div class="fc-row">
+              <input id="pub-file" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+              <span id="pub-file-status" class="fc-status" role="status" aria-live="polite"></span>
+            </div>
+          </fieldset>
           <div class="fc-limits">
             <label>Title *<input id="pub-title" type="text" maxlength="300" required></label>
             <label>URL slug (auto from title)<input id="pub-slug" type="text" maxlength="130" placeholder="Generated automatically"></label>
@@ -447,11 +455,17 @@
           </div>
           <label class="fc-course-wide">Excerpt (shown in listings and search previews)<textarea id="pub-excerpt" rows="2" maxlength="500"></textarea></label>
           <label class="fc-course-wide">Content (Markdown — headings, paragraphs, lists)<textarea id="pub-content" rows="14" maxlength="200000" placeholder="## What is this about?&#10;&#10;Write the article here..."></textarea></label>
-          <label class="fc-course-wide">Featured image
+          <label class="fc-course-wide">Featured image — upload a photo (no need to type a URL)
             <input id="pub-image" type="file" accept="image/jpeg,image/png,image/webp">
             <span id="pub-image-status" class="fc-status"></span>
+            <img id="pub-image-preview" alt="" hidden style="max-width:100%;max-height:240px;border-radius:10px;margin-top:.5rem">
             <input id="pub-image-url" type="url" placeholder="Image URL (filled after upload)" readonly>
             <input id="pub-image-alt" type="text" maxlength="300" placeholder="Image alt text (describe the image for search engines)">
+          </label>
+          <label class="fc-course-wide">Picture inside the article — upload and it is inserted at your cursor
+            <input id="pub-inline-image" type="file" accept="image/jpeg,image/png,image/webp">
+            <span id="pub-inline-image-status" class="fc-status"></span>
+            <small>Tip: click in the Content box where the picture should go, then choose the file.</small>
           </label>
           <fieldset><legend>SEO &amp; discovery</legend>
             <div class="fc-limits">
@@ -462,9 +476,26 @@
               <label>Secondary keywords (comma-separated)<input id="pub-secondary-keywords" type="text"></label>
               <label>Related search phrases (comma-separated)<input id="pub-related-phrases" type="text"></label>
               <label>Relevant legal authorities (comma-separated)<input id="pub-authorities" type="text" placeholder="Only verified authorities"></label>
+              <label>Hashtags (comma-separated — shown on the article and used by Google &amp; bots)<input id="pub-hashtags" type="text" placeholder="Nigerian Law, Contract, Judicial Precedent"><span id="pub-hashtags-preview" class="fc-status"></span></label>
             </div>
             <div class="fc-row"><label><input id="pub-featured" type="checkbox"> Featured on the Publications page</label>
             <label><input id="pub-indexable" type="checkbox" checked> Allow search engines to index</label></div>
+          </fieldset>
+          <fieldset><legend>AI check — grammar, hashtags &amp; SEO suggestions</legend>
+            <p class="fc-status">The AI reads the draft and suggests grammar fixes, a corrected version, better hashtags/keywords and a stronger SEO title. Nothing changes until you press an Apply button.</p>
+            <div class="fc-row">
+              <button class="button button-light" id="publication-ai-check" type="button">✨ AI check my article</button>
+              <span id="publication-ai-status" class="fc-status" role="status" aria-live="polite"></span>
+            </div>
+            <div id="publication-ai-results" hidden>
+              <p id="publication-ai-summary" class="fc-status"></p>
+              <div id="publication-ai-grammar"></div>
+              <div id="publication-ai-hashtags"></div>
+              <div class="fc-row">
+                <button class="button button-light" id="publication-ai-apply-corrected" type="button" hidden>Apply corrected text</button>
+                <button class="button button-light" id="publication-ai-apply-seo" type="button" hidden>Use suggested hashtags &amp; SEO</button>
+              </div>
+            </div>
           </fieldset>
           <div class="fc-row"><button class="button button-light" id="publication-preview-toggle" type="button">Preview SEO</button><span class="fc-status" id="publication-warnings" role="status" aria-live="polite"></span></div>
           <div id="publication-preview" hidden>
