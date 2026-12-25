@@ -100,6 +100,7 @@ export function loadKokoro(voiceId) {
           kokoroMissing().then(announce);
         } else if (data.type === "ready") {
           clearInterval(kokoro.clock);
+          kokoro.error = ""; // whatever went wrong before, this engine is working
           if (again) setSetting("voice-one-thread", true);
           kokoro.ep = data.ep || kokoro.ep || "wasm";
           keepEngineCode().catch(() => {}); // tried again whenever the voices start
@@ -611,6 +612,11 @@ export class Narrator {
         } catch (error) {
           if (!current()) return;
           if (/not-?allowed/i.test(`${error.name} ${error.message}`)) throw error; // the sound needs the tap that started it
+          // An engine that failed to start is not asked again sentence by
+          // sentence: that would start it again and hide the reason the reader
+          // has to see. The player says what happened, and the sheet offers the
+          // device voice or another try.
+          if (kokoro.error) throw error;
           console.warn("A sentence could not be made; trying once more", error);
           buffer = await this.#bufferFor(unit, current).catch(() => null);
         }

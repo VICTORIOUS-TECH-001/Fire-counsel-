@@ -214,6 +214,8 @@ test("library voice: the player never waits for ever on a quiet worker", () => {
   assert.match(voice, /documentAudio/, "the document can be saved as audio");
   assert.match(voice, /encodeMp3/, "the file it saves is an MP3, not a WAV");
   assert.match(voice, /sentenceWav\(/, "playback and the file share one sentence maker");
+  assert.match(voice, /if \(kokoro\.error\) throw error;/, "an engine that failed to start is not restarted sentence by sentence");
+  assert.match(voice, /kokoro\.error = ""; \/\/ whatever went wrong before/, "a working engine clears the last failure");
   assert.match(read("library-voice-worker.mjs"), /Warm up\./, "the first inference happens while the start is watched");
   assert.match(read("library-reader.mjs"), /Make audio file/, "the Listen sheet offers the file");
   assert.match(read("library-reader.mjs"), /fresh tap/, "saving waits for its own tap, as a phone needs");
