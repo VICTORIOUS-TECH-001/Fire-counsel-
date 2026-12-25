@@ -11,6 +11,7 @@ import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { PUBLICATION_CATEGORIES, slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags } from "../src/services/publications/core.js";
 import { uploadToSupabaseStorage, supabaseStorageConfig } from "../src/services/publications/storage.js";
+import { publicationAssist } from "../src/services/publications/aiAssist.js";
 
 const migration = (file) => readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8");
 let db;
@@ -361,50 +362,68 @@ test("admin imports a PDF and a text file into drafts", async (t) => {
   assert.equal(photoResponse.status, 415);
 });
 
-test("AI assist suggests grammar fixes and hashtags, locally when no AI is set", async (t) => {
+test("AI assist reports honestly when Victorious AI is not configured — no local substitute", async (t) => {
   const base = await serve(t);
   const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
   const response = await fetch(`${base}/api/v1/admin/publications/ai-assist`, {
     method: "POST", headers,
-    body: JSON.stringify({ title: "Valid Contract", content_markdown: "The the court has teh final say on contracts in Nigeria. A contract needs consideration and consideration matters." })
+    body: JSON.stringify({ title: "Valid Contract", content_markdown: "The the court has teh final say on contracts in Nigeria." })
   });
-  assert.equal(response.status, 200);
-  const assist = (await response.json()).data;
-  assert.equal(assist.mode, "local"); // no AI keys in the test env: local checks still answer
-  assert.ok(assist.grammar_suggestions.some((fix) => /the the/i.test(fix.original)));
-  assert.ok(assist.hashtags.length >= 1);
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.code, "PUBLICATIONS_AI_UNAVAILABLE");
+  assert.match(body.error, /Victorious AI did not answer/);
+  assert.match(body.error, /AI_API_KEY or VICTORIOUS_API_KEY/);
   assert.equal((await fetch(`${base}/api/v1/admin/publications/ai-assist`, { method: "POST", body: "{}" })).status, 401);
 });
 
-test("AI assist uses the configured writer when one answers", async (t) => {
-  const reply = JSON.stringify({
-    grammar_suggestions: [{ original: "teh court", suggestion: "the court", reason: "Spelling" }],
-    corrected_content_markdown: "The court decides contract cases in Nigeria.",
-    hashtags: ["ContractLaw", "NigerianLaw"],
-    primary_keyword: "contract law Nigeria",
-    secondary_keywords: ["valid contract"],
-    related_phrases: ["What is contract law in Nigeria?"],
-    seo_title: "Contract Law in Nigeria | Fire Counsel",
-    meta_description: "How contracts work in Nigeria.",
-    excerpt: "Contract law in Nigeria explained."
-  });
+const victoriousReply = JSON.stringify({
+  grammar_suggestions: [{ original: "teh court", suggestion: "the court", reason: "Spelling" }],
+  corrected_content_markdown: "The court decides contract cases in Nigeria.",
+  hashtags: ["ContractLaw", "NigerianLaw"],
+  primary_keyword: "contract law Nigeria",
+  secondary_keywords: ["valid contract"],
+  related_phrases: ["What is contract law in Nigeria?"],
+  seo_title: "Contract Law in Nigeria | Fire Counsel",
+  meta_description: "How contracts work in Nigeria.",
+  excerpt: "Contract law in Nigeria explained."
+});
+
+test("AI assist uses Victorious AI first and never calls the admin writers when it answers", async (t) => {
+  let adminCalled = false;
   const base = await serve(t, {
-    assistArticleFn: async (input) => {
-      const { publicationAssist } = await import("../src/services/publications/aiAssist.js");
-      return publicationAssist(input, {
-        env: ENV,
-        generateAdminFn: async () => ({ text: reply, provider: "gemini", model: "test-model" }),
-        generateStudentFn: async () => { throw new Error("must not be needed"); }
-      });
-    }
+    assistArticleFn: async (input) => publicationAssist(input, {
+      env: ENV,
+      generateStudentFn: async () => ({ text: victoriousReply, provider: "victorious", model: "auto" }),
+      generateAdminFn: async () => { adminCalled = true; throw new Error("admin writer must not be called first"); }
+    })
   });
   const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
   const assist = (await (await fetch(`${base}/api/v1/admin/publications/ai-assist`, {
     method: "POST", headers,
-    body: JSON.stringify({ title: "Contract Law", content_markdown: "teh court decides contract cases in Nigeria." })
+    // The repeated "teh teh" would be caught by a local checker; only the
+    // Victorious reply's own fix may appear, proving no local merge happens.
+    body: JSON.stringify({ title: "Contract Law", content_markdown: "teh teh court decides contract cases in Nigeria." })
   })).json()).data;
+  assert.equal(adminCalled, false);
   assert.equal(assist.mode, "ai");
+  assert.equal(assist.provider, "victorious");
   assert.deepEqual(assist.hashtags.slice(0, 2), ["ContractLaw", "NigerianLaw"]);
   assert.equal(assist.suggested_primary_keyword, "contract law Nigeria");
   assert.match(assist.corrected_content_markdown, /The court decides/);
+  assert.deepEqual(assist.grammar_suggestions, [{ original: "teh court", suggestion: "the court", reason: "Spelling" }]);
+});
+
+test("AI assist falls back to an admin writer only when Victorious does not answer", async () => {
+  const assist = await publicationAssist(
+    { title: "Contract Law", content_markdown: "teh court decides contract cases in Nigeria." },
+    {
+      env: ENV,
+      generateStudentFn: async () => { throw Object.assign(new Error("not set"), { code: "AI_NOT_CONFIGURED" }); },
+      generateAdminFn: async () => ({ text: victoriousReply, provider: "gemini", model: "admin-model" })
+    }
+  );
+  assert.equal(assist.mode, "ai");
+  assert.equal(assist.provider, "gemini");
+  assert.match(assist.warnings.join(" "), /Victorious AI did not answer \(victorious:AI_NOT_CONFIGURED\)/);
 });

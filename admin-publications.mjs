@@ -363,9 +363,9 @@ function renderAssist(data) {
   const tagsBox = $("#publication-ai-hashtags");
   box.hidden = false;
   const corrections = data.grammar_suggestions?.length || 0;
-  summary.textContent = data.mode === "ai"
-    ? `AI suggestions ready${data.provider ? ` (${data.provider}${data.model ? ` · ${data.model}` : ""})` : ""}: ${corrections} grammar fix${corrections === 1 ? "" : "es"}, ${(data.hashtags || []).length} hashtags. Nothing is changed until you apply it.`
-    : `Quick local checks ready: ${corrections} possible fix${corrections === 1 ? "" : "es"}, ${(data.hashtags || []).length} hashtags.`;
+  const providerLabels = { victorious: "Victorious AI", gemini: "Admin Gemini", cloudflare: "Admin Cloudflare", groq: "Admin Groq" };
+  const providerLabel = providerLabels[data.provider] || data.provider || "Victorious AI";
+  summary.textContent = `Victorious AI suggestions ready (${providerLabel}${data.model ? ` · ${data.model}` : ""}): ${corrections} grammar fix${corrections === 1 ? "" : "es"}, ${(data.hashtags || []).length} hashtags. Nothing is changed until you apply it.`;
   grammarBox.innerHTML = corrections
     ? `<p><strong>Grammar suggestions</strong></p>` + data.grammar_suggestions.map((fix, index) =>
       `<div class="fc-row"><span>“${escapeHTML(fix.original)}” → “${escapeHTML(fix.suggestion)}” <small>${escapeHTML(fix.reason || "")}</small></span><button type="button" class="button button-light" data-ai-fix="${index}">Apply</button></div>`).join("")
@@ -392,7 +392,7 @@ $("#publication-ai-check")?.addEventListener("click", async () => {
     return;
   }
   button.disabled = true;
-  status.textContent = "AI is reading your article…";
+  status.textContent = "Victorious AI is reading your article… (this can take a minute)";
   try {
     const body = await api("/api/v1/admin/publications/ai-assist", {
       method: "POST",
