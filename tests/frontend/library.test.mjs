@@ -209,6 +209,8 @@ test("library kokoro: the warm-up tokens can be built (a mixed number/BigInt lis
 test("library voice: the player never waits for ever on a quiet worker", () => {
   const voice = read("library-voice.mjs");
   assert.match(voice, /stall: true/, "a sentence without an answer is rejected");
+  assert.match(voice, /job\.started = true/, "a sentence waiting in line must not restart the engine");
+  assert.match(voice, /chars|job\.text\?\.length/, "a long sentence is given time to finish on a slow phone");
   assert.match(voice, /restartKokoro/, "the engine is started again");
   assert.match(voice, /voice-one-thread/, "with one processor core, the way the start already recovers");
   assert.match(voice, /documentAudio/, "the document can be saved as audio");

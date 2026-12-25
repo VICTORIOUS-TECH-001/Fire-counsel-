@@ -51,7 +51,11 @@ function stopKokoro(error) {
   clearInterval(kokoro.clock);
   kokoro.worker?.terminate();
   kokoro.giveUp?.(error);
-  for (const job of kokoro.jobs.values()) { clearTimeout(job.timer); job.reject(error); }
+  const replaced = /went quiet|could not start|did not start/i.test(error?.message || "");
+  for (const job of kokoro.jobs.values()) {
+    clearTimeout(job.timer);
+    job.reject(replaced ? Object.assign(error, { replaced: true }) : error);
+  }
   kokoro.jobs.clear();
   Object.assign(kokoro, { worker: null, giveUp: null, loading: null, stage: "off", loaded: 0, waited: 0, first: false, ep: null });
 }
@@ -108,7 +112,7 @@ export function loadKokoro(voiceId) {
           fail(data.message);
         } else if (data.type === "working") {
           const job = kokoro.jobs.get(data.id);
-          if (job) armStall(data.id, job); // waiting in line is not the worker going quiet
+          if (job) { job.started = true; armStall(data.id, job, false); } // waiting in line is not the worker going quiet
         } else {
           finishClip(data);
         }
@@ -158,26 +162,36 @@ async function saveSpeech(key, blob) {
 // the browser takes the worker away. Without an answer the player would wait
 // for ever on one sentence, so every sentence has a clock. Several processor
 // cores are given less time than one, because several are what wedge.
+// The clock starts only once the worker is actually making that sentence.
+// Sentences waiting behind it used to share the same 45s clock: the sixth one
+// "stalled" while the first was still being spoken, the engine was torn down,
+// and the player sat on "Making the next sentence…" and stopped.
 const STALLS = { several: 45_000, one: 90_000 };
+const QUEUE_LIMIT = 8 * 60 * 1000;
 
 /** Starts (or restarts) the clock that says the worker has gone quiet on a sentence. */
-function armStall(id, job) {
+function armStall(id, job, queued = false) {
   clearTimeout(job.timer);
+  const base = getSetting("voice-one-thread", false) ? STALLS.one : STALLS.several;
+  // A long legal sentence on a slow phone can take a couple of minutes. A flat
+  // 45s treated that as a dead engine, restarted Kokoro, and the reading stopped.
+  const running = Math.min(180_000, Math.max(base, (job.text?.length || 0) * 700));
   job.timer = setTimeout(() => {
     if (kokoro.jobs.get(id) !== job) return; // it arrived after all, or was cancelled
+    if (queued && job.started) return; // the worker has it now; that clock replaced this one
     kokoro.jobs.delete(id);
-    console.warn("Kokoro did not answer a sentence", id);
+    console.warn(queued ? "Kokoro never started a sentence" : "Kokoro did not answer a sentence", id);
     job.reject(Object.assign(new Error("The voice went quiet"), { stall: true }));
-  }, getSetting("voice-one-thread", false) ? STALLS.one : STALLS.several);
+  }, queued ? QUEUE_LIMIT : running);
 }
 
 function makeClip(text, voice, speed) {
   kokoro.lastId += 1;
   const id = kokoro.lastId;
   const promise = new Promise((resolve, reject) => {
-    const job = { resolve, reject, timer: 0 };
+    const job = { resolve, reject, timer: 0, text, started: false };
     kokoro.jobs.set(id, job);
-    armStall(id, job);
+    armStall(id, job, true); // waiting in line is not the worker dying
     kokoro.worker.postMessage({ type: "speak", id, text, voice, speed });
   });
   return { id, promise };
@@ -235,9 +249,12 @@ export async function sentenceWav(text, voice, speed, { alive, onjob } = {}) {
   try {
     return await make();
   } catch (error) {
-    if (!error?.stall || !isAlive()) throw error;
-    console.warn("Kokoro went quiet on a sentence; starting again with one processor core");
-    await restartKokoro();
+    if (!isAlive()) throw error;
+    if (!error?.stall && !error?.replaced) throw error;
+    if (error.stall) {
+      console.warn("Kokoro went quiet on a sentence; starting again with one processor core");
+      await restartKokoro();
+    } else if (restarting) await restarting; // a sentence ahead of this one already restarted it
     if (!isAlive()) throw new Error("No longer needed");
     return make(); // a second quiet answer fails here and is reported
   }
@@ -467,7 +484,8 @@ export class Narrator {
   unlock() {
     if (this.unlocked) return;
     this.unlocked = true;
-    this.#context()?.resume().catch(() => {});
+    const ctx = this.#context();
+    ctx?.resume().then(() => this.#hold(ctx)).catch(() => {});
     this.audio.src = URL.createObjectURL(new Blob([wavBytes(new Float32Array(480))], { type: "audio/wav" }));
     this.audio.play().catch(() => { this.unlocked = false; });
   }
@@ -481,6 +499,7 @@ export class Narrator {
     try {
       this.ctx = new Context();
     } catch { return null; } // the older element path still reads
+    this.#hold(this.ctx);
     // A phone can take the sound away (a call, another app, the lock screen)
     // without anyone pausing. The place is kept, and the reader sees a pause;
     // coming back to the page picks the book up where it was left.
@@ -491,6 +510,30 @@ export class Narrator {
       }
     };
     return this.ctx;
+  }
+
+  /**
+   * A nearly silent loop, so the phone does not put the sound to sleep in the
+   * gap while the next sentence is made. Without it the context suspends, the
+   * next sentence never starts, and onended never fires — the player has
+   * stopped on "Making the next sentence…".
+   */
+  #hold(ctx) {
+    if (this.held || !ctx) return;
+    try {
+      const rate = ctx.sampleRate || 24000;
+      const buffer = ctx.createBuffer(1, rate, rate);
+      const data = buffer.getChannelData(0);
+      for (let index = 0; index < data.length; index += 80) data[index] = 0.02;
+      const node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.0001;
+      node.connect(gain).connect(ctx.destination);
+      node.start();
+      this.held = node;
+    } catch { /* the context is not allowed to play yet; unlock() tries again */ }
   }
 
   /** The sound of one sentence: its clip made away from the page, then decoded. */
@@ -531,6 +574,8 @@ export class Narrator {
     const ctx = this.#context();
     if (!ctx) return this.#runKokoroElement(current);
     await ctx.resume().catch(() => {});
+    this.#hold(ctx);
+    if (ctx.state === "suspended") return this.#runKokoroElement(current); // the unlocked <audio> can still speak
     this.queueAlive = true;
     while (current() && this.unit) {
       const unit = this.unit;
@@ -550,24 +595,53 @@ export class Narrator {
         continue;
       }
       this.note = "";
+      if (ctx.state !== "running") {
+        await ctx.resume().catch(() => {});
+        if (ctx.state === "suspended") {
+          this.queueAlive = false;
+          this.scheduledEnd = 0;
+          return this.#runKokoroElement(current);
+        }
+      }
       const gap = (unit.lead || 0) / 1000;
       const startAt = this.scheduledEnd ? this.scheduledEnd + gap : ctx.currentTime + 0.06;
+      const when = Math.max(startAt, ctx.currentTime + 0.02);
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
       const ended = new Promise((resolve) => { source.onended = resolve; });
-      source.start(Math.max(startAt, ctx.currentTime));
+      source.start(when);
       this.sources.add(source);
-      this.scheduledEnd = startAt + buffer.duration;
+      this.scheduledEnd = when + buffer.duration;
       this.#prepare();
       if (this.status !== "paused") this.#set("playing"); // a pause holds: the sound is queued, not sounding
-      await ended;
+      await this.#untilEnded(source, ended, buffer.duration);
       this.sources.delete(source);
       if (!current()) return;
       this.resumeAt = 0;
       this.index += 1;
     }
     this.queueAlive = false;
+  }
+
+  /** If the phone sleeps the context, wake it. Never wait for ever on one clip. */
+  async #untilEnded(source, ended, duration) {
+    const ctx = this.ctx;
+    const limit = Math.max(2500, (duration + 2) * 1000);
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve("late"), limit); });
+    const which = await Promise.race([ended.then(() => "ended"), late]);
+    clearTimeout(timer);
+    if (which === "ended") return;
+    try { await ctx?.resume(); } catch { /* already closed */ }
+    if (ctx?.state === "suspended") {
+      try { source.stop(); } catch { /* it had not started */ }
+      return;
+    }
+    let again;
+    const lateAgain = new Promise((resolve) => { again = setTimeout(resolve, limit); });
+    await Promise.race([ended, lateAgain]);
+    clearTimeout(again);
   }
 
   /** The older way, for a browser without Web Audio: one <audio> per sentence. */

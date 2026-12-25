@@ -846,12 +846,12 @@ function showPlayer() {
   $("#player-speed").textContent = `${narrator.speed}×`;
   const text = {
     loading: downloading ? `Downloading the voices once: ${megabytes(loaded)} of ${megabytes(total)} MB` : waited > 3 ? `Starting the voice… ${waited} seconds` : "Starting the voice…",
-    buffering: narrator.slow ? "Making the next sentence. This device is slower than the voice, so there are pauses." : narrator.first ? "Making the first sentence…" : "Making the next sentence…",
+    buffering: unit?.text || (narrator.slow ? "Making the next sentence. This device is slower than the voice, so there are pauses." : narrator.first ? "Making the first sentence…" : "Making the next sentence…"),
     playing: unit?.text, paused: narrator.message === "tap" ? "Ready. Tap play to listen." : unit?.text, idle: narrator.message === "finished" ? "Finished" : "", failed: narrator.message,
   }[status];
   $("#player-text").textContent = narrator.note && text ? `${text} — ${narrator.note}` : text || "";
   $("#player-meter").style.width = downloading ? `${(loaded / total) * 100}%` : `${listenUnits ? ((narrator.index + 1) / listenUnits.length) * 100 : 0}%`;
-  $("#player-switch").hidden = !(narrator.voice?.engine === "kokoro" && hasDeviceVoice() && (status === "loading" || (status === "buffering" && narrator.first) || failed || narrator.slow));
+  $("#player-switch").hidden = !(narrator.voice?.engine === "kokoro" && hasDeviceVoice() && (status === "loading" || status === "buffering" || failed || narrator.slow));
 }
 function onNarrator() {
   showPlayer();
