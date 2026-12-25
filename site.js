@@ -121,6 +121,20 @@
     links.splice(publicationsIndex >= 0 ? publicationsIndex + 1 : links.length, 0, { label: "Library", href: "./library.html" });
     return links;
   }
+  // Fire Counsel Social lives in the authenticated Student Workspace. Repair
+  // the retired social.html destination in old published footers and preserve
+  // this first-class link even when live footer content predates the feature.
+  const FIRE_COUNSEL_SOCIAL_HREF = "/student-workspace?tab=social";
+  const isSocialLink = item => /fire counsel social/i.test(String(item?.label || ""))
+    || /(?:^|\/)social(?:\.html)?(?:[/?#]|$)/i.test(String(item?.href || ""));
+  function ensureSocialLink(items) {
+    const links = [...(items || [])];
+    const socialIndex = links.findIndex(isSocialLink);
+    const socialLink = { label: "Fire Counsel Social", href: FIRE_COUNSEL_SOCIAL_HREF };
+    if (socialIndex >= 0) links[socialIndex] = { ...links[socialIndex], ...socialLink };
+    else links.push(socialLink);
+    return links;
+  }
   function renderNavigation(data) {
     const nav = $("#main-nav-links");
     nav.innerHTML = ensureLibraryLink(ensurePublicationsLink(homepageLinks(data.navigation))).map((item, index) => `<a class="${index === 0 ? "active" : ""}" href="${href(item.href)}">${esc(item.label)}</a>`).join("");
@@ -281,6 +295,14 @@
         ? { ...column, items: ensureLibraryLink(ensurePublicationsLink(column.items)) } : column));
     if (!columns.some(column => String(column.title || "").toLowerCase() === "explore")) {
       columns.unshift({ title: "Explore", items: [{ label: "Publications", href: "./publications" }, { label: "Library", href: "./library.html" }] });
+    }
+    const socialColumn = columns.find(column => column.items.some(isSocialLink));
+    if (socialColumn) {
+      socialColumn.items = ensureSocialLink(socialColumn.items);
+    } else {
+      const communityColumn = columns.find(column => /^(?:study space|community(?:\s*&\s*read)?)$/i.test(String(column.title || "").trim()));
+      if (communityColumn) communityColumn.items = ensureSocialLink(communityColumn.items);
+      else columns.push({ title: "Community", items: ensureSocialLink([]) });
     }
     inner.innerHTML = `<div class="footer-brand"><a class="site-brand footer-mark fc-brand-lockup" href="#home"><span class="brand-image-wrap fc-brand-emblem"><img src="${photo(brand.markImage)}" alt="" width="72" height="72" loading="lazy"></span><span class="brand-copy fc-brand-copy"><strong>${esc(brand.name || "FIRE COUNSEL Ai")}</strong><small>${esc(brand.tagline || "")}</small></span></a><p>${esc(footer.summary || "")}</p></div>${columns.map(column => `<div class="footer-column"><h3>${esc(column.title)}</h3>${column.items.map(link => `<a href="${href(link.href)}">${esc(link.label)}</a>`).join("")}</div>`).join("")}`;
     $("#footer-disclaimer").textContent = footer.disclaimer || "";

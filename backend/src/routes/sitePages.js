@@ -31,7 +31,7 @@ export const DEFAULT_SHARED_FOOTER = Object.freeze({
     {
       title: "Community & Read",
       items: [
-        { label: "Fire Counsel Social", href: "./social.html" },
+        { label: "Fire Counsel Social", href: "/student-workspace?tab=social" },
         { label: "Publications", href: "./publications" },
         { label: "About", href: "./about.html" },
         { label: "Features", href: "./features.html" }
