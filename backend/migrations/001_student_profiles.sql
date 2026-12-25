@@ -1,6 +1,7 @@
 -- REVIEW against the actual Neon schema and run only on disposable staging first.
--- This file is NOT executed by server startup, tests against Neon, or deployment.
--- Requires the existing app_users table with its UUID id / unique firebase_uid.
+-- backend/scripts/migrate.js applies this file (including Render's main start
+-- command); it is additive and idempotent. Requires the existing app_users
+-- table with its UUID id / unique firebase_uid.
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS student_account_installations (

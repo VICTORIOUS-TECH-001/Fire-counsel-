@@ -38,7 +38,7 @@ Only the latest IP and first-bound/last-sync timestamps are stored. No IP histor
 ## Reviewed staging setup — owner action, never automatic
 
 1. Review the existing Firebase project/providers/domains and actual Neon `app_users` definition privately. The schema summary is an offline export, not a live check. Confirm UUID `app_users.id`, unique `firebase_uid` and `email`, profile columns and an allowed `active` account status. New basic profiles receive that server-controlled status explicitly; existing inactive/suspended rows are never reactivated. Take a backup and use a disposable staging database, not production.
-2. Review `migrations/001_student_profiles.sql` against that schema. It adds only `student_account_installations`, referencing `app_users`; it changes no roles, memberships, enrollments, billing or private study tables. Apply it manually to staging with the owner's approved database tooling. **Server startup and deployment do not run migrations.** The migration deliberately fails rather than silently accepting an existing, incompatible table.
+2. Review `migrations/001_student_profiles.sql` against that schema. It adds only `student_account_installations`, referencing `app_users`; it changes no roles, memberships, enrollments, billing or private study tables. Apply it manually to staging with the owner's approved database tooling. The Node process does not run migrations by itself; Render's `main` start command runs the migration runner before the API. The migration deliberately fails rather than silently accepting an existing, incompatible table.
 3. Configure the ignored backend environment and Firebase Web file privately as described in the READMEs. Do not paste credentials into chat. Enable Google and disable unused providers after verifying legacy account linking and administrator UID continuity; email/password sign-in is no longer offered or accepted. No provider is enabled by this code change.
 4. `STUDENT_PROFILES_ENABLED` is `true`. Setting it back to `false` is the deliberate pause switch: every profile request then answers `503 STUDENT_PROFILES_DISABLED`, protected student material/search requests are refused, and the browser cannot check a registration (so it does not force anyone to the form, and says "Student registration is not open yet" on the page itself).
 5. Keep `TRUSTED_PROXY_CIDRS` empty unless a reviewed ingress requires it. Configure exact CORS origins and preserve the installation header in the same-origin hosting proxy. Browser code must never call a backend localhost address.
@@ -64,7 +64,11 @@ Only the latest IP and first-bound/last-sync timestamps are stored. No IP histor
   (also `/dashboard`) reads the same record through
   `GET /api/v1/student/profile` and shows the student ID and the registration.
   Until the registration is complete it does not open at all: the student is
-  taken to `/complete-profile` instead.
+  taken to `/complete-profile` instead. The unified response includes the
+  normalized `user` object used by the React workspace and retains the raw
+  `profile` row for compatibility. Its `registration.completed` value uses the
+  same required-field calculation as `GET /api/v1/profile`; a bare
+  `profile_completed` flag is not sufficient.
 
 ## The registration gate
 
@@ -78,7 +82,7 @@ the student dashboard repeats it in its own app shell.
 | `200` and `registration.completed === false` | `./complete-profile.html?next=<this page>`. |
 | `404 PROFILE_NOT_CREATED` | `./complete-profile.html?next=<this page>`. |
 | `403 INSTALLATION_MISMATCH` | `./complete-profile.html?next=<this page>`, which explains the administrator reset. |
-| `503 STUDENT_PROFILES_DISABLED` / `DATABASE_NOT_CONFIGURED`, `401`, network failure, or a `200` without a `registration` block | The page stays open. A service that cannot answer must never trap a student on a form that could not be saved. |
+| `503 STUDENT_PROFILES_DISABLED` / `DATABASE_NOT_CONFIGURED`, `401`, network failure, or a `200` without a `registration` block | Private pages stay open, but Complete Profile shows an unavailable message and no editable form: a service that cannot answer must never trap a student on a form that could not be saved. |
 
 The pages that require it are `ai.html`, `library.html`, `examiner.html` and
 `exam-results.html` (through the shared `auth-gate.mjs`), and the student

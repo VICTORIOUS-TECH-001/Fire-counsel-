@@ -295,6 +295,7 @@ function showSuccess(studentId, already) {
   submitting = false;
   clearDraftLocal();
   const destination = profileDestinationUrl();
+  $("cp-install").hidden = true;
   $("cp-form").hidden = true;
   $("cp-done").hidden = false;
   $("cp-done-id").textContent = studentId || "Issued on your dashboard";
@@ -572,22 +573,37 @@ async function boot() {
   fillSessions();
   const [profile] = await Promise.all([readProfile(), loadGeo()]);
   if (profile.status === 404 && profile.body.code === "PROFILE_NOT_CREATED") return askForInstallation();
-  if (profile.status === 200) return openForm(profile.body.data);
+  if (profile.status === 200 && profile.body.data?.registration) return openForm(profile.body.data);
   if (profile.body.code === "STUDENT_PROFILES_DISABLED") {
-    return setStatus("Student registration is not open yet. Please try again shortly.", "error", "STUDENT_PROFILES_DISABLED");
+    return profileUnavailable(profile, "Student registration is not open yet. Please try again shortly.");
   }
   // This account already belongs to another browser. Nothing is transferred,
   // and there is no form here that could save anything.
   if (profile.body.code === "INSTALLATION_MISMATCH") return explainInstallationMismatch(profile.body.error);
-  // This account or browser may not register: a form could not be saved.
-  if (profile.status === 401 || profile.status === 403) return setStatus(profile.body.error || "Please sign in again to continue.", "error");
-  openForm(null);
+  // Never draw an editable form for an answer that cannot save a registration.
+  if (profile.status === 401 || profile.status === 403) {
+    return profileUnavailable(profile, profile.body.error || "Please sign in again to continue.");
+  }
+  return profileUnavailable(profile);
+}
+
+/** The service could not provide a savable registration, so show no form. */
+function profileUnavailable(profile = { status: 0, body: {} }, message = "") {
+  serverReady = false;
+  $("cp-install").hidden = true;
+  $("cp-form").hidden = true;
+  $("cp-done").hidden = true;
+  const code = profile.body?.code || "";
+  const text = message || "We could not reach your profile service. Your entries stay on this device; reload this page to try again.";
+  setStatus(text, "error", code);
 }
 
 /** The account belongs to another browser: never transfer it, explain the way out. */
 function explainInstallationMismatch(message) {
+  serverReady = false;
   $("cp-install").hidden = true;
   $("cp-form").hidden = true;
+  $("cp-done").hidden = true;
   setStatus(
     `${message || "This account is registered to another browser installation."} `
     + "Open this page in the browser you registered, or ask a FIRE COUNSEL Ai administrator to reset your registered browser. "
@@ -625,22 +641,30 @@ function askForInstallation() {
       if (!response.ok) return setStatus(body.error || "This browser could not be registered. Please try again.", "error");
       form.hidden = true;
       // An account from before this browser may already hold registration fields.
-      openForm((await readProfile()).body.data || body.data);
+      // Read the registration block back; the create response alone is not a
+      // savable registration response.
+      const savedProfile = await readProfile();
+      if (savedProfile.status === 200 && savedProfile.body.data?.registration) {
+        return openForm(savedProfile.body.data);
+      }
+      return profileUnavailable(savedProfile);
     } catch {
-      setStatus("Could not reach the Fire Counsel service. Try again in a moment.", "error");
+      return profileUnavailable({ status: 0, body: {} }, "Could not reach the Fire Counsel service. Your entries stay on this device; reload this page to try again.");
     } finally {
       $("cp-install-save").disabled = false;
     }
   });
 }
 
-/** `data` is null when the profile service did not answer. */
+/** `data` is the profile with its server-computed registration block. */
 function openForm(data) {
-  serverReady = Boolean(data);
-  if (data?.registration?.completed) return showSuccess(data.registration.fire_counsel_student_id, true);
-  prefill(data || { full_name: user.displayName });
-  if (data) setStatus("Resume where you left off, or finish the remaining fields.");
-  else setStatus("We could not reach your profile service. You can fill the form now; your entries stay on this device until you submit.", "error");
+  if (!data?.registration || typeof data.registration !== "object") {
+    return profileUnavailable();
+  }
+  serverReady = true;
+  if (data.registration.completed) return showSuccess(data.registration.fire_counsel_student_id, true);
+  prefill(data);
+  setStatus("Resume where you left off, or finish the remaining fields.");
 
   const draft = loadDraftLocal();
   if (draft) applyDraft(draft);

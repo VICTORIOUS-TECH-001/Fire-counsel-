@@ -12,26 +12,61 @@ import {
   upsertLearnerMemoryFact
 } from "../services/unifiedUsers.js";
 import { isVictoriousConfigured } from "../services/ai/victorious.js";
+import { registrationState } from "../services/studentAccounts.js";
 
 const clean = (v, max = 200) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
 
+/**
+ * The dashboard and the installation-bound registration API must agree on what
+ * "complete" means. In particular, profile_completed is only a flag: an admin
+ * can leave a row flagged while one of the required registration fields is
+ * missing. Reuse the same server-side calculation in both places.
+ */
 function registrationSummary(profile) {
   const p = profile || {};
-  const completed = p.profile_completed === true;
+  const membership = p.university_id ? [{
+    university_id: p.university_id,
+    academic_level: p.membership_level,
+    institution_name: p.institution_name
+  }] : [];
+  const state = registrationState(p, membership);
   return {
-    completed,
-    fireCounselStudentId: p.fire_counsel_student_id || null,
-    institutionName: p.institution_name || null,
-    academicLevel: p.academic_level || null,
-    faculty: p.faculty || null,
-    department: p.department || null,
-    programme: p.programme || null,
-    stateOfOrigin: p.state_of_origin || null,
-    localGovernmentArea: p.local_government_area || null,
-    learningPurpose: p.learning_purpose || null,
-    preferredLearningMode: p.preferred_learning_mode || null,
-    termsAccepted: Boolean(p.terms_consent_at)
+    ...state,
+    // Keep the original camelCase fields for existing dashboard consumers.
+    fireCounselStudentId: state.fire_counsel_student_id,
+    institutionName: state.institution_name,
+    academicLevel: state.level,
+    stateOfOrigin: state.state_of_origin,
+    localGovernmentArea: state.local_government_area,
+    learningPurpose: state.learning_purpose,
+    preferredLearningMode: state.preferred_learning_mode,
+    termsAccepted: state.terms_accepted
   };
+}
+
+/** Add the normalized user object expected by the React workspace. */
+function withUnifiedUser(bundle, current, role) {
+  const p = bundle.profile || {};
+  const firebaseUid = p.firebase_uid || current.firebaseUid || bundle.uid;
+  const fullName = p.preferred_name || p.full_name || current.fullName || "Student";
+  const user = {
+    id: firebaseUid,
+    firebaseUid,
+    appUserId: p.id || current.appUserId || null,
+    email: p.email || current.email || "",
+    username: p.username || current.username || slugifyUsername(fullName),
+    fullName,
+    academicLevel: p.membership_level || p.academic_level || current.academicLevel || "",
+    institution: p.institution_name || "",
+    faculty: p.faculty || "",
+    department: p.department || "",
+    bio: p.bio || current.bio || "",
+    headline: p.headline || current.headline || "",
+    avatarUrl: p.avatar_url || current.avatarUrl || null,
+    role,
+    studentId: p.fire_counsel_student_id || null
+  };
+  return { ...bundle, user, role: user.role };
 }
 
 export function createUnifiedStudentRouter({
@@ -62,11 +97,11 @@ export function createUnifiedStudentRouter({
     try {
       const db = poolProvider();
       const role = req.user.admin ? "admin" : "student";
-      await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
       const bundle = await readUnifiedUserBundle(db, req.user.uid);
       return res.json({
         data: {
-          ...bundle,
+          ...withUnifiedUser(bundle, current, role),
           registration: registrationSummary(bundle.profile),
           ai: { provider: "victorious", configured: isVictoriousConfigured(env) }
         }
@@ -129,7 +164,10 @@ export function createUnifiedStudentRouter({
       if (nextInterests.length) await upsertLearnerMemoryFact(db, req.user.uid, "social_interests", nextInterests.join(", "), "profile");
 
       const bundle = await readUnifiedUserBundle(db, req.user.uid);
-      return res.json({ data: bundle });
+      return res.json({ data: {
+        ...withUnifiedUser(bundle, current, req.user.admin ? "admin" : "student"),
+        registration: registrationSummary(bundle.profile)
+      } });
     } catch (error) { return handleError(res, error, "Could not save your profile."); }
   });
 
@@ -137,7 +175,7 @@ export function createUnifiedStudentRouter({
     try {
       const db = poolProvider();
       const role = req.user.admin ? "admin" : "student";
-      await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
       const bundle = await readUnifiedUserBundle(db, req.user.uid);
       const safeList = async (sql, params) => {
         try { return (await db.query(sql, params)).rows; } catch { return []; }
@@ -174,7 +212,7 @@ export function createUnifiedStudentRouter({
       const announcements = recentAnnouncements.map((r) => r.data).filter(Boolean);
       return res.json({
         data: {
-          ...bundle,
+          ...withUnifiedUser(bundle, current, role),
           registration: registrationSummary(bundle.profile),
           flashcardsDue,
           flashcardsTotal,

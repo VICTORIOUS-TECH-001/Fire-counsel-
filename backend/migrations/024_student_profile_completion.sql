@@ -1,7 +1,7 @@
 -- 024_student_profile_completion.sql — the full student registration block.
 -- REVIEW against the actual Neon schema and run only on disposable staging
--- first. This file is NOT executed by server startup, tests against Neon, or
--- deployment. Additive only: new nullable columns on app_users, a widened
+-- first. backend/scripts/migrate.js applies this file (including Render's main
+-- start command). Additive only: new nullable columns on app_users, a widened
 -- academic_level check (adds "Postgraduate") and one partial unique index for
 -- the generated Fire Counsel Student ID. Existing rows keep profile_completed
 -- as-is; students are asked to finish the new fields through /complete-profile.

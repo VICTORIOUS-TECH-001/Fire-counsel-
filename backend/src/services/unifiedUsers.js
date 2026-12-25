@@ -237,12 +237,14 @@ export async function readUnifiedUserBundle(db, uid) {
       `SELECT u.id, u.firebase_uid, u.email, u.full_name, u.preferred_name, u.username, u.phone_number,
               u.headline, u.bio, u.avatar_url, u.academic_level, u.faculty, u.department, u.programme,
               u.academic_session, u.matric_number, u.state_of_origin, u.local_government_area,
-              u.state_of_residence, u.learning_purpose, u.preferred_learning_mode, u.terms_consent_at,
-              u.fire_counsel_student_id, u.profile_completed, u.interests, u.social_profile,
-              u.workspace_profile, u.account_status, w.name AS institution_name
+              u.lga_request, u.institution_request, u.state_of_residence, u.learning_purpose,
+              u.preferred_learning_mode, u.terms_consent_at, u.fire_counsel_student_id,
+              u.profile_completed, u.profile_completed_at, u.interests, u.social_profile,
+              u.workspace_profile, u.account_status, w.university_id, w.membership_level, w.institution_name
          FROM app_users u
          LEFT JOIN LATERAL (
-           SELECT w.name FROM institution_memberships m JOIN universities w ON w.id = m.university_id
+           SELECT m.university_id, m.academic_level AS membership_level, w.name AS institution_name
+             FROM institution_memberships m JOIN universities w ON w.id = m.university_id
             WHERE m.user_id = u.id ORDER BY m.joined_at DESC LIMIT 1
          ) w ON true
         WHERE u.firebase_uid = $1 LIMIT 1`,
