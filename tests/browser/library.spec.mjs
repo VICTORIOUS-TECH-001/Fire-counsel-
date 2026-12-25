@@ -430,12 +430,19 @@ test.describe("on the production server", () => {
 
   // The real voice is a 112 MB download, so the worker is replaced: it keeps empty
   // files under the right names and answers each sentence with half a second of silence.
-  const voiceWorker = (starts) => (route) => route.fulfill({
+  const voiceWorker = (starts, { answers = Infinity } = {}) => (route) => route.fulfill({
     contentType: "text/javascript", headers: { "cross-origin-embedder-policy": "require-corp" },
     body: `import { KOKORO_BYTES, KOKORO_CACHE, KOKORO_FILES } from "./library-kokoro.mjs";
       const log = new BroadcastChannel("spoken");
+      let made = 0;
       onmessage = async ({ data }) => {
-        if (data.type === "speak") { log.postMessage(data.voice + ": " + data.text); postMessage({ type: "audio", id: data.id, samples: new Float32Array(12000), ms: 50 }); }
+        if (data.type === "speak") {
+          log.postMessage(data.voice + ": " + data.text);
+          made += 1;
+          // A slow phone answers only the first sentences: the rest wait their turn.
+          if (made > ${Number(answers)}) return;
+          postMessage({ type: "audio", id: data.id, samples: new Float32Array(12000), ms: 50 });
+        }
         if (data.type !== "load") return;
         log.postMessage("threads " + data.threads);
         const cache = await caches.open(KOKORO_CACHE);
@@ -547,6 +554,33 @@ test.describe("on the production server", () => {
     await page.getByRole("button", { name: "Download (62 MB)" }).click();
     await expect(page.locator(".lib-download")).toContainText("The download stopped", { timeout: 20_000 });
     expect(asked.filter((part) => part < 2)).toEqual([0, 1]);
+  });
+
+  test("sentences waiting their turn are not taken for a dead engine", async ({ page }) => {
+    // Listen prepares six sentences ahead. On a phone the one being made runs
+    // past any flat allowance, and the queue behind it used to be called dead
+    // at the same moment the first was asked for: Kokoro was restarted with one
+    // core, the sentence being waited on was thrown away, and the reading
+    // stopped with "Making the next sentence…" on screen.
+    await page.clock.install();
+    await page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 }));
+    await hearWorker(page);
+    await page.route("**/library-voice-worker.mjs", voiceWorker(() => true, { answers: 1 }));
+    await addFile(page, "slow.txt", Buffer.from("One sentence here. Two sentence here. Three sentence here. Four sentence here. Five sentence here. Six sentence here."));
+    await card(page, "slow").getByRole("link", { name: "Listen to slow" }).click();
+    await page.getByRole("button", { name: /Emma/ }).click();
+    await expect(page.locator(".lib-download")).toContainText("The voices are ready");
+    await page.getByRole("button", { name: "Start listening" }).click();
+    await expect(page.locator("#player-text")).toHaveText(/^[A-Z]\w+ sentence here\.$/);
+
+    // Six sentences were prepared; the ones behind the first wait their turn.
+    await page.clock.runFor(60_000);
+    expect((await heard(page)).filter((line) => line.startsWith("threads")), "the engine was not restarted").toEqual(["threads 4"]);
+    // The words being waited on stay on screen, with the count underneath.
+    await expect(page.locator("#player-text")).toHaveText(/^[A-Z]\w+ sentence here\.$/);
+    await expect(page.locator("#player-hint")).toContainText("Making the next sentence");
+    await page.clock.runFor(3_000);
+    await expect(page.locator("#player-hint")).toContainText("seconds");
   });
 
   test("a voice engine that says nothing is started again with one thread, then given up", async ({ page }) => {

@@ -834,7 +834,27 @@ async function openVoices(after) {
 }
 
 let scrolledAt = 0; // when the reader last moved the page by hand
+let waitingSince = 0; // when the sentence now being made was asked for
+let waitingClock = 0; // the second-by-second count shown while it is made
+
+/** The line under the words: what is being made, and for how long it has been. */
+function drawWaiting(waiting) {
+  const hint = $("#player-hint");
+  clearInterval(waitingClock);
+  waitingClock = 0;
+  hint.hidden = !waiting;
+  if (!waiting) { hint.textContent = ""; return; }
+  if (!waitingSince) waitingSince = Date.now();
+  const draw = () => {
+    const seconds = Math.round((Date.now() - waitingSince) / 1000);
+    hint.textContent = seconds > 2 ? `${waiting} ${seconds} seconds` : waiting;
+  };
+  draw();
+  waitingClock = setInterval(draw, 1000);
+}
+
 function showPlayer() {
+  if (narrator.status !== "buffering") waitingSince = 0;
   const { status, unit } = narrator;
   const { stage, missing, loaded, total, waited } = kokoroState();
   const downloading = status === "loading" && stage === "downloading" && missing;
@@ -844,12 +864,19 @@ function showPlayer() {
   $("#player-play").setAttribute("aria-label", narrator.active ? "Pause" : "Play");
   $("#player-voice").textContent = voiceName();
   $("#player-speed").textContent = `${narrator.speed}×`;
+  // While the next sentence is made, the words it will say stay on screen: the
+  // waiting is what the reader needs to know, but only as a line underneath,
+  // and it counts the seconds so a slow phone does not look like a dead one.
+  const waiting = status === "buffering"
+    ? narrator.slow ? "Making the next sentence. This device is slower than the voice, so there are pauses." : narrator.first ? "Making the first sentence…" : "Making the next sentence…"
+    : "";
   const text = {
     loading: downloading ? `Downloading the voices once: ${megabytes(loaded)} of ${megabytes(total)} MB` : waited > 3 ? `Starting the voice… ${waited} seconds` : "Starting the voice…",
-    buffering: narrator.slow ? "Making the next sentence. This device is slower than the voice, so there are pauses." : narrator.first ? "Making the first sentence…" : "Making the next sentence…",
+    buffering: unit?.text || waiting,
     playing: unit?.text, paused: narrator.message === "tap" ? "Ready. Tap play to listen." : unit?.text, idle: narrator.message === "finished" ? "Finished" : "", failed: narrator.message,
   }[status];
   $("#player-text").textContent = narrator.note && text ? `${text} — ${narrator.note}` : text || "";
+  drawWaiting(waiting);
   $("#player-meter").style.width = downloading ? `${(loaded / total) * 100}%` : `${listenUnits ? ((narrator.index + 1) / listenUnits.length) * 100 : 0}%`;
   $("#player-switch").hidden = !(narrator.voice?.engine === "kokoro" && hasDeviceVoice() && (status === "loading" || (status === "buffering" && narrator.first) || failed || narrator.slow));
 }

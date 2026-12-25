@@ -220,6 +220,24 @@ test("library voice: the player never waits for ever on a quiet worker", () => {
   assert.match(read("library-reader.mjs"), /\.mp3/, "the download keeps an MP3 name");
 });
 
+test("library voice: a sentence is only late once it has begun, and a long one gets longer", () => {
+  const voice = read("library-voice.mjs");
+  assert.match(voice, /const STALLS = \{ perLetter: 700, least: 45_000, most: 180_000, line: 600_000 \}/, "about 0.7 s a letter, up to 3 minutes");
+  assert.match(voice, /const patience = \(letters\) => Math\.min\(STALLS\.most/, "the clock is measured in the sentence's letters");
+  assert.match(voice, /armStall\(id, job, STALLS\.line\)/, "a sentence waiting its turn is not called dead");
+  assert.match(voice, /job\.started = true; armStall\(data\.id, job\)/, "the clock starts when the worker says it began that sentence");
+  assert.match(voice, /#whenEnded\(source, buffer\.duration\)/, "a clip that never reports its end cannot hold the queue");
+  assert.match(voice, /#awake\(ctx, run\)/, "the sound is kept awake while the next sentence is made");
+  assert.match(voice, /source\.loop = true/, "with a silent loop, so a phone cannot put the queue to sleep");
+  assert.match(voice, /ctx\.state !== "running"\) await ctx\.resume\(\)/, "and woken again before the next sound is scheduled");
+  assert.match(voice, /timer = setTimeout\(\(\) => \{ this\.utterance = null; resolve\(\); \}/, "the device voice cannot hold the queue either");
+  const reader = read("library-reader.mjs");
+  assert.match(reader, /buffering: unit\?\.text \|\| waiting/, "the words stay on screen while the next sentence is made");
+  assert.match(reader, /function drawWaiting\(waiting\)/, "the wait becomes a line of its own, with its seconds counted");
+  assert.match(read("library.html"), /<p class="lib-player-hint" id="player-hint" hidden><\/p>/, "under the words, in the player");
+  assert.match(read("library.css"), /\.lib-player p\.lib-player-hint/, "quiet enough to read past");
+});
+
 test("library voice: the reader is one continuous queue, not one playback per sentence", () => {
   const voice = read("library-voice.mjs");
   assert.match(voice, /createBufferSource/, "sounds are scheduled with Web Audio");
