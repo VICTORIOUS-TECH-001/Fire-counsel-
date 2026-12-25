@@ -42,8 +42,10 @@ async function fillForm(page) {
 }
 
 test("a new student registers from the dashboard to a student ID", async ({ page }) => {
-  await page.goto("/study.html#dashboard");
-  await expect(page).toHaveURL(/\/complete-profile\.html\?next=study\.html%23dashboard$/);
+  await page.goto("/complete-profile.html");
+  await expect(page).toHaveURL(/\/complete-profile\.html$/);
+  // The button the student is left with points at their own dashboard.
+  await expect(page.locator("#cp-dashboard")).toHaveAttribute("href", "./student-workspace");
 
   // Nothing is created before the student accepts what binds the account.
   await expect(page.locator("#cp-install")).toBeVisible();
@@ -69,8 +71,6 @@ test("a new student registers from the dashboard to a student ID", async ({ page
     learning_purpose: "all", preferred_learning_mode: "reading", profile_completed: true
   });
   await expect(page.locator("#cp-done-id")).toHaveText(account.fire_counsel_student_id);
-  await expect(page).toHaveURL(/\/study\.html#dashboard$/);
-  await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
   expect(await page.evaluate(key => localStorage.getItem(key), DRAFT_KEY), "no personal details stay behind").toBeNull();
 
   // The dashboard is open from now on, and the page says so.
@@ -141,8 +141,9 @@ test("a student with a new browser is told what to do, and after a reset gets th
   const id = (await stored()).fire_counsel_student_id;
   await api.pool.query("UPDATE app_users SET full_name = 'Ada Obi'");
 
-  // The browser's data is gone, as on a new phone.
-  await page.waitForURL(/\/student-dashboard\.html/);
+  // The browser's data is gone, as on a new phone. The finished registration
+  // has already continued to the student dashboard by itself.
+  await page.waitForURL(/\/student-workspace$/);
   await page.evaluate(() => localStorage.clear());
   await page.goto("/complete-profile.html");
   await expect(status(page)).toContainText("ask a FIRE COUNSEL Ai administrator to reset it");
@@ -170,10 +171,12 @@ test("only the profile service sends a student to the registration", async ({ pa
   // The website without its API answers 404 to everything.
   await page.route("**/api/v1/profile", route => json(route, { error: "Not found" }, 404));
   let asked = page.waitForResponse("**/api/v1/profile");
-  await page.goto("/study.html#dashboard");
+  await page.goto("/complete-profile.html");
   await (await asked).finished();
-  await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
-  await expect(page).toHaveURL(/\/study\.html#dashboard$/);
+  // Without a profile service there is nothing to complete, so the form opens
+  // and no one is sent away from it.
+  await expect(page).toHaveURL(/\/complete-profile\.html$/);
+  await expect(page.locator("#cp-form")).toBeVisible();
 
   // Registration is switched off on the server: say so, and offer no form that cannot be saved.
   await page.route("**/api/v1/profile", route => json(route, { error: "Not enabled", code: "STUDENT_PROFILES_DISABLED" }, 503));

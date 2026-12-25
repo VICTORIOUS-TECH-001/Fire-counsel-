@@ -13,9 +13,10 @@ test("robots.txt keeps the public site open to search and AI crawlers, keeps dat
     assert.ok(robots.includes(agent), `robots.txt declares ${agent}`);
   }
   assert.match(robots, /Allow: \//);
-  for (const path of ["/api/", "/media/", "/vendor/", "/admin.html", "/auth.html", "/study.html", "/ai.html", "/examiner.html", "/sas.html"]) {
+  for (const path of ["/api/", "/media/", "/vendor/", "/admin.html", "/auth.html", "/complete-profile.html", "/ai.html", "/examiner.html", "/sas.html"]) {
     assert.ok(robots.includes(`Disallow: ${path}`), `robots.txt disallows ${path}`);
   }
+  assert.ok(!robots.includes("/study.html"), "robots.txt no longer references retired study.html");
   assert.ok(robots.includes(`Sitemap: ${SITE}/sitemap.xml`), "robots.txt names the sitemap");
 });
 
@@ -41,7 +42,7 @@ test("sitemap.xml lists only canonical, indexable public pages on the primary ho
   for (const required of [`${SITE}/`, `${SITE}/about.html`, `${SITE}/features.html`, `${SITE}/publications`, `${SITE}/library.html`]) {
     assert.ok(locs.includes(required), `sitemap lists ${required}`);
   }
-  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
+  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
     assert.ok(!locs.some(loc => loc.includes(page)), `sitemap never lists ${page}`);
   }
 });
@@ -104,7 +105,7 @@ test("about.html and features.html are ungated, indexable public pages with cano
 });
 
 test("app screens stay out of search results with noindex meta tags", () => {
-  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "study.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
+  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
     assert.match(read(page), /<meta[^>]+name="robots"[^>]+content="noindex,nofollow"|<meta[^>]+content="noindex,nofollow"[^>]+name="robots"/,
       `${page} carries noindex,nofollow`);
   }

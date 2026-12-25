@@ -9,7 +9,7 @@ test("Log In sends existing accounts in and new accounts to their registration",
   assert.match(page, /const loginMode = authMode === "login"/);
   assert.match(page, /const signupMode = authMode === "signup"/);
   // A confirmed, finished profile in Log In mode continues without a second click.
-  assert.match(page, /if \(result\.redirect \|\| \(loginMode && result\.verified\)\)/);
+  assert.match(page, /if \(result\.redirect \|\| \(loginMode && result\.verified\)/);
   // No account yet: Log In says so and opens the registration form, which is
   // what creates the student record. There is no separate sign-up detour.
   assert.match(page, /loginMode && body\.code === "PROFILE_NOT_CREATED"/);

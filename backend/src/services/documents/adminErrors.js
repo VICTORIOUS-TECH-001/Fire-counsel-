@@ -2,7 +2,7 @@
 // names, request ids, keys, account ids or arbitrary upstream reason strings.
 import { AiError } from "../ai/providers.js";
 
-export const ADMIN_LABELS = { gemini: "Admin Gemini", groq: "Admin Groq", cloudflare: "Cloudflare" };
+export const ADMIN_LABELS = { victorious: "Fire Counsel Ai (Victorious)", gemini: "Admin Gemini", groq: "Admin Groq", cloudflare: "Cloudflare" };
 export const ADMIN_COOLDOWN_MS = {
   ADMIN_PROVIDER_AUTH: 60_000, ADMIN_FREE_TIER_UNAVAILABLE: 60_000, ADMIN_VERIFICATION_REQUIRED: 60_000,
   ADMIN_PROJECT_RESTRICTED: 60_000, ADMIN_MODEL_UNAVAILABLE: 60_000, ADMIN_PROVIDER_QUOTA: 60_000,

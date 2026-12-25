@@ -27,7 +27,7 @@ export async function browserInstallation(options = {}) {
   } catch {
     // Never silently fall back to a temporary token or replace a damaged token:
     // that would make an existing, bound account inaccessible on the next load.
-    throw new Error("Persistent browser storage is required for your account installation. Saved data could not be read or written. Do not clear browser data; local study is still available.");
+    throw new Error("Persistent browser storage is required for your account installation. Saved data could not be read or written. Do not clear browser data and try signing in again.");
   }
 }
 

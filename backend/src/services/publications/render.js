@@ -1,7 +1,7 @@
 // Server-side HTML for the public Publications portal. Content, titles,
 // meta descriptions, Open Graph tags and JSON-LD are in the initial HTML so
 // search engines and social crawlers see the real article without running JS.
-import { escapeHtml, seoDefaults, publicBaseUrl, canonicalUrl, absoluteImageUrl, shareUrls, articleJsonLd, breadcrumbJsonLd, FALLBACK_IMAGE_URL } from "./core.js";
+import { escapeHtml, seoDefaults, publicBaseUrl, canonicalUrl, absoluteImageUrl, shareUrls, articleJsonLd, breadcrumbJsonLd, FALLBACK_IMAGE_URL, articleHashtags, tagFromParam } from "./core.js";
 
 // Category thumbnails used when an article has no featured image of its own.
 const CATEGORY_IMAGES = {
@@ -31,10 +31,17 @@ function formatDate(iso) {
   return iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 }
 
-function pageHead({ title, description, url, image, type = "website", noindex = false, env = process.env, jsonLd = [] }) {
+function pageHead({ title, description, url, image, type = "website", noindex = false, env = process.env, jsonLd = [], keywords = [], hashtags = [] }) {
   const img = image || absoluteImageUrl(FALLBACK_IMAGE_URL, env);
   const verification = env.GOOGLE_SITE_VERIFICATION ? `<meta name="google-site-verification" content="${escapeHtml(env.GOOGLE_SITE_VERIFICATION)}">` : "";
   const bing = env.BING_SITE_VERIFICATION ? `<meta name="msvalidate.01" content="${escapeHtml(env.BING_SITE_VERIFICATION)}">` : "";
+  // Keywords + hashtags in real meta tags: Google reads the page topic from
+  // its words and links, and other search/AI bots use these tags to connect
+  // this article with related searches faster.
+  const keywordList = [...new Set([...keywords, ...hashtags.map((t) => `#${t}`)].map((v) => String(v || "").trim()).filter(Boolean))].slice(0, 15);
+  const keywordsMeta = keywordList.length ? `<meta name="keywords" content="${escapeHtml(keywordList.join(", "))}">\n` : "";
+  const tagMetas = [...new Set([...keywords, ...hashtags])].filter(Boolean).slice(0, 15)
+    .map((tag) => `<meta property="article:tag" content="${escapeHtml(tag)}">`).join("\n");
   return `<!doctype html>
 <html lang="en-NG">
 <head>
@@ -43,6 +50,7 @@ function pageHead({ title, description, url, image, type = "website", noindex = 
 <meta name="theme-color" content="#0a0a0a">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
+${keywordsMeta}${tagMetas ? `${tagMetas}\n` : ""}
 ${noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">'}
 <link rel="canonical" href="${escapeHtml(url)}">
 <meta property="og:type" content="${type}">
@@ -75,14 +83,14 @@ function header() {
     <span class="pub-brand-text"><strong>Fire Counsel <em>AI</em></strong><small>Study Smart. Build Your Legal Future.</small></span>
   </a>
   <button type="button" class="pub-bell" aria-label="Notifications" data-menu-toggle><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22Zm7.5-6.2v.7H4.5v-.7l1.6-1.6v-4.6a6.4 6.4 0 0 1 4.3-6.1V2a1.7 1.7 0 0 1 3.4 0v1.8a6.4 6.4 0 0 1 4.3 6.1v4.6l1.4 1.6Z"/></svg></button>
-  <a class="pub-avatar" href="/study.html" aria-label="My account">M</a>
+  <a class="pub-avatar" href="/auth.html" aria-label="My account">M</a>
 </header>
 <nav class="pub-menu" id="pub-menu" aria-label="Publications menu" hidden>
   <a href="/">Home</a>
   <a class="is-active" href="/publications">Publications</a>
-  <a href="https://student.fire-counsel-student-workspace.workers.dev/">My Academics</a>
-  <a href="/study.html">Study Center</a>
-  <a href="/study.html">Community</a>
+  <a href="/ai.html">Fire Counsel Ai</a>
+  <a href="/library.html">Library</a>
+  <a href="/auth.html">Student Portal</a>
   <a href="/">More</a>
 </nav>`;
 }
@@ -91,14 +99,21 @@ function bottomNav(active = "publications") {
   const item = (key, label, href, icon) => `<a class="${active === key ? "is-active" : ""}" href="${href}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></a>`;
   return `<nav class="pub-bottom-nav" aria-label="Publications">
   ${item("publications", "Publications", "/publications", '<path d="M12 6.5C10.2 5.2 7.6 4.8 4.5 5v13c3.1-.2 5.7.2 7.5 1.5 1.8-1.3 4.4-1.7 7.5-1.5V5c-3.1-.2-5.7.2-7.5 1.5ZM12 7.2v12c-1.6-1-3.8-1.3-6.5-1.2V6.3c2.7-.1 4.9.2 6.5 1.1Z"/>')}
-  ${item("study", "Study Center", "/study.html", '<path d="M12 3 2 8.5 12 14l8.5-4.8L22 8.5 12 3Zm-8 10.2V17c0 1.7 3.6 3 8 3s8-1.3 8-3v-3.8l-8 4.5-8-4.5Z"/>')}
-  ${item("community", "Community", "/study.html", '<path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm8 2c-2.7 0-6 1.3-6 3.2V20h12v-3.8c0-1.9-3.3-3.2-6-3.2Zm-8 1.2c-1.9.4-3 1.2-3 2.1V20h3.4v-3.4c0-.5-.1-.9-.4-1.2Zm16 .9v3.2h-3.4v-3.4c0-.5-.1-.9-.4-1.2 1.6.3 3 .8 3.8 1.4Z"/>')}
+  ${item("ai", "AI Studio", "/ai.html", '<path d="M12 3 2 8.5 12 14l8.5-4.8L22 8.5 12 3Zm-8 10.2V17c0 1.7 3.6 3 8 3s8-1.3 8-3v-3.8l-8 4.5-8-4.5Z"/>')}
+  ${item("library", "Library", "/library.html", '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>')}
   ${item("more", "More", "/", '<path d="M4 4h7v7H4Zm9 0h7v7h-7ZM4 13h7v7H4Zm9 0h7v7h-7Z"/>')}
 </nav>`;
 }
 
+function hashtagChips(article, limit = 12) {
+  const tags = articleHashtags(article).slice(0, limit);
+  if (!tags.length) return "";
+  return tags.map((tag) => `<a class="pub-hashtag" href="/publications?tag=${encodeURIComponent(tag)}">#${escapeHtml(tag)}</a>`).join(" ");
+}
+
 function articleCard(a, env) {
   const { excerpt } = seoDefaults(a);
+  const cardTags = hashtagChips(a, 3);
   return `<article class="pub-card">
   <a class="pub-card-thumb" href="/publications/${escapeHtml(a.slug)}">
     <img src="${escapeHtml(cardImage(a, env))}" alt="${escapeHtml(a.featured_image_alt || a.title)}" loading="lazy">
@@ -108,6 +123,7 @@ function articleCard(a, env) {
     <p class="pub-read-time">◷ ${Number(a.reading_minutes || 1)} min read</p>
     <h2><a href="/publications/${escapeHtml(a.slug)}">${escapeHtml(a.title)}</a></h2>
     <p class="pub-card-excerpt">${escapeHtml(excerpt)}</p>
+    ${cardTags ? `<p class="pub-card-tags">${cardTags}</p>` : ""}
     <div class="pub-card-foot">
       <span class="pub-card-date">▦ ${escapeHtml(formatDate(a.published_at))}</span>
       <span class="pub-card-views">👁 ${formatViews(a.views)} views</span>
@@ -118,17 +134,18 @@ function articleCard(a, env) {
 }
 
 /** Address of one page of the listing, keeping the category and search. */
-function listingPath({ category = "", q = "", page = 1 }) {
+function listingPath({ category = "", q = "", tag = "", page = 1 }) {
   const query = new URLSearchParams();
   if (category) query.set("category", category);
+  if (tag) query.set("tag", tag);
   if (q) query.set("q", q);
   if (page > 1) query.set("page", String(page));
   return `/publications${query.size ? `?${query}` : ""}`;
 }
 
-function pager({ category, q, page, pages }) {
+function pager({ category, q, tag, page, pages }) {
   if (pages < 2) return "";
-  const link = (target, label, rel) => `<a rel="${rel}" href="${escapeHtml(listingPath({ category, q, page: target }))}">${label}</a>`;
+  const link = (target, label, rel) => `<a rel="${rel}" href="${escapeHtml(listingPath({ category, q, tag, page: target }))}">${label}</a>`;
   return `<nav class="pub-pager" aria-label="More articles">
     ${page > 1 ? link(page - 1, "← Newer", "prev") : "<span></span>"}
     <span>Page ${page} of ${pages}</span>
@@ -136,10 +153,11 @@ function pager({ category, q, page, pages }) {
   </nav>`;
 }
 
-export function renderPublicationsPage({ articles, total, category, q, page = 1, limit = 24, env = process.env }) {
+export function renderPublicationsPage({ articles, total, category, q, tag = "", page = 1, limit = 24, env = process.env }) {
   const site = publicBaseUrl(env);
+  const cleanTag = tagFromParam(tag);
   // Search results are the same articles again, so they point at the full list.
-  const url = `${site}${listingPath({ category, page: q ? 1 : page })}`;
+  const url = `${site}${listingPath({ category, tag: cleanTag, page: q ? 1 : page })}`;
   const description = "Read insightful Nigerian law articles, legal updates and study tips from Fire Counsel Ai Publications, built by Victorious Tech Institute.";
   const jsonLd = [{
     "@context": "https://schema.org", "@type": "WebSite",
@@ -159,10 +177,11 @@ export function renderPublicationsPage({ articles, total, category, q, page = 1,
   }].map((d) => JSON.stringify(d).replace(/</g, "\\u003c"));
   const chip = (c) => `<a class="${category === c || (!category && c === "") ? "is-active" : ""}${EXTRA_CATEGORIES.includes(c) ? " pub-cat-extra" : ""}" href="${c ? `/publications?category=${encodeURIComponent(c)}` : "/publications"}">${c || "All"}</a>`;
   const popular = [...articles].sort((x, y) => Number(y.views || 0) - Number(x.views || 0)).slice(0, 3);
-  const emptyMessage = q || category
-    ? "No articles match. Try another word or category."
+  const emptyMessage = q || category || cleanTag
+    ? `No articles match${cleanTag ? ` #${escapeHtml(cleanTag)}` : ""}. Try another word${category ? ", category" : ""}${cleanTag ? " or hashtag" : ""}.`
     : 'New Nigerian law articles from Fire Counsel Ai will appear here soon. In the meantime, <a href="/about.html">learn about Fire Counsel Ai</a>, <a href="/features.html">explore all legal study features</a>, or <a href="/">return home</a>.';
-  return `${pageHead({ title: "Fire Counsel Ai Publications | Nigerian Law Articles", description, url, noindex: total === 0, env, jsonLd })}
+  const pageKeywords = [category, cleanTag ? `#${cleanTag}` : "", "Nigerian law", "Fire Counsel AI Publications"].filter(Boolean);
+  return `${pageHead({ title: cleanTag ? `#${cleanTag} — Fire Counsel Ai Publications` : "Fire Counsel Ai Publications | Nigerian Law Articles", description, url, noindex: total === 0, env, jsonLd, keywords: pageKeywords, hashtags: cleanTag ? [cleanTag] : [] })}
 ${header()}
 <main class="pub-main">
   <section class="pub-hero">
@@ -186,9 +205,9 @@ ${header()}
     <button type="button" class="pub-more" data-cats-toggle aria-expanded="false">More ▾</button>
     ${EXTRA_CATEGORIES.map(chip).join("")}
   </nav>
-  ${total ? `<p class="pub-count">${total} article${total === 1 ? "" : "s"}</p>` : ""}
+  ${cleanTag ? `<p class="pub-count"><span class="pub-hashtag">#${escapeHtml(cleanTag)}</span> · ${total} article${total === 1 ? "" : "s"} · <a href="/publications">show all</a></p>` : total ? `<p class="pub-count">${total} article${total === 1 ? "" : "s"}</p>` : ""}
   <div class="pub-grid" id="articles">${articles.map((a) => articleCard(a, env)).join("") || `<p class="pub-empty">${emptyMessage}</p>`}</div>
-  ${pager({ category, q, page, pages: Math.ceil(total / limit) })}
+  ${pager({ category, q, tag: cleanTag, page, pages: Math.ceil(total / limit) })}
   ${popular.length ? `<section class="pub-popular" aria-labelledby="popular-title">
     <div class="pub-popular-head"><h2 id="popular-title"><span aria-hidden="true">🔥</span> Popular Articles</h2><a href="/publications">See All →</a></div>
     ${popular.map((a) => `<a class="pub-popular-row" href="/publications/${escapeHtml(a.slug)}">
@@ -208,9 +227,14 @@ export function renderArticlePage({ article, related, env = process.env }) {
   const url = canonicalUrl(article.slug, env);
   const image = absoluteImageUrl(article.featured_image_url, env);
   const shares = shareUrls({ title: article.title, excerpt: metaDescription, url, imageUrl: image });
+  const tags = articleHashtags(article);
+  const articleKeywords = [article.primary_keyword, ...(article.secondary_keywords || []), article.legal_subject, article.category].filter(Boolean);
+  const hashtagHtml = tags.length
+    ? `<p class="pub-hashtags" aria-label="Article hashtags"><span class="pub-hashtags-label">Topics:</span> ${hashtagChips(article)}</p>`
+    : "";
   const jsonLd = [articleJsonLd(article, related, env), breadcrumbJsonLd({ category: article.category, title: article.title, slug: article.slug }, env)];
   const relatedHtml = related.length ? `<section class="pub-related"><h2>Related Articles</h2>${related.map((r) => articleCard(r, env)).join("")}</section>` : "";
-  return `${pageHead({ title: seoTitle, description: metaDescription, url, image, type: "article", noindex: article.indexable === false, env, jsonLd })}
+  return `${pageHead({ title: seoTitle, description: metaDescription, url, image, type: "article", noindex: article.indexable === false, env, jsonLd, keywords: articleKeywords, hashtags: tags })}
 ${header()}
 <main class="pub-main pub-article">
   <nav class="pub-crumbs" aria-label="Breadcrumb"><a href="/">Home</a> → <a href="/publications">Publications</a>${article.category ? ` → <a href="/publications?category=${encodeURIComponent(article.category)}">${escapeHtml(article.category)}</a>` : ""} → <span aria-current="page">${escapeHtml(article.title)}</span></nav>
@@ -238,6 +262,7 @@ ${header()}
     </div>
   </div>
   <div class="pub-content">${article.content_html || ""}</div>
+  ${hashtagHtml}
   ${relatedHtml}
   <p class="pub-article-foot"><a href="/publications">← Back to Publications</a> · <a href="/">Fire Counsel AI home</a></p>
 </main>

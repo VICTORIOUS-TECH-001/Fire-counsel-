@@ -5,7 +5,7 @@ const input = document.querySelector("#research-query");
 const button = document.querySelector("#research-search-button");
 const status = document.querySelector("#research-search-status");
 const results = document.querySelector("#research-search-results");
-// Advanced search console (see ai.html / study.html). Every element is
+// Advanced search console (see ai.html). Every element is
 // optional so the page keeps working if the panel is absent.
 const advancedPanel = document.querySelector("#research-filters");
 const advancedButton = document.querySelector("#research-advanced-button");

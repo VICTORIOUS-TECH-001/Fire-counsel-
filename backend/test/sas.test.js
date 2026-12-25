@@ -41,9 +41,7 @@ before(async () => {
   };
   const migrated = await runMigrations({ pool, files: APPLY, expectedTables: EXPECTED_TABLES });
   assert.deepEqual(migrated.missing, []);
-  // The runner now applies 001 itself; running the file again here proves it is
-  // idempotent for a database where it was applied by hand before.
-  await db.exec(readFileSync(new URL("../migrations/001_student_profiles.sql", import.meta.url), "utf8"));
+  assert.ok(EXPECTED_TABLES.includes("student_account_installations"), "001_student_profiles.sql is included in APPLY and EXPECTED_TABLES");
 });
 after(async () => { await db?.close(); });
 

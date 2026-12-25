@@ -5,7 +5,6 @@ import test from "node:test";
 import express from "express";
 import { createAdminSiteRouter } from "../src/routes/siteContent.js";
 import { createFirebaseTokenVerifier } from "../src/middleware/verifyFirebaseToken.js";
-import { DEFAULT_WORKSPACE } from "../../workspace-config.mjs";
 import { SITE_CONTENT_OPTIONAL_KEYS } from "../../firebase/content-schema.mjs";
 
 const SITE = JSON.parse(readFileSync(new URL("../../data/site-content.json", import.meta.url), "utf8"));
@@ -58,7 +57,6 @@ async function serve(t, { firestoreError = null, projectId = "fire-counsel" } = 
 
 function maximumContent() {
   const content = structuredClone(SITE);
-  content.workspace = structuredClone(DEFAULT_WORKSPACE);
   content.navigation = Array.from({ length: 8 }, (_, i) => ({ label: `Page ${i + 1}`, href: `#page-${i + 1}` }));
   const slide = structuredClone(content.hero.slides[0]);
   for (const [key, limit] of Object.entries(LIMITS)) slide[key] = "😀".repeat(limit / 2);
@@ -125,7 +123,7 @@ test("server-side Firebase validation independently enforces every required fiel
   await rejected({ ...SITE, hero: {} });
   await rejected({ ...SITE, hero: { ...SITE.hero, extra: true } });
   for (const autoplayMs of [null, "6500", false, 3999, 15001]) await rejected({ ...SITE, hero: { ...SITE.hero, autoplayMs } });
-  for (const workspace of [null, [], "not a map", { notices: Array(41).fill("x") }, { welcome: { title: "x".repeat(2001) } }]) await rejected({ ...SITE, workspace });
+  for (const workspace of [null, [], "not a map", { notices: Array(41).fill("x") }]) await rejected({ ...SITE, workspace });
   for (const field of ["updatedAt", "updatedBy"]) await rejected({ ...SITE, [field]: "forged" });
   const tooManySlides = maximumContent();
   tooManySlides.hero.slides.push({ ...tooManySlides.hero.slides[0] });
@@ -276,7 +274,9 @@ test("Firebase publishing rejects forged request identity and a mismatched proje
 test("Firebase content has a byte cap in addition to the shared character/depth limits", async t => {
   const api = await serve(t);
   const content = structuredClone(SITE);
-  content.workspace = { menu: Array(15).fill("€".repeat(2000)), notices: Array(40).fill("€".repeat(2000)), tiles: Array(40).fill("€".repeat(2000)) };
+  content.articles = { items: Array(40).fill("€".repeat(2000)) };
+  content.resources = { items: Array(40).fill("€".repeat(2000)) };
+  content.learning.filler = Array(12).fill("€".repeat(2000));
   assert.ok(JSON.stringify(content).length < 200000);
   assert.ok(Buffer.byteLength(JSON.stringify(content)) > 512 * 1024);
   const response = await api.post(content);

@@ -24,6 +24,7 @@ import { createExamRouter } from "./routes/exams.js";
 import { createExamResultsRouter } from "./routes/examResults.js";
 import { createAdminAiRouter } from "./routes/adminAi.js";
 import { describeProviders } from "./services/ai/providers.js";
+import { describeUnifiedAi } from "./services/ai/victorious.js";
 import { createPresenceRouter } from "./routes/presence.js";
 import { createFeedbackRouter } from "./routes/feedback.js";
 import { createAdminIntelligenceRouter, createIntelligenceRouter } from "./routes/intelligence.js";
@@ -32,7 +33,12 @@ import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
 import { createAdminSiteRouter, createPublicSiteHandlers } from "./routes/siteContent.js";
 import { createPublicationsRouter, createAdminPublicationsRouter, createPublicationPageHandlers } from "./routes/publications.js";
+import { createUnifiedStudentRouter } from "./routes/unifiedStudent.js";
+import { createStudentWorkspaceRouter } from "./routes/studentWorkspace.js";
+import { createSocialRouter } from "./routes/social.js";
+import { createSitePagesRouter } from "./routes/sitePages.js";
 import { describeAdminProviders } from "./services/documents/adminProviders.js";
+import { isStudentProfilesEnabled } from "./services/studentAccounts.js";
 
 // Repository root (this file is backend/src/app.js). Static pages live there.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -151,7 +157,13 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // from admin writes. Keep a pre-auth address guard for denied/unknown
   // requests; no caller-supplied UID counts.
   app.use(createAdminAbuseGate({ keyGenerator: clientKey(env) }));
-  const publicReadPaths = (req) => (req.method === "GET" || req.method === "HEAD") && (/^\/api\/v1\/courses\/?$/.test(req.path) || /^\/api\/v1\/publications(\/[^/]+)?\/?$/.test(req.path));
+  const publicReadPaths = (req) => (req.method === "GET" || req.method === "HEAD") && (
+    /^\/api\/v1\/courses\/?$/.test(req.path)
+    || /^\/api\/v1\/publications(\/[^/]+)?\/?$/.test(req.path)
+    || /^\/api\/v1\/site-pages(\/[^/]+)?\/?$/.test(req.path)
+    || /^\/api\/v1\/social\/(public|ai\/status)\/?$/.test(req.path)
+    || /^\/api\/v1\/workspace\/(config|health)\/?$/.test(req.path)
+  );
   app.use(createAnonymousGate({ env, skip: publicReadPaths }));
   app.use(createFailedSignInGate({ env }));
   const adminRequestGate = createAdminRequestGate();
@@ -166,11 +178,13 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   const LARGE_JSON_PATHS = [
     /^\/api\/v1\/ai\/messages\/?$/i,
     /^\/api\/v1\/exams\/[^/]+\/uploads\/?$/i,
+    /^\/api\/v1\/workspace\/exam-attempts\/[^/]+\/files\/?$/i,
+    /^\/api\/v1\/workspace\/groups\/[^/]+\/attachments\/?$/i,
     /^\/api\/v1\/admin\/ai\/extract(?:\/|$)/i,
     /^\/api\/v1\/admin\/workstation\/jobs(?:\/|$)/i
   ];
   const parsedLater = (req) => LARGE_JSON_PATHS.some((pattern) => pattern.test(req.path))
-    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images" || req.path === "/api/v1/admin/publications/images"));
+    || (req.method === "POST" && (req.path === "/api/v1/admin/documents" || req.path === "/api/v1/admin/site/images" || req.path === "/api/v1/admin/publications/images" || req.path === "/api/v1/admin/publications/import"));
   app.use(["/api/v1/admin/ai/prompts", "/api/v1/admin/ai/instructions"], express.json({ limit: "1mb" }));
   const defaultJson = express.json({ limit: "2mb" });
   app.use((req, res, next) => (parsedLater(req) ? next() : defaultJson(req, res, next)));
@@ -231,6 +245,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
       ADMIN_CLOUDFLARE_ACCOUNT_ID: { state: adminAi.cloudflare.account_state, configured: adminAi.cloudflare.configured },
       OCR_SPACE_API_KEY: { state: present(env.OCR_SPACE_API_KEY) },
       ADMIN_EMAILS: { state: present(env.ADMIN_EMAILS) },
+      STUDENT_PROFILES_ENABLED: { state: studentProfilesEnabled() ? "enabled" : "disabled" },
       SERVE_WEBSITE: { state: serveWebsite ? "enabled" : "disabled" }
     };
     return {
@@ -244,6 +259,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
         writer_order: studentAi.writer_order,
         warning: studentAi.victorious.warning
       },
+      unified_ai: describeUnifiedAi(env),
       admin_ai: {
         configured: adminAi.configured,
         gemini: { configured: adminAi.gemini.configured, setting_state: adminAi.gemini.setting_state, model_count: adminAi.gemini.models.length },
@@ -288,6 +304,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
         admin_emails: Boolean(String(env.ADMIN_EMAILS || "").trim())
       },
       config_diagnostics_version: 2,
+      student_profiles: { enabled: studentProfilesEnabled(), installation_table: "student_account_installations" },
       web_search: { check: "presence_only", configured: aiKeys.search.configured, provider_order: aiKeys.search.order },
       ai_key_check: {
         kind: "presence_only",
@@ -371,10 +388,11 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     if (databaseConfigured()) adminDocumentsRouter.requeuePending?.();
   };
 
+  const studentProfilesEnabled = () => isStudentProfilesEnabled(env);
   const studentSetup = {
     verifyToken: verifyAccount,
     configured: databaseConfigured,
-    enabled: () => env.STUDENT_PROFILES_ENABLED === "true"
+    enabled: studentProfilesEnabled
   };
   // Strictly allowlisted CRUD for administrator-managed Neon content.
   app.use("/api/v1/admin/database", createAdminDatabaseRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
@@ -383,6 +401,10 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/admin/registrations", createAdminRegistrationsRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/sas", createSasRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/profile", createStudentProfileRouter(studentSetup));
+  app.use("/api/v1/student", createUnifiedStudentRouter({ env, verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/workspace", createStudentWorkspaceRouter({ env, verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/social", createSocialRouter({ env, verifyToken, adminGate: requireAdmin, requestGate: adminRequestGate, configured: databaseConfigured }));
+  app.use("/api/v1/site-pages", createPublicReadGate({ env }), createSitePagesRouter({ env, verifyToken, adminGate: requireAdmin, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/materials", createStudentMaterialsRouter(studentSetup));
   app.use("/api/v1/research", createResearchSearchRouter(studentSetup));
   // Fast, filterable retrieval across the library, cases, statutes, past

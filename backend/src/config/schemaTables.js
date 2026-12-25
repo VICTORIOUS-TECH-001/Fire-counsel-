@@ -1,10 +1,10 @@
 // The public tables the reviewed migrations create together: 000_original_tables
 // (the original 27-table Neon schema), 001_student_profiles.sql (the browser
-// installation binding a student registration needs) and 002–024. The migration
-// runner reports these as present/missing; the admin AI panel names anything
-// still missing.
+// installation binding a student registration needs), and 002–025. The migration
+// runner reports these as present/missing; the admin AI panel names anything still missing.
 export const EXPECTED_TABLES = Object.freeze([
   "universities", "faculties", "departments", "app_users", "institution_memberships",
+  "student_account_installations",
   "roles", "permissions", "role_permissions", "user_roles",
   "courses", "course_enrollments", "course_topics", "topic_learning_objectives",
   "materials", "material_versions", "material_chunks",
@@ -23,5 +23,5 @@ export const EXPECTED_TABLES = Object.freeze([
   "legal_authority_candidates", "authority_verification_history",
   "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log",
   "institution_sources", "premium_admin_actions", "sas_audit_logs", "sas_settings",
-  "student_account_installations"
+  "student_flashcard_decks", "student_flashcards", "site_pages"
 ]);

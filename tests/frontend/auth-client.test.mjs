@@ -155,7 +155,7 @@ test("student API requests use a persisted installation header and no-store whil
 
 test("the API helper refuses foreign origins/non-API paths before obtaining any token", async () => {
   const api = client();
-  for (const path of ["https://attacker.invalid/api/v1/profile", "//attacker.invalid/api/v1/profile", "/study.html", "/api/../backend/.env"]) await assert.rejects(api.apiRequest(path), /same-origin \/api\//);
+  for (const path of ["https://attacker.invalid/api/v1/profile", "//attacker.invalid/api/v1/profile", "/auth.html", "/api/../backend/.env"]) await assert.rejects(api.apiRequest(path), /same-origin \/api\//);
   assert.equal(api.calls.length, 0);
   assert.equal(api.requests.length, 0);
 });

@@ -1,25 +1,21 @@
 import { test, expect, stubAuth, student } from "./fixtures.mjs";
 
-// The student registration form (six required fields) and the plan badge are
-// part of the Student Administration Suite. These checks pin the structure the
-// student flow depends on; submission behaviour is covered by backend tests.
+// The student registration form is served directly on /complete-profile.html
+// inside Fire Counsel.
 test.describe("student registration form", () => {
-  test("profile page carries the six registration fields and the plan badge", async ({ page }) => {
+  test("complete-profile page carries the structured registration fields and verified email", async ({ page }) => {
     await stubAuth(page, { user: student });
-    await page.goto("./study.html#profile");
-    const card = page.locator("#student-registration-card");
-    await expect(card).toBeVisible();
-    await expect(card.locator("#registration-level")).toHaveCount(1);
-    await expect(card.locator("#registration-institution")).toHaveCount(1);
-    await expect(card.locator("#registration-username")).toHaveCount(1);
-    await expect(card.locator("#registration-phone")).toHaveCount(1);
-    await expect(card.locator("#registration-state")).toHaveCount(1);
-    await expect(card.locator("#registration-lga")).toHaveCount(1);
-    // Unlisted institution and LGA are requests, never free creation.
-    await expect(card.locator("#registration-institution-request-wrap")).toBeHidden();
-    await expect(card.locator("#registration-lga-request-wrap")).toBeHidden();
-    await expect(page.locator("#student-plan-badge")).toHaveCount(1);
-    // The registration copy never claims endorsement.
-    await expect(card).toContainText("never grants or implies institutional endorsement");
+    await page.goto("./complete-profile.html");
+    await expect(page.locator("#cp-full-name")).toHaveCount(1);
+    await expect(page.locator("#cp-institution")).toHaveCount(1);
+    await expect(page.locator("#cp-phone")).toHaveCount(1);
+    await expect(page.locator("#cp-state")).toHaveCount(1);
+    await expect(page.locator("#cp-lga")).toHaveCount(1);
+    // The Google address is filled in by the page and cannot be edited, and the
+    // verified tag sits beside it.
+    await expect(page.locator("#cp-email-field")).toHaveValue(student.email);
+    await expect(page.locator("#cp-email-field")).toHaveAttribute("readonly", "");
+    await expect(page.locator(".cp-control-locked .cp-verified-tag")).toHaveText("Verified");
+    await expect(page.locator("#cp-verified")).toContainText("Google account");
   });
 });

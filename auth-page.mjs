@@ -12,23 +12,37 @@ const mfaForm = $("#mfa-form");
 const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
 const signOutButton = $("#sign-out-button");
-const requestedNext = new URLSearchParams(location.search).get("next") || "student-dashboard.html";
+const requestedNext = new URLSearchParams(location.search).get("next") || "student-workspace";
 // Homepage entry points: "login" sends an existing account straight in and
 // sends an account that does not exist yet to sign-up; "signup" creates one.
 const authMode = new URLSearchParams(location.search).get("mode");
 const loginMode = authMode === "login";
 const signupMode = authMode === "signup";
-const allowedNextFiles = new Set(["study.html", "admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "student-dashboard.html", "complete-profile.html"]);
+const noAccountNotice = new URLSearchParams(location.search).get("notice") === "no-account";
+const allowedNextFiles = new Set(["admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html", "student-workspace", "dashboard", "social.html", "social"]);
 let authClient;
 const sessionScope = createRequestScope();
 
 function safeNextUrl(value) {
   try {
-    const url = new URL(value, location.href);
-    const file = url.pathname.split("/").filter(Boolean).at(-1) || "index.html";
-    if (url.origin !== location.origin || !allowedNextFiles.has(file)) return new URL("./student-dashboard.html", location.href);
+    const trimmed = String(value || "").trim();
+    if (!trimmed || trimmed === "student-workspace" || trimmed === "dashboard") {
+      return new URL("./student-workspace", location.href);
+    }
+    if (trimmed === "social" || trimmed === "social.html") {
+      return new URL("./social.html", location.href);
+    }
+    if (trimmed === "index.html") {
+      return new URL("./student-workspace", location.href);
+    }
+    const url = new URL(trimmed, location.href);
+    if (url.origin !== location.origin) return new URL("./student-workspace", location.href);
+    const parts = url.pathname.split("/").filter(Boolean);
+    const file = parts.at(-1) || "";
+    if (file === "student-workspace") return url;
+    if (!allowedNextFiles.has(file)) return new URL("./student-workspace", location.href);
     return url;
-  } catch { return new URL("./student-dashboard.html", location.href); }
+  } catch { return new URL("./student-workspace", location.href); }
 }
 
 const nextUrl = safeNextUrl(requestedNext);
@@ -36,16 +50,22 @@ const wantsAdmin = nextUrl.pathname.endsWith("/admin.html");
 const wantsAI = nextUrl.pathname.endsWith("/ai.html");
 const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html");
 const wantsResults = nextUrl.pathname.endsWith("/exam-results.html");
+const wantsDashboard = nextUrl.pathname.endsWith("/student-workspace");
+const wantsSocial = nextUrl.pathname.endsWith("/social.html");
 let continueUrl = nextUrl;
 $("#manage-profile-link").hidden = wantsAdmin || wantsResults;
 if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";
 
-if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel Ai. Your student registration is checked after sign-in.";
+if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel Ai. Your student registration is completed once, then it opens.";
 if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Ai Examiner and sit the theory examination set for you. Your student registration is completed once, then this invitation opens.";
 if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open saved exam results for this account. Your student registration is completed once, then your results open.";
-if (!wantsAdmin && !wantsAI && !wantsExaminer && !wantsResults) {
-  if (loginMode) $("#auth-intro").textContent = "Sign in with the Google account you already use for FIRE COUNSEL Ai. Your existing account goes straight in.";
-  if (signupMode) $("#auth-intro").textContent = "Create your FIRE COUNSEL Ai account with Google, then complete your student registration.";
+if (wantsSocial) $("#auth-intro").textContent = "Sign in with your Fire Counsel Google account to open Fire Counsel Social. Your student registration is completed once, then it opens.";
+if (!wantsAdmin && !wantsAI && !wantsExaminer && !wantsResults && !wantsSocial) {
+  if (loginMode) $("#auth-intro").textContent = "Sign in with the Google account you already use for FIRE COUNSEL Ai. You will land directly on your student dashboard.";
+  else if (signupMode) $("#auth-intro").textContent = noAccountNotice
+    ? "No FIRE COUNSEL Ai account was found for that Google account. Create one by completing your student registration."
+    : "Create your FIRE COUNSEL Ai account with Google, then complete your student registration.";
+  else $("#auth-intro").textContent = "Sign in with your Fire Counsel Google account to open your student dashboard. Every student completes their registration once, right after signing in.";
 }
 
 function setMessage(text, kind = "") {
@@ -94,10 +114,10 @@ function adminSetupProblem(status, body) {
 async function verifyServerAccess(user) {
   const isCurrent = sessionScope.capture();
   const userLabel = user.email || "your Firebase account";
-  if (wantsResults) {
-    setMessage(`Signed in as ${userLabel}. Opening your saved results.`, "ok");
-    return { label: "Open Results Centre", url: nextUrl };
-  }
+  // A server-verified administrator is never treated as a student here: the
+  // student registration form can never lock an administrator out.
+  let administrator = false;
+  try { administrator = await authClient.hasAdminClaim(user); } catch { administrator = false; }
 
   if (wantsAdmin) {
     try {
@@ -129,11 +149,12 @@ async function verifyServerAccess(user) {
     let body = {};
     try { body = await response.json(); } catch { /* use the connection fallback */ }
     if (!isCurrent()) return null;
-    const decision = registrationDecision({ admin: false, status: response.status, body });
+    const decision = registrationDecision({ admin: administrator, status: response.status, body });
     // Google sign-in is never registration. Every student whose registration is
     // unfinished — missing profile or unfinished fields, whatever they signed in
-    // for — goes straight on to the registration form, and comes back to the
-    // page they asked for once it is saved.
+    // for, the Examiner and the Results Centre included — goes straight on to
+    // the registration form, and comes back to the page they asked for once it
+    // is saved.
     if (decision === "redirect") {
       const destination = registrationUrl(nextUrl.href, location.href);
       // Log In with a Google account that has no student record yet says so,
@@ -148,19 +169,31 @@ async function verifyServerAccess(user) {
       return null;
     }
     if (response.ok && body.data) {
-      setMessage(`Signed in as ${userLabel}. Your student profile is ready.`, "ok");
-      return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : wantsResults ? "Open Results Centre" : "Open my dashboard", url: nextUrl, verified: true };
+      setMessage(wantsResults
+        ? `Signed in as ${userLabel}. Opening your saved results.`
+        : `Signed in as ${userLabel}. Your student profile is ready. Opening your dashboard…`, "ok");
+      return {
+        label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : wantsResults ? "Open Results Centre" : wantsSocial ? "Open Fire Counsel Social" : wantsDashboard ? "Open Student Dashboard" : "Continue to Fire Counsel",
+        url: nextUrl,
+        verified: true
+      };
+    }
+    if (response.status === 404 && body.code === "PROFILE_NOT_CREATED") {
+      // The decision above already sends a student without a record to the
+      // registration form; this keeps the same answer if that ever changes.
+      setMessage(`Signed in as ${userLabel}. Complete your student registration next. No course or payment is needed.`, "ok");
+      return { label: "Complete my registration", url: registrationUrl(nextUrl.href, location.href), verified: true, redirect: true };
     }
     if (response.status === 401 || response.status === 403) {
       setMessage(body.error || "The server could not authorize this account on this browser installation.", "error");
       return null;
     }
-    setMessage(`Firebase sign-in succeeded for ${userLabel}; student profiles are not ready on this server. Your local study space is still available.`);
+    setMessage(`Firebase sign-in succeeded for ${userLabel}; student profiles are not ready on this server yet.`);
   } catch (error) {
     if (!isCurrent()) return null;
-    setMessage(`Firebase sign-in succeeded for ${userLabel}, but its student profile could not be checked. ${error.message || "Local study remains available."}`, "error");
+    setMessage(`Firebase sign-in succeeded for ${userLabel}, but its student profile could not be checked. ${error.message || "Please try again."}`, "error");
   }
-  return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : "Continue to local study", url: nextUrl };
+  return { label: wantsAI ? "Open Fire Counsel Ai" : wantsExaminer ? "Open the Examiner" : wantsSocial ? "Open Fire Counsel Social" : "Open Student Dashboard", url: nextUrl };
 }
 
 function showSignedIn(user) {
@@ -176,12 +209,16 @@ function showSignedIn(user) {
     // An unfinished registration is not a choice: the student is taken to the
     // form straight after Google sign-in, in every mode and for every page. The
     // button below is only the fallback if the browser blocks that navigation.
-    // Log In with a confirmed existing account also continues without a click.
-    if (result.redirect || (loginMode && result.verified)) {
+    // A confirmed existing account also continues without a click.
+    if (result.redirect || (loginMode && result.verified) || ((wantsDashboard || wantsSocial) && result.verified)) {
       continueUrl = result.url;
       continueButton.textContent = result.label;
       continueButton.hidden = false;
       continueButton.disabled = false;
+      location.replace(result.url.href);
+      return;
+    }
+    if ((wantsDashboard || wantsSocial) && result.verified) {
       location.replace(result.url.href);
       return;
     }

@@ -30,7 +30,7 @@ function field(caption, path, maxLength, multiline = false) {
   else input.type = "text";
   if (path.endsWith(".href")) {
     input.spellcheck = false;
-    input.placeholder = "./study.html, #section or https://…";
+    input.placeholder = "./library.html, #section or https://…";
   }
   label.append(input);
   return label;

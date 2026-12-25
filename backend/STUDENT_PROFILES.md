@@ -1,12 +1,12 @@
 # Student accounts, editable profiles and browser-installation policy
 
-**Enabled.** `STUDENT_PROFILES_ENABLED=true` in `render.yaml` and `backend/.env.example`, and migrations `001` and `024` are in the runner, so a student who signs in with Google is sent to `/complete-profile` and their registration is stored in Neon and shown in Admin Studio → Student registrations. The local tests run against PGlite with synthetic identities; the first live deployment is still the owner's to verify with a real Google account and the real Neon database.
+**Enabled by default (`STUDENT_PROFILES_ENABLED=true`).** Migration `001_student_profiles.sql` (`student_account_installations`), `024_student_profile_completion.sql`, and `025_unified_student_social_workspace.sql` are included in `backend/scripts/migrate.js` (`APPLY` & `EXPECTED_TABLES`) and applied automatically by `npm --prefix backend run db:migrate` on Render `main`. A student who signs in with Google is sent to `/complete-profile` until the registration is finished, and the registration is stored in Neon and shown in Admin Studio → Student registrations. Real `terms.html` and `privacy.html` pages are served and linked from `/complete-profile.html`. The local tests run against PGlite with synthetic identities; the first live deployment is still the owner's to verify with a real Google account and the real Neon database.
 
 ## Student flow — no course onboarding
 
 1. Open `/auth.html` and choose **Continue with Google**. Google is the only accepted sign-in method for students and administrators; legacy password sessions are refused by the API and cannot unlock the app pages. Firebase owns the credentials.
 2. A first successful Google sign-in normally creates the Firebase identity and supplies its available name, email and Google photo. The app immediately displays those details in the profile/header and says **Welcome, <name>!**, even while the optional Neon profile loads or is disabled. This basic identity display needs no separate student profile or additional Google API permission. It never supplies Google's password. Sign-in alone does not silently bind a browser or create Neon enrollment records.
-3. **The registration is not optional.** As soon as Google sign-in is verified, an account with no student record — or with an unfinished one — is taken straight to `/complete-profile` from `/auth.html`, and every private student page (`study.html`, `ai.html`, `library.html`, `examiner.html`, `exam-results.html`, `student-dashboard.html`) sends them back there until the server says the registration is complete. Available name/email are prefilled; a Google image or initials are used. Review the installation warning, check the consent box, then choose **Continue to my registration**. First binding requires a Firebase sign-in within five minutes; sign out/in on this browser if that window expires. Administrators (the server-verified `admin: true` claim) are never sent to the student form, and `admin.html`/`sas.html` are never gated by it.
+3. **The registration is not optional.** As soon as Google sign-in is verified, an account with no student record — or with an unfinished one — is taken straight to `/complete-profile` from `/auth.html`, and every private student page (`ai.html`, `library.html`, `examiner.html`, `exam-results.html`) and the student dashboard at `/student-workspace` send them back there until the server says the registration is complete. Available name/email are prefilled; a Google image or initials are used. Review the installation warning, check the consent box, then choose **Continue to my registration**. First binding requires a Firebase sign-in within five minutes; sign out/in on this browser if that window expires. Administrators (the server-verified `admin: true` claim) are never sent to the student form, and `admin.html`/`sas.html` are never gated by it.
 4. Edit the saved name with **Save profile**. Your chosen name survives subsequent Google sign-ins and unrelated administrator content writes. There is no institution/course/plan/role selector, payment, or administrator-approval requirement.
 5. The security area manages Firebase email/password actions. Email changes require reauthentication and Firebase's verification-before-update email. Finish verification, then **Refresh account** to force a new token and sync the address from Firebase Admin. Password accounts can change their Firebase password after confirming the current password. Google-only accounts instead link to Google security; no Google password is collected, displayed or stored. Verification emails are sent only on the student's explicit request.
 6. Unverified-email users may create/edit their own basic profile. Protected student material/search APIs additionally require verified email. Existing institution/course/publication checks still apply to content; creating a profile grants none of those entitlements.
@@ -33,7 +33,7 @@ By default Express trusts **no forwarded headers**. `req.ip` is the connection p
 
 The development Python proxy replaces any supplied `X-Forwarded-For` with its own observed connection peer and forwards only the authorization, content, accept and installation headers otherwise. For that helper, trusting `127.0.0.1/32` in the API can expose the helper's observed peer. In a hosted preview that peer may still be an upstream gateway; it is **not verified as the browser's public IP**. Do not copy this proxy setting into an unrelated production topology. An empty trust setting safely records the API peer instead. No client-provided JSON IP, `X-Real-IP`, arbitrary public forwarded header or third-party “what is my IP” service is trusted.
 
-Only the latest IP and first-bound/last-sync timestamps are stored. No IP history or location profile is built. This is still account/security metadata: limit access, avoid logging tokens/markers/passwords and review privacy/retention requirements before production. Local study records remain browser-scoped and can be seen by other accounts using that browser; sign-out intentionally does not delete or encrypt the local vault. Profile responses use an explicit projection and `Cache-Control: no-store`; no profile or credentials are written to localStorage, IndexedDB or service-worker caches.
+Only the latest IP and first-bound/last-sync timestamps are stored. No IP history or location profile is built. This is still account/security metadata: limit access, avoid logging tokens/markers/passwords and review privacy/retention requirements before production. Profile responses use an explicit projection and `Cache-Control: no-store`; no profile or credentials are written to localStorage, IndexedDB or service-worker caches.
 
 ## Reviewed staging setup — owner action, never automatic
 
@@ -60,15 +60,17 @@ Only the latest IP and first-bound/last-sync timestamps are stored. No IP histor
   the totals, the `status=complete|incomplete` filter, the search and the CSV
   export. Corrections and browser resets stay in the Student Administration
   Suite, where they are audited.
-- **Shown to the student.** `/student-dashboard.html` (also `/dashboard`) reads
-  the same record through `GET /api/v1/profile` and shows the student ID, the
-  registration, the account and the registered browser. It stores nothing in
-  the browser.
+- **Shown to the student.** The student dashboard at `/student-workspace`
+  (also `/dashboard`) reads the same record through
+  `GET /api/v1/student/profile` and shows the student ID and the registration.
+  Until the registration is complete it does not open at all: the student is
+  taken to `/complete-profile` instead.
 
 ## The registration gate
 
 `registration-gate.mjs` holds the rule; `auth-gate.mjs` (every private page),
-`auth-page.mjs` (the sign-in page) and `student-dashboard.mjs` all use it.
+`auth-page.mjs` (the sign-in page) and `complete-profile.mjs` all use it, and
+the student dashboard repeats it in its own app shell.
 
 | Server answer to `GET /api/v1/profile` | What the page does |
 | --- | --- |
@@ -78,12 +80,14 @@ Only the latest IP and first-bound/last-sync timestamps are stored. No IP histor
 | `403 INSTALLATION_MISMATCH` | `./complete-profile.html?next=<this page>`, which explains the administrator reset. |
 | `503 STUDENT_PROFILES_DISABLED` / `DATABASE_NOT_CONFIGURED`, `401`, network failure, or a `200` without a `registration` block | The page stays open. A service that cannot answer must never trap a student on a form that could not be saved. |
 
-The pages that require it are `study.html`, `ai.html`, `library.html`,
-`examiner.html`, `exam-results.html` and `student-dashboard.html`. The
-administration pages (`admin.html`, `sas.html`) and any account whose verified
-token carries `admin: true` are never sent to the student form. The `next=`
-return address is same-origin and allowlisted, so an examination invitation or
-a saved result still opens after the registration is saved.
+The pages that require it are `ai.html`, `library.html`, `examiner.html` and
+`exam-results.html` (through the shared `auth-gate.mjs`), and the student
+dashboard at `/student-workspace` applies the same rule in its own app shell
+(`student-workspace/src/App.tsx`). The administration pages (`admin.html`,
+`sas.html`) and any account whose verified token carries `admin: true` are never
+sent to the student form. The `next=` return address is same-origin and allowlisted,
+so an examination invitation, a saved result or the dashboard tab the student
+asked for still opens after the registration is saved.
 
 ## API contract
 
@@ -104,4 +108,4 @@ The Google image URL is derived from Firebase and limited to HTTPS `*.googleuser
 
 ## Verification scope
 
-`backend/test/studentProfile.test.js` runs the real migration and profile SQL against an in-memory PGlite PostgreSQL engine with an explicit model of known `app_users` columns. It uses synthetic Firebase identities and a serialized test pool, never a Neon connection. Other backend tests cover Firebase verification, access SQL and administrator-profile preservation. Root tests exercise the actual browser credential/API helpers against a stub SDK, marker persistence, restricted proxy, DOM wiring and cache boundaries. Browser tests block external requests and simulate Google-only access, legacy password-session denial, Google-prefilled creation, edits, Firebase security UI, marker loss/denial, delayed replies, mobile layout and local-study preservation. These are local regression checks, not live provider, physical-device or production-readiness certification.
+`backend/test/studentProfile.test.js` runs the real migration and profile SQL against an in-memory PGlite PostgreSQL engine with an explicit model of known `app_users` columns. It uses synthetic Firebase identities and a serialized test pool, never a Neon connection. Other backend tests cover Firebase verification, access SQL and administrator-profile preservation. Root tests exercise the actual browser credential/API helpers against a stub SDK, marker persistence, restricted proxy, DOM wiring and cache boundaries. These are local regression checks, not live provider, physical-device or production-readiness certification.

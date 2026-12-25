@@ -1,10 +1,10 @@
 // Applies the reviewed, additive migrations listed below to DATABASE_URL.
 // 000_original_tables.sql creates the 27 original tables when they are missing
-// and leaves existing tables and their rows untouched. Only files in APPLY are
-// run. 001_student_profiles.sql joined the list when student registration was
-// switched on: without its student_account_installations table no student can
-// register the browser their profile is bound to. It is additive and idempotent
-// (CREATE TABLE IF NOT EXISTS only) and needs the app_users table from 000.
+// and leaves existing tables and their rows untouched. 001_student_profiles.sql
+// creates the browser-installation binding table for enabled student profiles:
+// without student_account_installations no student can register the browser
+// their profile is bound to. It is additive and idempotent (CREATE TABLE IF NOT
+// EXISTS only) and needs the app_users table from 000.
 // Each migration is idempotent and recorded in schema_migrations.
 //
 //   cd backend && npm run db:migrate
@@ -42,7 +42,8 @@ export const APPLY = [
   "021_publications.sql",
   "022_seed_sample_publication.sql",
   "023_unpublish_sample_publication.sql",
-  "024_student_profile_completion.sql"
+  "024_student_profile_completion.sql",
+  "025_unified_student_social_workspace.sql"
 ];
 
 

@@ -4,10 +4,9 @@ These are owner-operated deployment steps, not actions performed by the local te
 
 ## 1. Google-only account access
 
-- `/study.html` and `/ai.html` require a Google session. There is no email/password sign-in, email registration or anonymous-continue option. Signing out locks both pages.
+- `/ai.html`, `/examiner.html`, `/library.html`, `/exam-results.html`, `/sas.html` and `/admin.html` require a Google session. There is no email/password sign-in, email registration or anonymous-continue option. Signing out locks private pages.
 - The API independently verifies the Firebase token (including revocation) and requires `firebase.sign_in_provider == "google.com"`. Merely having a linked Google identity is not sufficient; an old password/custom/anonymous session receives `403 GOOGLE_SIGN_IN_REQUIRED`. Administrators must also sign in with Google and still need their existing `admin: true` claim.
 - Firestore/Storage rules apply the same Google-session requirement to private access and writes. Public homepage content, slide-image reads and published student pages remain public. Review and deploy the updated rules after the emulator gate passes; tests do not deploy them.
-- A browser that previously signed in with Google may open its **local study tools offline** when Firebase cannot load. This is not offline API authorization: protected requests still need a valid token. Explicit sign-out clears this convenience marker, not study records or the separate profile-installation binding.
 
 Owner checklist:
 
@@ -50,7 +49,7 @@ This is separate from the preview-branch check. It uses a PostgreSQL connection 
 5. Open the new run and its **migrate** job. The runner applies the reviewed migrations listed in `backend/scripts/migrate.js` (every numbered file, including `001_student_profiles.sql`). `000_original_tables.sql` creates the 27 original tables when they are missing and leaves tables that already exist, and their rows, untouched. It is additive and idempotent, not a database reset. It checks actual tables and columns for recorded exam migrations, re-runs affected additive repairs (including the `007` base tables when a dependent table is absent), and validates the result; a PostgreSQL advisory lock serializes concurrent runs. The job reports applied/repaired/skipped files and expected tables.
 6. Deploy/redeploy the matching app/backend code. On `main`, the supplied Render `startCommand` runs this migration step before starting the API, so the Exam Hall and Results Centre use the same repaired schema; preview branches skip it to protect a shared production database. For a dashboard-managed service or an approved staging repair, configure the same main-only command or run `npm --prefix backend run db:migrate` first. Then sign in as the administrator with Google and check **Users & AI limits**. The premium checkbox requires migration `005`; the Examiner Hall requires migrations `007`, `008`, `011`, `012` and `013`; the feedback inbox requires `015`, on the same Neon database the API serves.
 
-**Student registration:** `001_student_profiles.sql` creates `student_account_installations` and `024_student_profile_completion.sql` adds the registration columns; both are in the runner now, and `STUDENT_PROFILES_ENABLED=true` in `render.yaml` switches the profile API on. Until that variable is `true` on the running service, every `/api/v1/profile` request answers `503 STUDENT_PROFILES_DISABLED`, no student can register, and nobody is sent to `/complete-profile` — check `/api/v1/admin/health` and the Render environment, not just the blueprint.
+**Student registration:** `001_student_profiles.sql` creates `student_account_installations`, `024_student_profile_completion.sql` adds the registration columns and `025_unified_student_social_workspace.sql` the unified workspace tables; all three are in `APPLY` and `EXPECTED_TABLES` in `backend/scripts/migrate.js`, and `STUDENT_PROFILES_ENABLED=true` in `render.yaml` and `backend/.env.example` switches the profile API on. Until that variable is `true` on the running service, every `/api/v1/profile` request answers `503 STUDENT_PROFILES_DISABLED`, no student can register, and nobody is sent to `/complete-profile` — check `/api/v1/admin/health` and the Render environment, not just the blueprint.
 
 The automatic PR workflow creates a temporary preview branch; the migration workflow instead changes whichever database `DATABASE_URL` identifies. It does not automatically choose that PR branch.
 
@@ -130,7 +129,7 @@ For the service currently identified as **`fire-counsel-2`**:
 | `PROVIDER_SAFETY` | Explicit safety refusal: not routed around to another model. |
 | `SEARCH_NOT_CONFIGURED` / `SEARCH_NO_RESULTS` | Configure retrieval or revise the query. A fluent model answer without source URLs is not a successful search. |
 
-Search results are untrusted excerpts, not complete judgments or proof of a legal holding/quotation. Source badges describe reachability/topic mentions; open and check the primary authority yourself. Domain allowlisting is not implemented. Approved-library search in `/study.html` remains a separate, access-controlled Neon search; it does not call external providers.
+Search results are untrusted excerpts, not complete judgments or proof of a legal holding/quotation. Source badges describe reachability/topic mentions; open and check the primary authority yourself. Domain allowlisting is not implemented.
 
 Research reuse is **off by default**. Optional `AI_RESEARCH_CACHE_MINUTES` enables bounded, account-scoped, in-memory reuse only for requests without attachments; failures are never cached and the answer retains the original retrieval time. It is not offline online-search capability. The separate shared FAQ cache is described in the next paragraph.
 

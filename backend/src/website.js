@@ -15,6 +15,8 @@ export const PUBLIC_FILES = new Set(MANIFEST.files);
 // Friendly sign-in addresses (mirrors the Netlify _redirects file).
 export const REDIRECTS = new Map(Object.entries(MANIFEST.redirects));
 const ASSET_EXTENSIONS = new Set(MANIFEST.assetExtensions);
+const STUDENT_WORKSPACE_BUNDLE = MANIFEST.studentWorkspaceBundle || "assets/student-workspace";
+const STUDENT_WORKSPACE_EXTENSIONS = new Set(MANIFEST.studentWorkspaceExtensions || [".html", ".js", ".mjs", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2"]);
 
 // pdf.js (the PDF reader) is served from the backend's own pdfjs-dist package
 // at /vendor/pdfjs/… — only these folders and file types.
@@ -60,11 +62,18 @@ export function resolvePublicFile(urlPath) {
     return null;
   }
   if (decoded.includes("\0") || decoded.includes("\\")) return null;
+  const trimmed = decoded.replace(/^\/+/, "");
+  if (trimmed === "student-workspace" || trimmed === "student-workspace/") return `${STUDENT_WORKSPACE_BUNDLE}/index.html`;
   const relative = path.posix.normalize(decoded).replace(/^\/+/, "");
   if (relative === "" || relative === ".") return "index.html";
   const parts = relative.split("/");
   if (parts.some((part) => part === ".." || part.startsWith("."))) return null;
   if (PUBLIC_FILES.has(relative)) return relative;
+  if (parts.length > 1 && parts[0] === "student-workspace") {
+    const inner = parts.slice(1).join("/");
+    if (!inner || !STUDENT_WORKSPACE_EXTENSIONS.has(path.posix.extname(inner).toLowerCase())) return null;
+    return `${STUDENT_WORKSPACE_BUNDLE}/${inner}`;
+  }
   if (parts.length > 1 && parts[0] === "assets" && ASSET_EXTENSIONS.has(path.posix.extname(relative).toLowerCase())) {
     return relative;
   }
@@ -101,7 +110,7 @@ export const createWebsiteHeaders = (env = process.env) => helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'wasm-unsafe-eval'", "https://www.gstatic.com", "https://apis.google.com"],
       scriptSrcAttr: ["'none'"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com", ...supabaseOrigin(env)],
       mediaSrc: ["'self'", "blob:", R2_MEDIA_ORIGIN],
       connectSrc: [
@@ -119,7 +128,7 @@ export const createWebsiteHeaders = (env = process.env) => helmet({
       ],
       frameSrc: ["'self'", "blob:", "https://*.firebaseapp.com", "https://accounts.google.com"],
       workerSrc: ["'self'", "blob:"],
-      fontSrc: ["'self'", "data:"],
+      fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],
@@ -151,9 +160,9 @@ export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT, websiteHeade
     const file = resolvePublicFile(req.path);
     if (!file) return next();
     websiteHeaders(req, res, () => {
-      // Always revalidate so a new deploy is picked up; the service worker
-      // handles offline caching of the study shell.
-      res.set("Cache-Control", "no-cache");
+      // Always revalidate HTML so a new deploy is picked up; hashed workspace bundle assets are immutable.
+      const immutableBundle = file.startsWith(`${STUDENT_WORKSPACE_BUNDLE}/bundle/`);
+      res.set("Cache-Control", immutableBundle ? "public, max-age=31536000, immutable" : "no-cache");
       if (file === "sw.js") res.set("Service-Worker-Allowed", "/");
       if (ISOLATED_FILES.has(file)) isolate(res);
       res.sendFile(file, { root, dotfiles: "deny" }, (error) => {

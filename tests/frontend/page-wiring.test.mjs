@@ -5,23 +5,21 @@ import test from "node:test";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
-const pages = ["index.html", "study.html", "admin.html", "auth.html", "ai.html", "examiner.html", "complete-profile.html", "student-dashboard.html"];
+const pages = ["index.html", "admin.html", "auth.html", "ai.html", "examiner.html", "complete-profile.html", "library.html", "exam-results.html", "sas.html"];
 const integrations = [
-  ["study.html", ["study-materials.mjs", "research-search.mjs", "student-profile.mjs", "presence.mjs", "workspace.mjs", "auth-gate.mjs"]],
   ["ai.html", ["ai-studio.mjs", "research-search.mjs", "presence.mjs", "auth-gate.mjs"]],
   ["examiner.html", ["examiner.mjs", "auth-gate.mjs"]],
-  ["admin.html", ["auth-gate.mjs", "admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-workspace.mjs", "admin-registrations.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
+  ["admin.html", ["auth-gate.mjs", "admin-auth.mjs", "admin-database.mjs", "admin-ai.mjs", "admin-courses.mjs", "admin-registrations.mjs", "admin-site.mjs", "admin-uploads.mjs", "admin-workstation.mjs", "admin-feedback.mjs", "admin-authorities.mjs", "presence.mjs"]],
   ["library.html", ["auth-gate.mjs", "library.mjs"]],
   ["exam-results.html", ["auth-gate.mjs"]],
   ["sas.html", ["auth-gate.mjs"]],
   ["auth.html", ["auth-page.mjs"]],
   ["complete-profile.html", ["complete-profile.mjs"]],
-  ["student-dashboard.html", ["auth-gate.mjs", "student-dashboard.mjs"]]
 ];
 
 // Every private page wears the same lock screen as the AI studio. The public
 // landing and sign-in pages must never be gated, or nobody could get in.
-const gatedPages = ["study.html", "ai.html", "examiner.html", "library.html", "exam-results.html", "sas.html", "admin.html", "student-dashboard.html"];
+const gatedPages = ["ai.html", "examiner.html", "library.html", "exam-results.html", "sas.html", "admin.html"];
 const publicPages = ["index.html", "auth.html", "complete-profile.html"];
 
 // The Results Centre is also served at /exam-results/dashboard and
@@ -86,20 +84,20 @@ for (const page of pages) {
     for (const match of html.matchAll(/<(?:script|link|img)\b[^>]*(?:src|href)="([^"#]+)"/g)) {
       const url = match[1].split(/[?#]/)[0];
       if (/^https?:/.test(url)) continue;
-      assert.ok(existsSync(resolve(root, url)), `${url} exists`);
+      const normalized = url.replace(/^\.\//, "").replace(/^\//, "");
+      assert.ok(existsSync(resolve(root, normalized)), `${url} exists`);
     }
   });
 }
 
-test("all pages load shared side-aligned branding after their page styles, including static and dynamic footers", () => {
-  for (const page of pages) {
+test("all core pages load shared side-aligned branding after their page styles, including static and dynamic footers", () => {
+  for (const page of ["index.html", "admin.html", "auth.html", "ai.html", "examiner.html", "complete-profile.html", "sas.html"]) {
     const head = read(page).split("</head>")[0];
     const styles = [...head.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)].map(match => match[0]);
     assert.match(styles.at(-1), /href="\.\/branding\.css"/, `${page}: branding rules are loaded last`);
     assert.match(read(page), /fc-brand-lockup/, `${page}: the shared lockup is mounted`);
   }
   assert.match(read("site.js"), /footer-mark fc-brand-lockup/, "published JSON/footer rendering keeps the shared lockup");
-  assert.match(read("workspace.mjs"), /setImage\("ws-top-logo", cfg\.brand\.logo\)/, "mobile and sidebar logos use the same published setting");
   assert.match(read("public-files.json"), /"branding\.css"/, "public-files.json serves the shared stylesheet");
   for (const server of ["backend/src/website.js", "tools/dev_server.py", ".github/workflows/pages.yml"]) {
     assert.ok(read(server).includes("public-files.json"), `${server} loads the shared public-files.json manifest`);
@@ -112,7 +110,10 @@ test("all page logos and PWA icons use the supplied flame instead of the retired
   assert.ok(!existsSync(resolve(root, "assets/images/fire-counsel-brand.jpg")), "the old artwork is removed");
   for (const page of pages) {
     const html = read(page);
-    assert.ok(html.includes(`src="${image}"`), `${page}: the supplied logo is mounted`);
+    // The Results Centre is also served from /exam-results/<attempt id>, where
+    // "./" would mean /exam-results/, so its URLs are root-absolute.
+    const mounted = html.includes(`src="${image}"`) || html.includes(`src="/${image.slice(2)}"`);
+    assert.ok(mounted, `${page}: the supplied logo is mounted`);
     assert.doesNotMatch(html, /fire-counsel-brand\.jpg/);
   }
   for (const size of [192, 512]) {
@@ -125,14 +126,12 @@ test("all page logos and PWA icons use the supplied flame instead of the retired
   assert.equal(JSON.parse(read("data/site-content.json")).brand.markImage, image);
 });
 
-test("cached workspace logo paths migrate without discarding customization", async () => {
-  const { mergeWorkspace, DEFAULT_WORKSPACE } = await import(resolve(root, "workspace-config.mjs"));
-  for (const logo of ["./assets/images/fire-counsel-brand.jpg", "/assets/images/fire-counsel-brand.jpg", "assets/images/fire-counsel-brand.jpg", "./assets/images/fire-counsel-brand.jpg?v=old"]) {
-    const cfg = mergeWorkspace({ brand: { name: "Class workspace", logo } });
-    assert.equal(cfg.brand.logo, DEFAULT_WORKSPACE.brand.logo);
-    assert.equal(cfg.brand.name, "Class workspace");
+test("retired local-study files and admin workspace tab remain permanently removed", () => {
+  for (const removed of ["study.html", "workspace.css", "styles.css", "app.js", "workspace.mjs", "workspace-config.mjs", "admin-workspace.mjs", "study-materials.mjs", "student-profile.mjs"]) {
+    assert.equal(existsSync(resolve(root, removed)), false, `${removed} stays deleted`);
   }
-  assert.equal(mergeWorkspace({ brand: { logo: "/media/custom.png" } }).brand.logo, "/media/custom.png");
+  const adminHtml = read("admin.html");
+  assert.doesNotMatch(adminHtml, /data-panel="workspace"|id="panel-workspace"|admin-workspace\.mjs/);
 });
 
 test("AI welcome restores the original layout/animation without the requested status banners", () => {
@@ -143,9 +142,7 @@ test("AI welcome restores the original layout/animation without the requested st
   assert.match(html, /id="ai-web-search"[^>]*checked/, "removing the banner never disables source-required search");
   assert.match(read("ai-page.css"), /fcLogoFlicker/);
   assert.match(read("ai-page.css"), /prefers-reduced-motion:reduce/);
-  const study = read("study.html");
-  assert.ok(study.indexOf('id="student-nav"') < study.indexOf('id="ws-logo"'), "sidebar navigation precedes its logo");
-  assert.ok(study.indexOf('id="student-profile-link"') < study.indexOf('id="ws-top-logo"'), "the mobile profile row precedes branding");
+  assert.match(read("ai.html"), /id="ai-workspace"/);
 });
 
 test("every admin navigation item has exactly one panel, with one initially visible", () => {
@@ -245,7 +242,7 @@ test("browser API helper enforces same-origin calls and does not embed a backend
   assert.doesNotMatch(source, /https?:\/\/(?:localhost|127\.0\.0\.1)/);
 });
 
-test("the AI page lists every function and links back from the study space", () => {
+test("the AI page lists every function and links back from Fire Counsel pages", () => {
   const html = read("ai.html");
   for (const task of ["mnemonics", "flashcards", "summary", "irac", "explain", "library", "compare", "statute", "essay", "mock", "marker"]) {
     assert.match(html, new RegExp(`data-ai-task="${task}"`), `${task} is listed`);
@@ -255,16 +252,14 @@ test("the AI page lists every function and links back from the study space", () 
   assert.match(html, /data-toggle-read="true"/, "read-aloud toggle is offered");
   assert.match(html, /id="fc-exam-timer"/, "mock exams have a countdown");
   assert.match(html, /auth\.html\?next=ai\.html/);
-  const study = read("study.html");
-  assert.match(study, /href="\.\/ai\.html"/);
-  assert.doesNotMatch(study, /ai-studio\.mjs/);
+  assert.match(read("index.html"), /href="\.\/ai\.html"/);
   // Every chat task offered in the page is accepted by the server.
   const studio = read("backend/src/services/ai/studio.js");
   for (const match of html.matchAll(/data-ai-task="([a-z]+)"/g)) assert.match(studio, new RegExp(`\\b${match[1]}: \\{ label:`), `${match[1]} exists on the server`);
 });
 
-test("every page shows the FIRE COUNSEL Ai fire preloader first, and the student workspace is fully wired", () => {
-  for (const page of [...pages, "sas.html"]) {
+test("every core page shows the FIRE COUNSEL Ai fire preloader first, and the public manifest excludes retired files", () => {
+  for (const page of ["index.html", "admin.html", "auth.html", "ai.html", "examiner.html", "complete-profile.html", "sas.html"]) {
     const html = read(page);
     const head = html.slice(0, html.indexOf("</head>"));
     assert.match(head, /<link[^>]*href="\.\/preloader\.css"/, `${page} loads the preloader styles in <head>`);
@@ -278,40 +273,15 @@ test("every page shows the FIRE COUNSEL Ai fire preloader first, and the student
   const css = read("preloader.css");
   assert.match(css, /fcPreFailsafe[^}]*10s|10s forwards/, "the preloader hides itself even without JavaScript");
   assert.match(css, /prefers-reduced-motion/);
-  const study = read("study.html");
-  assert.match(study, /<link href="\.\/workspace\.css" rel="stylesheet"\/>/);
-  for (const id of ["ws-tiles", "ws-ai-form", "ws-deadline-list", "ws-progress-body", "planner-page", "student-nav", "course-nav-count", "today-label", "active-course-select", "dashboard-subjects"]) {
-    assert.match(study, new RegExp(`id="${id}"`), `${id} exists`);
-  }
   const manifest = JSON.parse(read("public-files.json"));
-  for (const file of ["preloader.css", "preloader.js", "workspace.css", "workspace.mjs", "workspace-config.mjs", "admin-workspace.mjs"]) {
+  for (const file of ["preloader.css", "preloader.js", "complete-profile.html", "complete-profile.mjs", "installation.mjs", "auth-gate.mjs", "auth-page.mjs"]) {
     assert.ok(manifest.files.includes(file), `${file} is listed in public-files.json`);
+  }
+  for (const retired of ["study.html", "workspace.css", "styles.css", "app.js", "workspace.mjs", "workspace-config.mjs", "admin-workspace.mjs", "student-profile.mjs"]) {
+    assert.equal(manifest.files.includes(retired), false, `${retired} must not be in public-files.json`);
   }
   assert.equal(manifest.files.includes("firebase/firebase-config.example.mjs"), false, "example Firebase config stays excluded");
   assert.equal(manifest.files.includes("public-files.json"), false, "manifest file itself stays private");
-});
-
-test("workspace settings keep only safe links and fall back to the built-in design", async () => {
-  const { mergeWorkspace, safeLink, menuHTML, tilesHTML, DEFAULT_WORKSPACE } = await import(resolve(root, "workspace-config.mjs"));
-  assert.equal(safeLink("javascript:alert(1)"), "#dashboard");
-  assert.equal(safeLink("//evil.example/x"), "#dashboard");
-  assert.equal(safeLink("http://insecure.example"), "#dashboard");
-  assert.equal(safeLink("https://nigerialii.org"), "https://nigerialii.org");
-  assert.equal(safeLink("./ai.html?mode=case"), "./ai.html?mode=case");
-  const defaults = mergeWorkspace(null);
-  assert.equal(defaults.tiles.length, DEFAULT_WORKSPACE.tiles.length);
-  const custom = mergeWorkspace({ welcome: { title: "Hello <b>class</b>" }, tiles: [{ icon: "nope", title: "<img src=x onerror=alert(1)>", link: "javascript:x" }], menu: [{ label: "Library", link: "#library" }, { label: "PDFs", link: "#library" }, { label: "AI", link: "./ai.html" }], deadlines: { items: [{ date: "2026-12-01", title: "CBT" }, { date: "soon", title: "bad" }] }, notices: ["Hi", 5, ""] });
-  assert.equal(custom.welcome.title, "Hello <b>class</b>", "text is kept as text (it is escaped when shown)");
-  assert.equal(custom.welcome.accent, DEFAULT_WORKSPACE.welcome.accent, "missing fields use the defaults");
-  const tiles = tilesHTML(custom);
-  assert.doesNotMatch(tiles, /<img|javascript:/);
-  assert.match(tiles, /data-go="dashboard"/);
-  const menu = menuHTML(custom, "6");
-  assert.equal((menu.match(/data-page="library"/g) || []).length, 1, "only the first link to a section is the highlighted one");
-  assert.match(menu, /data-go="library"/);
-  assert.match(menu, /id="course-nav-count" hidden>6</, "the course counter always exists");
-  assert.deepEqual(custom.deadlines.items.map((item) => item.title), ["CBT"]);
-  assert.deepEqual(custom.notices, ["Hi"]);
 });
 
 test("Counsel Working Station is mounted next to the preserved uploader, uses same-origin APIs and never caches admin documents", () => {

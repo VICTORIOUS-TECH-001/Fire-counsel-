@@ -2,8 +2,8 @@
 // registration is unfinished is sent to /complete-profile before any private
 // student page opens. This module holds the rules only — no DOM, no fetch — so
 // the decision can be tested on its own and shared by the sign-in page
-// (auth-page.mjs), the private-page gate (auth-gate.mjs) and the student
-// dashboard (student-dashboard.mjs).
+// (auth-page.mjs) and the private-page gate (auth-gate.mjs). The student
+// dashboard at /student-workspace applies the same rule in its own app shell.
 //
 // The server decides. A browser can never claim that a registration is complete
 // and can never keep an unfinished one open; it only reads the answer of
@@ -13,24 +13,24 @@
 export const REGISTRATION_PAGE = "./complete-profile.html";
 
 /** Where a registered student lands after completing the form. */
-export const STUDENT_DASHBOARD_PAGE = "./student-dashboard.html";
+export const STUDENT_DASHBOARD_PAGE = "./student-workspace";
 
 /**
  * Private student pages that stay closed until the registration is complete.
  * Administration pages (admin.html, sas.html) are deliberately absent: an
  * administrator is not a student and must never be locked out of their own
- * studio by the student registration form.
+ * studio by the student registration form. The student dashboard is a separate
+ * app at /student-workspace and applies this rule itself.
  */
 export const REGISTRATION_REQUIRED_PAGES = new Set([
-  "study.html", "ai.html", "library.html", "examiner.html",
-  "exam-results.html", "student-dashboard.html"
+  "ai.html", "library.html", "examiner.html", "exam-results.html"
 ]);
 
 // The pages a `next=` return address may point at. Anything else falls back to
 // the student dashboard, so the registration page can never be turned into an
 // open redirect.
 const RETURN_FILES = new Set([
-  "student-dashboard.html", "study.html", "ai.html", "examiner.html",
+  "student-workspace", "social.html", "ai.html", "examiner.html",
   "exam-results.html", "library.html", "sas.html", "index.html"
 ]);
 
@@ -77,7 +77,10 @@ export function safeReturnUrl(value, base) {
   try {
     const url = new URL(value, base);
     if (url.origin !== new URL(base).origin) return fallback;
-    const file = url.pathname.split("/").filter(Boolean).at(-1) || "";
+    const parts = url.pathname.split("/").filter(Boolean);
+    const file = parts.at(-1) || "";
+    // /student-workspace is the unified student dashboard, published without a
+    // file extension; every other destination is one of the known page files.
     if (!RETURN_FILES.has(file)) return fallback;
     return url;
   } catch { return fallback; }

@@ -9,7 +9,9 @@ const complete = { data: { full_name: student.displayName, email: student.email,
   local_government_area: "Nsukka", learning_purpose: "all", preferred_learning_mode: "reading", terms_accepted: true
 } } };
 
-const GATED = ["/study.html#dashboard", "/ai.html", "/library.html", "/examiner.html", "/exam-results.html", "/student-dashboard.html"];
+// The private student pages that carry the shared gate. The student dashboard
+// is a separate app at /student-workspace and is covered below.
+const GATED = ["/ai.html", "/library.html", "/examiner.html", "/exam-results.html"];
 
 test("every private student page sends an unfinished registration back to the form", async ({ page }) => {
   await stubAuth(page, { user: student });
@@ -28,20 +30,19 @@ test("a saved result keeps its own address through the registration detour", asy
   const attempt = "ee3e4567-e89b-42d3-a456-426614174001";
   // The Results Centre is published at /exam-results/<attempt id> but served by
   // exam-results.html, so the gate must still know which page it is on — and
-  // must send the student back to the same result afterwards, not to study.html.
+  // must send the student back to the same result afterwards.
   await page.goto(`/exam-results/${attempt}`);
   await expect(page).toHaveURL(new RegExp(`/complete-profile\\.html\\?next=exam-results\\.html%3Fattempt%3D${attempt}$`), { timeout: 20000 });
   await page.goto("/exam-results/dashboard");
   await expect(page).toHaveURL(/\/complete-profile\.html\?next=exam-results\.html%3Fview%3Dlist$/, { timeout: 20000 });
 });
 
-test("no fragment keeps an unfinished student out of the registration form", async ({ page }) => {
+test("an examination invitation survives the registration detour", async ({ page }) => {
   await stubAuth(page, { user: student });
   await page.route("**/api/v1/profile", route => json(route, incomplete));
-  // The old rule let study.html#profile stay open; the account settings are not
-  // a way around an unfinished registration any more.
-  await page.goto("/study.html#profile");
-  await expect(page).toHaveURL(/\/complete-profile\.html\?next=study\.html%23profile$/);
+  const invite = "A".repeat(44);
+  await page.goto(`/examiner.html?invite=${invite}`);
+  await expect(page).toHaveURL(new RegExp(`/complete-profile\\.html\\?next=examiner\\.html%3Finvite%3D${invite}$`), { timeout: 20000 });
 });
 
 test("a finished registration opens every page", async ({ page }) => {
@@ -50,84 +51,70 @@ test("a finished registration opens every page", async ({ page }) => {
   for (const target of GATED) {
     await page.goto(target);
     await expect(page.locator("body"), `${target} unlocks`).toHaveAttribute("data-auth-gate", "unlocked");
-    await expect(page, `${target} stays open`).toHaveURL(new RegExp(`${target.split("#")[0].replace("/", "\/").replace(".", "\.")}`));
+    await expect(page, `${target} stays open`).toHaveURL(new RegExp(target.replace("/", "\\/").replace(".", "\\.")));
   }
 });
 
 test("an administrator is never sent to the student registration form", async ({ page }) => {
   await stubAuth(page, { user: admin });
   await page.route("**/api/v1/profile", route => json(route, incomplete));
-  await page.goto("/study.html#dashboard");
+  await page.goto("/ai.html");
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
-  await expect(page).toHaveURL(/\/study\.html#dashboard$/);
+  await expect(page).toHaveURL(/\/ai\.html$/);
 });
 
-test("the student dashboard opens on a finished registration and shows the server's record", async ({ page }) => {
-  await stubAuth(page, { user: student });
-  await page.route("**/api/v1/profile", route => json(route, complete));
-  await page.route("**/api/v1/exam-results**", route => json(route, { data: { summary: { total: 2, completed: 2, average_percentage: 61.5, best_percentage: 70 } } }));
-  await page.route("**/api/v1/ai/me", route => json(route, { data: { allowance: { remaining: 12 } } }));
-  await page.goto("/student-dashboard.html");
-
-  await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
-  await expect(page.locator("#sd-student-id")).toHaveText("FC-2026-AB12CD34");
-  await expect(page.locator("#sd-greeting")).toHaveText("Welcome back, Ada");
-  await expect(page.locator("#sd-identity-list")).toContainText("University of Nigeria, Nsukka");
-  await expect(page.locator("#sd-identity-list")).toContainText("300 Level");
-  await expect(page.locator("#sd-registration-state")).toContainText("Complete");
-  await expect(page.locator("#sd-progress-track")).toHaveAttribute("aria-valuenow", "100");
-  await expect(page.locator("#sd-account-list")).toContainText("student@example.invalid");
-  await expect(page.locator("#sd-study-list")).toContainText("Examinations marked");
-  await expect(page.locator("#sd-study-list")).toContainText("12");
-  await expect(page.locator(".sd-tool-grid .sd-tool")).toHaveCount(6);
-});
-
-test("the dashboard is closed to an unfinished registration and points at the form", async ({ page }) => {
-  await stubAuth(page, { user: student });
-  await page.route("**/api/v1/profile", route => json(route, incomplete));
-  await page.goto("/student-dashboard.html");
-  await expect(page).toHaveURL(/\/complete-profile\.html\?next=student-dashboard\.html$/);
-});
-
-test("a profile service that cannot answer is explained, and the study tools stay reachable", async ({ page }) => {
+test("a profile service that cannot answer leaves the study tools reachable", async ({ page }) => {
   await stubAuth(page, { user: student });
   await page.route("**/api/v1/profile", route => json(route, { error: "Student profiles are not enabled.", code: "STUDENT_PROFILES_DISABLED" }, 503));
-  await page.goto("/student-dashboard.html");
-  await expect(page.locator("#sd-trouble")).toBeVisible();
-  await expect(page.locator("#sd-trouble-message")).toContainText("STUDENT_PROFILES_ENABLED");
-  await expect(page.locator("#sd-grid")).toBeHidden();
-  await expect(page.locator("#sd-trouble")).toContainText("Open study workspace");
-  // And the private pages themselves are not trapped by a service that is off.
-  await page.goto("/study.html#dashboard");
+  await page.goto("/ai.html");
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
+  await expect(page).toHaveURL(/\/ai\.html$/);
+  // And the registration form itself says so instead of offering a form that
+  // could not be saved.
+  await page.goto("/complete-profile.html");
+  await expect(page.locator("#cp-status")).toContainText("not open yet");
+  await expect(page.locator("#cp-form")).toBeHidden();
+  await expect(page.locator("#cp-install")).toBeHidden();
 });
 
-test("a visitor who is not signed in is sent to sign in and back to the dashboard", async ({ page }) => {
+test("a visitor who is not signed in is sent to sign in and back to the page they asked for", async ({ page }) => {
   await stubAuth(page);
-  await page.goto("/student-dashboard.html");
-  await expect(page).toHaveURL(/\/auth\.html\?next=student-dashboard\.html$/);
+  await page.goto("/examiner.html?invite=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+  await expect(page.locator("#auth-gate")).toBeVisible();
+  await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth.html?next=examiner.html%3Finvite%3DBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
 });
 
-test("the dashboard fits a phone and a desktop without horizontal overflow", async ({ page }) => {
+test("the sign-in page takes an unfinished Google student straight to the form", async ({ page }) => {
   await stubAuth(page, { user: student });
-  await page.route("**/api/v1/profile", route => json(route, complete));
-  await page.goto("/student-dashboard.html");
-  await expect(page.locator("#sd-grid")).toBeVisible();
+  await page.route("**/api/v1/profile", route => json(route, incomplete));
+  await page.goto("/auth.html?next=ai.html");
+  await expect(page).toHaveURL(/\/complete-profile\.html\?next=ai\.html$/, { timeout: 20000 });
+  // The unfinished registration opens straight into its own form.
+  await expect(page.locator("#cp-form")).toBeVisible();
+  await expect(page.locator("#cp-install")).toBeHidden();
+  await expect(page.locator("#cp-full-name")).toHaveValue(student.displayName);
+});
+
+test("the registration form fits a phone and a desktop without horizontal overflow", async ({ page }) => {
+  await stubAuth(page, { user: student });
+  await page.route("**/api/v1/profile", route => json(route, incomplete));
+  await page.goto("/complete-profile.html");
+  await expect(page.locator("#cp-form")).toBeVisible();
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expectNoHorizontalOverflow(page);
   }
 });
 
-test("a real registration lands the student on their own dashboard", async ({ page }) => {
+test("a real registration through the real profile API ends on the student dashboard", async ({ page }) => {
   const api = await startProfileApi();
   try {
     await api.pool.query("INSERT INTO universities (name, slug, state) VALUES ('Delta Test University', 'delta-test', 'Delta')");
     await stubAuth(page, { user: student });
     await api.connect(page);
-    await page.goto("/student-dashboard.html");
-    // No record yet: the dashboard sends the student to the form.
-    await expect(page).toHaveURL(/\/complete-profile\.html\?next=student-dashboard\.html$/);
+    await page.goto("/auth.html");
+    // No record yet: the sign-in page sends the student to the form by itself.
+    await expect(page).toHaveURL(/\/complete-profile\.html\?next=student-workspace$/, { timeout: 20000 });
     await page.locator("#cp-install-accept").check();
     await page.locator("#cp-install-save").click();
     await expect(page.locator("#cp-form")).toBeVisible();
@@ -147,9 +134,8 @@ test("a real registration lands the student on their own dashboard", async ({ pa
     await page.locator("#cp-terms").check();
     await page.locator("#cp-submit").click();
     await expect(page.locator("#cp-done-id")).toHaveText(/^FC-\d{4}-[A-Z2-9]{8}$/);
-    await expect(page).toHaveURL(/\/student-dashboard\.html$/);
-    await expect(page.locator("#sd-student-id")).toHaveText(/^FC-\d{4}-[A-Z2-9]{8}$/);
-    await expect(page.locator("#sd-registration-state")).toContainText("Complete");
-    await expect(page.locator("#sd-identity-list")).toContainText("Delta Test University");
+    // And the dashboard it points at is the one the student lands on.
+    await expect(page.locator("#cp-dashboard")).toHaveAttribute("href", /\/student-workspace$/);
+    await page.waitForURL(/\/student-workspace$/, { timeout: 20000 });
   } finally { await api.close(); }
 });

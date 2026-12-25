@@ -1,7 +1,7 @@
 // Admin document workloads have their OWN credentials. Never pass the full
 // environment to the student generate() helper: its alias discovery is broad.
 import { createHash } from "node:crypto";
-import { AiError, callGemini, callGroq, parseJsonReply } from "../ai/providers.js";
+import { AiError, aiConfig, callGemini, callGroq, callVictorious, parseJsonReply } from "../ai/providers.js";
 import { ADMIN_LABELS as LABELS, ADMIN_COOLDOWN_MS as COOLDOWN_MS, ADMIN_ACCOUNT_ERRORS, adminHttpError, adminProviderError } from "./adminErrors.js";
 
 const clean = value => String(value || "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "").trim();
@@ -50,20 +50,33 @@ export function adminProviderConfig(env = process.env) {
   cloudflare.model = cloudflare.models[0] || null;
   cloudflare.modelState = cloudflare.model ? "present" : "invalid_format";
   cloudflare.configured = cloudflare.tokenState === "present" && cloudflare.accountState === "present" && Boolean(cloudflare.model);
-  return { gemini, groq, cloudflare, timeoutMs: Math.min(Math.max(Number(env.ADMIN_AI_TIMEOUT_MS) || 90_000, 5_000), 240_000) };
+  const vicCfg = aiConfig(env).victorious;
+  const victorious = {
+    configured: vicCfg.configured,
+    key: vicCfg.key,
+    baseUrl: vicCfg.baseUrl,
+    state: vicCfg.configured ? "present" : "missing",
+    models: vicCfg.models,
+    model: vicCfg.models[0] || null,
+    modelState: vicCfg.configured ? "present" : "missing"
+  };
+  return { victorious, gemini, groq, cloudflare, timeoutMs: Math.min(Math.max(Number(env.ADMIN_AI_TIMEOUT_MS) || 90_000, 5_000), 240_000) };
 }
 
 export function describeAdminProviders(env = process.env) {
   const c = adminProviderConfig(env);
   const describe = name => ({ configured: c[name].configured, setting_state: c[name].state,
     model: c[name].model, models: c[name].models, model_state: c[name].modelState });
+  const hasLegacyAdmin = ORDER.some(name => c[name].configured);
   return {
-    configured: ORDER.some(name => c[name].configured),
+    configured: hasLegacyAdmin || c.victorious.configured,
+    victorious: { configured: c.victorious.configured, setting_state: c.victorious.state,
+      model: c.victorious.model, models: c.victorious.models, model_state: c.victorious.modelState },
     gemini: describe("gemini"), groq: describe("groq"),
     cloudflare: { configured: c.cloudflare.configured, token_state: c.cloudflare.tokenState, account_state: c.cloudflare.accountState,
       model: c.cloudflare.model, models: c.cloudflare.models, model_state: c.cloudflare.modelState },
-    order: ORDER, ocr: c.gemini.configured ? "admin_gemini" : clean(env.OCR_SPACE_API_KEY) ? "ocr_space" : null,
-    isolation: "admin_only"
+    order: c.victorious.configured && !hasLegacyAdmin ? ["victorious"] : ORDER, ocr: c.gemini.configured ? "admin_gemini" : clean(env.OCR_SPACE_API_KEY) ? "ocr_space" : null,
+    isolation: c.victorious.configured && !hasLegacyAdmin ? "shared_victorious" : "admin_only"
   };
 }
 
@@ -123,10 +136,33 @@ export function createAdminGenerator({ now = () => Date.now() } = {}) {
     cooling.set(id, { until: now() + COOLDOWN_MS[error.code], error });
   }
   return async function generate(request, { env = process.env, fetchImpl = fetch, provider = "auto", model, allowFallback = true, validateReply, timeoutMs: budget } = {}) {
-    if (!["auto", ...ORDER].includes(provider)) throw new AiError(400, "Choose Auto, Admin Gemini, Cloudflare or Admin Groq.", "VALIDATION_ERROR");
+    if (!["auto", "victorious", ...ORDER].includes(provider)) throw new AiError(400, "Choose Auto, Fire Counsel Ai (Victorious), Admin Gemini, Cloudflare or Admin Groq.", "VALIDATION_ERROR");
     const config = adminProviderConfig(env), vision = request.messages?.some(message => message.attachments?.length);
-    if (vision && !config.gemini.configured) throw new AiError(503, "Scanned documents need the separate ADMIN_GEMINI_API_KEY (or configured OCR.space). Text-only Cloudflare/Groq and the student key cannot do this OCR.", "ADMIN_OCR_REQUIRED");
-    if (model !== undefined && (provider === "auto" || typeof model !== "string" || !config[provider].models.includes(model))) {
+    const hasLegacyAdmin = ORDER.some(name => config[name].configured);
+    const useVictoriousDirect = config.victorious.configured && (
+      provider === "victorious"
+      || (provider === "auto" && !hasLegacyAdmin)
+      || (vision && !config.gemini.configured && !clean(env.OCR_SPACE_API_KEY))
+    );
+    if (vision && !config.gemini.configured && !useVictoriousDirect) throw new AiError(503, "Scanned documents need Victorious AI (AI_API_KEY), ADMIN_GEMINI_API_KEY, or configured OCR.space.", "ADMIN_OCR_REQUIRED");
+    if (useVictoriousDirect) {
+      const vModel = model || config.victorious.model || "auto";
+      const deadline = now() + (Number.isFinite(budget) && budget > 0 ? Math.min(budget, config.timeoutMs) : config.timeoutMs);
+      const vResult = await callVictorious(vModel, {
+        system: request.system || "Process the administrator's document faithfully.",
+        messages: (request.messages || []).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", text: m.text || "", ...(m.attachments?.length ? { attachments: m.attachments } : {}) })),
+        temperature: request.temperature ?? 0,
+        maxTokens: Math.min(request.maxTokens || 8192, 16384)
+      }, { key: config.victorious.key, baseUrl: config.victorious.baseUrl, fetchImpl, timeoutMs: Math.max(5_000, deadline - now()) });
+      if (!vResult?.text?.trim()) throw new AiError(502, "Fire Counsel Ai returned no document text.", "ADMIN_PROVIDER_EMPTY");
+      if (request.json) {
+        const parsed = parseJsonReply(vResult.text);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || vResult.truncated) throw new AiError(502, "Fire Counsel Ai returned incomplete or invalid document JSON.", "ADMIN_PROVIDER_INVALID_RESPONSE");
+      }
+      if (validateReply && !validateReply(vResult)) throw new AiError(502, "The AI response failed source-completeness or structured-document validation. No partial paper was accepted.", "ADMIN_PROVIDER_INVALID_RESPONSE");
+      return { text: vResult.text.trim(), provider: "victorious", model: vResult.model || vModel, truncated: Boolean(vResult.truncated), warnings: [], fallback: false, attempts: [{ provider: "victorious", model: vResult.model || vModel, status: "succeeded" }] };
+    }
+    if (model !== undefined && (provider === "auto" || provider === "victorious" || typeof model !== "string" || !config[provider].models.includes(model))) {
       throw new AiError(400, "Choose a configured admin model from Connections & setup. Arbitrary model names or URLs are not accepted.", "VALIDATION_ERROR");
     }
     const preferred = vision ? "gemini" : provider === "auto" ? ORDER[0] : provider;
@@ -136,7 +172,7 @@ export function createAdminGenerator({ now = () => Date.now() } = {}) {
       candidates = [{ provider: preferred, model }, ...candidates.filter(item => !(item.provider === preferred && item.model === model))];
     }
     if (!allowFallback) candidates = config[preferred].configured ? [{ provider: preferred, model: model || config[preferred].model }] : [];
-    if (!candidates.length) throw new AiError(503, "Admin AI is not configured. Set a distinct ADMIN_GEMINI_API_KEY, ADMIN_GROQ_API_KEY or the admin Cloudflare account/token, and valid admin models. Student credentials are never a fallback.", "ADMIN_AI_NOT_CONFIGURED");
+    if (!candidates.length) throw new AiError(503, "Admin AI is not configured. Set AI_API_KEY (or VICTORIOUS_API_KEY) in Render, or configure an explicit admin model.", "ADMIN_AI_NOT_CONFIGURED");
     for (const [id, info] of cooling) if (info.until <= now()) cooling.delete(id);
     const deadline = now() + (Number.isFinite(budget) && budget > 0 ? Math.min(budget, config.timeoutMs) : config.timeoutMs);
     const attempts = [], errors = [];
@@ -197,7 +233,7 @@ export const generateAdmin = createAdminGenerator();
 // An explicit probe tests ONE allowlisted model. Status/health never infer
 // provider health, spend quota, query models remotely or send a document.
 export async function testAdminProvider(provider, { env = process.env, fetchImpl = fetch, model } = {}) {
-  if (!ORDER.includes(provider)) throw new AiError(400, "Choose Admin Gemini, Cloudflare or Admin Groq for this explicit connection test.", "VALIDATION_ERROR");
+  if (!["victorious", ...ORDER].includes(provider)) throw new AiError(400, "Choose Fire Counsel Ai (Victorious), Admin Gemini, Cloudflare or Admin Groq for this explicit connection test.", "VALIDATION_ERROR");
   const started = Date.now(), config = adminProviderConfig(env);
   await generateAdmin({ system: "Connection test only. Reply with READY. No research or tools.",
     messages: [{ role: "user", text: "Reply with READY." }], temperature: 0, maxTokens: provider === "gemini" ? 512 : provider === "groq" ? 256 : 32 },

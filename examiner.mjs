@@ -38,6 +38,7 @@ if (document.querySelector("#ex-briefing")) initExaminer();
 function initExaminer() {
   const views = {
     waiting: $("#ex-waiting"),
+    create: $("#ex-create"),
     hostWait: $("#ex-host-wait"),
     setup: $("#ex-setup"),
     invitation: $("#ex-invitation"),
@@ -92,9 +93,16 @@ function initExaminer() {
     toastTimer = setTimeout(() => { toastNode.dataset.show = "false"; }, 3200);
   }
 
+  function isFromStudentDashboard() {
+    const params = new URLSearchParams(location.search);
+    return params.get("from") === "student" || params.get("create") === "1" || params.get("create") === "true";
+  }
+
   function show(name) {
     state = name;
     for (const [key, node] of Object.entries(views)) node.hidden = key !== name;
+    const topCreate = $("#ex-top-create");
+    if (topCreate) topCreate.hidden = !["waiting", "create", "setup", "invitation", "briefing", "result"].includes(name);
     window.scrollTo({ top: 0 });
   }
 
@@ -1062,9 +1070,13 @@ function initExaminer() {
     const invite = query.get("invite");
     const messageId = query.get("message_id");
     const examId = query.get("exam_id");
+    const create = query.get("create");
+    const from = query.get("from");
     if (invite && /^[A-Za-z0-9_-]{40,48}$/.test(invite)) target.searchParams.set("invite", invite);
     else if (messageId && /^\d{1,18}$/.test(messageId)) target.searchParams.set("message_id", messageId);
     else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) target.searchParams.set("exam_id", examId);
+    else if (create === "1" || create === "true") target.searchParams.set("create", "1");
+    if (from === "student") target.searchParams.set("from", "student");
     const next = `${target.pathname.split("/").filter(Boolean).at(-1) || "examiner.html"}${target.search}`;
     const signIn = new URL("./auth.html", location.href);
     signIn.searchParams.set("next", next);
@@ -1303,7 +1315,144 @@ function initExaminer() {
     answers = [];
     clearExaminerPacket();
     uploads.forEach(item => item.preview && URL.revokeObjectURL(item.preview));
-    location.href = "./ai.html";
+    location.href = isFromStudentDashboard() ? "./student-workspace" : "./ai.html";
+  }
+
+  function openCreateView() {
+    serverMode = true;
+    setTopProgress("");
+    const topTitle = $("#ex-top-title");
+    if (topTitle) topTitle.textContent = "Create examination";
+    const statusNode = $("#ex-create-status");
+    if (statusNode) { statusNode.hidden = true; statusNode.textContent = ""; delete statusNode.dataset.kind; }
+    show("create");
+    void loadSavedExamsForHall();
+  }
+
+  function renderSavedExamRows(exams) {
+    const fromSuffix = isFromStudentDashboard() ? "&from=student" : "";
+    return exams.map(item => {
+      const status = String(item.session_status || item.status || "ready").replaceAll("_", " ");
+      const scoreLabel = item.score != null ? ` · Score ${item.score} / ${item.total_marks}` : "";
+      const when = item.created_at ? new Date(item.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
+      const href = `./examiner.html?exam_id=${encodeURIComponent(item.id)}${fromSuffix}`;
+      const actionLabel = ["in_progress", "selecting"].includes(status) ? "Resume in Exam Hall" : ["marked", "submitted", "marking"].includes(status) ? "View in Exam Hall" : "Open in Exam Hall";
+      return `<article class="ex-saved-item">
+        <div class="ex-saved-meta">
+          <strong>${escapeHTML(item.title || "Examination")}</strong>
+          <small>${escapeHTML(item.course || "General law examination")} · ${escapeHTML(String(item.duration_minutes || 60))} mins${when ? ` · ${escapeHTML(when)}` : ""}${escapeHTML(scoreLabel)}</small>
+          <span class="ex-saved-pill">${escapeHTML(status)}</span>
+        </div>
+        <a class="ex-btn ex-btn-go" href="${escapeHTML(href)}">${escapeHTML(actionLabel)} →</a>
+      </article>`;
+    }).join("");
+  }
+
+  async function loadSavedExamsForHall() {
+    try {
+      const data = await examApi("/mine");
+      const exams = Array.isArray(data?.exams) ? data.exams : [];
+      const html = exams.length ? renderSavedExamRows(exams) : "";
+      const waitSection = $("#ex-saved-exams-section");
+      const waitList = $("#ex-saved-exams-list");
+      if (waitSection && waitList) {
+        waitList.innerHTML = html;
+        waitSection.hidden = !exams.length;
+      }
+      const createSection = $("#ex-create-saved-section");
+      const createList = $("#ex-create-saved-list");
+      if (createSection && createList) {
+        createList.innerHTML = html;
+        createSection.hidden = !exams.length;
+      }
+    } catch {
+      // Unauthenticated or isolated browser previews keep the clean waiting hall.
+    }
+  }
+
+  async function submitCreateExam(event) {
+    event.preventDefault();
+    const button = $("#ex-create-submit");
+    const statusNode = $("#ex-create-status");
+    const courseSelect = $("#ex-create-course");
+    const customCourse = $("#ex-create-custom-course");
+    const chosenCourse = courseSelect?.value === "__custom__"
+      ? String(customCourse?.value || "").trim()
+      : String(courseSelect?.value || "").trim();
+    const title = String($("#ex-create-title")?.value || "").trim();
+    const topics = String($("#ex-create-topics")?.value || "").trim();
+    const authorities = String($("#ex-create-authorities")?.value || "").trim();
+    const studyNotes = String($("#ex-create-notes")?.value || "").trim();
+    const questionCount = Math.min(15, Math.max(1, Math.floor(Number($("#ex-create-count")?.value) || 5)));
+    const questionType = String($("#ex-create-type")?.value || "essay");
+    const durationMinutes = Math.min(180, Math.max(2, Math.round(Number($("#ex-create-duration")?.value) || 60)));
+    const totalMarks = Math.min(200, Math.max(10, Math.round(Number($("#ex-create-marks")?.value) || 100)));
+    const instructions = String($("#ex-create-instructions")?.value || "").trim();
+    const synchronized = String($("#ex-create-mode")?.value || "individual") === "hosted";
+
+    if (!chosenCourse && !title && !topics && studyNotes.length < 5) {
+      if (statusNode) {
+        statusNode.hidden = false;
+        statusNode.dataset.kind = "error";
+        statusNode.textContent = "Enter a course, topic, or syllabus notes so Victorious AI can create your examination.";
+      }
+      return;
+    }
+
+    button.disabled = true;
+    if (statusNode) {
+      statusNode.hidden = false;
+      delete statusNode.dataset.kind;
+      statusNode.textContent = "Victorious AI is generating your examination questions and marking rubrics…";
+    }
+    try {
+      const created = await examApi("/create-with-ai", "POST", {
+        courseName: chosenCourse || "Nigerian Law",
+        title,
+        topics,
+        authorities,
+        studyNotes,
+        questionCount,
+        questionType,
+        durationMinutes,
+        totalMarks,
+        instructions,
+        synchronized
+      });
+      if (!created?.exam?.id) throw new Error("The examination could not be created. Please try again.");
+      if (statusNode) statusNode.textContent = "Examination saved — opening the built-in Examination Hall…";
+      const suffix = isFromStudentDashboard() ? "&from=student" : "";
+      history.replaceState(null, "", `${location.pathname}?exam_id=${encodeURIComponent(created.exam.id)}${suffix}`);
+      serverMode = true;
+      updateServerClock(created.server_time);
+      applyServerExam(created.exam);
+      renderBriefing();
+      if (serverExam.synchronized && !serverExam.schedule) {
+        if (serverExam.is_host) {
+          renderSetup();
+          show("setup");
+        } else {
+          renderHostWait();
+          show("hostWait");
+        }
+      } else {
+        renderInvitation();
+        show("invitation");
+      }
+    } catch (error) {
+      if (error?.status === 401 || error?.code === "auth/google-sign-in-required"
+          || /Sign in with Firebase Auth before managing your account/i.test(error?.message || "")) {
+        redirectToExamSignIn();
+        return;
+      }
+      if (statusNode) {
+        statusNode.hidden = false;
+        statusNode.dataset.kind = "error";
+        statusNode.textContent = error?.message || "Victorious AI could not create this examination right now. Please try again.";
+      }
+    } finally {
+      button.disabled = false;
+    }
   }
 
   // --------------------------------------------------------------- voice
@@ -1381,6 +1530,25 @@ function initExaminer() {
 
   // --------------------------------------------------------------- boot
   function wireEvents() {
+    $("#ex-open-create")?.addEventListener("click", () => openCreateView());
+    $("#ex-top-create")?.addEventListener("click", () => openCreateView());
+    $("#ex-create-cancel")?.addEventListener("click", () => {
+      setTopProgress("");
+      const topTitle = $("#ex-top-title");
+      if (topTitle) topTitle.textContent = "Voice-guided examination hall";
+      history.replaceState(null, "", isFromStudentDashboard() ? "./examiner.html?from=student" : "./examiner.html");
+      show("waiting");
+      void loadSavedExamsForHall();
+    });
+    $("#ex-create-course")?.addEventListener("change", () => {
+      const isCustom = $("#ex-create-course").value === "__custom__";
+      const customWrap = $("#ex-create-custom-wrap");
+      const titleWrap = $("#ex-create-title-wrap");
+      if (customWrap) customWrap.hidden = !isCustom;
+      if (titleWrap) titleWrap.classList.toggle("ex-create-span-2", !isCustom);
+    });
+    $("#ex-create-form")?.addEventListener("submit", submitCreateExam);
+
     $("#ex-invite-form").addEventListener("submit", async event => {
       event.preventDefault();
       const emails = $("#ex-invite-emails").value.split(/[;,\s]+/).map(value => value.trim()).filter(Boolean);
@@ -1614,6 +1782,16 @@ function initExaminer() {
     const messageId = params.get("message_id");
     const invitationToken = params.get("invite");
     const examId = params.get("exam_id");
+    const createParam = params.get("create");
+    if (isFromStudentDashboard()) {
+      const back = $("#ex-back");
+      if (back) {
+        back.setAttribute("href", "./student-workspace");
+        back.setAttribute("aria-label", "Back to Student Dashboard");
+      }
+      const closeBtn = $("#ex-close");
+      if (closeBtn) closeBtn.textContent = "Close section & return to Student Dashboard";
+    }
     if (invitationToken && /^[A-Za-z0-9_-]{40,48}$/.test(invitationToken)) {
       void bootServerExam({ invitationToken });
       return;
@@ -1626,7 +1804,12 @@ function initExaminer() {
       void bootServerExam({ examId });
       return;
     }
+    if (createParam === "1" || createParam === "true") {
+      openCreateView();
+      return;
+    }
     show("waiting");
+    void loadSavedExamsForHall();
   }
 
   boot();

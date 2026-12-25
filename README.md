@@ -1,6 +1,6 @@
 # FIRE COUNSEL Ai — legal learning PWA
 
-“Ignite your legal intelligence.” A local-first law-study workspace with a public homepage, student tools, Google-only Firebase sign-in, editable student profiles, and a server-authorized Neon content editor.
+“Ignite your legal intelligence.” An AI-powered Nigerian law-student platform with a public homepage, AI legal studio, voice-guided examinations, legal library, Google-only Firebase sign-in, student profiles, and a server-authorized Neon content editor.
 
 **Local tests are not live-project approval.** The browser's public Firebase settings are in `firebase/firebase-config.mjs`; the server's credentials (Firebase Admin, Neon, AI keys) are never in this repository. Read [STATUS.md](STATUS.md) for the latest test results, integration limits, and remaining release gates. Render Free remains **disposable staging only**, never a place for real student data, prompts or payments.
 
@@ -10,7 +10,7 @@
 
 ## Run the app safely
 
-Requirements: Node.js **22.17+**, npm, and Python 3. Install each package's locked dependencies:
+Requirements: Node.js **22.22.1+**, npm, and Python 3. Install each package's locked dependencies:
 
 ```bash
 npm ci
@@ -35,12 +35,11 @@ The website listens on `0.0.0.0:8080`; the API listens on `0.0.0.0:4000`. On you
 | Page | Path | Purpose |
 | --- | --- | --- |
 | Public homepage | `/` | JSON-driven content, slideshow, articles, legal-links directory |
-| Student workspace | `/study.html` | Google sign-in required; personal local files, flashcards, subjects and focus timer |
 | AI studio | `/ai.html` | Google sign-in required; AI use additionally requires admin-granted Premium (admins bypass the paywall) |
 | Examiner | `/examiner.html` | Google sign-in required; set up a paper, invite candidates, and sit the timed examination |
 | Results Centre | `/exam-results.html` | Google sign-in required; receipts, marks and examiner reports of your own examinations |
 | Account access | `/auth.html` | Google-only sign-in; no email/password form or unsigned continuation |
-| My profile | `/study.html#profile` | Self-service name edits, Firebase email/password security and installation status; no courses/payments required |
+| Student profile | `/complete-profile.html` | Self-service student registration, Fire Counsel Student ID, name edits and installation status; no courses/payments required |
 | Admin studio | `/admin.html` | Website draft → preview → publish, document uploads (PDF/Word/photos), Database data, AI settings — all server-protected |
 | API and environment health | `/api/health` | Public readiness: `ok`, `status` and the Neon connection status. Allowlisted setting states (presence only) are admin-only at `/api/v1/admin/health` |
 
@@ -83,19 +82,18 @@ npm --prefix backend audit
 npm --prefix firebase audit
 ```
 
-The Firebase development toolchain requires Node.js 22.17+ and still has known moderate `glob`/`minimatch`/archiver advisories; see [STATUS.md](STATUS.md). Do not force an untested dependency downgrade or override just to hide audit warnings.
+The Firebase development toolchain requires Node.js 22.22.1+ and still has known moderate `glob`/`minimatch`/archiver advisories; see [STATUS.md](STATUS.md). Do not force an untested dependency downgrade or override just to hide audit warnings.
 
 ## What is implemented
 
 - `index.html`, `site.js`, `site.css`, `data/site-content.json`: responsive public site, locally stored photographs, accessible slideshow controls, articles and approved-link placeholders.
-- `study.html`, `app.js`: IndexedDB-backed personal documents, recall cards, subject choices and a localStorage focus-session counter. The page requires Google sign-in. Returning browsers retain local tools offline; fresh browsers must sign in online once.
-- `auth.html`, `auth-gate.mjs`, `firebase/auth-client.mjs`: Google-only sign-in and sign-out, with a shared lock screen on the workspace and AI studio. The browser, API and proposed Firebase rules check the session token provider, not merely a linked Google identity. Google supplies available name/email/photo, **not its password**. Firebase account-security helpers remain for existing linked accounts; email registration/sign-in/reset helpers have been removed.
-- `student-profile.mjs`, `/api/v1/profile`: students can create and edit their own Neon profile independently of courses, membership, plans, payments or admin approval. First creation requires explicit browser-installation policy acceptance and a recent Firebase sign-in. UID/email/status/IP/roles cannot be supplied or changed through profile JSON. Live enablement is gated off until private schema review and staging migration. See [the profile setup/policy guide](backend/STUDENT_PROFILES.md).
+- `auth.html`, `auth-gate.mjs`, `firebase/auth-client.mjs`: Google-only sign-in and sign-out, with a shared lock screen on private Fire Counsel pages. The browser, API and Firebase rules check the session token provider, not merely a linked Google identity. Google supplies available name/email/photo, **not its password**. Firebase account-security helpers remain for existing linked accounts; email registration/sign-in/reset helpers have been removed.
+- `complete-profile.html`, `complete-profile.mjs`, `/api/v1/profile`: students can create and edit their own Neon profile independently of courses, membership, plans, payments or admin approval. First creation requires explicit browser-installation policy acceptance and a recent Firebase sign-in. UID/email/status/IP/roles cannot be supplied or changed through profile JSON. See [the profile setup/policy guide](backend/STUDENT_PROFILES.md).
 - `admin.html`, `admin-auth.mjs`, `admin-database.mjs`, `admin-ai.mjs`: server-verified administrator status, allowlisted Neon content forms, and a Firebase account list with per-student AI usage, presence, Premium grants and limits. The HTML itself is not an authorization boundary; every protected API route independently verifies the token and `admin: true` claim.
-- Homepage/slide/workspace publication and version restores call the Google/admin-protected `POST /api/v1/admin/site/firebase`. The API fully validates the shared 12-slide/8-link schema and writes the primary Firestore document with server-owned metadata. **All direct homepage browser writes are denied**; student-owned page editing remains direct and rule-validated. Matching frontend/API deployment, service-account IAM and owner-published rules are required. Neon keeps drafts, archives, photos and fallback JSON; an archive failure never claims a confirmed live publish was rolled back. [Manual deployment and diagnostics](DEPLOYMENT.md#6-manually-publish-the-firebase-rules).
-- `study-materials.mjs`, `research-search.mjs`: authenticated approved/published material text and verified-source retrieval. Verified email, an active profile, its registered browser installation, institution/private/platform scopes and course eligibility are enforced by the backend. Profile creation grants no content entitlement. This is **database search, not Gemini, an AI answer or external web search**.
-- Text material versions and searchable plain-text chunks are stored transactionally by the API. Administrator academic-material uploads are available through the protected Upload documents workflows. Student-selected personal files are saved locally, not uploaded.
-- `sw.js`: versioned, explicit public/study app-shell caching; network-first page/content refresh and offline study reloads. API replies, Authorization requests, admin pages, runtime Firebase config and arbitrary responses are not cached.
+- Homepage/slide publication and version restores call the Google/admin-protected `POST /api/v1/admin/site/firebase`. The API fully validates the shared 12-slide/8-link schema and writes the primary Firestore document with server-owned metadata. **All direct homepage browser writes are denied**. Matching frontend/API deployment, service-account IAM and owner-published rules are required. Neon keeps drafts, archives, photos and fallback JSON; an archive failure never claims a confirmed live publish was rolled back. [Manual deployment and diagnostics](DEPLOYMENT.md#6-manually-publish-the-firebase-rules).
+- `research-search.mjs`: authenticated verified-source retrieval. Verified email, an active profile, its registered browser installation, institution/private/platform scopes and course eligibility are enforced by the backend. Profile creation grants no content entitlement. This is **database search, not Gemini, an AI answer or external web search**.
+- Text material versions and searchable plain-text chunks are stored transactionally by the API. Administrator academic-material uploads are available through the protected Upload documents workflows.
+- `sw.js`: versioned, explicit public app-shell caching; network-first page/content refresh. API replies, Authorization requests, admin pages, runtime Firebase config and arbitrary responses are not cached.
 - Session/request guards clear authenticated content and ignore delayed replies when accounts change or sign out. These UI protections supplement, never replace, server authorization.
 
 ## Private setup and release boundaries
@@ -106,14 +104,14 @@ No live credentials are needed for automated tests; first-time app access requir
 2. Put the Firebase **Web** `apiKey` in `firebase/firebase-config.mjs` (Project settings → Your apps → Config). That file is what the sign-in page loads, including on the published site. The other `fire-counsel` fields are already filled in. A Web API key is public app identification, not an admin credential. Never put a service-account key, OAuth client secret, or AI/search provider key there. Google sign-in is already implemented on `/auth.html`; it stays hidden until this key is real. Add the site hostname under Authentication → Settings → Authorized domains, keep the Google provider enabled with a support email, and if the Google Cloud OAuth consent screen is in Testing, add the Google account as a test user.
 3. Enable Google and disable other sign-in providers after checking existing administrator account linking/UID continuity. Verify authorized domains, App Check, deployed rules and the intended administrator UID/claim in the actual Firebase project. A Google account, an email address or a browser-supplied role does not grant administrator permission.
 4. Pass local Firestore/Storage emulator tests and review existing deployed rules before considering any deployment. Proposed rules are not deployed by this repository's tests.
-5. Student registration is **on**: `STUDENT_PROFILES_ENABLED=true` in the supplied `render.yaml`, and `001_student_profiles.sql` (the browser-installation binding) plus `024_student_profile_completion.sql` (the registration fields) are both in the migration runner, which Render applies on `main` before the API starts. Run `npm --prefix backend run db:migrate` once against the target database (or the `Neon database migration` workflow) so the tables exist, then confirm `GET /api/v1/profile` answers for a signed-in student instead of `503 STUDENT_PROFILES_DISABLED`. Set the variable to `false` only to pause registration deliberately. Optional trusted proxy IPs/CIDRs require a separate ingress/header review; the default ignores forwarded IPs.
+5. Student registration is **on**: `STUDENT_PROFILES_ENABLED=true` in the supplied `render.yaml` and `backend/.env.example`, and `001_student_profiles.sql` (the browser-installation binding) plus `024_student_profile_completion.sql` (the registration fields) and `025_unified_student_social_workspace.sql` are all in `APPLY` and `EXPECTED_TABLES` in `backend/scripts/migrate.js`, which Render runs automatically on `main` before the API starts. Run `npm --prefix backend run db:migrate` once against the target database (or the `Neon database migration` workflow) so the tables exist, then confirm `GET /api/v1/profile` answers for a signed-in student instead of `503 STUDENT_PROFILES_DISABLED`. Set the variable to `false` only to pause registration deliberately. Optional trusted proxy IPs/CIDRs require a separate ingress/header review; the default ignores forwarded IPs.
 6. Test real staging Google sign-in (including legacy password-session denial), account-security changes, second-installation denial, admin authorization, Neon CRUD, access scopes and retrieval end to end. Mocks and PGlite do not verify these live services. Review the lockout/recovery policy before real-user rollout.
 
 Backend endpoint/security details are in [backend/README.md](backend/README.md); the reviewed schema reference is [backend/DATABASE_SCHEMA.md](backend/DATABASE_SCHEMA.md). Firebase setup and proposed rules are documented in [firebase/README.md](firebase/README.md).
 
-## Existing study data and preview settings
+## Account installation and storage settings
 
-The student database deliberately retains **`lexmaster-ai-stage1`**, version **1**, stores **`documents`, `cards`, `settings`**, and counter **`lexmaster-sessions`**. No study-store migration, deletion or localStorage clearing is performed. The independent `fire-counsel-installation-v1` marker persists across sign-out; clearing it can lock the student profile to a lost installation. Automated browser tests seed and verify disposable legacy records; they do not inspect anyone's real browser profile. Local study data is shared by accounts using that browser, not encrypted or separated by Firebase UID; sign-out locks the page without deleting or encrypting it; the same browser vault becomes visible after another account signs in. Clearing browser site data can delete local work and the account installation marker, so keep independent backups.
+The independent `fire-counsel-installation-v1` marker persists across sign-out; clearing it can lock the student profile to a lost installation. Clearing browser site data can delete the account installation marker, so keep independent backups.
 
 ## Website publishing, uploads and the PDF reader
 
@@ -144,7 +142,7 @@ This rule governs test evidence, including the new online-search regressions: us
 - Do not fetch, scrape, or search the public web for notes, cases, statutes, or past questions while this app is being tested.
 - The owner will give each test item, with its course name and type: note, case, statute, exact past question, or rubric.
 - If that supplied material does not support an answer, say it was not found. Do not invent a citation and do not fill the gap online.
-- Personal flashcards and local files stay in `lexmaster-ai-stage1`. Do not rename that database or migrate it in this stage.
+- All student records, course materials, and profiles are stored in Fire Counsel's shared Neon database.
 
 These other repositories are separate products. Do not merge their auth, tables, or pages into FIRE COUNSEL Ai to avoid a schema conflict:
 

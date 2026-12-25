@@ -9,11 +9,11 @@ function storage(values = []) {
 const random = { getRandomValues(bytes) { assert.equal(bytes.length, 32); return bytes.fill(235); } };
 
 test("installation creation persists a random 32-byte base64url marker under its own key", async () => {
-  const saved = storage([["lexmaster-sessions", "7"]]);
+  const saved = storage([["fc-unrelated-key", "7"]]);
   const id = await browserInstallation({ storage: saved, random });
   assert.match(id, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(saved.data.get(INSTALLATION_KEY), id);
-  assert.equal(saved.data.get("lexmaster-sessions"), "7");
+  assert.equal(saved.data.get("fc-unrelated-key"), "7");
   assert.equal(saved.data.size, 2);
 });
 
@@ -24,10 +24,10 @@ test("the same saved installation survives reloads and sign-out without being re
 });
 
 test("corrupted installation data fails closed without replacing it or clearing other storage", async () => {
-  const saved = storage([[INSTALLATION_KEY, "damaged"], ["lexmaster-sessions", "7"]]);
+  const saved = storage([[INSTALLATION_KEY, "damaged"], ["fc-unrelated-key", "7"]]);
   await assert.rejects(browserInstallation({ storage: saved, random }), /Persistent browser storage/);
   assert.equal(saved.data.get(INSTALLATION_KEY), "damaged");
-  assert.equal(saved.data.get("lexmaster-sessions"), "7");
+  assert.equal(saved.data.get("fc-unrelated-key"), "7");
 });
 
 test("unavailable or unwritable storage never falls back to a temporary device marker", async () => {
@@ -50,5 +50,5 @@ test("Web Locks serialize first-installation creation across concurrent tabs whe
 
 test("only protected student profile/material/research API paths require installation metadata", () => {
   for (const path of ["/api/v1/profile", "/api/v1/profile/", "/api/v1/materials", "/api/v1/materials/one", "/api/v1/research/search"]) assert.equal(needsStudentInstallation(path), true, path);
-  for (const path of ["/api/v1/me", "/api/v1/admin/me", "/api/health", "/api/v1/profiles", "/firebase/auth-client.mjs", "/study.html"]) assert.equal(needsStudentInstallation(path), false, path);
+  for (const path of ["/api/v1/me", "/api/v1/admin/me", "/api/health", "/api/v1/profiles", "/firebase/auth-client.mjs", "/auth.html"]) assert.equal(needsStudentInstallation(path), false, path);
 });

@@ -7,7 +7,6 @@ const DRAFT_KEY = "fire-counsel-profile-draft-v1";
 // Where a finished registration continues: the page the student was sent here
 // from (an examination invitation, a saved result, the study workspace), or
 // their own student dashboard.
-const afterRegistration = () => safeReturnUrl(new URLSearchParams(location.search).get("next") || STUDENT_DASHBOARD_PAGE, location.href);
 
 const $ = (id) => document.getElementById(id);
 
@@ -284,17 +283,28 @@ async function runAutosave() {
 
 /* ---------------- success & submit ---------------- */
 
+// Where a finished registration continues: the page the student was sent here
+// from (an examination invitation, a saved result, the AI studio, Fire Counsel
+// Social), or their own student dashboard. Only known same-origin pages are
+// honoured, so this can never be turned into an open redirect.
+function profileDestinationUrl() {
+  return safeReturnUrl(new URLSearchParams(location.search).get("next") || STUDENT_DASHBOARD_PAGE, location.href).href;
+}
+
 function showSuccess(studentId, already) {
   submitting = false;
   clearDraftLocal();
-  const destination = afterRegistration();
+  const destination = profileDestinationUrl();
   $("cp-form").hidden = true;
   $("cp-done").hidden = false;
   $("cp-done-id").textContent = studentId || "Issued on your dashboard";
-  const open = $("cp-dashboard");
-  if (open) open.href = destination.href;
-  setStatus(already ? "Your profile is already complete." : "Registration complete! Opening your dashboard…", "ok");
-  if (!already) setTimeout(() => location.assign(destination.href), 2600);
+  const dashLink = $("cp-dashboard");
+  if (dashLink) {
+    dashLink.href = destination;
+    dashLink.textContent = destination.endsWith("/social.html") ? "Open Fire Counsel Social" : "Open My Student Dashboard";
+  }
+  setStatus(already ? "Your profile is already complete." : "Registration complete! Opening your student dashboard…", "ok");
+  if (!already) setTimeout(() => location.assign(destination), 2000);
 }
 
 async function submitRegistration(event) {
@@ -564,7 +574,7 @@ async function boot() {
   if (profile.status === 404 && profile.body.code === "PROFILE_NOT_CREATED") return askForInstallation();
   if (profile.status === 200) return openForm(profile.body.data);
   if (profile.body.code === "STUDENT_PROFILES_DISABLED") {
-    return setStatus("Student registration is not open yet. You can use My Academics without it.", "error", "STUDENT_PROFILES_DISABLED");
+    return setStatus("Student registration is not open yet. Please try again shortly.", "error", "STUDENT_PROFILES_DISABLED");
   }
   // This account already belongs to another browser. Nothing is transferred,
   // and there is no form here that could save anything.
