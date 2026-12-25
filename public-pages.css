@@ -202,6 +202,29 @@
   line-height: 1.72;
 }
 
+/* Homepage "About Fire Counsel Ai" section (#about-fire-counsel in
+   index.html): justified prose with straight, aligned edges. The lead
+   paragraph and the disambiguation note drop their 78ch cap so their
+   right edge lines up with the panel padding and the pillar cards
+   below them; pillar and FAQ card text is justified within its card.
+   Headings, the eyebrow and card links stay start-aligned, and the
+   last line of each justified paragraph stays left-aligned. */
+.home-about-section .about-lead,
+.home-about-section .about-disambiguation {
+  max-width: none;
+}
+
+.home-about-section .about-lead,
+.home-about-section .about-disambiguation,
+.home-about-section .about-pillar p,
+.home-about-section .faq-item p {
+  text-align: justify;
+  text-align-last: left;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
 /* Footer crawlable link strip on index.html (outside #footer-main) */
 .footer-resource-nav {
   display: flex;
