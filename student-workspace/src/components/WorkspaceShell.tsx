@@ -354,15 +354,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               type="button"
               onClick={() => handleNav('social')}
               aria-current={activeTab === 'social' ? 'page' : undefined}
-              className={`flex items-center gap-1.5 min-h-[40px] rounded-xl px-3 text-sm font-bold text-white transition-colors ${
-                activeTab === 'social'
-                  ? 'bg-[#FF8C1A] ring-2 ring-[#FF8C1A]/70'
-                  : 'bg-[#FF8C1A] hover:bg-[#FF8C1A]'
-              }`}
+              className="hidden lg:flex items-center gap-1.5 min-h-[40px] rounded-xl px-3 text-sm font-bold text-white bg-[#FF8C1A] hover:opacity-90 transition-opacity"
             >
               <Flame className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Fire Counsel Social</span>
-              <span className="sm:hidden">Social</span>
+              <span>Fire Counsel Social</span>
             </button>
 
             <button
@@ -407,17 +402,17 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           {children}
         </main>
 
-        {/* Mobile Bottom Tab Bar (matching mobile UI concept screenshot) */}
+        {/* Mobile Bottom Tab Bar (new Fire Counsel student dashboard concept) */}
         <nav
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-[#111216]/95 backdrop-blur-md border-t border-neutral-200 dark:border-white/[0.08] grid grid-cols-5 items-center"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-white/95 dark:bg-[#0B0B0E]/95 backdrop-blur-md border-t border-neutral-200 dark:border-white/[0.08] grid grid-cols-5 items-stretch"
           aria-label="Mobile quick navigation"
         >
           {[
-            { id: 'overview' as WorkspaceTab, label: 'Home', icon: Home },
-            { id: 'social' as WorkspaceTab, label: 'Social', icon: Flame },
-            { id: 'exams' as WorkspaceTab, label: 'Exams', icon: Scale },
-            { id: 'library' as WorkspaceTab, label: 'Library', icon: BookOpen },
-            { id: 'settings' as WorkspaceTab, label: 'Profile', icon: User },
+            { id: 'overview' as WorkspaceTab, label: 'Home', suffix: '', icon: Home },
+            { id: 'social' as WorkspaceTab, label: 'Social', suffix: '(AI)', icon: Users },
+            { id: 'exams' as WorkspaceTab, label: 'Exams', suffix: '(AI)', icon: Scale },
+            { id: 'library' as WorkspaceTab, label: 'Library', suffix: '', icon: BookOpen },
+            { id: 'settings' as WorkspaceTab, label: 'Profile', suffix: '', icon: User },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -426,12 +421,19 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => handleNav(tab.id)}
-                className={`flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium transition-colors ${
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-semibold leading-[1.1] transition-colors ${
                   active ? 'text-[#FF8C1A] dark:text-[#FF8C1A]' : 'text-neutral-500 dark:text-neutral-400'
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
+                <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
+                <span className="text-center">
+                  {tab.label}
+                  {tab.suffix ? ` ${tab.suffix}` : ''}
+                </span>
+                {active && (
+                  <span className="absolute bottom-0.5 h-[3px] w-8 rounded-full bg-[#FF8C1A]" aria-hidden="true" />
+                )}
               </button>
             );
           })}
