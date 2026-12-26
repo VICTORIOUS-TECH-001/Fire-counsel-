@@ -13,7 +13,9 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { createAdminRequestGate } from "../middleware/adminRateLimit.js";
 import { SOCIAL_AI_ACTIONS, describeUnifiedAi, runSocialAiWithVictorious } from "../services/ai/victorious.js";
-import { ensureUnifiedUser } from "../services/unifiedUsers.js";
+import { ensureUnifiedUser, upsertLearnerMemoryFact } from "../services/unifiedUsers.js";
+import { applyRegistration } from "../services/studentAccounts.js";
+import { validateLevel } from "../services/sas/students.js";
 
 const clean = (v, max = 4000) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, max);
 
@@ -416,45 +418,153 @@ export function createSocialRouter({
   });
 
   // ---------------- Profile Update & Reports ----------------
+  /**
+   * Fire Counsel Social "My profile" editor.
+   *
+   * Everything the editor shows is saved here — headline, bio, faculty, role
+   * label, website, skills, interests, achievements, privacy — and the name,
+   * photo, institution and level stay in step with the student's one Fire
+   * Counsel profile. Fields the browser does not send keep their stored value,
+   * so a partial save never blanks the profile.
+   */
   router.patch("/profile", async (req, res) => {
     try {
       const db = poolProvider();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
-      const displayName = clean(body.displayName, 120) || current.fullName;
-      const headline = clean(body.headline, 200);
-      const bio = clean(body.bio, 2000);
-      const institution = clean(body.institution, 160);
-      const academicLevel = clean(body.academicLevel, 60) || current.academicLevel;
-      const interests = Array.isArray(body.interests) ? body.interests.map((i) => clean(i, 50)).filter(Boolean).slice(0, 10) : [];
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const role = req.user.admin ? "admin" : "student";
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
 
-      await db.query(
-        `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, headline, bio, institution, academic_level, role, interests)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
-         ON CONFLICT (firebase_uid) DO UPDATE SET
-           display_name = EXCLUDED.display_name, headline = EXCLUDED.headline, bio = EXCLUDED.bio,
-           institution = EXCLUDED.institution, academic_level = EXCLUDED.academic_level,
-           interests = EXCLUDED.interests, updated_at = now()`,
-        [req.user.uid, clean(body.username, 60) || current.username, displayName, headline, bio, institution, academicLevel, req.user.admin ? "admin" : "student", JSON.stringify(interests)]
-      );
-      await db.query(
-        `UPDATE app_users SET full_name = $1, headline = $2, bio = $3, academic_level = COALESCE(NULLIF($4,''), academic_level), interests = $5::jsonb, updated_at = now() WHERE firebase_uid = $6`,
-        [displayName, headline, bio, academicLevel, JSON.stringify(interests), req.user.uid]
-      );
-      // Editing the name on the social profile is editing the student's one
-      // Fire Counsel profile: mark it as theirs and re-sync the unified identity.
-      if (body.displayName !== undefined) {
+      const existingRes = await db.query("SELECT * FROM fc_social.profiles WHERE firebase_uid = $1 LIMIT 1", [req.user.uid]);
+      const existing = existingRes.rows[0] || {};
+
+      const submittedName = body.displayName !== undefined ? clean(body.displayName, 120) : undefined;
+      if (submittedName !== undefined && !submittedName) {
+        return res.status(400).json({ error: "Enter your name (1 to 120 characters).", code: "VALIDATION_ERROR" });
+      }
+      // Only an actual change renames the one student profile. Re-saving the
+      // editor with the name it already shows must never rewrite the dashboard name.
+      const renaming = submittedName !== undefined && submittedName !== clean(current.fullName, 120);
+      const effectiveName = renaming ? submittedName : undefined;
+      const displayName = submittedName || existing.display_name || current.fullName;
+      const headline = body.headline !== undefined ? clean(body.headline, 200) : (existing.headline || "");
+      const bio = body.bio !== undefined ? clean(body.bio, 2000) : (existing.bio || "");
+      const faculty = body.faculty !== undefined ? clean(body.faculty, 120) : (existing.faculty || "");
+      const roleLabel = body.roleLabel !== undefined ? clean(body.roleLabel, 80) : (existing.role_label || "");
+      const website = body.website !== undefined ? clean(body.website, 200) : (existing.website || "");
+      const institution = body.institution !== undefined ? clean(body.institution, 160) : (existing.institution || "");
+      const academicLevel = body.academicLevel !== undefined ? clean(body.academicLevel, 60) : "";
+      const skills = body.skills !== undefined ? listInput(body.skills, 12, 60) : strList(existing.skills);
+      const interests = body.interests !== undefined ? listInput(body.interests, 12, 50) : strList(existing.interests);
+      const achievements = body.achievements !== undefined ? listInput(body.achievements, 8, 120) : strList(existing.achievements);
+      const privacy = normalizePrivacy(body.privacy, existing.privacy);
+      if (website && !/^https?:\/\/[^\s"'<>]+$/i.test(website) && !/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(website)) {
+        return res.status(400).json({ error: "Enter your website as a link, such as yourname.dev.", code: "VALIDATION_ERROR" });
+      }
+
+      // The institution and the level are registration facts: they are written
+      // by the same validated code Complete Profile uses, so the two pages can
+      // never disagree and a bad value never lands on the profile.
+      let nextInstitution = institution;
+      let nextLevel = academicLevel || existing.academic_level || current.academicLevel || "";
+      if (academicLevel) validateLevel(academicLevel);
+      const institutionChanged = body.institution !== undefined && institution !== (existing.institution || "");
+      if (academicLevel || institutionChanged) {
+        const registrationInput = {};
+        if (academicLevel) registrationInput.level = academicLevel;
+        else if (nextLevel) registrationInput.level = nextLevel;
+        if (institutionChanged) {
+          if (!nextLevel) {
+            return res.status(400).json({ error: "Choose your academic level together with your institution.", code: "VALIDATION_ERROR" });
+          }
+          const match = await db.query("SELECT id, name FROM universities WHERE lower(name) = lower($1) AND is_active = true LIMIT 1", [institution]).catch(() => ({ rows: [] }));
+          if (match.rows[0]) {
+            registrationInput.institution_id = match.rows[0].id;
+            nextInstitution = match.rows[0].name;
+          } else if (institution) {
+            registrationInput.institution_request = institution;
+            nextInstitution = institution;
+          }
+        }
+        if (Object.keys(registrationInput).length) {
+          const applied = await applyRegistration(db, { uid: req.user.uid, input: registrationInput });
+          const membership = applied.memberships?.[0];
+          if (membership?.institution_name) nextInstitution = membership.institution_name;
+          nextLevel = membership?.academic_level || applied.account?.academic_level || nextLevel;
+        }
+      }
+
+      const username = clean(body.username, 60) || existing.username || current.username;
+      // Written in one statement so an older schema without the newer columns
+      // still saves the profile instead of failing the whole edit.
+      const rowValues = [req.user.uid, username, displayName, headline, bio, nextInstitution, nextLevel, role];
+      let saved;
+      try {
+        saved = await db.query(
+          `INSERT INTO fc_social.profiles
+             (firebase_uid, username, display_name, headline, bio, institution, academic_level, role,
+              faculty, role_label, website, skills, interests, achievements, privacy)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb)
+           ON CONFLICT (firebase_uid) DO UPDATE SET
+             username = EXCLUDED.username, display_name = EXCLUDED.display_name,
+             headline = EXCLUDED.headline, bio = EXCLUDED.bio,
+             institution = EXCLUDED.institution, academic_level = EXCLUDED.academic_level,
+             faculty = EXCLUDED.faculty, role_label = EXCLUDED.role_label, website = EXCLUDED.website,
+             skills = EXCLUDED.skills, interests = EXCLUDED.interests, achievements = EXCLUDED.achievements,
+             privacy = EXCLUDED.privacy, updated_at = now()
+           RETURNING *`,
+          [...rowValues, faculty, roleLabel, website, JSON.stringify(skills), JSON.stringify(interests), JSON.stringify(achievements), JSON.stringify(privacy)]
+        );
+      } catch (error) {
+        if (!["42P01", "42703", "3F000"].includes(error?.code)) throw error;
+        saved = await db.query(
+          `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, headline, bio, institution, academic_level, role, interests)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
+           ON CONFLICT (firebase_uid) DO UPDATE SET
+             username = EXCLUDED.username, display_name = EXCLUDED.display_name,
+             headline = EXCLUDED.headline, bio = EXCLUDED.bio,
+             institution = EXCLUDED.institution, academic_level = EXCLUDED.academic_level,
+             interests = EXCLUDED.interests, updated_at = now()
+           RETURNING *`,
+          [...rowValues, JSON.stringify(interests)]
+        );
+      }
+
+      // The same facts on the unified student profile, so the dashboard, the AI
+      // memory and every other surface read the edit.
+      const sets = [];
+      const values = [];
+      const add = (column, value) => { values.push(value); sets.push(`${column} = $${values.length}`); };
+      if (headline !== undefined) add("headline", headline);
+      if (bio !== undefined) add("bio", bio);
+      values.push(JSON.stringify(interests));
+      sets.push(`interests = $${values.length}::jsonb`);
+      if (effectiveName !== undefined) { add("full_name", effectiveName); add("preferred_name", null); }
+      if (nextLevel) add("academic_level", nextLevel);
+      try {
+        values.push(req.user.uid);
+        await db.query(`UPDATE app_users SET ${sets.join(", ")}, updated_at = now() WHERE firebase_uid = $${values.length}`, values);
+      } catch (error) {
+        if (!["42P01", "42703"].includes(error?.code)) throw error;
+      }
+      try {
+        await db.query("UPDATE app_users SET faculty = $1, updated_at = now() WHERE firebase_uid = $2", [faculty || null, req.user.uid]);
+      } catch (error) {
+        if (!["42P01", "42703"].includes(error?.code)) throw error;
+      }
+      if (interests.length) await upsertLearnerMemoryFact(db, req.user.uid, "social_interests", interests.join(", "), "profile");
+      if (effectiveName !== undefined) {
+        // A name typed on the social profile is the student's name everywhere.
         await ensureUnifiedUser(db, {
           uid: req.user.uid,
           email: req.user.email || current.email,
-          fullName: displayName,
-          role: req.user.admin ? "admin" : "student",
+          fullName: effectiveName,
+          role,
           nameChosenByUser: true
         });
       }
       const { rows } = await db.query("SELECT * FROM fc_social.profiles WHERE firebase_uid = $1", [req.user.uid]);
-      return res.json({ data: mapProfile(rows[0]) });
-    } catch (error) { return handleError(res, error); }
+      return res.json({ data: mapProfile(rows[0] || saved.rows[0]) });
+    } catch (error) { return handleError(res, error, "Could not save your social profile."); }
   });
 
   router.post("/reports", async (req, res) => {
@@ -1110,10 +1220,36 @@ function mapNotification(n) {
   return { summary: "Notification", type: "mention", ...n, read: Boolean(n.read), createdAt: n.createdAt || new Date().toISOString() };
 }
 
+const strList = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()).map((item) => item.trim()) : []);
+/** A list field from the profile editor: trimmed, de-blanked and capped. */
+const listInput = (value, max, itemMax) => strList(Array.isArray(value) ? value.map((item) => clean(item, itemMax)) : []).slice(0, max);
+
+/** The privacy switches the profile editor writes; always a complete object. */
+export const DEFAULT_SOCIAL_PRIVACY = Object.freeze({
+  profileVisibility: "public",
+  showInstitution: true,
+  showOnlineStatus: false,
+  allowMessagesFrom: "everyone"
+});
+
+function normalizePrivacy(value, current = DEFAULT_SOCIAL_PRIVACY) {
+  const p = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const base = current && typeof current === "object" && !Array.isArray(current) ? current : DEFAULT_SOCIAL_PRIVACY;
+  const visibility = p.profileVisibility !== undefined ? p.profileVisibility : base.profileVisibility;
+  const messages = p.allowMessagesFrom !== undefined ? p.allowMessagesFrom : base.allowMessagesFrom;
+  return {
+    profileVisibility: ["public", "connections", "private"].includes(visibility) ? visibility : DEFAULT_SOCIAL_PRIVACY.profileVisibility,
+    showInstitution: typeof p.showInstitution === "boolean" ? p.showInstitution : base.showInstitution !== false,
+    showOnlineStatus: typeof p.showOnlineStatus === "boolean" ? p.showOnlineStatus : base.showOnlineStatus === true,
+    allowMessagesFrom: ["everyone", "followers", "friends"].includes(messages) ? messages : DEFAULT_SOCIAL_PRIVACY.allowMessagesFrom
+  };
+}
+
 function mapProfile(p) {
   const seed = String(p.firebase_uid || p.username || "fc");
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) % 360;
+  const createdAt = p.created_at ? new Date(p.created_at).toISOString() : new Date().toISOString();
   return {
     id: p.firebase_uid,
     username: p.username,
@@ -1121,14 +1257,23 @@ function mapProfile(p) {
     headline: p.headline || "",
     bio: p.bio || "",
     institution: p.institution || "",
+    faculty: p.faculty || "",
     academicLevel: p.academic_level || "",
+    roleLabel: p.role_label || "",
+    website: p.website || "",
     avatarUrl: p.avatar_url || null,
     role: p.role || "student",
-    interests: Array.isArray(p.interests) ? p.interests : [],
+    skills: strList(p.skills),
+    interests: strList(p.interests),
+    achievements: strList(p.achievements),
+    privacy: normalizePrivacy(p.privacy),
     hue: 16 + (hash % 36),
     verified: p.role === "admin",
+    profileVisibility: normalizePrivacy(p.privacy).profileVisibility,
     followerCount: 0,
     followingCount: 0,
-    joinedAt: p.created_at ? new Date(p.created_at).toISOString() : new Date().toISOString()
+    // The joined date is the real one: the card used to print today's month.
+    createdAt,
+    joinedAt: createdAt
   };
 }

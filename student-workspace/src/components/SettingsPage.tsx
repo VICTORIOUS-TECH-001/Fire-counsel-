@@ -17,17 +17,17 @@ import {
   X,
 } from 'lucide-react';
 import {
-  ApiError,
-  loadCurrentStudentProfile,
+  ACADEMIC_LEVEL_OPTIONS,
+  describeSaveError,
   loadInstitutionDirectory,
   loadProfileGeo,
-  saveStudentRegistration,
   updateStudentProfile,
   type InstitutionDirectoryEntry,
   type ProfileGeoState,
+  type StudentProfilePatch,
 } from '../lib/api.ts';
 import { changeWorkspacePassword } from '../lib/passwordChange.ts';
-import { currentFirebaseUser, FIREBASE_STORAGE_BUCKET } from '../lib/firebase.ts';
+import { checkPhotoFile, saveProfilePhoto } from '../lib/profilePhoto.ts';
 import defaultAvatar from '../assets/images/avatar_student_hillary.jpg';
 import type { UserProfile } from '../shared/types.ts';
 
@@ -37,7 +37,7 @@ interface SettingsPageProps {
   onSignOut: () => void;
 }
 
-const ACADEMIC_LEVELS = ['100 Level', '200 Level', '300 Level', '400 Level', '500 Level', '600 Level', 'Postgraduate', 'Other'];
+const ACADEMIC_LEVELS = [...ACADEMIC_LEVEL_OPTIONS];
 
 const inputClass =
   'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0C10] pl-10 pr-3.5 py-2.5 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#FF8C1A]';
@@ -45,19 +45,6 @@ const plainInputClass =
   'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0C10] px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#FF8C1A]';
 const labelClass = 'block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1.5';
 const fieldIconClass = 'w-4 h-4 text-neutral-400 dark:text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none';
-
-/** Center-crops any image file to a square JPEG so the avatar circle never stretches. */
-async function cropToSquareJpeg(file: File, size = 512): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Your browser could not process the photo. Try a smaller image.');
-  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
-  return canvas.toDataURL('image/jpeg', 0.9);
-}
 
 /** The orange scales-of-justice ornament behind the page heading. */
 function JusticeSigil(): React.ReactElement {
@@ -196,6 +183,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    setFullName(user.fullName);
+    setAcademicLevel(user.academicLevel);
+    setInstitutionChoice(user.institution ? '__current__' : '');
+    setInstitutionOther('');
+    setPhone(user.phone || '');
+    setFaculty(user.faculty || user.department || '');
+    setStateOfOrigin(user.stateOfOrigin || '');
+    setLocalGovernment(user.localGovernmentArea || '');
+  }, [user.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     loadInstitutionDirectory('')
       .then((rows) => setInstitutions(rows))
       .catch(() => setInstitutions([]));
@@ -228,39 +226,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated 
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      setPhotoMsg('Choose a JPG, PNG, or WebP photo.');
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      setPhotoMsg('Photos must be 8 MB or smaller.');
+    const problem = checkPhotoFile(file);
+    if (problem) {
+      setPhotoMsg(problem);
       return;
     }
     setPhotoBusy(true);
     setPhotoMsg(null);
     try {
-      const jpegDataUrl = await cropToSquareJpeg(file);
-      const fbUser = currentFirebaseUser();
-      if (!fbUser) throw new Error('Your session expired. Sign in again to upload a photo.');
-      const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
-      const { updateProfile } = await import('firebase/auth');
-      const photoRef = ref(getStorage(undefined, FIREBASE_STORAGE_BUCKET), `users/${fbUser.uid}/profile-photo.jpg`);
-      const blob = await (await fetch(jpegDataUrl)).blob();
-      await uploadBytes(photoRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(photoRef);
-      await updateProfile(fbUser, { photoURL: url });
-      const updated = await updateStudentProfile({ avatarUrl: url });
+      const updated = await saveProfilePhoto(file);
       onUserUpdated(updated);
       setPhotoMsg('Profile photo updated.');
     } catch (err) {
-      const code = (err as { code?: string } | null)?.code || '';
-      if (code === 'storage/no-default-bucket' || code === 'storage/bucket-not-found') {
-        setPhotoMsg('Profile photo upload is not configured yet. Please try again later.');
-      } else if (code === 'storage/unauthorized' || code === 'storage/unauthenticated') {
-        setPhotoMsg('Your session expired. Sign in again to upload a photo.');
-      } else {
-        setPhotoMsg(err instanceof Error ? err.message : 'Could not upload your photo.');
-      }
+      setPhotoMsg(describeSaveError(err, 'Could not upload your photo.'));
     } finally {
       setPhotoBusy(false);
     }
@@ -272,49 +250,42 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated 
     setSavedMsg(null);
     setSavedError(false);
     try {
-      const updated = await updateStudentProfile({
-        fullName,
+      // One request saves the whole card: the name, the level, the institution,
+      // the state + LGA, the phone and the faculty. Registration fields are
+      // written by the server's own validated registration code.
+      const patch: StudentProfilePatch = {
+        fullName: fullName.trim(),
         academicLevel: academicLevel || undefined,
         phone: phone.trim() || null,
-        faculty,
-      });
-
-      // State + LGA and institution membership changes go through the same
-      // validated registration endpoint Complete Profile uses.
-      const registrationPatch: Record<string, unknown> = {};
-      const originChanged = (stateOfOrigin && stateOfOrigin !== user.stateOfOrigin)
-        || (localGovernment && localGovernment !== user.localGovernmentArea);
-      if (originChanged && stateOfOrigin && localGovernment) {
-        registrationPatch.state_of_origin = stateOfOrigin;
-        registrationPatch.local_government_area = localGovernment;
+        faculty: faculty.trim(),
+      };
+      if (stateOfOrigin && localGovernment
+        && (stateOfOrigin !== user.stateOfOrigin || localGovernment !== user.localGovernmentArea)) {
+        patch.stateOfOrigin = stateOfOrigin;
+        patch.localGovernmentArea = localGovernment;
       }
       if (institutionChoice === '__other__') {
         const request = institutionOther.trim();
-        if (request.length >= 4 && request !== user.institution) {
-          registrationPatch.institution_request = request;
-          registrationPatch.level = academicLevel;
-        }
+        if (request.length >= 4 && request !== user.institution) patch.institutionRequest = request;
       } else if (institutionChoice && institutionChoice !== '__current__' && institutionChoice !== currentInstitutionId) {
-        const chosen = institutions.find((inst) => inst.id === institutionChoice);
-        if (chosen) {
-          registrationPatch.institution_id = chosen.id;
-          registrationPatch.level = academicLevel;
-        }
-      } else if (academicLevel && academicLevel !== user.academicLevel && user.institution) {
-        registrationPatch.level = academicLevel;
+        patch.institutionId = institutionChoice;
       }
 
-      let merged = updated;
-      if (Object.keys(registrationPatch).length > 0) {
-        await saveStudentRegistration(registrationPatch);
-        const refreshed = await loadCurrentStudentProfile().catch(() => null);
-        if (refreshed) merged = refreshed.user;
-      }
-      onUserUpdated(merged);
+      const updated = await updateStudentProfile(patch);
+      onUserUpdated(updated);
+      // The form shows what was actually stored, not what was typed.
+      setFullName(updated.fullName);
+      setAcademicLevel(updated.academicLevel);
+      setInstitutionChoice(updated.institution ? '__current__' : '');
+      setInstitutionOther('');
+      setPhone(updated.phone || '');
+      setFaculty(updated.faculty || '');
+      setStateOfOrigin(updated.stateOfOrigin || '');
+      setLocalGovernment(updated.localGovernmentArea || '');
       setSavedMsg('Profile saved.');
     } catch (err) {
       setSavedError(true);
-      setSavedMsg(err instanceof ApiError || err instanceof Error ? err.message : 'Unable to save profile.');
+      setSavedMsg(describeSaveError(err, 'Unable to save profile.'));
     } finally {
       setSaving(false);
     }

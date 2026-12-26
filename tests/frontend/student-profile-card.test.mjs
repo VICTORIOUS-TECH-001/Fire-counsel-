@@ -7,6 +7,7 @@ const root = resolve(import.meta.dirname, "../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
 
 const settings = read("student-workspace/src/components/SettingsPage.tsx");
+const photos = read("student-workspace/src/lib/profilePhoto.ts");
 const api = read("student-workspace/src/lib/api.ts");
 const backend = read("backend/src/routes/unifiedStudent.js");
 
@@ -34,14 +35,29 @@ test("the profile card ships the bundled student avatar as the empty-photo fallb
   assert.match(settings, /user\.avatarUrl \|\| defaultAvatar/, "a stored photo wins over the bundled fallback");
 });
 
-test("Change Photo uploads an owned Firebase Storage object and stores its URL on the unified profile", () => {
-  assert.match(settings, /firebase\/storage/, "the upload uses Firebase Storage");
-  assert.match(settings, /users\/\$\{fbUser\.uid\}\/profile-photo\.jpg/, "each student owns exactly one photo object");
-  assert.match(settings, /cropToSquareJpeg/, "photos are center-cropped to a square before upload");
-  assert.match(settings, /updateStudentProfile\(\{ avatarUrl: url \}\)/, "the download URL is saved on the Neon profile row");
+test("Change Photo posts the cropped photo to the profile API and stores it on the unified profile", () => {
+  assert.match(photos, /cropToSquareJpeg/, "photos are center-cropped to a square before upload");
+  assert.match(api, /export async function uploadStudentPhoto\(image: Blob\)/, "the photo goes to Fire Counsel's own API");
+  assert.match(api, /\/api\/v1\/student\/photo/, "the endpoint is /api/v1/student/photo");
+  assert.match(photos, /uploadStudentPhoto\(blob\)/, "the cropped bytes are what is uploaded");
+  assert.match(photos, /updateStudentProfile\(\{ avatarUrl: url \}\)/, "the photo URL is saved on the Neon profile row");
+  assert.match(photos, /photoRouteMissing/, "an older server without the photo route still saves a photo");
+  assert.match(photos, /firebase\/storage/, "the Firebase Storage upload remains as the fallback");
+  assert.match(photos, /users\/\$\{fbUser\.uid\}\/profile-photo\.jpg/, "each student owns exactly one photo object");
   const rules = read("firebase/storage.rules");
   assert.match(rules, /match \/users\/\{uid\}\/profile-photo\.jpg/, "Storage rules allow the owner to write only their own photo");
   assert.match(rules, /request\.auth\.uid == uid/, "the upload path is bound to the signed-in uid");
+  assert.match(backend, /router\.post\("\/photo"/, "the API stores the photo itself");
+  assert.match(backend, /saveStudentAvatar/, "the bytes are sniffed, capped and stored in Neon");
+});
+
+test("a photo is served from this origin so nothing depends on a reachable third party", () => {
+  const app = read("backend/src/app.js");
+  const studentPhotos = read("backend/src/services/studentPhotos.js");
+  assert.match(app, /app\.get\("\/media\/avatar\/:file"/, "the avatar is served by Fire Counsel");
+  assert.match(studentPhotos, /Cache-Control"?,\s*"public, max-age=31536000, immutable/, "a served photo may be cached for good");
+  assert.match(studentPhotos, /MAX_AVATAR_BYTES = 2 \* 1024 \* 1024/, "photos are capped at 2 MB");
+  assert.match(studentPhotos, /avatarMimeType/, "the real image type is sniffed from the bytes");
 });
 
 test("Change Password reauthenticates the Firebase session instead of a fake button", () => {
@@ -73,9 +89,38 @@ test("the profile page is centered and no longer carries the workspace governanc
   assert.doesNotMatch(settings, /Unified Fire Counsel AI/, "the AI/Neon status card was removed with it");
 });
 
+test("the Student Profile card saves name, level, institution, state, phone and faculty in one request", () => {
+  assert.match(settings, /const patch: StudentProfilePatch/, "the card builds one patch");
+  assert.match(settings, /updateStudentProfile\(patch\)/, "the whole card is saved in one request");
+  assert.match(settings, /patch\.institutionId = institutionChoice/, "a chosen institution goes to the profile API");
+  assert.match(settings, /patch\.institutionRequest = request/, "an institution that is not listed is a request");
+  assert.match(settings, /patch\.stateOfOrigin/, "state of origin is saved with the same request");
+  assert.match(settings, /describeSaveError\(err, 'Unable to save profile\.'\)/, "a failed save shows the reason");
+  assert.doesNotMatch(settings, /saveStudentRegistration/, "the card no longer needs the installation-bound registration call");
+  assert.match(api, /institutionId\?: string/, "the profile patch type carries the institution");
+  assert.match(api, /stateOfOrigin\?: string/, "the profile patch type carries the state");
+  assert.match(backend, /resolveInstitutionInput/, "the server validates the institution");
+  assert.match(backend, /applyRegistration\(db, \{ uid: req\.user\.uid, input: registrationPatch \}\)/, "registration fields use the shared validated writer");
+  assert.match(backend, /validateFaculty\(body\.faculty\)/, "an empty Faculty box is stored as NULL, not an empty string");
+});
+
+test("the social profile editor stores what it shows", () => {
+  const view = read("student-workspace/src/components/social/MessagesProfile.tsx");
+  const social = read("backend/src/routes/social.js");
+  assert.match(view, /onPhotoChange/, "the social profile can change the photo");
+  assert.match(view, /Display name/, "the social profile can change the name");
+  assert.match(view, /setSaveError\(err instanceof Error/, "a refused save is shown, not swallowed");
+  assert.match(view, /nextName !== profile\.displayName/, "only an edited name is sent, so a re-save never rewrites the profile name");
+  assert.match(social, /faculty, role_label, website, skills, interests, achievements, privacy/, "every edited field is written");
+  assert.match(social, /roleLabel: p\.role_label/, "and returned to the client");
+  assert.match(social, /achievements: strList\(p\.achievements\)/);
+  assert.match(social, /privacy: normalizePrivacy\(p\.privacy\)/);
+  assert.match(social, /createdAt,/, "the profile carries its real joined date");
+});
+
 test("the dashboard Firebase app carries the storage bucket so Change Photo can upload", () => {
   const firebase = read("student-workspace/src/lib/firebase.ts");
   assert.match(firebase, /storageBucket:/, "initializeApp names a bucket, so getStorage() finds a default bucket");
   assert.match(firebase, /fire-counsel\.firebasestorage\.app/, "the bucket matches /firebase/firebase-config.mjs");
-  assert.match(settings, /getStorage\(undefined, FIREBASE_STORAGE_BUCKET\)/, "the upload names the bucket explicitly");
+  assert.match(photos, /getStorage\(undefined, FIREBASE_STORAGE_BUCKET\)/, "the fallback upload names the bucket explicitly");
 });
