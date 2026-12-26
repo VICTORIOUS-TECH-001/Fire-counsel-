@@ -111,7 +111,12 @@
     "cases.css",
     "cases.mjs",
     "admin-cases.mjs",
-    "data/case-samples.json"
+    "data/case-samples.json",
+    "social.html",
+    "social-app.js",
+    "social.css",
+    "admin-social.mjs",
+    "admin-social.css"
   ],
   "assetExtensions": [
     ".png",
