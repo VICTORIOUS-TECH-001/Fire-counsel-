@@ -86,8 +86,10 @@ test("Student Dashboard routes Create Exam and Open/Take Exam straight into the 
   assert.match(results, /Built-in Exam Hall Results · Marked by Victorious AI/);
   assert.match(results, /\/exam-results\.html/);
 
-  assert.match(settings, /Victorious AI performs all exam creation/);
-  assert.match(settings, /Create Exam in Hall/);
+  // The Workspace Governance card that used to repeat these links on the
+  // profile page was removed; Create Exam / Exam Hall live in the shell.
+  assert.doesNotMatch(settings, /Victorious AI performs all exam creation/);
+  assert.doesNotMatch(settings, /Workspace Governance/);
 
   const jsMatch = builtHtml.match(/\/student-workspace\/bundle\/(index-[A-Za-z0-9_-]+\.js)/);
   assert.ok(jsMatch, "Built bundle script must exist in index.html");

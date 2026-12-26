@@ -11,13 +11,19 @@ import {
 } from 'firebase/auth';
 import { FIRE_COUNSEL_URL } from './fireCounselSite.ts';
 
-// Public web settings of Fire Counsel's Firebase project (same as /firebase/auth-client.mjs).
+// Public web settings of Fire Counsel's Firebase project (same as
+// /firebase/firebase-config.mjs — including storageBucket, without which
+// getStorage() throws storage/no-default-bucket and photo uploads fail).
+export const FIREBASE_STORAGE_BUCKET = 'fire-counsel.firebasestorage.app';
 const auth = getAuth(
   initializeApp({
     apiKey: 'AIzaSyA8dUZ2F2cMVVxN8j9DoplnOqDBaCi0-gg',
     authDomain: 'fire-counsel.firebaseapp.com',
     projectId: 'fire-counsel',
+    storageBucket: FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: '754484132934',
     appId: '1:754484132934:web:d39c2075187f754a195e47',
+    measurementId: 'G-8ETFZVZS7W',
   })
 );
 
