@@ -114,7 +114,12 @@
     "data/case-samples.json",
     "social.html",
     "social-app.js",
+    "social-core.mjs",
+    "social-demo.mjs",
     "social.css",
+    "smas.html",
+    "smas.mjs",
+    "smas.css",
     "admin-social.mjs",
     "admin-social.css"
   ],
@@ -149,6 +154,10 @@
     "/complete-profile/": "/complete-profile.html",
     "/dashboard": "/student-workspace",
     "/dashboard/": "/student-workspace",
+    "/social": "/social.html",
+    "/social/": "/social.html",
+    "/smas": "/smas.html",
+    "/smas/": "/smas.html",
     "/cases": "/cases.html",
     "/cases/": "/cases.html"
   },

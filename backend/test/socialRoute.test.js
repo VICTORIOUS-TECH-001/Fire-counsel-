@@ -25,8 +25,8 @@ describe("social route", () => {
       assert.equal(DEFAULT_SOCIAL_SETTINGS.allowDirectMessages, true);
     });
 
-    it("uses clean_real_only feed mode (no fake seeded content)", () => {
-      assert.equal(DEFAULT_SOCIAL_SETTINGS.feedMode, "clean_real_only");
+    it("starts with explicitly marked demo students for testing", () => {
+      assert.equal(DEFAULT_SOCIAL_SETTINGS.feedMode, "public_with_demo");
     });
 
     it("is frozen and cannot be modified", () => {

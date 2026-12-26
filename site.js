@@ -121,10 +121,9 @@
     links.splice(publicationsIndex >= 0 ? publicationsIndex + 1 : links.length, 0, { label: "Library", href: "./library.html" });
     return links;
   }
-  // Fire Counsel Social lives in the authenticated Student Workspace. Repair
-  // the retired social.html destination in old published footers and preserve
-  // this first-class link even when live footer content predates the feature.
-  const FIRE_COUNSEL_SOCIAL_HREF = "/student-workspace?tab=social";
+  // Public Fire Counsel Social is readable without a workspace login. The
+  // Student Workspace mounts the same UI for signed-in students.
+  const FIRE_COUNSEL_SOCIAL_HREF = "/social.html";
   const isSocialLink = item => /fire counsel social/i.test(String(item?.label || ""))
     || /(?:^|\/)social(?:\.html)?(?:[/?#]|$)/i.test(String(item?.href || ""));
   function ensureSocialLink(items) {

@@ -46,7 +46,8 @@ export const APPLY = [
   "025_publication_hashtags_source.sql",
   "026_unified_student_social_workspace.sql",
   "027_case_portal.sql",
-  "028_student_profile_editing.sql"
+  "028_student_profile_editing.sql",
+  "029_social_administration_suite.sql"
 ];
 
 

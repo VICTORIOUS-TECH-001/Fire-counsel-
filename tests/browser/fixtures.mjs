@@ -76,6 +76,7 @@ export async function stubAuth(page, { user = null } = {}) {
       export async function changeAccountPassword() { window.__auth.passwordChanges++; }
       export async function requestAccountVerification() { window.__auth.verificationCalls++; }
       export async function refreshAccount() { window.__auth.refreshCalls++; return firebaseAuth.currentUser; }
+      export async function updateAccountPhoto(photoURL) { window.__auth.photoURL = photoURL; if (firebaseAuth.currentUser) firebaseAuth.currentUser.photoURL = photoURL; }
       export async function signOut() { window.__auth.setUser(null); }
       export async function apiRequest(path, options = {}) {
         const headers = new Headers(options.headers);

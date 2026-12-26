@@ -117,4 +117,5 @@ test("the Social tab is wrapped in an error boundary so a crash can never blank 
   assert.match(boundary, /class SocialErrorBoundary/);
   const page = readFileSync(resolve(root, "student-workspace/src/components/social/SocialPage.tsx"), "utf8");
   assert.match(page, /normalizeSocialBootstrap\(data\)/);
+  assert.match(page, /mountSocial\(root\.current/);
 });

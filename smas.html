@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08090b">
+  <meta name="robots" content="noindex,nofollow">
+  <title>SMAS · Social Media Administration Suite</title>
+  <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
+  <link rel="stylesheet" href="./smas.css">
+</head>
+<body>
+  <div class="smas-shell">
+    <aside class="smas-sidebar" aria-label="SMAS navigation">
+      <a class="smas-brand" href="./admin.html"><span><img src="./assets/images/social/logo.png" alt="" width="31" height="34"></span><div><strong>SMAS<span>.</span></strong><small>SOCIAL MEDIA ADMINISTRATION SUITE</small></div></a>
+      <p class="smas-side-label">MANAGEMENT</p>
+      <nav id="smas-nav"></nav>
+      <div class="smas-side-bottom"><a href="./social.html" target="_blank" rel="noopener">Open public social site ↗</a><a href="./admin.html">← Back to Admin Studio</a></div>
+    </aside>
+    <div class="smas-workspace">
+      <header class="smas-top"><div><span class="smas-eyebrow">FIRE COUNSEL · ADMINISTRATION</span><strong>Social Media Administration Suite</strong></div><div><span class="smas-status" id="smas-status" role="status">CHECKING ACCESS</span><button type="button" id="smas-signout" class="smas-button smas-secondary" hidden>Sign out</button></div></header>
+      <main class="smas-main" id="smas-main" aria-live="polite"></main>
+    </div>
+  </div>
+  <div class="smas-toast" id="smas-toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="./smas.mjs"></script>
+</body>
+</html>
