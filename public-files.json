@@ -66,6 +66,7 @@
     "registration-gate.mjs",
     "ai-studio.mjs",
     "ai-markdown.mjs",
+    "admin-escape.mjs",
     "examiner.mjs",
     "examiner-voice.mjs",
     "examiner-packet.mjs",

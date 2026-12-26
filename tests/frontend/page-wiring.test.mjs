@@ -145,6 +145,27 @@ test("AI welcome restores the original layout/animation without the requested st
   assert.match(read("ai.html"), /id="ai-workspace"/);
 });
 
+test("AI chat composer defaults to the normal chat box before any script runs", () => {
+  // setMode() in ai-studio.mjs reveals the options a mode/task needs, but
+  // the static markup must already be the normal chat: only "Search web"
+  // visible, every case/notes/questions/mock-exam control hidden. When the
+  // studio module failed to load (a missing allowlisted import), all of
+  // those controls rendered over the chat box instead.
+  const html = read("ai.html");
+  const options = [...html.matchAll(/<label class="ai-option[^"]*"[^>]*data-for="([^"]+)"[^>]*>(.*?)<\/label>/gs)];
+  assert.ok(options.length >= 9, "all composer options are present");
+  for (const [whole, modes, body] of options) {
+    const tag = whole.slice(0, whole.indexOf(">") + 1);
+    // The one option plain chat (mode=chat, no task) shows is Search web:
+    // data-for includes chat, it carries no data-task, and its
+    // data-not-task only hides it for the mock-exam task.
+    const isPlainChat = modes.split(" ").includes("chat") && !/\bdata-task=/.test(tag) && /\bdata-not-task="/.test(tag);
+    assert.equal(/\bhidden\b/.test(tag), !isPlainChat,
+      `option for "${modes}" (${body.slice(0, 40)}) starts ${isPlainChat ? "visible" : "hidden"}: ${tag}`);
+  }
+  assert.match(html, /id="ai-web-search"[^>]*checked/, "normal chat keeps web search on by default");
+});
+
 test("every admin navigation item has exactly one panel, with one initially visible", () => {
   const html = read("admin.html");
   const panels = [...html.matchAll(/<section\b[^>]*id="panel-([^"]+)"[^>]*>/g)];

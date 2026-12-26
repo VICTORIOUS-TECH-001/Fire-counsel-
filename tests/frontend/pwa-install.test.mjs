@@ -84,7 +84,7 @@ test("the sheet stops for good once the app is installed", () => {
   assert.ok(publicFiles.files.includes("pwa-install.css"), "the styles are served publicly");
 
   const worker = read("sw.js");
-  assert.match(worker, /fire-counsel-shell-v77/);
+  assert.match(worker, /fire-counsel-shell-v78/);
   for (const asset of ["./pwa-install.css", "./pwa-install.mjs", "./assets/fire-counsel-maskable-512.png", "./assets/apple-touch-icon.png"]) {
     assert.ok(worker.includes(`"${asset}"`), `${asset} is in the offline shell`);
   }
