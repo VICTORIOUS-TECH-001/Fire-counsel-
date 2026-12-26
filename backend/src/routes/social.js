@@ -821,6 +821,116 @@ export function createSocialRouter({
     } catch (error) { return handleError(res, error); }
   });
 
+  // ---------------- People (profiles), demo people & post repair ----------------
+
+  // List social profiles (people) with optional search — powers the Social admin "People" tab.
+  router.get("/admin/profiles", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const q = clean(req.query?.q || "", 80).toLowerCase();
+      const base = "SELECT * FROM fc_social.profiles";
+      const rowsRes = q
+        ? await db.query(
+            `${base} WHERE lower(display_name) LIKE $1 OR lower(username) LIKE $1 OR lower(institution) LIKE $1 OR lower(headline) LIKE $1 ORDER BY updated_at DESC LIMIT 300`,
+            [`%${q}%`]
+          )
+        : await db.query(`${base} ORDER BY updated_at DESC LIMIT 300`);
+      return res.json({ data: { profiles: rowsRes.rows.map(mapProfile), total: rowsRes.rows.length } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Delete a profile (e.g. a demo person) and everything they authored or left behind.
+  router.delete("/admin/profiles/:id", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const id = clean(req.params.id, 128);
+      if (!id) return res.status(400).json({ error: "Missing profile reference.", code: "VALIDATION_ERROR" });
+      await db.query("DELETE FROM fc_social.posts WHERE data->>'authorId' = $1", [id]);
+      await db.query("DELETE FROM fc_social.comments WHERE data->>'authorId' = $1", [id]);
+      await db.query("DELETE FROM fc_social.follows WHERE data->>'fromId' = $1 OR data->>'toId' = $1", [id]);
+      await db.query("DELETE FROM fc_social.bookmarks WHERE data->>'userId' = $1", [id]);
+      await db.query("DELETE FROM fc_social.profiles WHERE firebase_uid = $1", [id]);
+      return res.status(204).end();
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Edit any post's text, type, tags or status (admin repair / moderation).
+  router.put("/admin/posts/:id", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
+      if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
+      const post = { ...rows[0].data };
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      if (body.title !== undefined) post.title = clean(body.title, 240);
+      if (body.body !== undefined) post.body = clean(body.body, 8000);
+      if (body.tags !== undefined && Array.isArray(body.tags)) post.tags = body.tags.map((t) => clean(t, 40)).filter(Boolean).slice(0, 8);
+      if (["text", "article", "question", "poll", "announcement"].includes(body.type)) post.type = body.type;
+      if (typeof body.status === "string" && ["published", "hidden", "deleted"].includes(body.status)) post.status = body.status;
+      post.updatedAt = new Date().toISOString();
+      await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(post), post.id]);
+      return res.json({ data: post });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Seed demo people the administrator can review and delete in the Social admin.
+  const DEMO_FIRST = ["Ada","Chidi","Ngozi","Emeka","Blessing","Tunde","Fatima","Ibrahim","Chiamaka","Oluwaseun","Zainab","Kunle","Aisha","Ifeoma","Daniel","Halima","Sade","Uche","Mohammed","Amaka"];
+  const DEMO_LAST = ["Okafor","Adeyemi","Eze","Bello","Okonkwo","Ibrahim","Balogun","Abubakar","Nwosu","Olawale","Yusuf","Chukwu","Danjuma","Okeke","Suleiman","Afolabi","Mohammed","Etim","Onyeka","Lawal"];
+  const DEMO_INSTITUTIONS = ["University of Lagos","University of Ibadan","University of Nigeria, Nsukka","Ahmadu Bello University","Obafemi Awolowo University","University of Benin","Lagos State University","University of Calabar"];
+  const DEMO_INTERESTS = ["Constitutional Law","Evidence","Contract","Criminal Law","Equity & Trusts","Jurisprudence","Land Law","International Law","ADR","Legal Writing"];
+  router.post("/admin/demo-people", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const count = Math.min(Math.max(parseInt(req.body?.count, 10) || 10, 1), 50);
+      const withPosts = Boolean(req.body?.withPosts);
+      const created = [];
+      for (let i = 0; i < count; i++) {
+        const first = DEMO_FIRST[Math.floor(Math.random() * DEMO_FIRST.length)];
+        const last = DEMO_LAST[Math.floor(Math.random() * DEMO_LAST.length)];
+        const displayName = `${first} ${last}`;
+        const baseUser = `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, "");
+        const username = `${baseUser}${Math.floor(Math.random() * 9000 + 1000)}`;
+        const uid = `demo-${randomUUID().slice(0, 12)}`;
+        const institution = DEMO_INSTITUTIONS[Math.floor(Math.random() * DEMO_INSTITUTIONS.length)];
+        const interests = Array.from(new Set([
+          DEMO_INTERESTS[Math.floor(Math.random() * DEMO_INTERESTS.length)],
+          DEMO_INTERESTS[Math.floor(Math.random() * DEMO_INTERESTS.length)]
+        ]));
+        const profile = {
+          firebase_uid: uid,
+          username,
+          display_name: displayName,
+          headline: "Law student · Fire Counsel",
+          bio: `${first} is a Nigerian law student exploring authorities, study circles and exam prep on Fire Counsel.`,
+          institution,
+          academic_level: ["100L","200L","300L","400L","500L"][Math.floor(Math.random() * 5)],
+          avatar_url: null,
+          role: "student",
+          interests
+        };
+        await db.query(
+          `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, headline, bio, institution, academic_level, avatar_url, role, interests, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb, now(), now())
+           ON CONFLICT (firebase_uid) DO NOTHING`,
+          [profile.firebase_uid, profile.username, profile.display_name, profile.headline, profile.bio, profile.institution, profile.academic_level, profile.avatar_url, profile.role, JSON.stringify(profile.interests)]
+        );
+        if (withPosts) {
+          const id = `post-${randomUUID().slice(0, 12)}`;
+          const post = {
+            id, authorId: uid, authorName: displayName, authorUsername: username, authorRole: "student",
+            institution, type: "text", isAnnouncement: false, isPinned: false,
+            title: "", body: `Hello Fire Counsel! I'm ${first}, a ${profile.academic_level} law student at ${institution}. Glad to be part of the community. #NewHere`,
+            groupId: null, tags: ["Introduction"], aiAssisted: false, likes: [], likeCount: 0, commentCount: 0,
+            createdAt: new Date().toISOString(), status: "published"
+          };
+          await db.query("INSERT INTO fc_social.posts (id, data) VALUES ($1, $2::jsonb)", [id, JSON.stringify(post)]);
+        }
+        created.push(mapProfile(profile));
+      }
+      return res.status(201).json({ data: { created, count: created.length } });
+    } catch (error) { return handleError(res, error, "Could not create demo people."); }
+  });
+
   return router;
 }
 

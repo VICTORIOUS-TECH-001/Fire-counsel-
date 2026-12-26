@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./ai-studio.css">
   <link rel="stylesheet" href="./auth-gate.css">
 <link rel="stylesheet" href="./branding.css">
+  <link rel="stylesheet" href="./admin-social.css">
 </head>
 <body data-auth-gate="pending">
 
@@ -45,6 +46,7 @@
       <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
       <button class="admin-tab" type="button" data-panel="publications"><span>✎</span>Publications</button>
       <button class="admin-tab" type="button" data-panel="cases"><span>⚖</span>Cases</button>
+      <button class="admin-tab" type="button" data-panel="social"><span>✦</span>Social media</button>
       <a class="admin-tab" id="sas-suite-link" href="./sas.html" hidden><span>⚑</span>Student Administration Suite</a>
       <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL Ai</a></div>
     </aside>
@@ -630,6 +632,143 @@
         </form>
       </section>
 
+      <section class="admin-panel" id="panel-social" aria-labelledby="social-title" hidden>
+        <div class="admin-heading">
+          <div>
+            <span class="eyebrow">NEON · FIRE COUNSEL SOCIAL</span>
+            <h1 id="social-title">Social media.</h1>
+            <p>Run the whole community from here — posts, people, announcements, study circles, reports and settings. Create demo people to test, then delete them when you&rsquo;re done.</p>
+          </div>
+          <span class="panel-status" id="social-panel-status">SIGN IN AS ADMIN</span>
+        </div>
+
+        <div class="social-tabs" role="tablist">
+          <button class="social-tab is-active" type="button" data-social-tab="overview">Overview</button>
+          <button class="social-tab" type="button" data-social-tab="posts">Posts</button>
+          <button class="social-tab" type="button" data-social-tab="people">People</button>
+          <button class="social-tab" type="button" data-social-tab="announcements">Announcements</button>
+          <button class="social-tab" type="button" data-social-tab="circles">Circles</button>
+          <button class="social-tab" type="button" data-social-tab="reports">Reports</button>
+          <button class="social-tab" type="button" data-social-tab="settings">Settings</button>
+        </div>
+
+        <section class="social-pane is-active" id="social-pane-overview" aria-labelledby="social-title">
+          <div class="social-stat-grid" id="social-stat-grid"></div>
+          <div class="social-admin-card">
+            <h3>Open the social site</h3>
+            <p>The public social media app is rebuilt and connects to this same Neon database. Open it to watch posts, people and circles render live.</p>
+            <a class="button button-primary" href="./social.html" target="_blank" rel="noopener">Open social site ↗</a>
+          </div>
+        </section>
+
+        <section class="social-pane" id="social-pane-posts" hidden aria-labelledby="social-title">
+          <div class="social-toolbar">
+            <input id="social-post-search" class="social-input" type="search" placeholder="Search posts by text, author or tag…" maxlength="120">
+            <button class="button button-light" id="social-post-refresh" type="button">Refresh</button>
+          </div>
+          <div id="social-posts-list" class="social-list"></div>
+        </section>
+
+        <section class="social-pane" id="social-pane-people" hidden aria-labelledby="social-title">
+          <div class="social-admin-card">
+            <h3>Create demo people</h3>
+            <p>Generate placeholder student profiles you can test with and then delete. They appear in the list below and in the public social site.</p>
+            <div class="social-row">
+              <label class="social-inline">How many
+                <select id="social-demo-count">
+                  <option value="5">5</option>
+                  <option value="10" selected>10</option>
+                  <option value="20">20</option>
+                  <option value="30">30</option>
+                </select>
+              </label>
+              <label class="social-inline"><input type="checkbox" id="social-demo-posts"> Give each a sample post</label>
+              <button class="button button-primary" id="social-demo-create" type="button">Create demo people</button>
+              <span class="fc-status" id="social-people-status" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="social-toolbar">
+            <input id="social-people-search" class="social-input" type="search" placeholder="Search people by name, username or school…" maxlength="120">
+          </div>
+          <div id="social-people-list" class="social-list"></div>
+        </section>
+
+        <section class="social-pane" id="social-pane-announcements" hidden aria-labelledby="social-title">
+          <div class="social-admin-card">
+            <h3>New official announcement</h3>
+            <label class="social-block">Title<input id="social-ann-title" type="text" maxlength="200" placeholder="e.g. Exam schedule released"></label>
+            <label class="social-block">Message<textarea id="social-ann-body" rows="4" maxlength="6000" placeholder="Write the announcement…"></textarea></label>
+            <div class="social-row">
+              <label class="social-inline"><input type="checkbox" id="social-ann-ai"> AI-assisted</label>
+              <button class="button button-primary" id="social-ann-submit" type="button">Post announcement</button>
+              <span class="fc-status" id="social-ann-status" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+          <div id="social-ann-list" class="social-list"></div>
+        </section>
+
+        <section class="social-pane" id="social-pane-circles" hidden aria-labelledby="social-title">
+          <div class="social-admin-card">
+            <h3>New official Study Circle</h3>
+            <label class="social-block">Name<input id="social-circle-name" type="text" maxlength="160" placeholder="e.g. Lagos Bar Finals Prep"></label>
+            <label class="social-block">Topic<input id="social-circle-topic" type="text" maxlength="120" placeholder="Nigerian Law"></label>
+            <label class="social-block">Institution / audience<input id="social-circle-inst" type="text" maxlength="160" placeholder="All Nigerian Universities"></label>
+            <label class="social-block">Description<textarea id="social-circle-desc" rows="3" maxlength="1200" placeholder="What this circle is about…"></textarea></label>
+            <div class="social-row">
+              <button class="button button-primary" id="social-circle-submit" type="button">Create circle</button>
+              <span class="fc-status" id="social-circle-status" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+          <div id="social-circle-list" class="social-list"></div>
+        </section>
+
+        <section class="social-pane" id="social-pane-reports" hidden aria-labelledby="social-title">
+          <div id="social-reports-list" class="social-list"></div>
+        </section>
+
+        <section class="social-pane" id="social-pane-settings" hidden aria-labelledby="social-title">
+          <div class="social-admin-card">
+            <h3>Social settings</h3>
+            <label class="social-block">Page title<input id="social-set-title" type="text" maxlength="120"></label>
+            <label class="social-block">Tagline<textarea id="social-set-tagline" rows="2" maxlength="300"></textarea></label>
+            <label class="social-block">Community guidelines (one per line)<textarea id="social-set-guidelines" rows="5"></textarea></label>
+            <div class="social-row">
+              <label class="social-inline"><input type="checkbox" id="social-set-posts"> Allow student posts</label>
+              <label class="social-inline"><input type="checkbox" id="social-set-circles"> Allow circle creation</label>
+              <label class="social-inline"><input type="checkbox" id="social-set-dms"> Allow direct messages</label>
+            </div>
+            <div class="social-row">
+              <button class="button button-primary" id="social-set-save" type="button">Save settings</button>
+              <span class="fc-status" id="social-set-status" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <div class="social-modal" id="social-post-modal" hidden>
+        <div class="social-modal-card">
+          <h3>Edit post</h3>
+          <label class="social-block">Title<input id="social-post-title" type="text" maxlength="240"></label>
+          <label class="social-block">Body<textarea id="social-post-body" rows="6" maxlength="8000"></textarea></label>
+          <label class="social-block">Type
+            <select id="social-post-type">
+              <option value="text">Text</option><option value="article">Article</option><option value="question">Question</option><option value="poll">Poll</option><option value="announcement">Announcement</option>
+            </select>
+          </label>
+          <label class="social-block">Status
+            <select id="social-post-status">
+              <option value="published">Published</option><option value="hidden">Hidden</option><option value="deleted">Deleted</option>
+            </select>
+          </label>
+          <div class="social-row">
+            <button class="button button-primary" id="social-post-save" type="button">Save changes</button>
+            <button class="button button-light" id="social-post-cancel" type="button">Cancel</button>
+            <span class="fc-status" id="social-post-form-status" role="status" aria-live="polite"></span>
+          </div>
+          <input type="hidden" id="social-post-edit-id">
+        </div>
+      </div>
+
                   <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="/student-workspace?tab=social" target="_blank" rel="noopener">Fire Counsel Social ↗</a> · <a href="./complete-profile.html">Student Profile</a> · Server-verified admin · Neon content · AI settings</span></footer>
 
     </section>
@@ -648,6 +787,7 @@
   <script type="module" src="./admin-workstation.mjs"></script>
   <script type="module" src="./admin-publications.mjs"></script>
   <script type="module" src="./admin-cases.mjs"></script>
+  <script type="module" src="./admin-social.mjs"></script>
   <script type="module" src="./presence.mjs"></script>
 <script type="module" src="./auth-gate.mjs"></script>
 <div class="auth-gate" id="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
