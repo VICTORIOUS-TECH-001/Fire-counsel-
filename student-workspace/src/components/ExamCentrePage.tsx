@@ -395,7 +395,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <a
             href={examHallCreateUrl()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-5 py-3 text-sm font-semibold text-white transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-5 py-3 text-sm font-semibold text-[#171721] transition-colors whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>Create examination in Exam Hall</span>
@@ -403,7 +403,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
           <button
             type="button"
             onClick={() => { resetWizard(); onOpenWizard(); }}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#F97316]/40 bg-[#EA580C]/10 hover:bg-[#EA580C] text-[#C2410C] dark:text-[#FB923C] hover:text-white px-4 py-3 text-sm font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-4 py-3 text-sm font-semibold transition-colors whitespace-nowrap"
           >
             <BookOpen className="w-4 h-4" />
             <span>Create from Library Sources</span>
@@ -412,9 +412,9 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
       </div>
 
       {/* Built-in Examination Hall Bridge Card */}
-      <div className="rounded-2xl border border-[#F97316]/40 bg-gradient-to-r from-[#EA580C]/15 via-[#EA580C]/[0.07] to-transparent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-[#FF8C1A]/40 bg-gradient-to-r from-[#FF8C1A]/15 via-[#FF8C1A]/[0.07] to-transparent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#EA580C] dark:text-[#FB923C]">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FF8C1A] dark:text-[#FF8C1A]">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Built-in Examination Hall · Victorious AI Does All the Work</span>
           </div>
@@ -428,7 +428,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <a
             href={examHallCreateUrl()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721] whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Exam in Hall</span>
@@ -450,11 +450,11 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'upcoming' ? 'all' : 'upcoming')}
           className={`text-left rounded-2xl border p-4 transition-colors ${
             statusFilter === 'upcoming'
-              ? 'border-[#F97316] bg-[#EA580C]/10'
+              ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
               : 'border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile'
           }`}
         >
-          <Calendar className="w-5 h-5 text-[#F97316] mb-2" />
+          <Calendar className="w-5 h-5 text-[#FF8C1A] mb-2" />
           <div className="text-xs text-neutral-500 dark:text-neutral-400">Upcoming</div>
           <div className="font-mono-tabular text-2xl font-bold text-neutral-900 dark:text-white mt-0.5">
             {upcomingCount + hallUpcomingCount}
@@ -466,7 +466,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'in_progress' ? 'all' : 'in_progress')}
           className={`text-left rounded-2xl border p-4 transition-colors ${
             statusFilter === 'in_progress'
-              ? 'border-[#F97316] bg-[#EA580C]/10'
+              ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
               : 'border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile'
           }`}
         >
@@ -482,7 +482,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
           onClick={() => setStatusFilter(statusFilter === 'results_ready' ? 'all' : 'results_ready')}
           className={`text-left rounded-2xl border p-4 transition-colors ${
             statusFilter === 'results_ready'
-              ? 'border-[#F97316] bg-[#EA580C]/10'
+              ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
               : 'border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile'
           }`}
         >
@@ -508,7 +508,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
             onClick={() => setStatusFilter(f.id as any)}
             className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
               statusFilter === f.id
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-[#FF8C1A] text-[#171721]'
                 : 'bg-white dark:bg-[#14151A] border border-neutral-200 dark:border-white/[0.08] text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -529,7 +529,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <a
                 href={examHallCreateUrl()}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2.5 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-semibold text-[#171721]"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create Exam in Exam Hall</span>
@@ -554,15 +554,15 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
               return (
                 <div
                   key={`hall-${h.id}`}
-                  className="rounded-2xl border border-[#F97316]/30 bg-white dark:bg-[#14151A] glass-tile p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="rounded-2xl border border-[#FF8C1A]/30 bg-white dark:bg-[#14151A] glass-tile p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-xl bg-[#EA580C]/15 border border-[#F97316]/30 flex items-center justify-center shrink-0">
-                      <Scale className="w-5 h-5 text-[#F97316]" />
+                    <div className="w-11 h-11 rounded-xl bg-[#FF8C1A]/15 border border-[#FF8C1A]/30 flex items-center justify-center shrink-0">
+                      <Scale className="w-5 h-5 text-[#FF8C1A]" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 mb-0.5">
-                        <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">Built-in Exam Hall</span>
+                        <span className="font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">Built-in Exam Hall</span>
                         <span aria-hidden="true">·</span>
                         <span>{h.course || 'Law'}</span>
                         <span aria-hidden="true">·</span>
@@ -603,7 +603,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                     )}
                     <a
                       href={examHallExamUrl(h.id)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2.5 text-xs font-semibold text-white whitespace-nowrap"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-semibold text-[#171721] whitespace-nowrap"
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>{isMarked ? 'Open in Exam Hall' : isInProgress ? 'Resume in Exam Hall' : 'Enter Exam Hall'}</span>
@@ -626,7 +626,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
               >
                 <div className="flex items-start gap-3.5 min-w-0">
                   <div className="w-11 h-11 rounded-xl bg-neutral-100 dark:bg-white/[0.05] border border-neutral-200 dark:border-white/10 flex items-center justify-center shrink-0">
-                    <Scale className="w-5 h-5 text-[#F97316]" />
+                    <Scale className="w-5 h-5 text-[#FF8C1A]" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 mb-0.5">
@@ -666,7 +666,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                     type="button"
                     disabled={isOpening}
                     onClick={() => onStartExam(ex.id)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-60 px-4 py-2.5 text-xs font-semibold text-white whitespace-nowrap"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-60 px-4 py-2.5 text-xs font-semibold text-[#171721] whitespace-nowrap"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>{isOpening ? 'Opening Exam Hall…' : isInProgress ? 'Resume in Exam Hall' : 'Open in Exam Hall'}</span>
@@ -718,7 +718,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                         step > n
                           ? 'bg-emerald-500 text-white'
                           : step === n
-                          ? 'bg-[#EA580C] text-white'
+                          ? 'bg-[#FF8C1A] text-[#171721]'
                           : 'bg-neutral-200 dark:bg-white/10 text-neutral-500 dark:text-neutral-400'
                       }`}
                     >
@@ -757,7 +757,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                           onClick={() => setCourseMode('preset')}
                           className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                             courseMode === 'preset'
-                              ? 'bg-[#EA580C] text-white'
+                              ? 'bg-[#FF8C1A] text-[#171721]'
                               : 'text-neutral-600 dark:text-neutral-400'
                           }`}
                         >
@@ -768,7 +768,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                           onClick={() => setCourseMode('custom')}
                           className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                             courseMode === 'custom'
-                              ? 'bg-[#EA580C] text-white'
+                              ? 'bg-[#FF8C1A] text-[#171721]'
                               : 'text-neutral-600 dark:text-neutral-400'
                           }`}
                         >
@@ -896,7 +896,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
               {/* STEP 2 — CUSTOM TOPICS & DATABASE CONTENT */}
               {step === 2 && (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-[#F97316]/30 bg-[#EA580C]/[0.06] p-4 space-y-3">
+                  <div className="rounded-xl border border-[#FF8C1A]/30 bg-[#FF8C1A]/[0.06] p-4 space-y-3">
                     <div>
                       <h3 className="text-xs font-semibold text-neutral-900 dark:text-white">
                         Write Your Own Topics, Authorities & Syllabus Notes
@@ -958,7 +958,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                           onClick={() => setSourceFilterTab(t.id)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                             sourceFilterTab === t.id
-                              ? 'bg-[#EA580C] text-white'
+                              ? 'bg-[#FF8C1A] text-[#171721]'
                               : 'bg-neutral-100 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-300'
                           }`}
                         >
@@ -994,13 +994,13 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                             onClick={() => toggleSelection(src)}
                             className={`w-full text-left rounded-xl border p-3 flex items-start justify-between gap-3 transition-colors ${
                               checked
-                                ? 'border-[#F97316] bg-[#EA580C]/10'
+                                ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
                                 : 'border-neutral-200 dark:border-white/[0.08] bg-neutral-50/70 dark:bg-[#181920]'
                             }`}
                           >
                             <div className="min-w-0">
                               <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
-                                <span className="capitalize font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                <span className="capitalize font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                                   {src.sourceType.replace('_', ' ')}
                                 </span>
                                 <span aria-hidden="true">·</span>
@@ -1019,7 +1019,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                             <span
                               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 ${
                                 checked
-                                  ? 'bg-[#EA580C] text-white'
+                                  ? 'bg-[#FF8C1A] text-[#171721]'
                                   : 'bg-white dark:bg-white/10 text-neutral-700 dark:text-neutral-200'
                               }`}
                             >
@@ -1076,7 +1076,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                             <span className="font-semibold text-neutral-700 dark:text-neutral-200">
                               Source Coverage ({coverage.totalPassages} indexed records)
                             </span>
-                            <span className="font-mono-tabular font-bold text-[#EA580C] dark:text-[#FB923C]">
+                            <span className="font-mono-tabular font-bold text-[#FF8C1A] dark:text-[#FF8C1A]">
                               {coverage.coveragePercent}%
                             </span>
                           </div>
@@ -1084,7 +1084,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                             <div
                               className={`h-full rounded-full ${
                                 coverage.coveragePercent >= 80
-                                  ? 'bg-[#F97316]'
+                                  ? 'bg-[#FF8C1A]'
                                   : coverage.coveragePercent >= 50
                                   ? 'bg-amber-500'
                                   : 'bg-red-500'
@@ -1184,7 +1184,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                             }
                             className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
                               active
-                                ? 'border-[#F97316] bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C]'
+                                ? 'border-[#FF8C1A] bg-[#FF8C1A]/15 text-[#FF8C1A] dark:text-[#FF8C1A]'
                                 : 'border-neutral-200 dark:border-white/10 text-neutral-600 dark:text-neutral-300'
                             }`}
                           >
@@ -1201,7 +1201,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                         type="checkbox"
                         checked={freeNavigation}
                         onChange={(e) => setFreeNavigation(e.target.checked)}
-                        className="accent-[#EA580C]"
+                        className="accent-[#FF8C1A]"
                       />
                       Allow free navigation between questions
                     </label>
@@ -1210,7 +1210,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                         type="checkbox"
                         checked={allowHints}
                         onChange={(e) => setAllowHints(e.target.checked)}
-                        className="accent-[#EA580C]"
+                        className="accent-[#FF8C1A]"
                       />
                       Allow authority hints during practice
                     </label>
@@ -1250,7 +1250,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                         onClick={() => setMarkingMode(opt.id)}
                         className={`w-full text-left rounded-xl border p-3.5 transition-colors ${
                           markingMode === opt.id
-                            ? 'border-[#F97316] bg-[#EA580C]/10'
+                            ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
                             : 'border-neutral-200 dark:border-white/[0.08] bg-neutral-50/70 dark:bg-[#171820]'
                         }`}
                       >
@@ -1270,7 +1270,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                           type="file"
                           accept=".txt,.md,.csv"
                           onChange={handleRubricFile}
-                          className="text-xs text-neutral-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#EA580C]/15 file:text-[#EA580C] file:font-semibold"
+                          className="text-xs text-neutral-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#FF8C1A]/15 file:text-[#FF8C1A] file:font-semibold"
                         />
                       </div>
                       {customRubricFilename && (
@@ -1297,7 +1297,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                       onClick={() => setScheduleMode('immediate')}
                       className={`text-left rounded-xl border p-4 ${
                         scheduleMode === 'immediate'
-                          ? 'border-[#F97316] bg-[#EA580C]/10'
+                          ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
                           : 'border-neutral-200 dark:border-white/10'
                       }`}
                     >
@@ -1311,7 +1311,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                       onClick={() => setScheduleMode('scheduled')}
                       className={`text-left rounded-xl border p-4 ${
                         scheduleMode === 'scheduled'
-                          ? 'border-[#F97316] bg-[#EA580C]/10'
+                          ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
                           : 'border-neutral-200 dark:border-white/10'
                       }`}
                     >
@@ -1410,7 +1410,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                           className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#171820] p-4 space-y-2.5"
                         >
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                            <span className="font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                               Question {idx + 1} · {q.questionType.replace('_', ' ')}
                             </span>
                             <div className="flex items-center gap-2">
@@ -1477,7 +1477,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                                 className="flex items-center justify-between text-xs bg-white dark:bg-[#0B0B0D] rounded-lg px-3 py-2 border border-neutral-200 dark:border-white/[0.06]"
                               >
                                 <span className="text-neutral-800 dark:text-neutral-200">{crit.criterion}</span>
-                                <span className="font-mono-tabular font-semibold text-[#F97316]">
+                                <span className="font-mono-tabular font-semibold text-[#FF8C1A]">
                                   {crit.maxMarks} marks
                                 </span>
                               </div>
@@ -1517,7 +1517,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                       customStudyNotes.trim().length < 10)
                   }
                   onClick={() => setStep((s) => (s + 1) as any)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-40 px-5 py-2.5 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-40 px-5 py-2.5 text-xs font-semibold text-[#171721]"
                 >
                   <span>Continue</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1529,7 +1529,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                   type="button"
                   disabled={wizardBusy}
                   onClick={handleGenerateExam}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-50 px-5 py-2.5 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-50 px-5 py-2.5 text-xs font-semibold text-[#171721]"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{wizardBusy ? 'Generating Grounded Paper...' : 'Generate exam paper'}</span>
@@ -1551,7 +1551,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                       type="button"
                       disabled={wizardBusy}
                       onClick={() => handlePublishAndAction('schedule')}
-                      className="rounded-xl border border-[#F97316] bg-[#EA580C]/15 px-4 py-2 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]"
+                      className="rounded-xl border border-[#FF8C1A] bg-[#FF8C1A]/15 px-4 py-2 text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]"
                     >
                       Schedule Exam
                     </button>
@@ -1560,7 +1560,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                     type="button"
                     disabled={wizardBusy}
                     onClick={() => handlePublishAndAction('start_now')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Approve &amp; Open in Exam Hall</span>

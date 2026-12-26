@@ -94,14 +94,14 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <a
             href={examHallResultUrl()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F97316]/40 bg-[#EA580C]/10 hover:bg-[#EA580C] text-[#C2410C] dark:text-[#FB923C] hover:text-white px-3.5 py-2 text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3.5 py-2 text-xs font-semibold transition-colors"
           >
             <span>Open Results Centre</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </a>
           <a
             href={examHallCreateUrl()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-3.5 py-2 text-xs font-semibold text-white"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-3.5 py-2 text-xs font-semibold text-[#171721]"
           >
             <span>Create Exam in Hall</span>
           </a>
@@ -117,7 +117,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                   {[h.course, h.submitted_at && new Date(h.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
                 </span>
               </a>
-              <span className="font-mono-tabular whitespace-nowrap font-semibold text-[#EA580C] dark:text-[#FB923C]">
+              <span className="font-mono-tabular whitespace-nowrap font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                 {h.score == null ? 'Being marked' : `${h.score} / ${h.total_marks}`}
               </span>
             </li>
@@ -253,7 +253,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
           <button
             type="button"
             onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#14151A] hover:border-[#F97316]/50 px-3.5 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#14151A] hover:border-[#FF8C1A]/50 px-3.5 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export PDF</span>
@@ -280,7 +280,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                   cx="50"
                   cy="50"
                   r={ringRadius}
-                  stroke={activeAttempt.passed ? '#F97316' : '#EF4444'}
+                  stroke={activeAttempt.passed ? '#FF8C1A' : '#EF4444'}
                   strokeWidth="9"
                   strokeLinecap="round"
                   fill="none"
@@ -305,7 +305,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                 {activeAttempt.examTitle}
               </h2>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
-                <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                <span className="font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                   {activeAttempt.gradeLabel ?? 'Pending'}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -324,7 +324,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
               type="button"
               disabled={regrading}
               onClick={handleRetryGrading}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] px-4 py-2.5 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] px-4 py-2.5 text-xs font-semibold text-[#171721]"
             >
               <RefreshCw className={`w-4 h-4 ${regrading ? 'animate-spin' : ''}`} />
               <span>{regrading ? 'Marking...' : 'Retry Marking'}</span>
@@ -351,7 +351,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
             onClick={() => setSubTab(t.id as ResultSubTab)}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
               subTab === t.id
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-[#FF8C1A] text-[#171721]'
                 : 'bg-white dark:bg-[#14151A] border border-neutral-200 dark:border-white/[0.08] text-neutral-600 dark:text-neutral-300'
             }`}
           >
@@ -404,7 +404,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
               <div key={r.id} className="rounded-xl bg-neutral-50 dark:bg-[#191B21] p-3.5 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between font-semibold text-neutral-900 dark:text-white">
                   <span>Question {i + 1}</span>
-                  <span className="font-mono-tabular text-[#F97316]">
+                  <span className="font-mono-tabular text-[#FF8C1A]">
                     Confidence {Math.round(r.confidence * 100)}% {r.reviewRequired ? '· Review flagged' : ''}
                   </span>
                 </div>
@@ -426,7 +426,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                 className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] p-5 sm:p-6 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/[0.06] pb-3">
-                  <div className="text-sm font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                  <div className="text-sm font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                     Question {idx + 1} · {q.questionType.replace('_', ' ')}
                   </div>
                   <div className="flex items-center gap-3 text-xs font-mono-tabular">
@@ -463,7 +463,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                         >
                           <div className="flex justify-between font-semibold text-neutral-900 dark:text-white">
                             <span>{cs.criterion}</span>
-                            <span className="font-mono-tabular text-[#F97316]">
+                            <span className="font-mono-tabular text-[#FF8C1A]">
                               {cs.awarded}/{cs.maxMarks}
                             </span>
                           </div>
@@ -564,7 +564,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                 key={q.id}
                 className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] p-5 space-y-3"
               >
-                <div className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                <div className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                   Suggested model answer · Question {idx + 1}
                 </div>
                 <p className="text-sm font-medium text-neutral-900 dark:text-white">{q.questionText}</p>
@@ -595,7 +595,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                 className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#191B21] p-4 flex flex-col justify-between gap-3"
               >
                 <div>
-                  <div className="text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C] capitalize">
+                  <div className="text-[11px] font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] capitalize">
                     {src.sourceType.replace('_', ' ')} {src.citation ? `· ${src.citation}` : ''}
                   </div>
                   <div className="text-sm font-semibold text-neutral-900 dark:text-white mt-0.5">{src.title}</div>
@@ -604,7 +604,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onPracticeFromSource(src)}
-                  className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline"
+                  className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline"
                 >
                   <span>Generate Practice Drill</span>
                   <ArrowRight className="w-3.5 h-3.5" />

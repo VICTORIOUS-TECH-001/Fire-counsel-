@@ -53,9 +53,9 @@ export const StoriesRow: React.FC<Props> = ({ stories, me, profileOf, onCreate, 
         <button type="button" onClick={() => setCreating((v) => !v)} className="flex flex-col items-center gap-1.5 shrink-0 group" aria-label="Add your story">
           <span className="relative">
             <Avatar profile={me} size={58} />
-            <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#EA580C] border-2 border-white dark:border-[#0B0B0D] text-white flex items-center justify-center"><Plus className="w-3 h-3" /></span>
+            <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#FF8C1A] border-2 border-white dark:border-[#0B0B0D] text-[#171721] flex items-center justify-center"><Plus className="w-3 h-3" /></span>
           </span>
-          <span className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300 group-hover:text-[#EA580C]">Your story</span>
+          <span className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300 group-hover:text-[#FF8C1A]">Your story</span>
         </button>
 
         {[...byAuthor.entries()].map(([authorId, list]) => {
@@ -71,7 +71,7 @@ export const StoriesRow: React.FC<Props> = ({ stories, me, profileOf, onCreate, 
               className="flex flex-col items-center gap-1.5 shrink-0"
               aria-label={`Watch ${author.displayName}'s story`}
             >
-              <span className={`rounded-full p-[3px] ${unseen ? 'bg-gradient-to-tr from-[#EA580C] via-pink-500 to-violet-500' : 'bg-neutral-300 dark:bg-white/15'}`}>
+              <span className={`rounded-full p-[3px] ${unseen ? 'bg-gradient-to-tr from-[#FF8C1A] via-pink-500 to-violet-500' : 'bg-neutral-300 dark:bg-white/15'}`}>
                 <span className="block rounded-full border-2 border-white dark:border-[#0B0B0D] overflow-hidden">
                   <Avatar profile={author} size={52} />
                 </span>
@@ -85,7 +85,7 @@ export const StoriesRow: React.FC<Props> = ({ stories, me, profileOf, onCreate, 
       {creating && (
         <div className="flex gap-2 mt-1 mb-2">
           <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Moot prep, day 12 — citations before coffee…" className={inputCls} maxLength={200} aria-label="Story caption" onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} />
-          <button type="button" disabled={!caption.trim()} onClick={() => void create()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] text-white px-3.5 min-h-[42px] text-sm font-bold disabled:opacity-40 shrink-0">
+          <button type="button" disabled={!caption.trim()} onClick={() => void create()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-3.5 min-h-[42px] text-sm font-bold disabled:opacity-40 shrink-0">
             <Send className="w-4 h-4" /> Post
           </button>
         </div>

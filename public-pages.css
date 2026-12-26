@@ -28,7 +28,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #f2ad49;
+  color: #FF8C1A;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -39,7 +39,7 @@
   width: 20px;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, #ff8a2a, #f2ad49);
+  background: linear-gradient(90deg, #FF8C1A, #FF8C1A);
   content: "";
 }
 
@@ -55,7 +55,7 @@
 
 .about-heading em {
   font-style: normal;
-  background: linear-gradient(100deg, #f7c674 0%, #fc8c6d 52%, #bc9cff 100%);
+  background: linear-gradient(100deg, #FF8C1A 0%, #FF8C1A 52%, #bc9cff 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -77,16 +77,16 @@
   max-width: 78ch;
   margin: 0 0 24px;
   padding: 14px 18px;
-  border: 1px solid rgba(242, 173, 73, 0.28);
+  border: 1px solid rgba(255,140,26, 0.28);
   border-radius: 14px;
-  background: rgba(242, 173, 73, 0.08);
+  background: rgba(255,140,26, 0.08);
   color: #e9e3f5;
   font-size: 13.5px;
   line-height: 1.7;
 }
 
 .about-disambiguation strong {
-  color: #ffd18a;
+  color: #FF8C1A;
 }
 
 .about-pillars {
@@ -125,13 +125,13 @@
 .about-pillar a {
   margin-top: auto;
   padding-top: 8px;
-  color: #ffbe66;
+  color: #FF8C1A;
   font-size: 12.5px;
   font-weight: 700;
 }
 
 .about-pillar a:hover {
-  color: #ffe0a3;
+  color: #FF8C1A;
   text-decoration: underline;
 }
 
@@ -159,13 +159,13 @@
 
 .about-link-btn:hover {
   transform: translateY(-1px);
-  border-color: rgba(242, 173, 73, 0.6);
-  background: rgba(242, 173, 73, 0.14);
+  border-color: rgba(255,140,26, 0.6);
+  background: rgba(255,140,26, 0.14);
 }
 
 .about-link-btn.is-primary {
   border-color: transparent;
-  background: linear-gradient(135deg, #ff8a2a, #f2ad49);
+  background: linear-gradient(135deg, #FF8C1A, #FF8C1A);
   color: #120d06;
 }
 
@@ -245,7 +245,7 @@
 }
 
 .footer-resource-nav a:hover {
-  color: #f2ad49;
+  color: #FF8C1A;
 }
 
 /* Standalone public document pages (about.html, features.html) */
@@ -264,7 +264,7 @@ body.public-doc::before {
   inset: 0;
   background-color: #060504;
   background-image:
-    radial-gradient(75% 55% at 50% 12%, rgba(255, 112, 20, 0.14), transparent 70%),
+    radial-gradient(75% 55% at 50% 12%, rgba(255,140,26, 0.14), transparent 70%),
     var(--fc-home-bg);
   background-repeat: no-repeat;
   background-position: center, 50% 26%;
@@ -339,13 +339,13 @@ body.public-doc::before {
 
 .public-nav a:hover,
 .public-nav a[aria-current="page"] {
-  color: #ffbe66;
+  color: #FF8C1A;
 }
 
 .public-nav .public-cta {
   padding: 8px 16px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ff8a2a, #f2ad49);
+  background: linear-gradient(135deg, #FF8C1A, #FF8C1A);
   color: #140d05;
   font-weight: 800;
 }
@@ -359,7 +359,7 @@ body.public-doc::before {
 
 .public-hero {
   padding: clamp(26px, 4vw, 48px);
-  border: 1px solid rgba(242, 173, 73, 0.26);
+  border: 1px solid rgba(255,140,26, 0.26);
   border-radius: 24px;
   background: linear-gradient(180deg, rgba(22, 17, 36, 0.88), rgba(10, 9, 20, 0.92));
   box-shadow: 0 22px 58px rgba(0, 0, 0, 0.5);
@@ -376,7 +376,7 @@ body.public-doc::before {
 }
 
 .public-crumbs a {
-  color: #ffbe66;
+  color: #FF8C1A;
   text-decoration: none;
 }
 
@@ -425,7 +425,7 @@ body.public-doc::before {
 }
 
 .public-section a {
-  color: #ffbe66;
+  color: #FF8C1A;
   text-underline-offset: 3px;
 }
 
@@ -484,7 +484,7 @@ body.public-doc::before {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #ffbe66;
+  color: #FF8C1A;
   font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
@@ -513,7 +513,7 @@ body.public-doc::before {
 .public-steps strong {
   display: block;
   margin-bottom: 6px;
-  color: #ffd18a;
+  color: #FF8C1A;
   font-size: 14.5px;
 }
 
@@ -543,7 +543,7 @@ body.public-doc::before {
 }
 
 .public-footer-links a {
-  color: #f2ad49;
+  color: #FF8C1A;
   font-weight: 600;
   text-decoration: none;
 }

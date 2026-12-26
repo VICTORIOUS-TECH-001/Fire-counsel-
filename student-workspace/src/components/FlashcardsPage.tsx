@@ -186,7 +186,7 @@ export const FlashcardsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA580C] dark:text-[#FB923C]">
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#FF8C1A] dark:text-[#FF8C1A]">
             <Brain className="w-4 h-4" />
             Victorious AI · Spaced Repetition · Neon Memory
           </div>
@@ -201,9 +201,9 @@ export const FlashcardsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowManual((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#14151A] hover:border-[#F97316]/60 px-4 py-2.5 text-xs font-semibold text-neutral-800 dark:text-neutral-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#14151A] hover:border-[#FF8C1A]/60 px-4 py-2.5 text-xs font-semibold text-neutral-800 dark:text-neutral-100"
           >
-            <Plus className="w-4 h-4 text-[#EA580C]" />
+            <Plus className="w-4 h-4 text-[#FF8C1A]" />
             Add Card Manually
           </button>
         </div>
@@ -224,7 +224,7 @@ export const FlashcardsPage: React.FC = () => {
       {/* Stats Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div>
@@ -233,7 +233,7 @@ export const FlashcardsPage: React.FC = () => {
           </div>
         </div>
         <div className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
             <BookOpen className="w-5 h-5" />
           </div>
           <div>
@@ -258,7 +258,7 @@ export const FlashcardsPage: React.FC = () => {
         className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] p-5 sm:p-6 space-y-4"
       >
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-[#F97316]" />
+          <Sparkles className="w-5 h-5 text-[#FF8C1A]" />
           <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">
             Generate Flashcards with Fire Counsel Ai
           </h2>
@@ -346,7 +346,7 @@ export const FlashcardsPage: React.FC = () => {
           <button
             type="submit"
             disabled={generating}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-60 px-5 py-2.5 text-xs font-bold text-white transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-60 px-5 py-2.5 text-xs font-bold text-[#171721] transition-colors"
           >
             <Sparkles className="w-4 h-4" />
             <span>{generating ? 'Generating Flashcards...' : 'Generate Flashcards with AI'}</span>
@@ -358,7 +358,7 @@ export const FlashcardsPage: React.FC = () => {
       {showManual && (
         <form
           onSubmit={handleCreateManual}
-          className="rounded-2xl border border-[#F97316]/35 bg-white dark:bg-[#14151A] p-5 space-y-3"
+          className="rounded-2xl border border-[#FF8C1A]/35 bg-white dark:bg-[#14151A] p-5 space-y-3"
         >
           <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">Create Your Own Flashcard</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -397,7 +397,7 @@ export const FlashcardsPage: React.FC = () => {
             <button type="button" onClick={() => setShowManual(false)} className="rounded-xl border border-neutral-300 dark:border-white/15 px-4 py-2 text-xs font-semibold">
               Cancel
             </button>
-            <button type="submit" disabled={savingManual} className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2 text-xs font-bold text-white">
+            <button type="submit" disabled={savingManual} className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-bold text-[#171721]">
               {savingManual ? 'Saving...' : 'Save Flashcard'}
             </button>
           </div>
@@ -415,7 +415,7 @@ export const FlashcardsPage: React.FC = () => {
             onClick={() => setReviewOnlyDue((v) => !v)}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
               reviewOnlyDue
-                ? 'bg-[#EA580C] text-white'
+                ? 'bg-[#FF8C1A] text-[#171721]'
                 : 'border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#14151A] text-neutral-700 dark:text-neutral-200'
             }`}
           >
@@ -448,12 +448,12 @@ export const FlashcardsPage: React.FC = () => {
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                      <span className="font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                         {card.courseName || card.topic || 'Nigerian Law'}
                       </span>
                       <div className="flex items-center gap-2">
                         {card.createdByAi && (
-                          <span className="rounded-full bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C] px-2 py-0.5 font-semibold">
+                          <span className="rounded-full bg-[#FF8C1A]/15 text-[#FF8C1A] dark:text-[#FF8C1A] px-2 py-0.5 font-semibold">
                             AI
                           </span>
                         )}
@@ -476,10 +476,10 @@ export const FlashcardsPage: React.FC = () => {
                       {card.front}
                     </p>
                     {revealed ? (
-                      <div className="rounded-xl border border-[#F97316]/25 bg-[#EA580C]/[0.06] p-3 text-sm text-neutral-800 dark:text-neutral-200 space-y-1.5">
+                      <div className="rounded-xl border border-[#FF8C1A]/25 bg-[#FF8C1A]/[0.06] p-3 text-sm text-neutral-800 dark:text-neutral-200 space-y-1.5">
                         <p className="leading-relaxed whitespace-pre-wrap">{card.back}</p>
                         {card.citation && (
-                          <p className="text-xs font-medium text-[#C2410C] dark:text-[#FB923C]">
+                          <p className="text-xs font-medium text-[#FF8C1A] dark:text-[#FF8C1A]">
                             Authority: {card.citation}
                           </p>
                         )}
@@ -491,7 +491,7 @@ export const FlashcardsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setRevealedIds((prev) => ({ ...prev, [card.id]: !prev[card.id] }))}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 px-3 py-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:border-[#F97316]/60"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 px-3 py-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:border-[#FF8C1A]/60"
                     >
                       {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       <span>{revealed ? 'Hide Answer' : 'Reveal Answer'}</span>
@@ -512,7 +512,7 @@ export const FlashcardsPage: React.FC = () => {
                             onClick={() => void handleRate(card.id, val)}
                             className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                               val === 'good' || val === 'easy'
-                                ? 'bg-[#EA580C] hover:bg-[#F97316] text-white'
+                                ? 'bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721]'
                                 : 'border border-neutral-300 dark:border-white/15 text-neutral-700 dark:text-neutral-200'
                             }`}
                           >

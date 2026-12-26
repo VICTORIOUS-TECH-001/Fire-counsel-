@@ -41,8 +41,8 @@ test("the page layout matches the design spec: dark tokens, two columns, four se
   assert.match(html, /<meta name="robots" content="noindex,nofollow">/, "never indexed");
   assert.match(html, /#080808/, "background token");
   assert.match(css, /--cp-surface: #111111/, "surface token");
-  assert.match(css, /--cp-orange: #ff7900/, "primary orange");
-  assert.match(css, /--cp-amber: #f59e0b/, "secondary amber");
+  assert.match(css, /--cp-orange: #FF8C1A/, "primary orange");
+  assert.match(css, /--cp-amber: #FF8C1A/, "secondary orange alias");
   assert.match(css, /grid-template-columns: minmax\(340px, 44%\)/, "desktop two-column split");
   assert.match(css, /@media \(max-width: 959px\)/, "mobile single-column fallback");
   assert.match(html, /Study Smart with Fire Counsel AI\./, "tagline");

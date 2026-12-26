@@ -158,7 +158,7 @@ export const AuthorStudioPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA580C] dark:text-[#FB923C]">
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#FF8C1A] dark:text-[#FF8C1A]">
           <Feather className="w-4 h-4" />
           Multiple Legal Authors · Victorious AI · Neon Drafts
         </div>
@@ -189,7 +189,7 @@ export const AuthorStudioPage: React.FC = () => {
           className="xl:col-span-5 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] p-5 space-y-4 self-start"
         >
           <div className="flex items-center gap-2">
-            <Scale className="w-5 h-5 text-[#F97316]" />
+            <Scale className="w-5 h-5 text-[#FF8C1A]" />
             <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
               Choose Author Persona & Document Type
             </h2>
@@ -205,8 +205,8 @@ export const AuthorStudioPage: React.FC = () => {
                   onClick={() => setDocType(t.id)}
                   className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                     docType === t.id
-                      ? 'bg-[#EA580C] text-white'
-                      : 'border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0C10] text-neutral-700 dark:text-neutral-300 hover:border-[#F97316]/50'
+                      ? 'bg-[#FF8C1A] text-[#171721]'
+                      : 'border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0C10] text-neutral-700 dark:text-neutral-300 hover:border-[#FF8C1A]/50'
                   }`}
                 >
                   {t.label}
@@ -304,7 +304,7 @@ export const AuthorStudioPage: React.FC = () => {
           <button
             type="submit"
             disabled={generating}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-60 px-5 py-3 text-xs font-bold text-white transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-60 px-5 py-3 text-xs font-bold text-[#171721] transition-colors"
           >
             <Sparkles className="w-4 h-4" />
             <span>{generating ? `Drafting as ${authorStyle}...` : 'Author with Victorious AI'}</span>
@@ -326,7 +326,7 @@ export const AuthorStudioPage: React.FC = () => {
                     key={d.id}
                     className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
                       activeDraft?.id === d.id
-                        ? 'border-[#F97316] bg-[#EA580C]/10'
+                        ? 'border-[#FF8C1A] bg-[#FF8C1A]/10'
                         : 'border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0B0C10]'
                     }`}
                   >
@@ -356,7 +356,7 @@ export const AuthorStudioPage: React.FC = () => {
           {activeDraft ? (
             <div className="flex-1 flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                   <FileEdit className="w-4 h-4" />
                   <span>{activeDraft.authorStyle}</span>
                   <span>·</span>
@@ -375,7 +375,7 @@ export const AuthorStudioPage: React.FC = () => {
                     type="button"
                     disabled={saving}
                     onClick={() => void handleSaveEdit()}
-                    className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-60 px-4 py-1.5 text-xs font-bold text-white"
+                    className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-60 px-4 py-1.5 text-xs font-bold text-[#171721]"
                   >
                     {saving ? 'Saving...' : 'Save Edits'}
                   </button>
@@ -395,7 +395,7 @@ export const AuthorStudioPage: React.FC = () => {
                   {activeDraft.citations.map((cite, idx) => (
                     <span
                       key={`${cite}-${idx}`}
-                      className="rounded-full border border-[#F97316]/30 bg-[#EA580C]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#C2410C] dark:text-[#FB923C]"
+                      className="rounded-full border border-[#FF8C1A]/30 bg-[#FF8C1A]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#FF8C1A] dark:text-[#FF8C1A]"
                     >
                       {cite}
                     </span>
@@ -412,7 +412,7 @@ export const AuthorStudioPage: React.FC = () => {
             </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center">
                 <Feather className="w-6 h-6" />
               </div>
               <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">

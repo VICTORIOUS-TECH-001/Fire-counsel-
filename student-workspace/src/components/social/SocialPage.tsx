@@ -206,7 +206,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
   if (loading && !boot) {
     return (
       <div className="flex flex-col items-center justify-center py-24 gap-3" role="status">
-        <span className="w-10 h-10 rounded-full border-2 border-[#EA580C] border-t-transparent animate-spin" />
+        <span className="w-10 h-10 rounded-full border-2 border-[#FF8C1A] border-t-transparent animate-spin" />
         <p className="text-sm text-neutral-400">Opening Fire Counsel Social…</p>
       </div>
     );
@@ -216,7 +216,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
       <div className="rounded-2xl border border-red-500/30 bg-red-500/[0.06] p-6 text-center space-y-3">
         <h2 className="font-display text-lg font-semibold">Fire Counsel Social could not open</h2>
         <p className="text-sm text-neutral-500">{error}</p>
-        <button type="button" onClick={() => void load()} className="rounded-full bg-[#EA580C] text-white px-4 min-h-[40px] text-sm font-bold">Try again</button>
+        <button type="button" onClick={() => void load()} className="rounded-full bg-[#FF8C1A] text-[#171721] px-4 min-h-[40px] text-sm font-bold">Try again</button>
       </div>
     );
   }
@@ -256,15 +256,15 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
   return (
     <div className="space-y-4">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#EA580C]/30 bg-[#0B0B0D] text-white px-5 py-6 sm:px-7">
+      <section className="relative overflow-hidden rounded-3xl border border-[#FF8C1A]/30 bg-[#0B0B0D] text-white px-5 py-6 sm:px-7">
         <img src="./src/assets/images/fire-counsel-justice-bg.png" alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover object-[78%_center] opacity-90" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/92 via-black/72 to-black/15" aria-hidden />
         <div className="relative">
           <div className="flex items-center gap-3">
-            <FireCounselLogo className="w-12 h-12 shrink-0 drop-shadow-[0_2px_10px_rgba(234,88,12,0.45)]" />
+            <FireCounselLogo className="w-12 h-12 shrink-0 drop-shadow-[0_2px_10px_rgba(255,140,26,0.45)]" />
             <div>
               <p className="font-display text-lg font-bold tracking-wide leading-none">FIRE COUNSEL</p>
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FB923C] mt-1">Social · Student Network</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FF8C1A] mt-1">Social · Student Network</p>
             </div>
           </div>
           <h1 className="font-display text-2xl sm:text-[2rem] leading-tight font-semibold mt-4 max-w-xl">Learn in public. Argue well. Grow together.</h1>
@@ -283,7 +283,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
         <div className="rounded-2xl border border-amber-500/35 bg-amber-500/[0.08] px-4 py-3 text-sm flex flex-wrap items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-amber-500 shrink-0" />
           <p className="flex-1 min-w-[220px]"><strong>Preview world.</strong> The “Demo” students are pseudo profiles seeded so the network feels alive. An admin deletes them in{' '}
-            <a href="/admin.html" className="font-bold underline text-[#EA580C]">Social Admin</a> — connect the new Neon database (<code className="font-mono-tabular text-xs">SOCIAL_DATABASE_URL</code>) to keep everything for real.</p>
+            <a href="/admin.html" className="font-bold underline text-[#FF8C1A]">Social Admin</a> — connect the new Neon database (<code className="font-mono-tabular text-xs">SOCIAL_DATABASE_URL</code>) to keep everything for real.</p>
         </div>
       )}
       {banner && <p role="status" className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-700 dark:text-emerald-300">{banner}</p>}
@@ -300,10 +300,10 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => { setSelectedProfileId(null); setSubTab(t.id); }}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-[40px] text-sm font-bold transition ${active ? 'bg-[#EA580C] text-white shadow' : 'border border-neutral-200 dark:border-white/12 bg-white dark:bg-[#101116] text-neutral-600 dark:text-neutral-300 hover:border-[#F97316]/50'}`}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-[40px] text-sm font-bold transition ${active ? 'bg-[#FF8C1A] text-[#171721] shadow' : 'border border-neutral-200 dark:border-white/12 bg-white dark:bg-[#101116] text-neutral-600 dark:text-neutral-300 hover:border-[#FF8C1A]/50'}`}
             >
               {t.icon}{t.label}
-              {badge > 0 && <span className="min-w-[20px] h-5 px-1 rounded-full bg-white text-[#EA580C] text-[11px] font-bold flex items-center justify-center">{badge}</span>}
+              {badge > 0 && <span className="min-w-[20px] h-5 px-1 rounded-full bg-white text-[#FF8C1A] text-[11px] font-bold flex items-center justify-center">{badge}</span>}
             </button>
           );
         })}
@@ -312,7 +312,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
           onSubmit={(e) => { e.preventDefault(); setSelectedProfileId(null); setSubTab('explore'); }}
         >
           <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input value={globalQ} onChange={(e) => setGlobalQ(e.target.value)} placeholder="Search Social…" className="rounded-full border border-neutral-200 dark:border-white/12 bg-white dark:bg-[#101116] pl-9 pr-3 py-2.5 text-sm w-48 focus:outline-none focus:border-[#F97316]" aria-label="Search Social" key={subTab} />
+          <input value={globalQ} onChange={(e) => setGlobalQ(e.target.value)} placeholder="Search Social…" className="rounded-full border border-neutral-200 dark:border-white/12 bg-white dark:bg-[#101116] pl-9 pr-3 py-2.5 text-sm w-48 focus:outline-none focus:border-[#FF8C1A]" aria-label="Search Social" key={subTab} />
         </form>
       </nav>
 
@@ -380,7 +380,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
         />
       ) : subTab === 'saved' ? (
         <div className="space-y-4">
-          <h2 className="font-display text-xl font-semibold flex items-center gap-2"><Bookmark className="w-6 h-6 text-[#EA580C]" /> Saved posts & articles</h2>
+          <h2 className="font-display text-xl font-semibold flex items-center gap-2"><Bookmark className="w-6 h-6 text-[#FF8C1A]" /> Saved posts & articles</h2>
           {boot.posts.filter((p) => bookmarkedIds.has(p.id)).map(renderPost)}
           {boot.posts.filter((p) => bookmarkedIds.has(p.id)).length === 0 && (
             <EmptyState icon={<Bookmark className="w-10 h-10" />} title="Nothing saved yet" body="Tap the bookmark on any post, reel or article and it will wait for you here — your private reading list." />
@@ -389,11 +389,11 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
       ) : subTab === 'alerts' ? (
         <div className="space-y-4 max-w-2xl">
           <div className="flex items-center gap-3">
-            <h2 className="font-display text-xl font-semibold flex items-center gap-2"><Bell className="w-6 h-6 text-[#EA580C]" /> Alerts</h2>
+            <h2 className="font-display text-xl font-semibold flex items-center gap-2"><Bell className="w-6 h-6 text-[#FF8C1A]" /> Alerts</h2>
             <button type="button" onClick={() => { void post('/api/social/notifications/read-all').then(() => say('All caught up.')); }} className="ml-auto rounded-full border border-neutral-300 dark:border-white/15 px-3.5 min-h-[38px] text-sm font-bold">Mark all read</button>
           </div>
           {friendRequestsPending.length > 0 && (
-            <div className="rounded-2xl border border-[#F97316]/40 bg-[#EA580C]/[0.06] p-4 space-y-2.5">
+            <div className="rounded-2xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/[0.06] p-4 space-y-2.5">
               <p className="font-bold text-sm">Friend requests ({friendRequestsPending.length})</p>
               {friendRequestsPending.map((r) => {
                 const from = profileOf(r.fromUserId);
@@ -401,7 +401,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
                   <div key={r.id} className="flex items-center gap-3">
                     <Avatar profile={from} size={38} onClick={() => from && actions.onOpenProfile(from.id)} />
                     <p className="flex-1 text-sm min-w-0"><strong>{from?.displayName}</strong> wants to connect <span className="text-neutral-400">· @{from?.username}</span></p>
-                    <button type="button" onClick={() => { void post('/api/social/friend-respond', { requestId: r.id, accept: true }).then(() => say('Accepted — you are now friends.')); }} className="rounded-full bg-[#EA580C] text-white px-3.5 min-h-[36px] text-xs font-bold">Accept</button>
+                    <button type="button" onClick={() => { void post('/api/social/friend-respond', { requestId: r.id, accept: true }).then(() => say('Accepted — you are now friends.')); }} className="rounded-full bg-[#FF8C1A] text-[#171721] px-3.5 min-h-[36px] text-xs font-bold">Accept</button>
                     <button type="button" onClick={() => { void post('/api/social/friend-respond', { requestId: r.id, accept: false }); }} className="rounded-full border border-neutral-300 dark:border-white/15 px-3.5 min-h-[36px] text-xs font-bold">Decline</button>
                   </div>
                 );
@@ -412,13 +412,13 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
             {boot.notifications.map((n) => {
               const actor = n.actorId ? profileOf(n.actorId) : undefined;
               return (
-                <button key={n.id} type="button" onClick={() => { if (actor) actions.onOpenProfile(actor.id); }} className={`w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-neutral-50 dark:hover:bg-white/[0.03] ${n.read ? '' : 'bg-[#EA580C]/[0.04]'}`}>
+                <button key={n.id} type="button" onClick={() => { if (actor) actions.onOpenProfile(actor.id); }} className={`w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-neutral-50 dark:hover:bg-white/[0.03] ${n.read ? '' : 'bg-[#FF8C1A]/[0.04]'}`}>
                   <Avatar profile={actor} size={40} />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-semibold truncate">{n.summary}</span>
                     <span className="block text-xs text-neutral-400 mt-0.5">{n.type.replace('_', ' ')} · {new Date(n.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                   </span>
-                  {!n.read && <span className="w-2.5 h-2.5 rounded-full bg-[#EA580C] shrink-0" aria-label="Unread" />}
+                  {!n.read && <span className="w-2.5 h-2.5 rounded-full bg-[#FF8C1A] shrink-0" aria-label="Unread" />}
                 </button>
               );
             })}
@@ -441,11 +441,11 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
                   <div><p className="font-bold font-mono-tabular">{boot.follows.filter((f) => f.followingId === meId).length}</p><p className="text-[10px] uppercase font-bold text-neutral-400">Followers</p></div>
                   <div><p className="font-bold font-mono-tabular">{boot.follows.filter((f) => f.followerId === meId).length}</p><p className="text-[10px] uppercase font-bold text-neutral-400">Following</p></div>
                 </div>
-                <button type="button" onClick={() => setSubTab('profile')} className="mt-3 w-full rounded-full border border-[#F97316]/50 text-[#EA580C] min-h-[38px] text-sm font-bold hover:bg-[#EA580C]/10">View my profile</button>
+                <button type="button" onClick={() => setSubTab('profile')} className="mt-3 w-full rounded-full border border-[#FF8C1A]/50 text-[#FF8C1A] min-h-[38px] text-sm font-bold hover:bg-[#FF8C1A]/10">View my profile</button>
               </div>
             </div>
             <div className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] p-4">
-              <SectionTitle right={<a href="/admin.html" className="text-xs font-bold text-[#EA580C] hover:underline inline-flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" />Admin</a>}>Quick links</SectionTitle>
+              <SectionTitle right={<a href="/admin.html" className="text-xs font-bold text-[#FF8C1A] hover:underline inline-flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" />Admin</a>}>Quick links</SectionTitle>
               <ul className="space-y-1 text-sm font-semibold">
                 {[
                   ['Groups', () => setSubTab('groups')],
@@ -486,15 +486,15 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
                 ['following', 'Following'],
                 ['latest', 'Latest'],
               ] as Array<[FeedFilter, string]>).map(([id, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={feedFilter === id} onClick={() => setFeedFilter(id)} className={`shrink-0 rounded-full px-3.5 min-h-[38px] text-sm font-bold ${feedFilter === id ? 'bg-[#EA580C] text-white' : 'border border-neutral-200 dark:border-white/12 bg-white dark:bg-[#101116] text-neutral-600 dark:text-neutral-300'}`}>{label}</button>
+                <button key={id} type="button" role="tab" aria-selected={feedFilter === id} onClick={() => setFeedFilter(id)} className={`shrink-0 rounded-full px-3.5 min-h-[38px] text-sm font-bold ${feedFilter === id ? 'bg-[#FF8C1A] text-[#171721]' : 'border border-neutral-200 dark:border-white/12 bg-white dark:bg-[#101116] text-neutral-600 dark:text-neutral-300'}`}>{label}</button>
               ))}
               {feedFilter.startsWith('group:') && (
-                <button type="button" onClick={() => setFeedFilter('foryou')} className="shrink-0 inline-flex items-center gap-1 rounded-full px-3 min-h-[38px] text-sm font-bold bg-[#EA580C] text-white">
+                <button type="button" onClick={() => setFeedFilter('foryou')} className="shrink-0 inline-flex items-center gap-1 rounded-full px-3 min-h-[38px] text-sm font-bold bg-[#FF8C1A] text-[#171721]">
                   {boot.groups.find((g) => g.id === feedFilter.slice(6))?.name ?? 'Group'} ×
                 </button>
               )}
               {feedFilter.startsWith('tag:') && (
-                <button type="button" onClick={() => setFeedFilter('foryou')} className="shrink-0 inline-flex items-center gap-1 rounded-full px-3 min-h-[38px] text-sm font-bold bg-[#EA580C] text-white">
+                <button type="button" onClick={() => setFeedFilter('foryou')} className="shrink-0 inline-flex items-center gap-1 rounded-full px-3 min-h-[38px] text-sm font-bold bg-[#FF8C1A] text-[#171721]">
                   <Hash className="w-4 h-4" />{feedFilter.slice(4)} ×
                 </button>
               )}
@@ -506,7 +506,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
                 icon={<Flame className="w-10 h-10" />}
                 title={feedFilter === 'following' ? 'No one you follow has posted yet' : 'Your feed is quiet — for now'}
                 body="Follow a few students, join a study group, or post the first idea. The best feeds are built, not found."
-                action={<button type="button" onClick={() => setSubTab('explore')} className="rounded-full bg-[#EA580C] text-white px-4 min-h-[42px] text-sm font-bold">Find students to follow</button>}
+                action={<button type="button" onClick={() => setSubTab('explore')} className="rounded-full bg-[#FF8C1A] text-[#171721] px-4 min-h-[42px] text-sm font-bold">Find students to follow</button>}
               />
             )}
           </div>
@@ -514,11 +514,11 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
           {/* Right rail */}
           <aside className="hidden xl:block space-y-4 sticky top-[148px]">
             <div className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] p-4">
-              <SectionTitle><TrendingUp className="w-4 h-4 inline text-[#EA580C] mr-1" />Trending</SectionTitle>
+              <SectionTitle><TrendingUp className="w-4 h-4 inline text-[#FF8C1A] mr-1" />Trending</SectionTitle>
               <div className="space-y-1">
                 {trendingTags.map(([tag, score], i) => (
                   <button key={tag} type="button" onClick={() => actions.onTag(tag)} className="w-full flex items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-neutral-50 dark:hover:bg-white/[0.04]">
-                    <span className="font-mono-tabular font-bold text-[#EA580C] w-5">{i + 1}</span>
+                    <span className="font-mono-tabular font-bold text-[#FF8C1A] w-5">{i + 1}</span>
                     <span className="flex-1 min-w-0"><span className="block font-bold text-sm truncate">#{tag}</span><span className="block text-xs text-neutral-400">{score} buzz</span></span>
                     <Hash className="w-4 h-4 text-neutral-300" />
                   </button>
@@ -540,7 +540,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
                 <li>• Critique ideas fiercely, people kindly.</li>
                 <li>• Report what breaks trust — moderators review in Social Admin.</li>
               </ul>
-              <button type="button" onClick={() => setSubTab('groups')} className="mt-3 text-sm font-bold text-[#EA580C] hover:underline inline-flex items-center gap-1"><Users className="w-4 h-4" /> Browse groups</button>
+              <button type="button" onClick={() => setSubTab('groups')} className="mt-3 text-sm font-bold text-[#FF8C1A] hover:underline inline-flex items-center gap-1"><Users className="w-4 h-4" /> Browse groups</button>
             </div>
           </aside>
         </div>
@@ -577,7 +577,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
             <h2 className="font-display text-lg font-semibold">Report this {reportTarget.type}</h2>
             <p className="text-sm text-neutral-500">Tell the moderators what is wrong. They review reports in Social Admin and record every action. If someone is in danger, contact campus security first.</p>
             <label className="block text-[11px] font-bold uppercase tracking-wide text-neutral-500" htmlFor="report-reason">Reason</label>
-            <select id="report-reason" value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm focus:outline-none focus:border-[#F97316]">
+            <select id="report-reason" value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm focus:outline-none focus:border-[#FF8C1A]">
               <option value="">Choose a reason…</option>
               <option>Spam or scam</option><option>Harassment or bullying</option><option>Hateful or discriminatory</option>
               <option>Private material shared without permission</option><option>Exam malpractice material</option><option>Impersonation</option><option>Other</option>
@@ -593,7 +593,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
                   } catch (e) { say(e instanceof Error ? e.message : 'Could not send that report.'); }
                   setReportTarget(null); setReportReason('');
                 }}
-                className="flex-1 rounded-xl bg-[#EA580C] hover:bg-[#F97316] text-white min-h-[44px] text-sm font-bold disabled:opacity-40"
+                className="flex-1 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] min-h-[44px] text-sm font-bold disabled:opacity-40"
               >
                 Send report
               </button>

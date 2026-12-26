@@ -109,16 +109,16 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 onClick={() => handleNav(item.id)}
                 className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-colors whitespace-nowrap ${
                   active
-                    ? 'bg-gradient-to-r from-[#EA580C]/25 to-[#EA580C]/5 text-[#EA580C] dark:text-[#FB923C] border border-[#F97316]/30'
+                    ? 'bg-gradient-to-r from-[#FF8C1A]/25 to-[#FF8C1A]/5 text-[#FF8C1A] dark:text-[#FF8C1A] border border-[#FF8C1A]/30'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/[0.04] border border-transparent'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#F97316]' : ''}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#FF8C1A]' : ''}`} />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.id === 'notifications' && unreadCount > 0 && (
-                  <span className="font-mono-tabular text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-[#EA580C] text-white">
+                  <span className="font-mono-tabular text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-[#FF8C1A] text-[#171721]">
                     {unreadCount}
                   </span>
                 )}
@@ -130,7 +130,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         <div className="p-3 space-y-2.5 border-t border-neutral-200 dark:border-white/[0.06]">
           <a
             href={`${baseUrl}/examiner.html?create=1&from=student`}
-            className="w-full flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#F97316] hover:to-[#EA580C] text-white px-3.5 py-2.5 text-left text-xs font-bold transition-colors shadow-[0_4px_16px_rgba(234,88,12,0.3)]"
+            className="w-full flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] hover:from-[#FF8C1A] hover:to-[#FF8C1A] text-[#171721] px-3.5 py-2.5 text-left text-xs font-bold transition-colors shadow-[0_4px_16px_rgba(255,140,26,0.3)]"
           >
             <FilePlus2 className="w-4 h-4 shrink-0" />
             <span className="flex-1 truncate">Create Exam (Exam Hall)</span>
@@ -139,7 +139,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
           <a
             href={`${baseUrl}/examiner.html?from=student`}
-            className="w-full flex items-center gap-2.5 rounded-xl border border-[#F97316]/40 bg-[#EA580C]/10 hover:bg-[#EA580C] text-[#C2410C] dark:text-[#FB923C] hover:text-white px-3.5 py-2.5 text-left text-xs font-bold transition-colors"
+            className="w-full flex items-center gap-2.5 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3.5 py-2.5 text-left text-xs font-bold transition-colors"
           >
             <Scale className="w-4 h-4 shrink-0" />
             <span className="flex-1 truncate">Open Exam Hall</span>
@@ -148,16 +148,16 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
           <a
             href={`${baseUrl}/ai.html`}
-            className="w-full flex items-center gap-2.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:border-[#F97316]/50 text-neutral-800 dark:text-neutral-200 px-3.5 py-2.5 text-left text-xs font-bold transition-colors"
+            className="w-full flex items-center gap-2.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:border-[#FF8C1A]/50 text-neutral-800 dark:text-neutral-200 px-3.5 py-2.5 text-left text-xs font-bold transition-colors"
           >
-            <Sparkles className="w-4 h-4 shrink-0 text-[#F97316]" />
+            <Sparkles className="w-4 h-4 shrink-0 text-[#FF8C1A]" />
             <span className="flex-1 truncate">Open Fire Counsel Ai</span>
             <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
           </a>
 
           <a
             href={`${baseUrl}/social.html`}
-            className="w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:from-[#F97316] hover:to-[#EA580C] text-white px-3.5 py-3 text-left shadow-[0_4px_16px_rgba(234,88,12,0.35)] transition-colors"
+            className="w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] hover:from-[#FF8C1A] hover:to-[#FF8C1A] text-[#171721] px-3.5 py-3 text-left shadow-[0_4px_16px_rgba(255,140,26,0.35)] transition-colors"
           >
             <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
               <Flame className="w-5 h-5" />
@@ -170,10 +170,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </a>
 
           <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-            <a href={`${baseUrl}/index.html`} className="hover:text-[#EA580C] dark:hover:text-[#FB923C] transition-colors">
+            <a href={`${baseUrl}/index.html`} className="hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] transition-colors">
               ← Fire Counsel Home
             </a>
-            <a href={`${baseUrl}/library.html`} className="hover:text-[#EA580C] dark:hover:text-[#FB923C] transition-colors">
+            <a href={`${baseUrl}/library.html`} className="hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] transition-colors">
               Public Library ↗
             </a>
           </div>
@@ -188,7 +188,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   className="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-[#EA580C]/20 text-[#F97316] flex items-center justify-center text-xs font-bold shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#FF8C1A]/20 text-[#FF8C1A] flex items-center justify-center text-xs font-bold shrink-0">
                   {user.fullName.slice(0, 1).toUpperCase()}
                 </div>
               )}
@@ -204,7 +204,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             <button
               type="button"
               onClick={() => handleNav('settings')}
-              className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-neutral-200 dark:border-white/10 bg-white dark:bg-white/[0.04] hover:border-[#F97316]/40 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 transition-colors"
+              className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-neutral-200 dark:border-white/10 bg-white dark:bg-white/[0.04] hover:border-[#FF8C1A]/40 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 transition-colors"
             >
               <span>View Profile</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -251,7 +251,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     onClick={() => handleNav(item.id)}
                     className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-colors ${
                       active
-                        ? 'bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C] border border-[#F97316]/30'
+                        ? 'bg-[#FF8C1A]/15 text-[#FF8C1A] dark:text-[#FF8C1A] border border-[#FF8C1A]/30'
                         : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.04]'
                     }`}
                   >
@@ -260,7 +260,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       <span>{item.label}</span>
                     </span>
                     {item.id === 'notifications' && unreadCount > 0 && (
-                      <span className="font-mono-tabular text-xs font-semibold px-2 py-0.5 rounded-md bg-[#EA580C] text-white">
+                      <span className="font-mono-tabular text-xs font-semibold px-2 py-0.5 rounded-md bg-[#FF8C1A] text-[#171721]">
                         {unreadCount}
                       </span>
                     )}
@@ -271,14 +271,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             <div className="p-3 border-t border-neutral-200 dark:border-white/[0.08] space-y-2">
               <a
                 href={`${baseUrl}/examiner.html?create=1&from=student`}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C2410C] text-white px-3.5 py-2.5 text-xs font-bold"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] text-[#171721] px-3.5 py-2.5 text-xs font-bold"
               >
                 <FilePlus2 className="w-4 h-4" />
                 <span>Create Exam (Exam Hall)</span>
               </a>
               <a
                 href={`${baseUrl}/examiner.html?from=student`}
-                className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#F97316]/40 bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FB923C] px-3.5 py-2.5 text-xs font-bold"
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 text-[#FF8C1A] dark:text-[#FF8C1A] px-3.5 py-2.5 text-xs font-bold"
               >
                 <Scale className="w-4 h-4" />
                 <span>Open Exam Hall</span>
@@ -286,7 +286,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               <button
                 type="button"
                 onClick={() => handleNav('social')}
-                className="w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C2410C] text-white px-3.5 py-3 text-left"
+                className="w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] text-[#171721] px-3.5 py-3 text-left"
               >
                 <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                   <Flame className="w-5 h-5" />
@@ -344,7 +344,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={copy.searchPlaceholder}
-                className="w-full rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-100/80 dark:bg-[#0E1015]/80 pl-10 pr-4 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#F97316]"
+                className="w-full rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-100/80 dark:bg-[#0E1015]/80 pl-10 pr-4 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#FF8C1A]"
               />
             </form>
           </div>
@@ -356,8 +356,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               aria-current={activeTab === 'social' ? 'page' : undefined}
               className={`flex items-center gap-1.5 min-h-[40px] rounded-xl px-3 text-sm font-bold text-white transition-colors ${
                 activeTab === 'social'
-                  ? 'bg-[#9A3412] ring-2 ring-[#FDBA74]/70'
-                  : 'bg-[#EA580C] hover:bg-[#C2410C]'
+                  ? 'bg-[#FF8C1A] ring-2 ring-[#FF8C1A]/70'
+                  : 'bg-[#FF8C1A] hover:bg-[#FF8C1A]'
               }`}
             >
               <Flame className="w-4 h-4 shrink-0" />
@@ -368,7 +368,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             <button
               type="button"
               onClick={onToggleDark}
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#15161B] text-neutral-700 dark:text-neutral-200 hover:border-[#F97316]/50 transition-colors"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#15161B] text-neutral-700 dark:text-neutral-200 hover:border-[#FF8C1A]/50 transition-colors"
               aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -377,12 +377,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             <button
               type="button"
               onClick={() => handleNav('notifications')}
-              className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#15161B] text-neutral-700 dark:text-neutral-200 hover:border-[#F97316]/50 transition-colors"
+              className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#15161B] text-neutral-700 dark:text-neutral-200 hover:border-[#FF8C1A]/50 transition-colors"
               aria-label="Open notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EA580C] text-[10px] font-bold text-white flex items-center justify-center font-mono-tabular">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF8C1A] text-[10px] font-bold text-[#171721] flex items-center justify-center font-mono-tabular">
                   {unreadCount}
                 </span>
               )}
@@ -391,10 +391,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             <button
               type="button"
               onClick={() => handleNav('settings')}
-              className="flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#15161B] pl-1.5 pr-2.5 py-1 hover:border-[#F97316]/50 transition-colors"
+              className="flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#15161B] pl-1.5 pr-2.5 py-1 hover:border-[#FF8C1A]/50 transition-colors"
               aria-label="Your profile"
             >
-              <span className="w-7 h-7 rounded-lg bg-[#9A5B25] text-white text-xs font-bold flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg bg-[#FF8C1A] text-[#171721] text-xs font-bold flex items-center justify-center">
                 {user.fullName.slice(0, 1).toUpperCase()}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-neutral-500 hidden sm:block" />
@@ -427,7 +427,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 type="button"
                 onClick={() => handleNav(tab.id)}
                 className={`flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium transition-colors ${
-                  active ? 'text-[#EA580C] dark:text-[#FB923C]' : 'text-neutral-500 dark:text-neutral-400'
+                  active ? 'text-[#FF8C1A] dark:text-[#FF8C1A]' : 'text-neutral-500 dark:text-neutral-400'
                 }`}
               >
                 <Icon className="w-4 h-4" />

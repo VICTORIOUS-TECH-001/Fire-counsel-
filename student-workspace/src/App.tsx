@@ -282,7 +282,7 @@ export function App() {
   if (redirectingToSignIn || isAdminStudioRoute()) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#060608] text-neutral-200 p-6 text-center">
-        <Loader2 className="w-8 h-8 text-[#F97316] animate-spin" />
+        <Loader2 className="w-8 h-8 text-[#FF8C1A] animate-spin" />
         <p className="font-display text-lg font-semibold text-white">
           {isAdminStudioRoute() ? 'Opening Fire Counsel Admin Studio…' : 'Opening Fire Counsel Google sign-in…'}
         </p>
@@ -291,7 +291,7 @@ export function App() {
         </p>
         <a
           href={isAdminStudioRoute() ? `${FIRE_COUNSEL_URL || ''}/admin.html` : `${FIRE_COUNSEL_URL || ''}/auth.html?next=${encodeURIComponent(getStudentDashboardNextUrl())}`}
-          className="mt-2 text-xs font-semibold text-[#FB923C] hover:underline"
+          className="mt-2 text-xs font-semibold text-[#FF8C1A] hover:underline"
         >
           Click here if you are not redirected automatically →
         </a>
@@ -302,7 +302,7 @@ export function App() {
   if (booting) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#060608] text-neutral-200 p-6">
-        <Loader2 className="w-8 h-8 text-[#F97316] animate-spin" />
+        <Loader2 className="w-8 h-8 text-[#FF8C1A] animate-spin" />
         <p className="text-sm text-neutral-300">Loading your Fire Counsel Student Dashboard…</p>
       </main>
     );
@@ -321,7 +321,7 @@ export function App() {
             <button
               type="button"
               onClick={() => void bootSignedInStudent()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721]"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Retry</span>

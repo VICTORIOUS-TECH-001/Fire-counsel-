@@ -20,14 +20,14 @@ export function Avatar({ profile, size = 40, onClick }: { profile?: SocialProfil
   const ring = profile?.isOnline ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-white dark:ring-offset-[#0B0B0D]' : '';
   if (!onClick) return <span className={`inline-flex shrink-0 overflow-hidden rounded-full ${ring}`} style={style}>{inner}</span>;
   return (
-    <button type="button" onClick={onClick} aria-label={`Open ${name}'s profile`} className={`inline-flex shrink-0 overflow-hidden rounded-full transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#F97316] ${ring}`} style={style}>
+    <button type="button" onClick={onClick} aria-label={`Open ${name}'s profile`} className={`inline-flex shrink-0 overflow-hidden rounded-full transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#FF8C1A] ${ring}`} style={style}>
       {inner}
     </button>
   );
 }
 
 export function VerifiedBadge() {
-  return <BadgeCheck className="w-4 h-4 text-[#F97316] shrink-0" aria-label="Verified" />;
+  return <BadgeCheck className="w-4 h-4 text-[#FF8C1A] shrink-0" aria-label="Verified" />;
 }
 
 export function PseudoBadge() {
@@ -60,7 +60,7 @@ export function RichText({ text, onTag, className }: { text: string; onTag?: (ta
       parts.push(<strong key={key++} className="font-semibold text-neutral-900 dark:text-white">{tok.slice(2, -2)}</strong>);
     } else if (tok.startsWith('#') && onTag) {
       parts.push(
-        <button key={key++} type="button" onClick={() => onTag(tok.slice(1))} className="font-semibold text-[#EA580C] hover:underline">
+        <button key={key++} type="button" onClick={() => onTag(tok.slice(1))} className="font-semibold text-[#FF8C1A] hover:underline">
           {tok}
         </button>,
       );
@@ -78,7 +78,7 @@ export function RichText({ text, onTag, className }: { text: string; onTag?: (ta
 export function EmptyState({ icon, title, body, action }: { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode }) {
   return (
     <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-white/10 bg-white dark:bg-[#101116] px-6 py-10 text-center">
-      <div className="flex justify-center text-[#F97316] mb-3">{icon}</div>
+      <div className="flex justify-center text-[#FF8C1A] mb-3">{icon}</div>
       <h3 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">{title}</h3>
       <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 max-w-md mx-auto">{body}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}
@@ -96,5 +96,5 @@ export function SectionTitle({ children, right }: { children: React.ReactNode; r
 }
 
 export const inputCls =
-  'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#F97316]';
+  'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#FF8C1A]';
 export const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400 mb-1';

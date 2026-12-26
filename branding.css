@@ -63,7 +63,7 @@ body.ws .fc-brand-emblem img,
   object-position: center;
   border-radius: 0;
 }
-.fc-brand-lockup:focus-visible { outline: 3px solid #f2ad49; outline-offset: 6px; border-radius: 8px; }
+.fc-brand-lockup:focus-visible { outline: 3px solid #FF8C1A; outline-offset: 6px; border-radius: 8px; }
 
 /* Preserve the original single-row public header and left footer column. */
 html:has(.site-header) { scroll-padding-top: calc(var(--site-header-height, 80px) + 14px); }

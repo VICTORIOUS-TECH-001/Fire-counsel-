@@ -14,9 +14,9 @@ type CoachTab = 'tutor' | 'revise' | 'progress' | 'memory';
 type Message = { role: 'student' | 'tutor'; text: string };
 
 const card = 'rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5';
-const field = 'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0D0E11] px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:border-[#F97316]';
-const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-[#C2410C] hover:bg-[#EA580C] disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white';
-const quiet = 'inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-300 dark:border-white/15 hover:border-[#F97316]/60 disabled:opacity-60 px-3.5 py-2 text-sm text-neutral-800 dark:text-neutral-200';
+const field = 'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0D0E11] px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:border-[#FF8C1A]';
+const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-[#171721]';
+const quiet = 'inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-300 dark:border-white/15 hover:border-[#FF8C1A]/60 disabled:opacity-60 px-3.5 py-2 text-sm text-neutral-800 dark:text-neutral-200';
 const muted = 'text-sm text-neutral-600 dark:text-neutral-400';
 const heading = 'font-display text-base font-semibold text-neutral-900 dark:text-white';
 
@@ -112,7 +112,7 @@ export const StudyCoachPage: React.FC<StudyCoachPageProps> = ({ study, sources, 
             }}
             className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 py-2.5 text-sm font-medium ${
               tab === id
-                ? 'border-[#F97316]/50 bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FB923C]'
+                ? 'border-[#FF8C1A]/50 bg-[#FF8C1A]/10 text-[#FF8C1A] dark:text-[#FF8C1A]'
                 : 'border-neutral-200 dark:border-white/10 text-neutral-700 dark:text-neutral-300'
             }`}
           >
@@ -134,7 +134,7 @@ export const StudyCoachPage: React.FC<StudyCoachPageProps> = ({ study, sources, 
               <div
                 key={i}
                 className={`rounded-xl px-4 py-3 text-sm leading-relaxed text-neutral-900 dark:text-neutral-100 ${
-                  m.role === 'student' ? 'ml-6 sm:ml-16 bg-[#EA580C]/10' : 'mr-2 sm:mr-10 bg-neutral-100 dark:bg-white/[0.05]'
+                  m.role === 'student' ? 'ml-6 sm:ml-16 bg-[#FF8C1A]/10' : 'mr-2 sm:mr-10 bg-neutral-100 dark:bg-white/[0.05]'
                 }`}
               >
                 <TutorText text={m.text} />
@@ -237,7 +237,7 @@ export const StudyCoachPage: React.FC<StudyCoachPageProps> = ({ study, sources, 
                   <span className="font-mono-tabular shrink-0">{Math.round(m.score)}%</span>
                 </div>
                 <div className="mt-1.5 h-2 rounded-full bg-neutral-200 dark:bg-white/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-[#F97316]" style={{ width: `${Math.min(100, Math.max(0, m.score))}%` }} />
+                  <div className="h-full rounded-full bg-[#FF8C1A]" style={{ width: `${Math.min(100, Math.max(0, m.score))}%` }} />
                 </div>
               </div>
             ))}

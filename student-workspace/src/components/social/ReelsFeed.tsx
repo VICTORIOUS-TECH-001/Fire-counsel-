@@ -58,7 +58,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
     <div>
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
-          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-pink-500 to-[#EA580C] text-white flex items-center justify-center"><Play className="w-4 h-4 ml-0.5" /></span>
+          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-pink-500 to-[#FF8C1A] text-white flex items-center justify-center"><Play className="w-4 h-4 ml-0.5" /></span>
           Reels — learn in seconds
         </h2>
         <button
@@ -107,7 +107,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
               ) : poster ? (
                 <img src={poster} alt="" className={`absolute inset-0 w-full h-full object-cover ${i === active ? 'reel-kenburns' : ''}`} />
               ) : (
-                <div className="absolute inset-0 bg-gradient-to-br from-[#EA580C] via-[#9A3412] to-black" />
+                <div className="absolute inset-0 bg-gradient-to-br from-[#FF8C1A] via-[#FF8C1A] to-black" />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/30" />
 
@@ -117,7 +117,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
               {/* Right rail — quick actions beside the video */}
               <div className="absolute right-3 bottom-28 flex flex-col items-center gap-4 text-white">
                 <RailButton
-                  icon={<Heart className={`w-6 h-6 ${liked ? 'fill-[#EA580C] text-[#EA580C]' : ''}`} />}
+                  icon={<Heart className={`w-6 h-6 ${liked ? 'fill-[#FF8C1A] text-[#FF8C1A]' : ''}`} />}
                   label={formatCount(likeCount)}
                   active={liked}
                   onClick={() => actions.onReact(post.id, 'applaud')}
@@ -148,7 +148,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
                 <p className="text-sm text-white/90 leading-relaxed line-clamp-3">{post.body}</p>
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {post.tags.map((t) => (
-                    <button key={t} type="button" onClick={() => actions.onTag(t)} className="rounded-full bg-white/15 hover:bg-[#EA580C] px-2.5 py-1 text-[11px] font-bold backdrop-blur">
+                    <button key={t} type="button" onClick={() => actions.onTag(t)} className="rounded-full bg-white/15 hover:bg-[#FF8C1A] px-2.5 py-1 text-[11px] font-bold backdrop-blur">
                       #{t}
                     </button>
                   ))}

@@ -144,7 +144,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
             <div className="space-y-2">
               <div className="inline-flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F97316]/35 bg-[#EA580C]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF8C1A]/35 bg-[#FF8C1A]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FF8C1A] dark:text-[#FF8C1A]">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Fire Counsel Student Dashboard
                 </span>
@@ -154,13 +154,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </span>
                 {user.studentNumber && registrationCompleted && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 dark:border-white/15 bg-neutral-100 dark:bg-white/[0.06] px-3 py-1 text-[11px] font-mono-tabular font-semibold text-neutral-800 dark:text-neutral-200">
-                    <UserCheck className="w-3.5 h-3.5 text-[#F97316]" />
+                    <UserCheck className="w-3.5 h-3.5 text-[#FF8C1A]" />
                     {user.studentNumber}
                   </span>
                 )}
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-900 dark:text-white text-balance">
-                {copy.overviewGreetingPrefix} <span className="text-[#EA580C] dark:text-[#FB923C]">{user.fullName}</span>
+                {copy.overviewGreetingPrefix} <span className="text-[#FF8C1A] dark:text-[#FF8C1A]">{user.fullName}</span>
               </h1>
               <p className="text-sm text-neutral-600 dark:text-neutral-300 max-w-2xl">
                 {[user.academicLevel, user.faculty, user.institution].filter(Boolean).join(' · ') || copy.overviewSubtitle}
@@ -170,7 +170,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <a
                 href={`${baseUrl}/ai.html`}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white transition-colors shadow-[0_4px_16px_rgba(234,88,12,0.3)]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721] transition-colors shadow-[0_4px_16px_rgba(255,140,26,0.3)]"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Open Fire Counsel Ai</span>
@@ -178,7 +178,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </a>
               <a
                 href={`${baseUrl}/index.html`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white/90 dark:bg-[#14151A]/90 hover:border-[#F97316]/60 px-3.5 py-2.5 text-xs font-semibold text-neutral-800 dark:text-neutral-100 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white/90 dark:bg-[#14151A]/90 hover:border-[#FF8C1A]/60 px-3.5 py-2.5 text-xs font-semibold text-neutral-800 dark:text-neutral-100 transition-colors"
               >
                 <span>Fire Counsel Home</span>
               </a>
@@ -189,10 +189,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             <a
               href={`${baseUrl}/ai.html`}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#F97316]/60 px-4 py-3.5 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -202,16 +202,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <div className="text-xs text-neutral-500 dark:text-neutral-400">Ask Nigerian law questions</div>
                 </div>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-[#F97316] shrink-0" />
+              <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
             </a>
 
             <button
               type="button"
               onClick={() => onNavigate('flashcards')}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#F97316]/60 px-4 py-3.5 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
                   <Layers className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -221,16 +221,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <div className="text-xs text-neutral-500 dark:text-neutral-400">Generate & spaced-revise</div>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-[#F97316] shrink-0" />
+              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('authors')}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#F97316]/60 px-4 py-3.5 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
                   <Feather className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -242,15 +242,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   </div>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-[#F97316] shrink-0" />
+              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
             </button>
 
             <a
               href={createExamHallHref}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#F97316]/60 px-4 py-3.5 text-left transition-colors"
+              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -260,16 +260,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <div className="text-xs text-neutral-500 dark:text-neutral-400">Built &amp; marked by Victorious AI</div>
                 </div>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-[#F97316] shrink-0" />
+              <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
             </a>
           </div>
         </div>
       </section>
 
       {!registrationCompleted && (
-        <section className="rounded-2xl border border-[#F97316]/50 bg-gradient-to-r from-[#EA580C]/15 via-[#EA580C]/10 to-transparent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="rounded-2xl border border-[#FF8C1A]/50 bg-gradient-to-r from-[#FF8C1A]/15 via-[#FF8C1A]/10 to-transparent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EA580C]/20 text-[#F97316] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/20 text-[#FF8C1A] flex items-center justify-center shrink-0">
               <UserCheck className="w-5 h-5" />
             </div>
             <div>
@@ -283,7 +283,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
           <a
             href={`${baseUrl}/complete-profile.html?next=student-workspace`}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721] transition-colors whitespace-nowrap shrink-0"
           >
             <span>Complete Profile</span>
             <ArrowUpRight className="w-4 h-4" />
@@ -305,9 +305,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               key={item.label}
               type="button"
               onClick={item.action}
-              className="flex items-start gap-3 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] hover:border-[#F97316]/60 p-4 text-left transition-colors"
+              className="flex items-start gap-3 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] hover:border-[#FF8C1A]/60 p-4 text-left transition-colors"
             >
-              <div className="w-9 h-9 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
                 <Icon className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -320,7 +320,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       </section>
 
       {/* Fire Counsel Social — Direct Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#EA580C]/40 bg-[#0B0B0D] text-white">
+      <section className="relative overflow-hidden rounded-2xl border border-[#FF8C1A]/40 bg-[#0B0B0D] text-white">
         <img
           src="./src/assets/images/fire-counsel-justice-bg.png"
           alt=""
@@ -330,9 +330,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/92 via-black/72 to-black/15 pointer-events-none" aria-hidden />
         <div className="relative p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-          <FireCounselLogo className="w-14 h-14 shrink-0 drop-shadow-[0_2px_10px_rgba(234,88,12,0.45)]" />
+          <FireCounselLogo className="w-14 h-14 shrink-0 drop-shadow-[0_2px_10px_rgba(255,140,26,0.45)]" />
           <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FB923C]">Fire Counsel Social</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FF8C1A]">Fire Counsel Social</p>
             <h2 className="font-display text-xl sm:text-2xl font-semibold mt-1">
               Your real student community — clean, verified, in Fire Counsel orange
             </h2>
@@ -343,7 +343,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a
               href={`${baseUrl}/social.html`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] px-5 py-3 text-sm font-bold text-white transition-colors"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-5 py-3 text-sm font-bold text-[#171721] transition-colors"
             >
               <Flame className="w-4 h-4" />
               <span>Open Fire Counsel Social</span>
@@ -362,13 +362,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
       {/* Official Announcements (real admin posts only, if any) */}
       {dashboardStats?.announcements && dashboardStats.announcements.length > 0 && (
-        <section className="rounded-2xl border border-[#F97316]/35 bg-[#EA580C]/[0.06] p-5 space-y-2.5">
+        <section className="rounded-2xl border border-[#FF8C1A]/35 bg-[#FF8C1A]/[0.06] p-5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#F97316]" />
+              <Bell className="w-4 h-4 text-[#FF8C1A]" />
               Official Fire Counsel Announcements
             </h2>
-            <a href={`${baseUrl}/social.html`} className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline">
+            <a href={`${baseUrl}/social.html`} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
               View in Social →
             </a>
           </div>
@@ -391,7 +391,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <Scale className="w-5 h-5 text-[#F97316]" />
+                <Scale className="w-5 h-5 text-[#FF8C1A]" />
                 <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">
                   {copy.examCentreHeading}
                 </h2>
@@ -399,14 +399,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <div className="flex items-center gap-3">
                 <a
                   href={createExamHallHref}
-                  className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline whitespace-nowrap"
+                  className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline whitespace-nowrap"
                 >
                   + Create in Exam Hall
                 </a>
                 <button
                   type="button"
                   onClick={() => onNavigate('exams')}
-                  className="text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] flex items-center gap-1 whitespace-nowrap"
+                  className="text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] flex items-center gap-1 whitespace-nowrap"
                 >
                   <span>View All</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -416,7 +416,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#191B21] glass-tile-inner p-3.5 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
                   <Calendar className="w-5 h-5" />
                 </div>
                 <div>
@@ -464,7 +464,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <a
                       href={createExamHallHref}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]"
                     >
                       <span>Create Exam in Exam Hall</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -505,7 +505,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       <button
                         type="button"
                         onClick={() => onStartOrResumeExam(ex.id)}
-                        className="self-start sm:self-center inline-flex items-center gap-1.5 rounded-xl border border-[#F97316]/40 bg-[#EA580C]/10 hover:bg-[#EA580C] text-[#EA580C] dark:text-[#FB923C] hover:text-white px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                        className="self-start sm:self-center inline-flex items-center gap-1.5 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         <span>{ex.inProgress ? 'Resume in Exam Hall' : 'Open in Exam Hall'}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -521,13 +521,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('coach')}
-              className="w-full text-left rounded-2xl border border-[#F97316]/40 bg-[#EA580C]/10 px-5 py-4 flex items-center justify-between gap-3"
+              className="w-full text-left rounded-2xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 px-5 py-4 flex items-center justify-between gap-3"
             >
               <span className="text-sm text-neutral-900 dark:text-white">
                 <strong>Next for you: </strong>
                 {study.recommendations[0]?.title ?? `${study.reviewLoad.due} flashcards are due for review`}
               </span>
-              <ArrowRight className="w-4 h-4 shrink-0 text-[#F97316]" />
+              <ArrowRight className="w-4 h-4 shrink-0 text-[#FF8C1A]" />
             </button>
           )}
 
@@ -535,7 +535,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-2.5">
-                <BarChart3 className="w-5 h-5 text-[#F97316]" />
+                <BarChart3 className="w-5 h-5 text-[#FF8C1A]" />
                 <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">
                   {copy.learningProgressHeading}
                 </h2>
@@ -562,7 +562,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       cx="50"
                       cy="50"
                       r={ringRadius}
-                      stroke="#EA580C"
+                      stroke="#FF8C1A"
                       strokeWidth="9"
                       strokeLinecap="round"
                       fill="none"
@@ -593,7 +593,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     </div>
                     <div className="h-2 rounded-full bg-neutral-200 dark:bg-white/10 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${idx === 0 ? 'bg-[#F97316]' : 'bg-neutral-500 dark:bg-neutral-400'}`}
+                        className={`h-full rounded-full ${idx === 0 ? 'bg-[#FF8C1A]' : 'bg-neutral-500 dark:bg-neutral-400'}`}
                         style={{ width: `${subj.pct}%` }}
                       />
                     </div>
@@ -602,17 +602,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
 
               <div className="md:col-span-3 flex flex-col items-center text-center md:border-l border-neutral-200 dark:border-white/[0.08] md:pl-5">
-                <div className="w-10 h-10 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center mb-2">
+                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center mb-2">
                   <Trophy className="w-5 h-5" />
                 </div>
-                <div className="text-sm font-semibold text-[#EA580C] dark:text-[#FB923C]">{copy.motivationHeading}</div>
+                <div className="text-sm font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">{copy.motivationHeading}</div>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 mb-3">
                   {copy.motivationBody}
                 </p>
                 <button
                   type="button"
                   onClick={() => onNavigate('coach')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 hover:border-[#F97316]/50 px-3.5 py-2 text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 hover:border-[#FF8C1A]/50 px-3.5 py-2 text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap"
                 >
                   <span>Open Study Coach</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -628,7 +628,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-[#F97316]" />
+                <UserCheck className="w-4 h-4 text-[#FF8C1A]" />
                 <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
                   Unified Fire Counsel Profile
                 </h2>
@@ -636,7 +636,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('settings')}
-                className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C] hover:underline"
+                className="text-xs font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline"
               >
                 Edit
               </button>
@@ -646,13 +646,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <div className="font-mono-tabular text-neutral-500 dark:text-neutral-400">{user.email}</div>
               <div>{[user.academicLevel, user.institution].filter(Boolean).join(' · ') || 'Complete your Fire Counsel student profile'}</div>
               {user.studentNumber && (
-                <div className="font-mono-tabular text-[#C2410C] dark:text-[#FB923C]">ID: {user.studentNumber}</div>
+                <div className="font-mono-tabular text-[#FF8C1A] dark:text-[#FF8C1A]">ID: {user.studentNumber}</div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
               <a
                 href={`${baseUrl}/complete-profile.html`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 hover:border-[#F97316]/60 px-3 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-100"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 hover:border-[#FF8C1A]/60 px-3 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-100"
               >
                 <span>Student Profile</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -660,7 +660,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('coach')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-3 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-3 py-2 text-xs font-semibold text-[#171721]"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>AI Memory ({aiMemoryCount})</span>
@@ -672,7 +672,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#F97316]" />
+                <Users className="w-4 h-4 text-[#FF8C1A]" />
                 <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
                   {copy.readingGroupsHeading}
                 </h2>
@@ -680,7 +680,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('groups')}
-                className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C] hover:underline flex items-center gap-1 whitespace-nowrap"
+                className="text-xs font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline flex items-center gap-1 whitespace-nowrap"
               >
                 <span>View All</span>
                 <ArrowRight className="w-3 h-3" />
@@ -706,7 +706,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <button
                   type="button"
                   onClick={() => (groups[0] ? onOpenGroup(groups[0].id) : onNavigate('groups'))}
-                  className="mt-3 self-start inline-flex items-center gap-1.5 rounded-lg border border-[#F97316]/40 bg-[#EA580C]/10 hover:bg-[#EA580C] text-[#EA580C] dark:text-[#FB923C] hover:text-white px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap"
+                  className="mt-3 self-start inline-flex items-center gap-1.5 rounded-lg border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap"
                 >
                   <span>{groups[0] ? 'Open Group' : 'Find Groups'}</span>
                   <ArrowRight className="w-3 h-3" />
@@ -719,7 +719,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-[#F97316]" />
+                <Zap className="w-4 h-4 text-[#FF8C1A]" />
                 <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
                   {copy.recentActivityHeading}
                 </h2>
@@ -727,7 +727,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('notifications')}
-                className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C] hover:underline flex items-center gap-1 whitespace-nowrap"
+                className="text-xs font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline flex items-center gap-1 whitespace-nowrap"
               >
                 <span>View All</span>
                 <ArrowRight className="w-3 h-3" />
@@ -763,7 +763,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   onClick={() => onNavigate('notifications')}
                   className="w-full text-left flex items-start gap-3 rounded-xl p-2 hover:bg-neutral-50 dark:hover:bg-white/[0.03] transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0 mt-0.5">
                     <Clock className="w-4 h-4" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -788,7 +788,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           {/* Stay Updated Card */}
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-3.5">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
                 <Bell className="w-4 h-4" />
               </div>
               <div>
@@ -803,7 +803,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('notifications')}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2.5 text-xs font-semibold text-white transition-colors"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-semibold text-[#171721] transition-colors"
             >
               <Bell className="w-4 h-4" />
               <span>{copy.stayUpdatedButton}</span>

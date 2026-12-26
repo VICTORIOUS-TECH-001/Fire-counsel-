@@ -87,7 +87,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             onClick={() => void handleMarkAllRead()}
             className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#14151A] px-4 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200 disabled:opacity-60"
           >
-            <CheckCheck className="w-4 h-4 text-[#F97316]" />
+            <CheckCheck className="w-4 h-4 text-[#FF8C1A]" />
             <span>{busyId === 'all' ? 'Updating...' : `Mark all as read (${unreadCount})`}</span>
           </button>
         )}
@@ -114,13 +114,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                   key={n.id}
                   className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                     unread
-                      ? 'border-[#F97316]/40 bg-[#EA580C]/[0.06] glass-tile'
+                      ? 'border-[#FF8C1A]/40 bg-[#FF8C1A]/[0.06] glass-tile'
                       : 'border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-[11px] text-neutral-500">
-                      <span className="font-semibold text-[#EA580C] dark:text-[#FB923C] capitalize">
+                      <span className="font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] capitalize">
                         {n.type.replace(/_/g, ' ')}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -147,7 +147,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         if (unread) void handleMarkRead(n.id);
                         onOpenTarget(n);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#EA580C] hover:bg-[#F97316] px-3 py-1.5 text-[11px] font-semibold text-white"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#FF8C1A] hover:bg-[#FF8C1A] px-3 py-1.5 text-[11px] font-semibold text-[#171721]"
                     >
                       <span>Open</span>
                       <ArrowRight className="w-3 h-3" />
@@ -173,7 +173,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     type="checkbox"
                     checked={preferences.emailEnabled}
                     onChange={(e) => updatePref({ emailEnabled: e.target.checked })}
-                    className="accent-[#EA580C]"
+                    className="accent-[#FF8C1A]"
                   />
                 </label>
                 <label className="flex items-center justify-between gap-3">
@@ -182,7 +182,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     type="checkbox"
                     checked={preferences.examReminders}
                     onChange={(e) => updatePref({ examReminders: e.target.checked })}
-                    className="accent-[#EA580C]"
+                    className="accent-[#FF8C1A]"
                   />
                 </label>
                 <label className="flex items-center justify-between gap-3">
@@ -191,7 +191,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     type="checkbox"
                     checked={preferences.resultsReady}
                     onChange={(e) => updatePref({ resultsReady: e.target.checked })}
-                    className="accent-[#EA580C]"
+                    className="accent-[#FF8C1A]"
                   />
                 </label>
                 <label className="flex items-center justify-between gap-3">
@@ -200,7 +200,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     type="checkbox"
                     checked={preferences.groupDiscussions}
                     onChange={(e) => updatePref({ groupDiscussions: e.target.checked })}
-                    className="accent-[#EA580C]"
+                    className="accent-[#FF8C1A]"
                   />
                 </label>
                 <label className="flex items-center justify-between gap-3">
@@ -209,7 +209,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     type="checkbox"
                     checked={preferences.sharedMaterials}
                     onChange={(e) => updatePref({ sharedMaterials: e.target.checked })}
-                    className="accent-[#EA580C]"
+                    className="accent-[#FF8C1A]"
                   />
                 </label>
 

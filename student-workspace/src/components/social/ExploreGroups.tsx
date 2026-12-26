@@ -55,18 +55,18 @@ export const ExploreView: React.FC<ExploreProps> = ({ profiles, posts, groups, e
     <div className="space-y-6">
       <div className="relative">
         <Search className="w-5 h-5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search students, posts, groups, #hashtags…" className="w-full rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#101116] pl-11 pr-4 py-3.5 text-[15px] focus:outline-none focus:border-[#F97316]" aria-label="Search Social" />
-        {searching && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#EA580C]">Searching…</span>}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search students, posts, groups, #hashtags…" className="w-full rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#101116] pl-11 pr-4 py-3.5 text-[15px] focus:outline-none focus:border-[#FF8C1A]" aria-label="Search Social" />
+        {searching && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#FF8C1A]">Searching…</span>}
       </div>
 
       {results ? (
         <div className="space-y-6">
           {results.tags.length > 0 && (
             <section>
-              <SectionTitle><Hash className="w-4 h-4 inline text-[#EA580C] mr-1" />Hashtags</SectionTitle>
+              <SectionTitle><Hash className="w-4 h-4 inline text-[#FF8C1A] mr-1" />Hashtags</SectionTitle>
               <div className="flex flex-wrap gap-2">
                 {results.tags.map((t) => (
-                  <button key={t} type="button" onClick={() => onTag(t)} className="rounded-full bg-[#EA580C]/12 border border-[#F97316]/30 px-3 py-1.5 text-sm font-bold text-[#EA580C]">#{t}</button>
+                  <button key={t} type="button" onClick={() => onTag(t)} className="rounded-full bg-[#FF8C1A]/12 border border-[#FF8C1A]/30 px-3 py-1.5 text-sm font-bold text-[#FF8C1A]">#{t}</button>
                 ))}
               </div>
             </section>
@@ -94,7 +94,7 @@ export const ExploreView: React.FC<ExploreProps> = ({ profiles, posts, groups, e
                 {results.posts.map((p) => {
                   const a = profileOf(p.authorId);
                   return (
-                    <button key={p.id} type="button" onClick={() => p.type === 'article' ? onOpenArticle(p) : onTag(p.tags[0] ?? '')} className="w-full text-left flex gap-3 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] p-3.5 hover:border-[#F97316]/50">
+                    <button key={p.id} type="button" onClick={() => p.type === 'article' ? onOpenArticle(p) : onTag(p.tags[0] ?? '')} className="w-full text-left flex gap-3 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] p-3.5 hover:border-[#FF8C1A]/50">
                       <Avatar profile={a} size={40} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-bold text-sm truncate">{p.title ?? `${a?.displayName ?? 'Student'} · ${p.category}`}</span>
@@ -114,11 +114,11 @@ export const ExploreView: React.FC<ExploreProps> = ({ profiles, posts, groups, e
       ) : (
         <div className="grid lg:grid-cols-2 gap-6 items-start">
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] p-4">
-            <SectionTitle><TrendingUp className="w-4 h-4 inline text-[#EA580C] mr-1" />Trending now</SectionTitle>
+            <SectionTitle><TrendingUp className="w-4 h-4 inline text-[#FF8C1A] mr-1" />Trending now</SectionTitle>
             <div className="flex flex-wrap gap-2">
               {trending.map(([tag, score], i) => (
-                <button key={tag} type="button" onClick={() => onTag(tag)} className="rounded-full border border-neutral-200 dark:border-white/12 px-3 py-1.5 text-sm font-bold hover:border-[#F97316]/60">
-                  <span className="text-[#EA580C] font-mono-tabular mr-1">{i + 1}</span>#{tag} <span className="text-neutral-400 font-normal text-xs">{formatCount(score)} buzz</span>
+                <button key={tag} type="button" onClick={() => onTag(tag)} className="rounded-full border border-neutral-200 dark:border-white/12 px-3 py-1.5 text-sm font-bold hover:border-[#FF8C1A]/60">
+                  <span className="text-[#FF8C1A] font-mono-tabular mr-1">{i + 1}</span>#{tag} <span className="text-neutral-400 font-normal text-xs">{formatCount(score)} buzz</span>
                 </button>
               ))}
               {trending.length === 0 && <p className="text-sm text-neutral-400">Trending topics appear as students post.</p>}
@@ -139,7 +139,7 @@ export const ExploreView: React.FC<ExploreProps> = ({ profiles, posts, groups, e
 
           {upcoming.length > 0 && (
             <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] p-4 lg:col-span-2">
-              <SectionTitle><CalendarDays className="w-4 h-4 inline text-[#EA580C] mr-1" />Coming up</SectionTitle>
+              <SectionTitle><CalendarDays className="w-4 h-4 inline text-[#FF8C1A] mr-1" />Coming up</SectionTitle>
               <div className="grid sm:grid-cols-2 gap-3">
                 {upcoming.map((e) => (
                   <div key={e.id} className="rounded-xl border border-neutral-100 dark:border-white/[0.07] p-3.5">
@@ -169,7 +169,7 @@ export function PersonRow({ profile, following, onOpen, onFollow, compact = fals
         <span className="flex items-center gap-1.5 font-bold text-sm truncate">{profile.displayName}{profile.verified && <VerifiedBadge />}{profile.isPseudo && <PseudoBadge />}</span>
         <span className="block text-xs text-neutral-500 truncate">@{profile.username} · {profile.headline || profile.institution}</span>
       </button>
-      <button type="button" onClick={onFollow} className={`shrink-0 rounded-full px-3.5 min-h-[36px] text-xs font-bold ${following ? 'border border-neutral-300 dark:border-white/15 text-neutral-600 dark:text-neutral-300' : 'bg-[#EA580C] text-white hover:bg-[#F97316]'}`}>
+      <button type="button" onClick={onFollow} className={`shrink-0 rounded-full px-3.5 min-h-[36px] text-xs font-bold ${following ? 'border border-neutral-300 dark:border-white/15 text-neutral-600 dark:text-neutral-300' : 'bg-[#FF8C1A] text-[#171721] hover:bg-[#FF8C1A]'}`}>
         {following ? 'Following' : 'Follow'}
       </button>
     </div>
@@ -187,9 +187,9 @@ export function GroupCard({ group, memberCount, isMember, onOpen, onJoin }: { gr
         <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 line-clamp-2">{group.description}</p>
         <p className="text-xs text-neutral-400 mt-2 flex items-center gap-1.5"><Users className="w-3.5 h-3.5" />{memberCount ?? group.memberIds.length} members{group.pendingIds.length > 0 ? ` · ${group.pendingIds.length} waiting` : ''}</p>
         <div className="flex gap-2 mt-3">
-          {onOpen && <button type="button" onClick={onOpen} className="flex-1 rounded-full border border-[#F97316]/50 text-[#EA580C] px-3 min-h-[38px] text-sm font-bold hover:bg-[#EA580C]/10">View group</button>}
+          {onOpen && <button type="button" onClick={onOpen} className="flex-1 rounded-full border border-[#FF8C1A]/50 text-[#FF8C1A] px-3 min-h-[38px] text-sm font-bold hover:bg-[#FF8C1A]/10">View group</button>}
           {onJoin && (
-            <button type="button" onClick={onJoin} className={`flex-1 inline-flex items-center justify-center gap-1 rounded-full px-3 min-h-[38px] text-sm font-bold ${isMember ? 'bg-emerald-500/15 text-emerald-600' : 'bg-[#EA580C] text-white hover:bg-[#F97316]'}`}>
+            <button type="button" onClick={onJoin} className={`flex-1 inline-flex items-center justify-center gap-1 rounded-full px-3 min-h-[38px] text-sm font-bold ${isMember ? 'bg-emerald-500/15 text-emerald-600' : 'bg-[#FF8C1A] text-[#171721] hover:bg-[#FF8C1A]'}`}>
               {isMember ? <><Check className="w-4 h-4" /> Joined</> : group.visibility === 'private' ? 'Request to join' : <><Plus className="w-4 h-4" /> Join</>}
             </button>
           )}
@@ -230,14 +230,14 @@ export const GroupsView: React.FC<GroupsProps> = ({ groups, meId, posts, profile
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="font-display text-xl font-semibold flex items-center gap-2"><Users className="w-6 h-6 text-[#EA580C]" /> Groups & communities</h2>
-        <button type="button" onClick={() => setCreating((v) => !v)} className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white px-4 min-h-[42px] text-sm font-bold">
+        <h2 className="font-display text-xl font-semibold flex items-center gap-2"><Users className="w-6 h-6 text-[#FF8C1A]" /> Groups & communities</h2>
+        <button type="button" onClick={() => setCreating((v) => !v)} className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-4 min-h-[42px] text-sm font-bold">
           <Plus className="w-4 h-4" /> Create group
         </button>
       </div>
 
       {creating && (
-        <div className="rounded-2xl border border-[#F97316]/35 bg-[#EA580C]/[0.05] p-4 space-y-3">
+        <div className="rounded-2xl border border-[#FF8C1A]/35 bg-[#FF8C1A]/[0.05] p-4 space-y-3">
           <div>
             <label className={labelCls}>Group name</label>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. UNILAG Law 300 Level — Contract Sprint" className={inputCls} maxLength={120} />
@@ -262,7 +262,7 @@ export const GroupsView: React.FC<GroupsProps> = ({ groups, meId, posts, profile
             </div>
           </div>
           <div className="flex gap-2">
-            <button type="button" disabled={busy || !name.trim()} onClick={() => void create()} className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] text-white px-4 min-h-[42px] text-sm font-bold disabled:opacity-40">{busy ? 'Creating…' : 'Create group'}</button>
+            <button type="button" disabled={busy || !name.trim()} onClick={() => void create()} className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-4 min-h-[42px] text-sm font-bold disabled:opacity-40">{busy ? 'Creating…' : 'Create group'}</button>
             <button type="button" onClick={() => setCreating(false)} className="rounded-xl border border-neutral-300 dark:border-white/15 px-4 min-h-[42px] text-sm font-bold">Cancel</button>
           </div>
         </div>
@@ -284,7 +284,7 @@ export const GroupsView: React.FC<GroupsProps> = ({ groups, meId, posts, profile
                       <div key={id} className="flex items-center gap-2 py-1">
                         <Avatar profile={profileOf(id)} size={26} />
                         <span className="text-sm font-semibold flex-1 truncate">{profileOf(id)?.displayName ?? 'Student'}</span>
-                        <button type="button" onClick={() => onJoin(g.id, id)} className="rounded-full bg-[#EA580C] text-white px-2.5 min-h-[30px] text-xs font-bold">Approve</button>
+                        <button type="button" onClick={() => onJoin(g.id, id)} className="rounded-full bg-[#FF8C1A] text-[#171721] px-2.5 min-h-[30px] text-xs font-bold">Approve</button>
                       </div>
                     ))}
                   </div>

@@ -171,7 +171,7 @@ body.home-streams::before {
 /* Reference treatment, text only: "Counsel" carries the fire orange/brown
    gradient while Fire and Ai keep the existing pale gradient. */
 .home-streams .hero-word-accent {
-  background: linear-gradient(180deg, #ffc46b 0%, #ff8a00 48%, #f25c05 100%);
+  background: linear-gradient(180deg, #FF8C1A 0%, #FF8C1A 48%, #FF8C1A 100%);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -203,11 +203,11 @@ body.home-streams::before {
   width: clamp(36px, 10vw, 96px);
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #ff7a00);
+  background: linear-gradient(90deg, transparent, #FF8C1A);
   content: "";
 }
 .home-streams .hero-copy > .hero-tagline::after {
-  background: linear-gradient(90deg, #ff7a00, transparent);
+  background: linear-gradient(90deg, #FF8C1A, transparent);
 }
 .home-streams .hero-copy > .hero-introduction {
   max-width: 680px;
@@ -220,7 +220,7 @@ body.home-streams::before {
 }
 /* Reference treatment, text only: the three promise words in fire orange. */
 .home-streams .hero-highlight {
-  color: #ff8c1a;
+  color: #FF8C1A;
   font-style: normal;
   font-weight: 700;
 }
@@ -269,32 +269,32 @@ body.home-streams::before {
   height: 18px;
 }
 .home-streams .hero-login {
-  border: 2px solid #ff7a00;
+  border: 2px solid #FF8C1A;
   background: rgba(13, 10, 7, .92);
   color: #fff;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
-.home-streams .hero-login svg { color: #ff8c1a; }
+.home-streams .hero-login svg { color: #FF8C1A; }
 .home-streams .hero-login:hover {
   transform: translateY(-2px);
-  border-color: #ffa03d;
+  border-color: #FF8C1A;
   background: rgba(26, 17, 9, .95);
-  box-shadow: 0 12px 32px rgba(255, 122, 0, .28);
+  box-shadow: 0 12px 32px rgba(255,140,26, .28);
 }
 .home-streams .hero-signup {
   border: 2px solid transparent;
-  background: linear-gradient(135deg, #ffb347 0%, #ff7a00 55%, #f25c05 100%);
+  background: linear-gradient(135deg, #FF8C1A 0%, #FF8C1A 55%, #FF8C1A 100%);
   color: #1c0f02;
-  box-shadow: 0 10px 28px rgba(255, 122, 0, .35);
+  box-shadow: 0 10px 28px rgba(255,140,26, .35);
 }
 .home-streams .hero-signup svg { color: #fff; }
 .home-streams .hero-signup:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 36px rgba(255, 122, 0, .5);
+  box-shadow: 0 14px 36px rgba(255,140,26, .5);
 }
 .home-streams .hero-login:focus-visible,
 .home-streams .hero-signup:focus-visible {
-  outline: 3px solid #ffb347;
+  outline: 3px solid #FF8C1A;
   outline-offset: 3px;
 }
 .home-streams .hero-signup::after {
