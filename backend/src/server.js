@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
-import { closePool } from "./config/database.js";
+import { closePool, getPool } from "./config/database.js";
+import { startChatRetention } from "./services/ai/retention.js";
 
 // Render's proxy keeps idle connections open longer than Node's default 5 s
 // keep-alive, so Node could close a socket the proxy was about to reuse and the
@@ -59,6 +60,8 @@ if (!underTest) {
     app.locals.onServerReady?.();
   });
   applyServerTimeouts(server);
+  // Student chats are removed after AI_CHAT_RETENTION_DAYS of inactivity.
+  if (process.env.DATABASE_URL) startChatRetention({ poolProvider: getPool });
   const shutdown = createShutdownHandler(server, { releaseJobs: () => app.locals.releaseJobs?.() });
   process.on("SIGTERM", () => shutdown("SIGTERM", 0));
   process.on("SIGINT", () => shutdown("SIGINT", 0));

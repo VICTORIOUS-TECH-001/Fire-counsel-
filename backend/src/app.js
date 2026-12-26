@@ -27,6 +27,7 @@ import { describeProviders } from "./services/ai/providers.js";
 import { describeUnifiedAi } from "./services/ai/victorious.js";
 import { createPresenceRouter } from "./routes/presence.js";
 import { createFeedbackRouter } from "./routes/feedback.js";
+import { createAdminStudentChatsRouter } from "./routes/adminStudentChats.js";
 import { createAdminIntelligenceRouter, createIntelligenceRouter } from "./routes/intelligence.js";
 import { describePastedKey, firebaseAdminStatus, getFirebaseAuth } from "./config/firebaseAdmin.js";
 import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
@@ -394,6 +395,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/exams", examRouter);
   app.use("/api/v1/exam-results", createExamResultsRouter({ env, verifyToken: verifyAccount, configured: databaseConfigured }));
   app.use("/api/v1/feedback", createFeedbackRouter({ verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/admin/student-chats", createAdminStudentChatsRouter({ verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/intelligence", createIntelligenceRouter({ verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/admin/ai", createAdminAiRouter({ env, verifyToken, requestGate: adminLargeJsonGate, configured: databaseConfigured }));
   app.use("/api/v1/admin/intelligence", createAdminIntelligenceRouter({ verifyToken, requestGate: adminRequestGate, configured: databaseConfigured }));

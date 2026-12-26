@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { isPrivateAddress } from "./linkCheck.js";
+import { redactPersonalData } from "../privacy/redact.js";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -671,7 +672,9 @@ export async function callVictorious(model, request, { key, baseUrl, fetchImpl =
 }
 
 // ------------------------------------------------------------ online search
-const searchQuery = (value) => String(value || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 50).join(" ").slice(0, 380);
+// Web-search queries leave the server for third-party search services, so
+// personal identifiers are removed here, before any provider sees them.
+const searchQuery = (value) => redactPersonalData(String(value || "")).replace(/\s+/g, " ").trim().split(" ").slice(0, 50).join(" ").slice(0, 380);
 const searchText = (value, max) => String(value || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
   .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
