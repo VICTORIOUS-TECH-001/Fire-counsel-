@@ -70,8 +70,9 @@ So an article can exist in the admin tab yet be invisible publicly when:
 1. **It was saved as a Draft.** The Status dropdown defaults to Draft, and
    drafts/archived articles are admin-only by design (their public URL
    returns 404). Check the Status column in Admin → Publications (and the
-   "N articles (M published)" analytics line). Fix: Edit → set Status to
-   **Published** → Save. The save confirmation now says "Saved as DRAFT …"
+   "N articles (M published)" analytics line). Fix: tap **Publish** in the
+   article's row, or Edit → set Status to **Published** → Save. The save
+   confirmation now says "Saved as DRAFT …"
    for drafts instead of printing a misleading public URL.
 2. **It was published on a different origin/deployment.** Admin Studio
    saves through whichever API that origin proxies to; a local preview

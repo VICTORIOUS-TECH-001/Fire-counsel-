@@ -446,3 +446,27 @@ test("status is normalised so 'Published' cannot silently save as a hidden draft
   assert.equal(odd.data.status, "draft");
   await fetch(`${base}/api/v1/publications/odd-status-article`).then((r) => assert.equal(r.status, 404));
 });
+
+test("PUT status flips publish/unpublish without touching the article body", async (t) => {
+  const base = await serve(t);
+  const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
+  const created = (await (await fetch(`${base}/api/v1/admin/publications`, {
+    method: "POST", headers, body: JSON.stringify(article("Flip Status Article"))
+  })).json()).data;
+  assert.equal(created.status, "published");
+  // This is exactly what the admin list's Unpublish button sends: the listed
+  // article re-sent unchanged, with only the status flipped to draft.
+  const draft = (await (await fetch(`${base}/api/v1/admin/publications/${created.id}`, {
+    method: "PUT", headers, body: JSON.stringify({ ...created, status: "draft" })
+  })).json()).data;
+  assert.equal(draft.status, "draft");
+  assert.equal(draft.content_markdown, created.content_markdown);
+  assert.deepEqual(draft.hashtags, created.hashtags);
+  await fetch(`${base}/api/v1/publications/flip-status-article`).then((r) => assert.equal(r.status, 404));
+  // ...and Publish flips it straight back to public.
+  const back = (await (await fetch(`${base}/api/v1/admin/publications/${created.id}`, {
+    method: "PUT", headers, body: JSON.stringify({ ...draft, status: "published" })
+  })).json()).data;
+  assert.equal(back.status, "published");
+  await fetch(`${base}/api/v1/publications/flip-status-article`).then((r) => assert.equal(r.status, 200));
+});

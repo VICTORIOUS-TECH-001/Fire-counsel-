@@ -33,3 +33,13 @@ test("every page has a Publications link in its footer or static navigation", ()
     assert.match(read(page), /<footer class="fc-page-footer">[\s\S]*?<a href="\.?\/?publications">Publications<\/a>/, `${page} footer`);
   }
 });
+
+test("admin Publications list offers one-tap Publish/Unpublish status actions", () => {
+  const source = read("admin-publications.mjs");
+  // Draft/archived rows get Publish; published rows get View + Unpublish.
+  assert.match(source, /data-publish-publication=/);
+  assert.match(source, /data-unpublish-publication=/);
+  // The buttons re-send the listed article unchanged with only the status flipped.
+  assert.match(source, /payloadFromArticle\(article, publish \? "published" : "draft"\)/);
+  assert.match(source, /data-publish-publication\], \[data-unpublish-publication\]/);
+});

@@ -79,10 +79,12 @@ function renderList() {
     const tags = (a.hashtags || []).slice(0, 3).map((t) => `#${escapeHTML(t)}`).join(" ");
     return `<tr>
     <td><strong>${escapeHTML(a.title)}</strong><br><small>/publications/${escapeHTML(a.slug)} · ${escapeHTML(a.author_name || "")}${tags ? `<br>${tags}` : ""}${a.source_file_name ? `<br>From file: ${escapeHTML(a.source_file_name)}` : ""}</small></td>
-    <td>${escapeHTML(a.status)}</td><td>${escapeHTML(a.category)}</td><td>${Number(a.views || 0).toLocaleString()}</td>
+    <td>${a.status === "published" ? `<strong>${escapeHTML(a.status)}</strong>` : escapeHTML(a.status)}</td><td>${escapeHTML(a.category)}</td><td>${Number(a.views || 0).toLocaleString()}</td>
     <td>${a.updated_at ? new Date(a.updated_at).toLocaleDateString() : ""}</td>
     <td><button type="button" class="button button-light" data-edit-publication="${a.id}">Edit</button>
-    ${a.status === "published" ? `<a class="button button-light" href="/publications/${escapeHTML(a.slug)}" target="_blank" rel="noopener">View ↗</a>` : ""}</td></tr>`;
+    ${a.status === "published"
+      ? `<a class="button button-light" href="/publications/${escapeHTML(a.slug)}" target="_blank" rel="noopener">View ↗</a> <button type="button" class="button button-light" data-unpublish-publication="${a.id}">Unpublish</button>`
+      : `<button type="button" class="button button-primary" data-publish-publication="${a.id}">Publish</button>`}</td></tr>`;
   }).join("")
     : `<tr><td colspan="6">No articles yet. Press “New article” or upload a PDF/Word file.</td></tr>`;
 }
@@ -212,6 +214,26 @@ function payload() {
     authorities: $("#pub-authorities").value, hashtags: $("#pub-hashtags").value,
     source_file_name: pendingSource?.file_name || null, source_format: pendingSource?.format || null,
     featured: $("#pub-featured").checked, indexable: $("#pub-indexable").checked
+  };
+}
+
+/** Full update payload built from an already-listed article, for the
+ * one-tap Publish/Unpublish row actions (no need to open the edit form
+ * just to flip the status — the usual reason a finished article stays
+ * an invisible draft). */
+function payloadFromArticle(article, status) {
+  return {
+    title: article.title, slug: article.slug, category: article.category, status,
+    author_name: article.author_name, author_role: article.author_role,
+    jurisdiction: article.jurisdiction, legal_subject: article.legal_subject,
+    excerpt: article.excerpt, content_markdown: article.content_markdown,
+    featured_image_url: article.featured_image_url, featured_image_alt: article.featured_image_alt,
+    seo_title: article.seo_title, meta_description: article.meta_description,
+    primary_keyword: article.primary_keyword, search_intent: article.search_intent,
+    secondary_keywords: article.secondary_keywords, related_phrases: article.related_phrases,
+    authorities: article.authorities, hashtags: article.hashtags,
+    source_file_name: article.source_file_name, source_format: article.source_format,
+    featured: article.featured, indexable: article.indexable
   };
 }
 
@@ -551,4 +573,35 @@ document.addEventListener("click", async (event) => {
     const article = (await api(`/api/v1/admin/publications/${button.dataset.editPublication}`)).data;
     fillForm(article);
   } catch (error) { $("#publications-summary").textContent = error.message; }
+});
+
+// One-tap Publish / Unpublish straight from the article list: flips only the
+// status (the full article is re-sent unchanged) and refreshes the list and
+// analytics, so a draft never stays invisible just because the edit form's
+// Status dropdown was left on Draft.
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-publish-publication], [data-unpublish-publication]");
+  if (!button) return;
+  const publish = Boolean(button.dataset.publishPublication);
+  const article = articles.find((a) => a.id === (publish ? button.dataset.publishPublication : button.dataset.unpublishPublication));
+  if (!article) return;
+  const message = publish
+    ? `Publish "${article.title}"? It will appear publicly at /publications/${article.slug}.`
+    : `Unpublish "${article.title}"? It becomes a draft — its public link stops working until you publish it again.`;
+  if (!window.confirm(message)) return;
+  button.disabled = true;
+  try {
+    await api(`/api/v1/admin/publications/${article.id}`, {
+      method: "PUT",
+      body: JSON.stringify(payloadFromArticle(article, publish ? "published" : "draft"))
+    });
+    $("#publications-summary").textContent = publish
+      ? `Published. Public URL: /publications/${article.slug}`
+      : "Unpublished — saved as a draft.";
+    await load();
+    await loadAnalytics();
+  } catch (error) {
+    $("#publications-summary").textContent = error.message;
+    button.disabled = false;
+  }
 });
