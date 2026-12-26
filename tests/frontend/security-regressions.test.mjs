@@ -84,3 +84,34 @@ test("public-files.json lists only existing files and excludes private/example f
   assert.equal(manifest.files.includes("firebase/firebase-config.example.mjs"), false);
   assert.equal(new Set(manifest.files).size, manifest.files.length, "no duplicate entries in public-files.json");
 });
+
+test("every local module imported by a served file is itself served", () => {
+  // Regression: ai-markdown.mjs (and every admin panel) imports
+  // admin-escape.mjs, but that file was missing from the allowlist. The
+  // production server 404s unlisted files, so the whole ai-studio module
+  // graph failed to load on ai.html: setMode() never ran, every mode's
+  // composer options stayed visible over the normal chat box, and the
+  // "Checking sign-in…" status never cleared. A served file must never
+  // statically (or dynamically) import a local file the server will not send.
+  const manifest = JSON.parse(readFileSync(path.join(ROOT, "public-files.json"), "utf8"));
+  const served = new Set(manifest.files);
+  const resolveSpecifier = (fromFile, specifier) => specifier.startsWith("/")
+    ? path.posix.normalize(specifier.slice(1))
+    : path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), specifier));
+  const seen = new Set();
+  const queue = manifest.files.filter((file) => /\.(?:js|mjs)$/.test(file));
+  while (queue.length) {
+    const file = queue.shift();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const source = readFileSync(path.join(ROOT, file), "utf8");
+    for (const match of source.matchAll(/(?:\bimport\b[^'"]*?\bfrom\s*|\bexport\b[^'"]*?\bfrom\s*|\bimport\s*\(\s*)["']([^"']+)["']/g)) {
+      const specifier = match[1];
+      if (!specifier.startsWith(".") && !specifier.startsWith("/")) continue;
+      const target = resolveSpecifier(file, specifier);
+      assert.ok(served.has(target), `${file} imports ${specifier} (${target}), which public-files.json does not serve`);
+      if (!seen.has(target)) queue.push(target);
+    }
+  }
+  assert.ok(served.has("admin-escape.mjs"), "the shared escapeHTML module behind ai-markdown.mjs is served");
+});

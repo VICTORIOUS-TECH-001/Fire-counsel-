@@ -96,16 +96,20 @@
   <form class="fc-composer" id="ai-form" novalidate>
     <div class="fc-task" id="fc-task" hidden><span id="fc-task-label">Mnemonics</span><button id="fc-task-clear" type="button" aria-label="Stop using this tool">×</button></div>
     <div class="ai-options fc-options" id="fc-options">
+      <!-- Pre-JS state is the normal chat box: only "Search web" shows. Every
+           other option starts hidden and setMode() in ai-studio.mjs reveals
+           the ones its mode/task needs, so a slow or failed module can never
+           dump the case/notes/questions controls over the chat. -->
       <label class="ai-option fc-web-toggle" data-for="chat" data-not-task="mock"><input id="ai-web-search" type="checkbox" checked> Search web</label>
-      <label class="ai-option" data-for="chat" data-task="mock">Questions <input id="ai-quiz-count" type="number" min="1" max="30" value="10"></label>
-      <label class="ai-option" data-for="chat" data-task="mock">Type <select id="ai-quiz-type"><option value="mcq">Objective (MCQ)</option><option value="essay">Essay / problem</option><option value="mixed">Mixed</option></select></label>
-      <label class="ai-option" data-for="chat" data-task="mock">Minutes <input id="ai-quiz-minutes" type="number" min="2" max="180" placeholder="Auto"></label>
-      <label class="ai-option ai-option-wide" data-for="case">Case name or citation <input id="ai-case-query" type="text" maxlength="500" placeholder="e.g. Carlill v Carbolic Smoke Ball Co — or upload textbook pages"></label>
-      <label class="ai-option ai-option-wide" data-for="notes">Topic <input id="ai-topic" type="text" maxlength="300" placeholder="e.g. Offer and acceptance"></label>
-      <label class="ai-option" data-for="notes"><input id="ai-allow-research" type="checkbox"> Allow outside research</label>
-      <label class="ai-option" data-for="notes"><input id="ai-question-bank" type="checkbox"> Include a question bank</label>
-      <label class="ai-option" data-for="notes questions">Course <select id="ai-course-select"><option value="auto">Detect automatically</option></select></label>
-      <label class="ai-option" data-for="questions">Questions <input id="ai-question-count" type="number" min="1" max="20" placeholder="Like a real paper"></label>
+      <label class="ai-option" data-for="chat" data-task="mock" hidden>Questions <input id="ai-quiz-count" type="number" min="1" max="30" value="10"></label>
+      <label class="ai-option" data-for="chat" data-task="mock" hidden>Type <select id="ai-quiz-type"><option value="mcq">Objective (MCQ)</option><option value="essay">Essay / problem</option><option value="mixed">Mixed</option></select></label>
+      <label class="ai-option" data-for="chat" data-task="mock" hidden>Minutes <input id="ai-quiz-minutes" type="number" min="2" max="180" placeholder="Auto"></label>
+      <label class="ai-option ai-option-wide" data-for="case" hidden>Case name or citation <input id="ai-case-query" type="text" maxlength="500" placeholder="e.g. Carlill v Carbolic Smoke Ball Co — or upload textbook pages"></label>
+      <label class="ai-option ai-option-wide" data-for="notes" hidden>Topic <input id="ai-topic" type="text" maxlength="300" placeholder="e.g. Offer and acceptance"></label>
+      <label class="ai-option" data-for="notes" hidden><input id="ai-allow-research" type="checkbox"> Allow outside research</label>
+      <label class="ai-option" data-for="notes" hidden><input id="ai-question-bank" type="checkbox"> Include a question bank</label>
+      <label class="ai-option" data-for="notes questions" hidden>Course <select id="ai-course-select"><option value="auto">Detect automatically</option></select></label>
+      <label class="ai-option" data-for="questions" hidden>Questions <input id="ai-question-count" type="number" min="1" max="20" placeholder="Like a real paper"></label>
     </div>
     <p class="fc-status ai-connection" id="ai-status" role="status" aria-live="polite">Checking sign-in…</p>
     <div class="ai-files" id="ai-files" aria-live="polite"></div>

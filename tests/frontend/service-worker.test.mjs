@@ -51,7 +51,7 @@ test("the complete offline shell exists and includes the mounted student integra
   assert.ok(sw.shell.includes("./ai.html"));
   assert.ok(sw.shell.includes("./auth.html"));
   assert.ok(sw.shell.includes("./complete-profile.html"));
-  for (const module of ["./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./integrations.css", "./branding.css", "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./presence.mjs", "./preloader.css", "./preloader.js"]) {
+  for (const module of ["./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./integrations.css", "./branding.css", "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./admin-escape.mjs", "./presence.mjs", "./preloader.css", "./preloader.js"]) {
     assert.ok(sw.shell.includes(module));
   }
   assert.ok(!sw.shell.some(path => path.includes("study.html") || path.includes("workspace")), "retired local-study files stay out of the service-worker shell");
@@ -121,8 +121,8 @@ test("stylesheets revalidate so a redeployed design is never served from cache",
 });
 
 test("the shell cache version is bumped beyond the retired local-study shell", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v77";/);
-  assert.doesNotMatch(source, /fire-counsel-shell-v(?:75|76)/);});
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v78";/);
+  assert.doesNotMatch(source, /fire-counsel-shell-v(?:75|76|77)/);});
 
 test("the shell carries the registration and student dashboard modules", () => {
   for (const path of ["./registration-gate.mjs", "./auth-gate.mjs", "./complete-profile.html", "./auth.html"]) {
