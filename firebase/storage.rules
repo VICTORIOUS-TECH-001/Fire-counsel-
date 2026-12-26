@@ -17,6 +17,17 @@ service firebase.storage {
       allow delete: if signedInAdmin();
     }
 
+    // Student profile photos: each signed-in Google account owns exactly its
+    // own photo object, and the download URL is displayed on their profile.
+    match /users/{uid}/profile-photo.jpg {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // No other object path is readable or writable by Firebase clients.
     match /{allPaths=**} {
       allow read, write: if false;
