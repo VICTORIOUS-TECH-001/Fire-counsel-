@@ -898,7 +898,7 @@ export function createSocialRouter({
     } catch (error) { return handleError(res, error); }
   });
 
-  // ---------------- People (profiles), demo people & post repair ----------------
+  // ---------------- People (profiles) & demo people ----------------
 
   // List social profiles (people) with optional search — powers the Social admin "People" tab.
   router.get("/admin/profiles", async (req, res) => {
@@ -928,25 +928,6 @@ export function createSocialRouter({
       await db.query("DELETE FROM fc_social.bookmarks WHERE data->>'userId' = $1", [id]);
       await db.query("DELETE FROM fc_social.profiles WHERE firebase_uid = $1", [id]);
       return res.status(204).end();
-    } catch (error) { return handleError(res, error); }
-  });
-
-  // Edit any post's text, type, tags or status (admin repair / moderation).
-  router.put("/admin/posts/:id", async (req, res) => {
-    try {
-      const db = poolProvider();
-      const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
-      if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
-      const post = { ...rows[0].data };
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      if (body.title !== undefined) post.title = clean(body.title, 240);
-      if (body.body !== undefined) post.body = clean(body.body, 8000);
-      if (body.tags !== undefined && Array.isArray(body.tags)) post.tags = body.tags.map((t) => clean(t, 40)).filter(Boolean).slice(0, 8);
-      if (["text", "article", "question", "poll", "announcement"].includes(body.type)) post.type = body.type;
-      if (typeof body.status === "string" && ["published", "hidden", "deleted"].includes(body.status)) post.status = body.status;
-      post.updatedAt = new Date().toISOString();
-      await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(post), post.id]);
-      return res.json({ data: post });
     } catch (error) { return handleError(res, error); }
   });
 
