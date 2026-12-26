@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import { areFriends, isFollowing, rankFeedPosts, studentProfileToSocialProfile } from '../../shared/socialLogic.ts';
+import { normalizeSocialBootstrap } from '../../shared/socialNormalize.ts';
 import type {
   ReactionKind, SocialAiResponse, SocialBootstrap, SocialGroup, SocialPost, SocialProfile,
 } from '../../shared/socialTypes.ts';
@@ -54,8 +55,8 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
 
   const load = useCallback(async () => {
     try {
-      const data = await apiFetch<SocialBootstrap>('/api/social/bootstrap');
-      setBoot(data);
+      const data = await apiFetch<unknown>('/api/social/bootstrap');
+      setBoot(normalizeSocialBootstrap(data));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Fire Counsel Social could not be loaded.');
@@ -198,11 +199,11 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
 
   const openConversation = useCallback(async (targetId: string) => {
     try {
-      const res = await apiFetch<{ conversation: { id: string } }>('/api/social/conversations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetId }),
+      const res = await apiFetch<{ id: string }>('/api/social/conversations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetUserId: targetId }),
       });
       await load();
-      return res.conversation.id;
+      return res.id;
     } catch (e) { say(e instanceof Error ? e.message : 'Could not open that conversation.'); return null; }
   }, [load, say]);
 

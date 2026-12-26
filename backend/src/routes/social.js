@@ -73,8 +73,8 @@ export function createSocialRouter({
       return res.json({
         data: {
           settings,
-          announcements: annRes.rows.map((r) => r.data),
-          circles: circRes.rows.map((r) => r.data)
+          announcements: annRes.rows.map((r) => mapPost(r.data)),
+          circles: circRes.rows.map((r) => mapGroup(r.data))
         }
       });
     } catch {
@@ -129,7 +129,7 @@ export function createSocialRouter({
         const convIds = convsRes.rows.map((r) => r.data?.id).filter(Boolean);
         if (convIds.length) {
           const mRes = await db.query("SELECT data FROM fc_social.messages WHERE data->>'conversationId' = ANY($1::text[]) ORDER BY updated_at ASC LIMIT 300", [convIds]).catch(() => ({ rows: [] }));
-          for (const m of mRes.rows) if (m.data) allMsgs.push(m.data);
+          for (const m of mRes.rows) if (m.data) allMsgs.push(mapMessage(m.data));
         }
       }
       return res.json({
@@ -139,9 +139,9 @@ export function createSocialRouter({
           settings,
           me,
           profiles: mappedProfiles,
-          posts: postsRes.rows.map((r) => r.data),
-          comments: commentsRes.rows.map((r) => r.data),
-          groups: groupsRes.rows.map((r) => r.data),
+          posts: postsRes.rows.map((r) => mapPost(r.data)),
+          comments: commentsRes.rows.map((r) => mapComment(r.data)),
+          groups: groupsRes.rows.map((r) => mapGroup(r.data)),
           stories: [],
           events: [],
           follows: followsList,
@@ -151,9 +151,9 @@ export function createSocialRouter({
           friendships: [],
           friendRequests: [],
           blocks: [],
-          conversations: convsRes.rows.map((r) => r.data),
+          conversations: convsRes.rows.map((r) => mapConversation(r.data)),
           messages: allMsgs,
-          notifications: notifsRes.rows.map((r) => r.data)
+          notifications: notifsRes.rows.map((r) => mapNotification(r.data))
         }
       });
     } catch (error) { return handleError(res, error); }
@@ -176,6 +176,12 @@ export function createSocialRouter({
       if (!bodyText && !title) return res.status(400).json({ error: "Write something to post.", code: "VALIDATION_ERROR" });
 
       const id = `post-${randomUUID().slice(0, 12)}`;
+      const rawPollOptions = Array.isArray(req.body?.pollOptions)
+        ? req.body.pollOptions.map((option) => (typeof option === "string" ? option : option?.text ?? "")).map((text) => clean(text, 140)).filter(Boolean).slice(0, 6)
+        : [];
+      const poll = type === "poll" && rawPollOptions.length >= 2
+        ? { options: rawPollOptions.map((text, index) => ({ id: `opt-${index}`, text })), votes: {}, totalVotes: 0 }
+        : undefined;
       const post = {
         id,
         authorId: req.user.uid,
@@ -194,11 +200,23 @@ export function createSocialRouter({
         likes: [],
         likeCount: 0,
         commentCount: 0,
+        mediaUrls: [],
+        views: 0,
+        viewCount: 0,
+        reactionsByUser: {},
+        repostUserIds: [],
+        audience: "public",
+        category: "",
         createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
         status: "published"
       };
+      if (poll) {
+        post.poll = poll;
+        post.pollOptions = poll.options.map((option) => ({ ...option, voterIds: [] }));
+      }
       await db.query("INSERT INTO fc_social.posts (id, data) VALUES ($1, $2::jsonb)", [id, JSON.stringify(post)]);
-      return res.status(201).json({ data: post });
+      return res.status(201).json({ data: mapPost(post) });
     } catch (error) { return handleError(res, error, "Could not create post."); }
   });
 
@@ -208,13 +226,18 @@ export function createSocialRouter({
       const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const post = rows[0].data;
-      const likes = Array.isArray(post.likes) ? [...post.likes] : [];
-      const idx = likes.indexOf(req.user.uid);
-      if (idx >= 0) likes.splice(idx, 1); else likes.push(req.user.uid);
-      post.likes = likes;
-      post.likeCount = likes.length;
+      const requested = typeof req.body?.kind === "string" ? req.body.kind : "like";
+      const kind = ["like", "insightful", "applaud"].includes(requested) ? requested : "like";
+      const reactions = reactionsObject(post.reactionsByUser);
+      const merged = Object.keys(reactions).length ? reactions : reactionsFromLikes(post.likes);
+      if (merged[req.user.uid] === kind) delete merged[req.user.uid];
+      else merged[req.user.uid] = kind;
+      post.reactionsByUser = merged;
+      post.likes = Object.keys(merged);
+      post.likeCount = post.likes.length;
+      post.updatedAt = new Date().toISOString();
       await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(post), post.id]);
-      return res.json({ data: post });
+      return res.json({ data: mapPost(post) });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -247,6 +270,9 @@ export function createSocialRouter({
         authorName: me.fullName,
         authorUsername: me.username,
         body,
+        reactionsByUser: {},
+        likes: [],
+        likeCount: 0,
         createdAt: new Date().toISOString()
       };
       await db.query("INSERT INTO fc_social.comments (id, data) VALUES ($1, $2::jsonb)", [comment.id, JSON.stringify(comment)]);
@@ -311,6 +337,12 @@ export function createSocialRouter({
         official: Boolean(req.user.admin && req.body?.official),
         memberIds: [req.user.uid],
         memberCount: 1,
+        category: clean(req.body?.topic, 120) || "General",
+        visibility: "public",
+        rules: [],
+        pendingIds: [],
+        adminIds: [req.user.uid],
+        hue: hueForSeed(id),
         createdAt: new Date().toISOString()
       };
       await db.query("INSERT INTO fc_social.\"groups\" (id, data) VALUES ($1, $2::jsonb)", [id, JSON.stringify(group)]);
@@ -351,14 +383,14 @@ export function createSocialRouter({
   router.post("/conversations", async (req, res) => {
     try {
       const db = poolProvider();
-      const targetUserId = clean(req.body?.targetUserId, 128);
+      const targetUserId = clean(req.body?.targetUserId || req.body?.targetId, 128);
       if (!targetUserId || targetUserId === req.user.uid) return res.status(400).json({ error: "Choose a student to message.", code: "VALIDATION_ERROR" });
       const convId = [req.user.uid, targetUserId].sort().join("::");
       const existing = await db.query("SELECT data FROM fc_social.conversations WHERE id = $1", [convId]);
-      if (existing.rows.length) return res.json({ data: existing.rows[0].data });
-      const conv = { id: convId, participantIds: [req.user.uid, targetUserId], updatedAt: new Date().toISOString() };
+      if (existing.rows.length) return res.json({ data: mapConversation(existing.rows[0].data) });
+      const conv = { id: convId, isGroup: false, participantIds: [req.user.uid, targetUserId], mutedBy: [], title: "", updatedAt: new Date().toISOString() };
       await db.query("INSERT INTO fc_social.conversations (id, data) VALUES ($1, $2::jsonb)", [convId, JSON.stringify(conv)]);
-      return res.status(201).json({ data: conv });
+      return res.status(201).json({ data: mapConversation(conv) });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -366,7 +398,7 @@ export function createSocialRouter({
     try {
       const db = poolProvider();
       const { rows } = await db.query("SELECT data FROM fc_social.messages WHERE data->>'conversationId' = $1 ORDER BY updated_at ASC LIMIT 100", [req.params.id]);
-      return res.json({ data: { messages: rows.map((r) => r.data) } });
+      return res.json({ data: { messages: rows.map((r) => mapMessage(r.data)) } });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -376,7 +408,7 @@ export function createSocialRouter({
       const body = clean(req.body?.body, 3000);
       if (!body) return res.status(400).json({ error: "Type a message.", code: "VALIDATION_ERROR" });
       const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
-      const msg = { id: `msg-${randomUUID().slice(0, 10)}`, conversationId: req.params.id, senderId: req.user.uid, senderName: me.fullName, body, createdAt: new Date().toISOString() };
+      const msg = { id: `msg-${randomUUID().slice(0, 10)}`, conversationId: req.params.id, senderId: req.user.uid, senderName: me.fullName, body, reactionsByUser: {}, readBy: [req.user.uid], createdAt: new Date().toISOString() };
       await db.query("INSERT INTO fc_social.messages (id, data) VALUES ($1, $2::jsonb)", [msg.id, JSON.stringify(msg)]);
       await db.query("UPDATE fc_social.conversations SET data = jsonb_set(data, '{updatedAt}', to_jsonb(now()::text)), updated_at = now() WHERE id = $1", [req.params.id]);
       return res.status(201).json({ data: msg });
@@ -452,6 +484,7 @@ export function createSocialRouter({
         caption,
         hue: Number.isFinite(Number(req.body?.hue)) ? Number(req.body.hue) : 24,
         viewers: [],
+        viewedBy: [],
         viewCount: 0,
         createdAt: new Date().toISOString(),
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
@@ -469,6 +502,7 @@ export function createSocialRouter({
       const story = rows[0].data;
       const viewers = Array.isArray(story.viewers) ? [...new Set([...story.viewers, req.user.uid])] : [req.user.uid];
       story.viewers = viewers;
+      story.viewedBy = viewers;
       story.viewCount = viewers.length;
       await db.query("UPDATE fc_social.stories SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(story), story.id]);
       return res.json({ data: { id: story.id, viewCount: story.viewCount, viewed: true } });
@@ -496,11 +530,23 @@ export function createSocialRouter({
       const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const orig = rows[0].data;
+      const uid = req.user.uid;
+      const reposterIds = [...new Set([...strArr(orig.repostUserIds)])];
+      const already = reposterIds.includes(uid);
+      orig.repostUserIds = already ? reposterIds.filter((id) => id !== uid) : [...reposterIds, uid];
+      orig.updatedAt = new Date().toISOString();
+      await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(orig), orig.id]);
+      if (already) {
+        // Undo the repost: drop this student's repost of the original.
+        await db.query("DELETE FROM fc_social.posts WHERE data->'repostOf'->>'id' = $1 AND data->>'authorId' = $2 AND data->>'type' = 'repost'", [orig.id, uid]);
+        return res.json({ data: mapPost(orig) });
+      }
       const repostId = `rp-${randomUUID().slice(0, 10)}`;
       const comment = clean(req.body?.comment, 1000);
+      const now = new Date().toISOString();
       const repost = {
         id: repostId,
-        authorId: req.user.uid,
+        authorId: uid,
         authorName: me.fullName,
         authorUsername: me.username,
         authorRole: req.user.admin ? "admin" : "student",
@@ -513,11 +559,19 @@ export function createSocialRouter({
         likes: [],
         likeCount: 0,
         commentCount: 0,
-        createdAt: new Date().toISOString(),
+        mediaUrls: [],
+        views: 0,
+        viewCount: 0,
+        reactionsByUser: {},
+        repostUserIds: [],
+        audience: "public",
+        category: "",
+        createdAt: now,
+        updatedAt: now,
         status: "published"
       };
       await db.query("INSERT INTO fc_social.posts (id, data) VALUES ($1, $2::jsonb)", [repost.id, JSON.stringify(repost)]);
-      return res.status(201).json({ data: repost });
+      return res.status(201).json({ data: mapPost(repost) });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -547,6 +601,11 @@ export function createSocialRouter({
       poll.votes = votes;
       poll.totalVotes = Object.keys(votes).length;
       post.poll = poll;
+      post.pollOptions = poll.options.map((option, index) => ({
+        id: option.id || `opt-${index}`,
+        text: option.text ?? String(option),
+        voterIds: Object.entries(votes).filter(([, idx]) => Number(idx) === index).map(([uid]) => uid)
+      }));
       await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(post), post.id]);
       return res.json({ data: post });
     } catch (error) { return handleError(res, error); }
@@ -558,13 +617,17 @@ export function createSocialRouter({
       const { rows } = await db.query("SELECT data FROM fc_social.comments WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Comment not found.", code: "NOT_FOUND" });
       const comment = rows[0].data;
-      const likes = Array.isArray(comment.likes) ? [...comment.likes] : [];
-      const idx = likes.indexOf(req.user.uid);
-      if (idx >= 0) likes.splice(idx, 1); else likes.push(req.user.uid);
-      comment.likes = likes;
-      comment.likeCount = likes.length;
+      const reactions = reactionsObject(comment.reactionsByUser);
+      const merged = Object.keys(reactions).length
+        ? Object.fromEntries(Object.entries(reactions).map(([uid, kind]) => [uid, true]))
+        : Object.fromEntries(strArr(comment.likes).map((uid) => [uid, true]));
+      if (merged[req.user.uid]) delete merged[req.user.uid];
+      else merged[req.user.uid] = true;
+      comment.reactionsByUser = merged;
+      comment.likes = Object.keys(merged);
+      comment.likeCount = comment.likes.length;
       await db.query("UPDATE fc_social.comments SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(comment), comment.id]);
-      return res.json({ data: comment });
+      return res.json({ data: mapComment(comment) });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -593,9 +656,9 @@ export function createSocialRouter({
       const match = (s) => !q || String(s || "").toLowerCase().includes(q);
       return res.json({
         data: {
-          posts: postRes.rows.map((r) => r.data).filter((p) => match(`${p.title || ""} ${p.body || ""} ${(p.tags || []).join(" ")}`)).slice(0, 30),
+          posts: postRes.rows.map((r) => mapPost(r.data)).filter((p) => match(`${p.title || ""} ${p.body || ""} ${(p.tags || []).join(" ")}`)).slice(0, 30),
           people: profRes.rows.map(mapProfile).filter((p) => match(`${p.displayName} ${p.username} ${p.institution} ${p.headline}`)).slice(0, 30),
-          circles: groupRes.rows.map((r) => r.data).filter((g) => match(`${g.name || ""} ${g.topic || ""} ${g.description || ""}`)).slice(0, 30)
+          circles: groupRes.rows.map((r) => mapGroup(r.data)).filter((g) => match(`${g.name || ""} ${g.topic || ""} ${g.description || ""}`)).slice(0, 30)
         }
       });
     } catch (error) { return handleError(res, error); }
@@ -709,8 +772,8 @@ export function createSocialRouter({
           settings,
           counts: { profiles: profiles.rows.length, posts: posts.rows.length, circles: groups.rows.length, openReports: reports.rows.filter((r) => r.data?.status === "open").length },
           profiles: profiles.rows.map(mapProfile),
-          posts: posts.rows.map((r) => r.data),
-          circles: groups.rows.map((r) => r.data),
+          posts: posts.rows.map((r) => mapPost(r.data)),
+          circles: groups.rows.map((r) => mapGroup(r.data)),
           reports: reports.rows.map((r) => r.data)
         }
       });
@@ -740,7 +803,15 @@ export function createSocialRouter({
         likes: [],
         likeCount: 0,
         commentCount: 0,
+        mediaUrls: [],
+        views: 0,
+        viewCount: 0,
+        reactionsByUser: {},
+        repostUserIds: [],
+        audience: "public",
+        category: "",
         createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
         status: "published"
       };
       await db.query("INSERT INTO fc_social.posts (id, data) VALUES ($1, $2::jsonb)", [post.id, JSON.stringify(post)]);
@@ -772,6 +843,12 @@ export function createSocialRouter({
         official: true,
         memberIds: [req.user.uid],
         memberCount: 1,
+        category: clean(req.body?.topic, 120) || "Nigerian Law",
+        visibility: "public",
+        rules: [],
+        pendingIds: [],
+        adminIds: [req.user.uid],
+        hue: hueForSeed(name),
         createdAt: new Date().toISOString()
       };
       await db.query("INSERT INTO fc_social.\"groups\" (id, data) VALUES ($1, $2::jsonb)", [circle.id, JSON.stringify(circle)]);
@@ -902,7 +979,8 @@ export function createSocialRouter({
             institution, type: "text", isAnnouncement: false, isPinned: false,
             title: "", body: `Hello Fire Counsel! I'm ${first}, a ${profile.academic_level} law student at ${institution}. Glad to be part of the community. #NewHere`,
             groupId: null, tags: ["Introduction"], aiAssisted: false, likes: [], likeCount: 0, commentCount: 0,
-            createdAt: new Date().toISOString(), status: "published"
+            mediaUrls: [], views: 0, viewCount: 0, reactionsByUser: {}, repostUserIds: [], audience: "public", category: "",
+            createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), status: "published"
           };
           await db.query("INSERT INTO fc_social.posts (id, data) VALUES ($1, $2::jsonb)", [id, JSON.stringify(post)]);
         }
@@ -913,6 +991,123 @@ export function createSocialRouter({
   });
 
   return router;
+}
+
+
+// ---- read-side shape mappers ---------------------------------------------
+// The student workspace renders against the rich Social shape (reactionsByUser,
+// repostUserIds, readBy, ...). Rows written before those fields existed are
+// thin (likes arrays, viewCount, viewers). Map once here so no legacy row can
+// crash a client or blank the workspace.
+function hueForSeed(seedRaw) {
+  const seed = String(seedRaw ?? "fc");
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) % 360;
+  return 16 + (hash % 36);
+}
+function strArr(v) {
+  return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.length) : [];
+}
+function reactionsFromLikes(likes) {
+  const out = {};
+  for (const id of strArr(likes)) out[id] = "like";
+  return out;
+}
+function reactionsObject(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out = {};
+  for (const [uid, kind] of Object.entries(v)) out[uid] = typeof kind === "string" && kind ? kind : "like";
+  return out;
+}
+function normalizePollOptions(post) {
+  if (Array.isArray(post.pollOptions) && post.pollOptions.length) {
+    return post.pollOptions.map((option, index) => {
+      if (typeof option === "string") return { id: `opt-${index}`, text: option, voterIds: [] };
+      const o = option && typeof option === "object" ? option : {};
+      return {
+        id: typeof o.id === "string" && o.id ? o.id : `opt-${index}`,
+        text: String(o.text ?? o.label ?? o.title ?? `Option ${index + 1}`),
+        voterIds: strArr(o.voterIds)
+      };
+    });
+  }
+  const poll = post.poll && typeof post.poll === "object" ? post.poll : null;
+  const options = poll && Array.isArray(poll.options) ? poll.options : null;
+  if (!options || !options.length) return undefined;
+  const votes = poll.votes && typeof poll.votes === "object" ? poll.votes : {};
+  return options.map((option, index) => {
+    const o = option && typeof option === "object" ? option : { text: String(option ?? "") };
+    const id = typeof o.id === "string" && o.id ? o.id : `opt-${index}`;
+    const voterIds = Object.entries(votes).filter(([, idx]) => Number(idx) === index).map(([uid]) => uid);
+    return { id, text: String(o.text ?? o.label ?? `Option ${index + 1}`), voterIds };
+  });
+}
+function mapPost(p) {
+  if (!p || typeof p !== "object") return p;
+  const createdAt = p.createdAt || new Date().toISOString();
+  const out = { mediaUrls: [], tags: [], audience: "public", category: "", status: "published", ...p };
+  const viewsIn = Number(p.views); const viewCountIn = Number(p.viewCount);
+  out.views = Math.max(Number.isFinite(viewsIn) ? viewsIn : 0, Number.isFinite(viewCountIn) ? viewCountIn : 0);
+  out.reactionsByUser = reactionsObject(p.reactionsByUser);
+  if (!Object.keys(out.reactionsByUser).length && Array.isArray(p.likes)) out.reactionsByUser = reactionsFromLikes(p.likes);
+  out.repostUserIds = strArr(p.repostUserIds);
+  out.mediaUrls = strArr(out.mediaUrls);
+  out.tags = strArr(out.tags);
+  out.updatedAt = p.updatedAt || createdAt;
+  out.pollOptions = normalizePollOptions(p);
+  out.likes = Array.isArray(p.likes) ? p.likes : Object.keys(out.reactionsByUser);
+  out.likeCount = Object.keys(out.reactionsByUser).length || Number(p.likeCount) || 0;
+  return out;
+}
+function mapComment(c) {
+  if (!c || typeof c !== "object") return c;
+  const out = { ...c };
+  if (c.reactionsByUser && typeof c.reactionsByUser === "object" && !Array.isArray(c.reactionsByUser)) {
+    out.reactionsByUser = Object.fromEntries(Object.entries(c.reactionsByUser).map(([uid, v]) => [uid, Boolean(v)]));
+  } else {
+    out.reactionsByUser = Object.fromEntries(strArr(c.likes).map((uid) => [uid, true]));
+  }
+  out.likes = Array.isArray(c.likes) ? c.likes : Object.keys(out.reactionsByUser);
+  out.likeCount = Object.keys(out.reactionsByUser).length || Number(c.likeCount) || 0;
+  out.createdAt = c.createdAt || new Date().toISOString();
+  return out;
+}
+function mapMessage(m) {
+  if (!m || typeof m !== "object") return m;
+  const out = { ...m };
+  out.reactionsByUser = reactionsObject(m.reactionsByUser);
+  const readBy = strArr(m.readBy);
+  out.readBy = readBy.length ? readBy : (m.senderId ? [m.senderId] : []);
+  out.createdAt = m.createdAt || new Date().toISOString();
+  return out;
+}
+function mapConversation(c) {
+  if (!c || typeof c !== "object") return c;
+  const out = { isGroup: false, mutedBy: [], title: "", ...c };
+  out.isGroup = Boolean(out.isGroup);
+  out.participantIds = strArr(out.participantIds);
+  out.mutedBy = strArr(out.mutedBy);
+  out.updatedAt = c.updatedAt || new Date().toISOString();
+  return out;
+}
+function mapGroup(g) {
+  if (!g || typeof g !== "object") return g;
+  const out = { rules: [], pendingIds: [], ...g };
+  const memberIds = strArr(out.memberIds);
+  out.category = g.category || g.topic || "General";
+  out.visibility = g.visibility === "private" ? "private" : "public";
+  out.rules = strArr(out.rules);
+  out.memberIds = memberIds;
+  out.pendingIds = strArr(out.pendingIds);
+  const admins = strArr(out.adminIds);
+  out.adminIds = admins.length ? admins : g.createdBy ? [g.createdBy] : memberIds.slice(0, 1);
+  out.hue = Number.isFinite(Number(g.hue)) ? Number(g.hue) : hueForSeed(g.id);
+  out.createdAt = g.createdAt || new Date().toISOString();
+  return out;
+}
+function mapNotification(n) {
+  if (!n || typeof n !== "object") return n;
+  return { summary: "Notification", type: "mention", ...n, read: Boolean(n.read), createdAt: n.createdAt || new Date().toISOString() };
 }
 
 function mapProfile(p) {
