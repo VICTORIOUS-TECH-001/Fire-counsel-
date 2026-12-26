@@ -14,5 +14,5 @@ CREATE TABLE IF NOT EXISTS fc_social.audit_logs (
 );
 CREATE INDEX IF NOT EXISTS fc_social_audit_updated_idx ON fc_social.audit_logs (updated_at DESC);
 
-INSERT INTO schema_migrations (name) VALUES ('028_social_administration_suite') ON CONFLICT (name) DO NOTHING;
+INSERT INTO schema_migrations (name) VALUES ('029_social_administration_suite') ON CONFLICT (name) DO NOTHING;
 COMMIT;

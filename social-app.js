@@ -26,6 +26,10 @@ if (root) {
       if (!res.ok) throw new Error(body.error || `Request failed (${res.status}).`);
       return body.data ?? body;
     },
+    photoUpdated: async (url) => {
+      const client = authClient || await authReady;
+      if (client?.updateAccountPhoto) await client.updateAccountPhoto(url);
+    },
     signIn: async () => {
       const client = authClient || await authReady;
       if (!client) throw new Error('Sign-in is unavailable right now. Please try again.');

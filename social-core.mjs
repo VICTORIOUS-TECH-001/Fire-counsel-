@@ -37,7 +37,9 @@ const paths = {
 };
 const icon = (name, cls = '', size = 22) => `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const safeUrl = (value) => /^(?:\/assets\/[a-zA-Z0-9_./-]+\.(?:png|jpe?g|webp|gif)|https:\/\/[^\s"'<>]+|data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$/i.test(String(value || '')) ? String(value) : '';
+const safeUrl = (value) => /^(?:\/assets\/[a-zA-Z0-9_./-]+\.(?:png|jpe?g|webp|gif)|\/media\/avatar\/[a-f0-9-]{36}\.(?:jpg|png|webp)|https:\/\/[^\s"'<>]+|data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$/i.test(String(value || '')) ? String(value) : '';
+const websiteUrl = (value) => { const site = String(value || '').trim(); return /^(?:https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(?:[/?#][^\s<>"']*)?$/i.test(site) ? /^https?:\/\//i.test(site) ? site : `https://${site}` : ''; };
+const splitList = (value, separator = ',') => String(value || '').split(separator).map((item) => item.trim()).filter(Boolean);
 const safeVideo = (value) => /^https:\/\/[^\s"'<>]+$/i.test(String(value || '')) ? String(value) : '';
 const initials = (name) => String(name || 'Student').trim().split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 const date = (value) => value ? new Date(value) : new Date();
@@ -227,11 +229,18 @@ export function mountSocial(root, options = {}) {
     return `${heading('Saved', 'Your private reading list.')}${list.length ? list.map(postCard).join('') : empty('bookmark', 'Nothing saved yet', 'Tap the bookmark on any post or article to keep it here.')}`;
   }
 
+  function profileDetails(p) {
+    const website = websiteUrl(p.website); const showInstitution = p.privacy?.showInstitution !== false;
+    const meta = [showInstitution && p.institution, p.faculty, p.academicLevel, p.roleLabel].filter(Boolean);
+    const list = (title, items) => items?.length ? `<div><strong>${esc(title)}</strong><p>${items.map((item) => esc(item)).join(' · ')}</p></div>` : '';
+    return `${meta.length ? `<p>${meta.map((item) => esc(item)).join(' · ')}</p>` : ''}${website ? `<p><a class="fc-profile-link" href="${esc(website)}" target="_blank" rel="noopener noreferrer">${esc(p.website)}</a></p>` : ''}${p.createdAt || p.joinedAt ? `<p class="fc-muted">Joined ${esc(new Date(p.createdAt || p.joinedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}</p>` : ''}<div class="fc-profile-lists">${list('Skills', p.skills)}${list('Interests', p.interests)}${list('Achievements', p.achievements)}</div>`;
+  }
+
   function profileView() {
     const p = state.profileId ? profile(state.profileId) : state.me || null;
     if (!p) return `${heading('My profile', 'Your student identity, across Fire Counsel.')}${empty('user', 'Make it yours', 'Sign in to build your public student profile and connect with other students.', btn('signin', 'Sign in with Google', 'user', 'fc-primary'))}`;
     const mine = p.id === state.me?.id; const posts = state.posts.filter((post) => post.authorId === p.id && post.status !== 'draft');
-    return `${heading(mine ? 'My profile' : nameOf(p), p.headline || 'Law student · Fire Counsel', mine ? btn('edit-profile', 'Edit profile', 'user', 'fc-secondary') : '')}<section class="fc-card fc-profile"><div class="fc-profile-cover"></div><div class="fc-profile-details">${avatar(p, 88)}<h2>${esc(nameOf(p))} ${badge(p)}</h2><p>@${esc(p.username || 'student')} ${p.isDemo ? '<i>Demo student</i>' : ''}</p><p>${esc(p.institution || 'Fire Counsel student')} ${p.academicLevel ? `· ${esc(p.academicLevel)}` : ''}</p><p>${esc(p.bio || p.headline || '')}</p><div>${!mine ? `<button type="button" class="fc-primary" data-action="message-person" data-id="${esc(p.id)}">${icon('message', '', 18)} Message</button><button type="button" class="fc-secondary" data-action="follow" data-id="${esc(p.id)}">${state.follows.has(p.id) || state.localFollows.has(p.id) ? 'Following' : 'Follow'}</button>` : ''}</div></div></section><h2 class="fc-section-title">Posts <span>${posts.length}</span></h2>${posts.length ? posts.map(postCard).join('') : empty('article', 'No posts yet', 'This student hasn’t published anything yet.')}`;
+    return `${heading(mine ? 'My profile' : nameOf(p), p.headline || 'Law student · Fire Counsel', mine ? btn('edit-profile', 'Edit profile', 'user', 'fc-secondary') : '')}<section class="fc-card fc-profile"><div class="fc-profile-cover"></div><div class="fc-profile-details">${avatar(p, 88)}<h2>${esc(nameOf(p))} ${badge(p)}</h2><p>@${esc(p.username || 'student')} ${p.isDemo ? '<i>Demo student</i>' : ''}</p><p>${esc(p.bio || p.headline || '')}</p>${profileDetails(p)}<div>${!mine ? `<button type="button" class="fc-primary" data-action="message-person" data-id="${esc(p.id)}">${icon('message', '', 18)} Message</button><button type="button" class="fc-secondary" data-action="follow" data-id="${esc(p.id)}">${state.follows.has(p.id) || state.localFollows.has(p.id) ? 'Following' : 'Follow'}</button>` : ''}</div></div></section><h2 class="fc-section-title">Posts <span>${posts.length}</span></h2>${posts.length ? posts.map(postCard).join('') : empty('article', 'No posts yet', 'This student hasn’t published anything yet.')}`;
   }
 
   function messages() {
@@ -302,6 +311,13 @@ export function mountSocial(root, options = {}) {
 
   function modalFrame(content, wide = false) { return `<div class="fc-modal-backdrop" data-action="modal-backdrop"><section class="fc-modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(state.modal?.type || 'Dialog')}"><button type="button" class="fc-modal-close fc-icon" data-action="close-modal" aria-label="Close dialog">${icon('close', '', 23)}</button>${content}</section></div>`; }
 
+  function profileEditor() {
+    const p = me(); const privacy = p.privacy || {}; const levels = ['100 Level', '200 Level', '300 Level', '400 Level', '500 Level', '600 Level', 'Postgraduate', 'Other'];
+    if (p.academicLevel && !levels.includes(p.academicLevel)) levels.unshift(p.academicLevel);
+    const select = (name, value, options) => `<select name="${name}">${options.map(([id, label]) => `<option value="${esc(id)}" ${value === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
+    return `<h2>Edit profile<em>.</em></h2><form data-form="profile"><div class="fc-profile-photo">${avatar(p, 65)}<label class="fc-secondary fc-btn" for="fc-profile-photo">${icon('image', '', 17)} Change photo<input id="fc-profile-photo" type="file" accept="image/png,image/jpeg,image/webp" data-input="profile-photo" hidden></label></div><label>Display name<input name="displayName" value="${esc(p.displayName || '')}" maxlength="120" required></label><label>Headline<input name="headline" value="${esc(p.headline || '')}" maxlength="200"></label><label>Role label<input name="roleLabel" value="${esc(p.roleLabel || '')}" maxlength="80" placeholder="Law Student · Moot Oralist"></label><label>Faculty<input name="faculty" value="${esc(p.faculty || '')}" maxlength="120" placeholder="Law"></label><label>Academic level${select('academicLevel', p.academicLevel || '', [['', 'Choose your level'], ...levels.map((level) => [level, level])])}</label><label>Institution<input value="${esc(p.institution || 'Not set yet')}" readonly><small class="fc-muted">Manage your institution on your Student Profile so it stays valid.</small></label><label>Website<input name="website" value="${esc(p.website || '')}" maxlength="200" placeholder="yourname.dev"></label><label>Bio<textarea name="bio" rows="4" maxlength="2000">${esc(p.bio || '')}</textarea></label><button type="button" class="fc-secondary" data-action="profile-ai">${icon('sparkles', '', 17)} AI write my bio</button><label>Skills (comma separated)<input name="skills" value="${esc((p.skills || []).join(', '))}" placeholder="Legal Research, Moot Advocacy"></label><label>Interests (comma separated)<input name="interests" value="${esc((p.interests || []).join(', '))}" placeholder="Constitutional Law, AI Governance"></label><label>Achievements (one per line)<textarea name="achievements" rows="2">${esc((p.achievements || []).join('\n'))}</textarea></label><label>Who can view my profile${select('profileVisibility', privacy.profileVisibility || 'public', [['public','Public'],['connections','Connections & followers'],['private','Only me']])}</label><label>Who can message me${select('allowMessagesFrom', privacy.allowMessagesFrom || 'everyone', [['everyone','Everyone'],['followers','People I follow / followers'],['friends','Friends only']])}</label><div class="fc-profile-checks"><label><input type="checkbox" name="showInstitution" ${privacy.showInstitution !== false ? 'checked' : ''}> Show institution publicly</label><label><input type="checkbox" name="showOnlineStatus" ${privacy.showOnlineStatus ? 'checked' : ''}> Show online status</label></div><button type="submit" class="fc-primary">Save profile ${icon('check', '', 18)}</button></form>`;
+  }
+
   function renderModal() {
     const el = $('#fc-modal'); if (!el) return; if (!state.modal) { el.innerHTML = ''; document.body.classList.remove('fc-modal-open'); return; } document.body.classList.add('fc-modal-open');
     const m = state.modal; const d = state.draft;
@@ -319,7 +335,7 @@ export function mountSocial(root, options = {}) {
     if (m.type === 'story-add') el.innerHTML = modalFrame(`<h2>Add a story<em>.</em></h2><p>Your story is visible to the community for 24 hours.</p><form data-form="story"><label>Caption<textarea name="caption" rows="4" maxlength="600" required placeholder="Share something worth learning…"></textarea></label><button type="submit" class="fc-primary">Share story ${icon('send', '', 18)}</button></form>`);
     if (m.type === 'image' || m.type === 'reel') { const p = state.posts.find((post) => post.id === m.id); const media = p?.coverImage || p?.videoPoster || p?.mediaUrls?.[0]; el.innerHTML = modalFrame(`<h2>${esc(p?.title || 'Fire Counsel Social')}</h2>${p?.videoUrl ? `<video src="${esc(safeVideo(p.videoUrl))}" controls playsinline class="fc-modal-media"></video>` : media ? `<img src="${esc(safeUrl(media))}" alt="" class="fc-modal-media">` : ''}<p>${text(p?.body)}</p>`, true); }
     if (m.type === 'group') el.innerHTML = modalFrame(`<h2>Create a study circle<em>.</em></h2><p>A space to learn together across campuses.</p><form data-form="group"><label>Name<input name="name" required maxlength="160" placeholder="e.g. Contract Law Study Circle"></label><label>Topic<input name="topic" maxlength="120" placeholder="Contract law"></label><label>Description<textarea name="description" rows="4" maxlength="1200"></textarea></label><button type="submit" class="fc-primary">Create circle ${icon('plus', '', 18)}</button></form>`);
-    if (m.type === 'edit-profile') el.innerHTML = modalFrame(`<h2>Edit profile<em>.</em></h2><form data-form="profile"><label>Display name<input name="displayName" value="${esc(me().displayName || '')}" maxlength="120" required></label><label>Headline<input name="headline" value="${esc(me().headline || '')}" maxlength="200"></label><label>Institution<input name="institution" value="${esc(me().institution || '')}" maxlength="160"></label><label>Bio<textarea name="bio" rows="4" maxlength="2000">${esc(me().bio || '')}</textarea></label><button type="submit" class="fc-primary">Save profile ${icon('check', '', 18)}</button></form>`);
+    if (m.type === 'edit-profile') el.innerHTML = modalFrame(profileEditor(), true);
     if (m.type === 'report') el.innerHTML = modalFrame(`<h2>Report this post<em>.</em></h2><p>Tell moderators what is wrong. Reports are private.</p><form data-form="report"><label>Reason<select name="reason" required><option value="">Choose a reason</option><option>Spam or scam</option><option>Harassment or bullying</option><option>Private material shared without permission</option><option>Impersonation</option><option>Other</option></select></label><label>Details<textarea name="details" rows="3" maxlength="600"></textarea></label><button type="submit" class="fc-primary">Send report ${icon('flag', '', 18)}</button></form>`);
     if (m.type === 'settings') el.innerHTML = modalFrame(`<h2>Notification settings<em>.</em></h2><p>Choose what you want to see in your activity list.</p><div class="fc-type-tabs">${[['all','All'],['likes','Likes'],['comments','Comments'],['follows','Follows']].map(([id,label]) => `<button type="button" class="${state.notifFilter === id ? 'active' : ''}" data-action="notification-filter" data-filter="${id}">${label}</button>`).join('')}</div><button type="button" class="fc-primary" data-action="mark-read">${icon('check', '', 18)} Mark all read</button>`);
   }
@@ -402,6 +418,7 @@ export function mountSocial(root, options = {}) {
     if (action === 'group') { if (!requireSignIn()) return; state.modal = { type: 'group' }; renderModal(); return; }
     if (action === 'join') { if (!requireSignIn()) return; const g = state.groups.find((group) => group.id === id); try { await call(`/groups/${encodeURIComponent(id)}/${g?.memberIds?.includes(state.me?.id) ? 'leave' : 'join'}`); await loadBootstrap(); } catch (e) { setToast(e.message); } return; }
     if (action === 'edit-profile') { if (!requireSignIn()) return; state.modal = { type: 'edit-profile' }; renderModal(); return; }
+    if (action === 'profile-ai') { if (!requireSignIn()) return; const field = root.querySelector('[data-form="profile"] [name="bio"]'); const form = root.querySelector('[data-form="profile"]'); const values = form ? Object.fromEntries(new FormData(form)) : {}; try { const result = await call('/ai', 'POST', { action: 'bio', topic: `${values.displayName || me().displayName} | ${values.roleLabel || ''} | ${me().institution || ''} | ${values.interests || ''}` }); if (field && result.text) field.value = result.text; } catch (error) { setToast(error.message); } return; }
     if (action === 'search') { if (window.innerWidth <= 480) { setView('explore'); root.querySelector('[data-input="explore"]')?.focus(); } else $('#fc-search')?.focus(); return; }
     if (action === 'tag') { state.search = tag; setView('explore'); return; }
   }
@@ -413,7 +430,29 @@ export function mountSocial(root, options = {}) {
   }
 
   async function change(e) {
-    const el = e.target; if (el.dataset.input !== 'upload' || !el.files?.[0]) return; const file = el.files[0]; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 1_000_000) { setToast('Choose a PNG, JPG, WebP or GIF under 1 MB.'); return; } const reader = new FileReader(); reader.onload = () => { state.draft.cover = String(reader.result); renderModal(); }; reader.readAsDataURL(file);
+    const el = e.target; if (!el.files?.[0]) return; const file = el.files[0];
+    if (el.dataset.input === 'profile-photo') {
+      el.value = ''; if (!requireSignIn()) return;
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) { setToast('Choose a JPG, PNG or WebP photo up to 8 MB.'); return; }
+      try {
+        let saved;
+        if (options.savePhoto) saved = await options.savePhoto(file);
+        else {
+          let image = file;
+          try { const bitmap = await createImageBitmap(file); const side = Math.min(bitmap.width, bitmap.height); const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512; canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 512, 512); bitmap.close?.(); const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88)); if (blob) image = blob; } catch { /* the original image is still valid */ }
+          saved = await api('/api/v1/student/photo', { method: 'POST', headers: { 'Content-Type': image.type || 'image/jpeg' }, body: image });
+        }
+        const url = saved?.url || saved?.avatarUrl;
+        if (url && state.me) state.me = { ...state.me, avatarUrl: url };
+        if (url && state.user) state.user = { ...state.user, avatarUrl: url };
+        if (url && options.photoUpdated) void Promise.resolve().then(() => options.photoUpdated(url)).catch(() => {});
+        const photo = root.querySelector('.fc-profile-photo .fc-avatar'); if (photo) photo.outerHTML = avatar(me(), 65);
+        await loadBootstrap(); const refreshed = root.querySelector('.fc-profile-photo .fc-avatar'); if (refreshed) refreshed.outerHTML = avatar(me(), 65); setToast('Profile photo updated.');
+      } catch (error) { setToast(error.message || 'Could not save your photo.'); }
+      return;
+    }
+    if (el.dataset.input !== 'upload') return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 1_000_000) { setToast('Choose a PNG, JPG, WebP or GIF under 1 MB.'); return; } const reader = new FileReader(); reader.onload = () => { state.draft.cover = String(reader.result); renderModal(); }; reader.readAsDataURL(file);
   }
 
   async function submit(e) {
@@ -424,7 +463,13 @@ export function mountSocial(root, options = {}) {
     if (kind === 'message') { if (!state.activeConversation) return; try { await call(`/conversations/${encodeURIComponent(state.activeConversation)}/messages`, 'POST', { body: values.body }); await loadBootstrap(); } catch (error) { setToast(error.message); } return; }
     if (kind === 'story') { try { await call('/stories', 'POST', { caption: values.caption, hue: me().hue }); state.modal = null; renderModal(); await loadBootstrap(); setToast('Story shared for 24 hours.'); } catch (error) { setToast(error.message); } return; }
     if (kind === 'group') { try { await call('/groups', 'POST', values); state.modal = null; renderModal(); await loadBootstrap(); setToast('Study circle created.'); } catch (error) { setToast(error.message); } return; }
-    if (kind === 'profile') { try { await call('/profile', 'PATCH', values); state.modal = null; renderModal(); await loadBootstrap(); setToast('Profile saved.'); } catch (error) { setToast(error.message); } return; }
+    if (kind === 'profile') {
+      const patch = { ...values, skills: splitList(values.skills).slice(0, 12), interests: splitList(values.interests).slice(0, 12), achievements: splitList(values.achievements, '\n').slice(0, 8), privacy: { ...me().privacy, profileVisibility: values.profileVisibility, allowMessagesFrom: values.allowMessagesFrom, showInstitution: values.showInstitution === 'on', showOnlineStatus: values.showOnlineStatus === 'on' } };
+      delete patch.profileVisibility; delete patch.allowMessagesFrom; delete patch.showInstitution; delete patch.showOnlineStatus;
+      if (String(patch.displayName || '').trim() === me().displayName) delete patch.displayName;
+      if (!patch.academicLevel) delete patch.academicLevel;
+      try { await call('/profile', 'PATCH', patch); state.modal = null; renderModal(); await loadBootstrap(); setToast('Profile saved.'); } catch (error) { setToast(error.message); } return;
+    }
     if (kind === 'report') { try { await call('/reports', 'POST', { targetId: state.modal.id, targetType: 'post', ...values }); state.modal = null; renderModal(); setToast('Report sent privately to moderators.'); } catch (error) { setToast(error.message); } }
   }
 

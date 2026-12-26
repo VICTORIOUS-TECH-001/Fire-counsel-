@@ -3,6 +3,7 @@ import { mountSocial } from '../../../../social-core.mjs';
 import '../../../../social.css';
 import { apiFetch } from '../../lib/api.ts';
 import { fireCounselSignInUrl, subscribeToFireCounselAuth } from '../../lib/firebase.ts';
+import { saveProfilePhoto } from '../../lib/profilePhoto.ts';
 import { studentProfileToSocialProfile } from '../../shared/socialLogic.ts';
 import { normalizeSocialBootstrap } from '../../shared/socialNormalize.ts';
 import type { SocialBootstrap, SocialProfile } from '../../shared/socialTypes.ts';
@@ -30,6 +31,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
         else callback({ id: account.uid, displayName: account.displayName, avatarUrl: account.photoURL });
       }),
       signIn: () => { window.location.href = fireCounselSignInUrl('social.html'); },
+      savePhoto: saveProfilePhoto,
     });
   }, [user]);
   return <div ref={root} className="fc-social-workspace" />;

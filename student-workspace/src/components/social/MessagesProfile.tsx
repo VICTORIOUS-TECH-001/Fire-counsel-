@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Ban, Flag, GraduationCap, Link2, MapPin, MessageCircle, Send,
+  ArrowLeft, Ban, Camera, Flag, GraduationCap, Image as ImageIcon, Link2, MapPin, MessageCircle, Send,
   Sparkles, Trash2, UserCheck, UserPlus, Users, Award, BadgeCheck,
 } from 'lucide-react';
 import { areFriends, formatCount, isFollowing, timeAgo } from '../../shared/socialLogic.ts';
@@ -200,10 +200,13 @@ interface ProfileProps {
   onReport: (targetType: 'user', targetId: string) => void;
   onSaveProfile: (patch: Partial<SocialProfile>) => Promise<void> | void;
   onAiBio: (payload: string) => Promise<string>;
+  /** Saves a new profile photo; the social profile reloads with the new face. */
+  onPhotoChange: (file: File) => Promise<void>;
 }
 
-export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, followerCount, followingCount, friendCount, isFollowing: following, isFriend, friendRequestPending, blockedByMe, postCard, onBack, onFollowToggle, onFriendRequest, onUnfriend, onMessage, onBlock, onReport, onSaveProfile, onAiBio }) => {
+export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, followerCount, followingCount, friendCount, isFollowing: following, isFriend, friendRequestPending, blockedByMe, postCard, onBack, onFollowToggle, onFriendRequest, onUnfriend, onMessage, onBlock, onReport, onSaveProfile, onAiBio, onPhotoChange }) => {
   const [editing, setEditing] = useState(false);
+  const [displayName, setDisplayName] = useState(profile.displayName);
   const [headline, setHeadline] = useState(profile.headline);
   const [bio, setBio] = useState(profile.bio);
   const [institution, setInstitution] = useState(profile.institution);
@@ -219,8 +222,12 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
   const [showInstitution, setShowInstitution] = useState(profile.privacy.showInstitution);
   const [bioBusy, setBioBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    setDisplayName(profile.displayName);
     setHeadline(profile.headline); setBio(profile.bio); setInstitution(profile.institution);
     setFaculty(profile.faculty); setAcademicLevel(profile.academicLevel); setRoleLabel(profile.roleLabel);
     setWebsite(profile.website); setSkillsText(profile.skills.join(', ')); setInterestsText(profile.interests.join(', '));
@@ -238,16 +245,37 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
 
   async function save() {
     setSaving(true);
+    setSaveError(null);
     try {
+      const nextName = displayName.trim();
       await onSaveProfile({
-        headline, bio, institution, faculty, academicLevel, roleLabel, website,
+        // Only an edited name is sent, so re-saving the form never rewrites the
+        // student's name from a stale copy.
+        ...(nextName && nextName !== profile.displayName ? { displayName: nextName } : {}),
+        headline, bio, faculty, academicLevel, roleLabel, website,
         skills: skillsText.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12),
         interests: interestsText.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12),
         achievements: achievementsText.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 8),
         privacy: { ...profile.privacy, profileVisibility: visibility, allowMessagesFrom: allowMessages, showInstitution },
       });
       setEditing(false);
+    } catch (err) {
+      // A refused or failed save must say so instead of closing the editor.
+      setSaveError(err instanceof Error && err.message ? err.message : 'Your profile could not be saved. Try again.');
     } finally { setSaving(false); }
+  }
+
+  async function changePhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    setSaveError(null);
+    try {
+      await onPhotoChange(file);
+    } catch (err) {
+      setSaveError(err instanceof Error && err.message ? err.message : 'Could not change your photo.');
+    } finally { setPhotoBusy(false); }
   }
 
   const list = (items: string[]) => items.length
@@ -265,7 +293,29 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
         </div>
         <div className="px-4 sm:px-6 pb-5">
           <div className="flex flex-wrap items-end gap-3 -mt-10 mb-3">
-            <span className="rounded-full border-4 border-white dark:border-[#101116] overflow-hidden inline-flex"><Avatar profile={profile} size={84} /></span>
+            <span className="relative rounded-full border-4 border-white dark:border-[#101116] overflow-hidden inline-flex">
+              <Avatar profile={profile} size={84} />
+              {isMe && (
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={photoBusy}
+                  aria-label="Change your profile photo"
+                  className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:opacity-60"
+                >
+                  <Camera className="w-6 h-6" />
+                </button>
+              )}
+            </span>
+            {isMe && (
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={changePhoto}
+              />
+            )}
             <div className="flex flex-wrap gap-2 ml-auto pb-1">
               {isMe ? (
                 <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-4 min-h-[40px] text-sm font-bold">
@@ -297,6 +347,12 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
             </div>
           </div>
 
+          {photoBusy && <p className="text-xs font-semibold text-[#FF8C1A] mb-1">Uploading your photo…</p>}
+          {saveError && (
+            <p className="mb-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400" role="alert">
+              {saveError}
+            </p>
+          )}
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2 flex-wrap text-neutral-900 dark:text-white">
             {profile.displayName} {profile.verified && <BadgeCheck className="w-6 h-6 text-[#FF8C1A]" />}
           </h1>
@@ -332,13 +388,34 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
 
           {editing && isMe && (
             <div className="mt-6 rounded-2xl border border-[#FF8C1A]/35 bg-[#FF8C1A]/[0.04] p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={photoBusy}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#FF8C1A]/50 px-3.5 min-h-[36px] text-xs font-bold text-[#FF8C1A] hover:bg-[#FF8C1A]/10 disabled:opacity-50"
+                >
+                  <ImageIcon className="w-4 h-4" /> {photoBusy ? 'Uploading…' : 'Change photo'}
+                </button>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Your institution and level are managed on your <strong>Student Profile</strong> so they stay valid.
+                </span>
+              </div>
               <div className="grid sm:grid-cols-2 gap-3">
+                <div><label className={labelCls}>Display name</label><input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputCls} maxLength={120} /></div>
                 <div><label className={labelCls}>Headline</label><input value={headline} onChange={(e) => setHeadline(e.target.value)} className={inputCls} maxLength={160} /></div>
                 <div><label className={labelCls}>Role label</label><input value={roleLabel} onChange={(e) => setRoleLabel(e.target.value)} className={inputCls} placeholder="Law Student · Moot Oralist" maxLength={80} /></div>
-                <div><label className={labelCls}>Institution</label><input value={institution} onChange={(e) => setInstitution(e.target.value)} className={inputCls} maxLength={160} /></div>
-                <div><label className={labelCls}>Faculty</label><input value={faculty} onChange={(e) => setFaculty(e.target.value)} className={inputCls} maxLength={120} /></div>
-                <div><label className={labelCls}>Academic level</label><input value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)} className={inputCls} placeholder="300 Level" maxLength={60} /></div>
+                <div><label className={labelCls}>Faculty</label><input value={faculty} onChange={(e) => setFaculty(e.target.value)} className={inputCls} maxLength={120} placeholder="Law" /></div>
+                <div><label className={labelCls}>Academic level</label>
+                  <select value={academicLevel} onChange={(e) => setAcademicLevel(e.target.value)} className={inputCls}>
+                    <option value="">Choose your level</option>
+                    {['100 Level', '200 Level', '300 Level', '400 Level', '500 Level', '600 Level', 'Postgraduate', 'Other'].map((level) => (
+                      <option key={level} value={level}>{level}</option>
+                    ))}
+                  </select>
+                </div>
                 <div><label className={labelCls}>Website</label><input value={website} onChange={(e) => setWebsite(e.target.value)} className={inputCls} placeholder="yourname.dev" maxLength={200} /></div>
+                <div className="sm:col-span-2"><label className={labelCls}>Institution</label><input value={institution || 'Not set yet'} readOnly disabled className={`${inputCls} opacity-70`} /></div>
               </div>
               <div>
                 <div className="flex items-center justify-between">
@@ -367,7 +444,11 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
                   <input type="checkbox" checked={showInstitution} onChange={(e) => setShowInstitution(e.target.checked)} className="w-4 h-4 accent-[#FF8C1A]" /> Show institution publicly
                 </label>
               </div>
-              <button type="button" disabled={saving} onClick={() => void save()} className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-5 min-h-[44px] text-sm font-bold disabled:opacity-50">{saving ? 'Saving…' : 'Save profile'}</button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" disabled={saving} onClick={() => void save()} className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-5 min-h-[44px] text-sm font-bold disabled:opacity-50">{saving ? 'Saving…' : 'Save profile'}</button>
+                <button type="button" onClick={() => { setEditing(false); setSaveError(null); }} className="rounded-xl border border-neutral-300 dark:border-white/15 px-4 min-h-[44px] text-sm font-semibold">Close</button>
+                {saveError && <span className="text-xs font-semibold text-red-500" role="alert">{saveError}</span>}
+              </div>
             </div>
           )}
         </div>

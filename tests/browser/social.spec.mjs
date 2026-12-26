@@ -111,6 +111,56 @@ test('a student publishes an article immediately, can save a draft and can chat'
   await expect(page.locator('.fc-chat')).toContainText('Ready to compare notes?');
 });
 
+test('a student edits their shared Social profile and uploads a photo', async ({ page }) => {
+  await stubAuth(page, { user: student });
+  const data = socialData();
+  let patch;
+  let photo;
+  const photoUrl = '/media/avatar/11111111-1111-4111-8111-111111111111.jpg';
+  await page.route('**/api/v1/**', async (route) => {
+    const req = route.request(); const path = new URL(req.url()).pathname;
+    if (path === '/api/v1/social/public' || path === '/api/v1/social/bootstrap') return json(route, { data });
+    if (path === '/api/v1/social/profile' && req.method() === 'PATCH') {
+      patch = req.postDataJSON(); data.me = { ...data.me, ...patch }; data.profiles = data.profiles.map((profile) => profile.id === student.uid ? data.me : profile); return json(route, { data: data.me });
+    }
+    if (path === '/api/v1/student/photo' && req.method() === 'POST') {
+      photo = { type: req.headers()['content-type'], size: req.postDataBuffer()?.length || 0 };
+      data.me = { ...data.me, avatarUrl: photoUrl }; data.profiles = data.profiles.map((profile) => profile.id === student.uid ? data.me : profile);
+      return json(route, { data: { url: photoUrl } }, 201);
+    }
+    return json(route, { data: {} });
+  });
+  await page.route('**/media/avatar/**', (route) => route.fulfill({ path: 'assets/images/social/mmaka.png', contentType: 'image/png' }));
+  await page.goto('/social.html?view=profile');
+  await expect(page.getByRole('heading', { name: 'My profile.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Headline' }).fill('Law Student · Moot Oralist');
+  await dialog.getByRole('textbox', { name: 'Faculty' }).fill('Law');
+  await dialog.getByRole('textbox', { name: 'Role label' }).fill('Law Student');
+  await dialog.getByRole('textbox', { name: 'Website' }).fill('student.dev');
+  await dialog.getByRole('textbox', { name: 'Skills (comma separated)' }).fill('Legal Research, Moot Advocacy');
+  await dialog.getByRole('textbox', { name: 'Interests (comma separated)' }).fill('Constitutional Law');
+  await dialog.getByRole('textbox', { name: 'Achievements (one per line)' }).fill('Best Oralist\nDean’s List');
+  await dialog.getByRole('combobox', { name: 'Who can view my profile' }).selectOption('connections');
+  await dialog.getByRole('combobox', { name: 'Who can message me' }).selectOption('friends');
+  await dialog.getByRole('checkbox', { name: 'Show institution publicly' }).uncheck();
+  await dialog.getByRole('button', { name: 'Save profile' }).click();
+  await expect.poll(() => patch?.faculty).toBe('Law');
+  expect(patch).toMatchObject({ headline: 'Law Student · Moot Oralist', roleLabel: 'Law Student', website: 'student.dev', skills: ['Legal Research', 'Moot Advocacy'], interests: ['Constitutional Law'], achievements: ['Best Oralist', 'Dean’s List'], privacy: { profileVisibility: 'connections', allowMessagesFrom: 'friends', showInstitution: false } });
+  await expect(page.locator('.fc-profile')).toContainText('Moot Advocacy');
+  await expect(page.locator('.fc-profile')).toContainText('Dean’s List');
+  await expect(page.locator('.fc-profile a')).toHaveAttribute('href', 'https://student.dev');
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await dialog.getByRole('textbox', { name: 'Faculty' }).fill('Law and Governance');
+  await dialog.locator('input[type="file"]').setInputFiles('assets/images/social/mmaka.png');
+  await expect.poll(() => photo?.size).toBeGreaterThan(0);
+  expect(photo.type).toBe('image/jpeg');
+  await expect.poll(() => page.evaluate(() => window.__auth.photoURL)).toBe(photoUrl);
+  await expect(dialog.locator('.fc-profile-photo img')).toHaveAttribute('src', photoUrl);
+  await expect(dialog.getByRole('textbox', { name: 'Faculty' })).toHaveValue('Law and Governance');
+});
+
 test('SMAS does not expose management data to signed-out or non-admin users', async ({ page }) => {
   await stubAuth(page);
   let overview = 0;
