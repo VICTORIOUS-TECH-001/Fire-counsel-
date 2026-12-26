@@ -416,3 +416,108 @@ test("Admin document AI automatically uses Render's single Victorious AI key whe
   assert.equal(reply.text, "READY");
   assert.equal(seenAuth, "Bearer victorious-render-key");
 });
+
+test("Social bootstrap serves the rich post/comment/message shapes the workspace renders (and heals legacy thin rows)", async (t) => {
+  const call = await startHarness(t);
+
+  // Student posts and reacts with a named reaction kind.
+  const created = await call("/api/v1/social/posts", { method: "POST", user: "student-1", body: { title: "Reactions contract", body: "reactionsByUser must survive the round trip.", tags: ["Contract Law"] } });
+  assert.equal(created.status, 201);
+  const postId = created.body.data.id;
+  assert.deepEqual(created.body.data.reactionsByUser, {});
+  assert.deepEqual(created.body.data.repostUserIds, []);
+  assert.deepEqual(created.body.data.mediaUrls, []);
+  assert.equal(created.body.data.views, 0);
+  assert.equal(typeof created.body.data.updatedAt, "string");
+
+  const react = await call(`/api/v1/social/posts/${postId}/react`, { method: "POST", user: "student-2", body: { kind: "insightful" } });
+  assert.equal(react.status, 200);
+  assert.equal(react.body.data.reactionsByUser["student-2"], "insightful");
+  assert.equal(react.body.data.likeCount, 1);
+  assert.deepEqual(react.body.data.likes, ["student-2"]);
+
+  const cmt = await call(`/api/v1/social/posts/${postId}/comments`, { method: "POST", user: "student-2", body: { body: "Shape check." } });
+  assert.equal(cmt.status, 201);
+  assert.deepEqual(cmt.body.data.reactionsByUser, {});
+  assert.deepEqual(cmt.body.data.likes, []);
+
+  const conv = await call("/api/v1/social/conversations", { method: "POST", user: "student-1", body: { targetUserId: "student-2" } });
+  assert.equal(conv.status === 201 || conv.status === 200, true);
+  assert.equal(conv.body.data.isGroup, false);
+  assert.deepEqual(conv.body.data.mutedBy, []);
+  const dm = await call(`/api/v1/social/conversations/${conv.body.data.id}/messages`, { method: "POST", user: "student-1", body: { body: "Shape check on messages." } });
+  assert.equal(dm.status, 201);
+  assert.deepEqual(dm.body.data.readBy, ["student-1"]);
+  assert.deepEqual(dm.body.data.reactionsByUser, {});
+
+  // Simulate a pre-fix legacy row: strip every rich field the workspace needs.
+  await db.query(
+    "UPDATE fc_social.posts SET data = (data - 'reactionsByUser' - 'repostUserIds' - 'views' - 'mediaUrls' - 'updatedAt') WHERE id = $1",
+    [postId]
+  );
+
+  const boot = await call("/api/v1/social/bootstrap");
+  assert.equal(boot.status, 200);
+  const post = boot.body.data.posts.find((p) => p.id === postId);
+  assert.ok(post, "the posted row is in the bootstrap");
+  assert.deepEqual(post.reactionsByUser, { "student-2": "like" }, "likes array is upgraded to reactionsByUser (the kind lived only in reactionsByUser, which legacy rows lack)");
+  assert.deepEqual(post.repostUserIds, []);
+  assert.deepEqual(post.mediaUrls, []);
+  assert.equal(post.views, 0);
+  assert.equal(typeof post.updatedAt, "string");
+  assert.deepEqual(post.likes, ["student-2"]);
+  assert.equal(post.likeCount, 1);
+
+  const comment = boot.body.data.comments.find((c) => c.postId === postId);
+  assert.ok(comment, "the comment is in the bootstrap");
+  assert.deepEqual(comment.reactionsByUser, {});
+  assert.deepEqual(comment.likes, []);
+
+  const conversation = boot.body.data.conversations.find((c) => c.id === conv.body.data.id);
+  assert.ok(conversation, "the conversation is in the bootstrap");
+  assert.equal(conversation.isGroup, false);
+  assert.deepEqual(conversation.mutedBy, []);
+
+  const message = boot.body.data.messages.find((m) => m.conversationId === conversation.id);
+  assert.ok(message, "the message is in the bootstrap");
+  assert.deepEqual(message.readBy, ["student-1"]);
+  assert.deepEqual(message.reactionsByUser, {});
+
+  // Repost toggles repostUserIds on the original and undoes cleanly.
+  const reposted = await call(`/api/v1/social/posts/${postId}/repost`, { method: "POST", user: "student-2" });
+  assert.equal(reposted.status, 201);
+  const bootAfterRepost = await call("/api/v1/social/bootstrap");
+  const repostSource = bootAfterRepost.body.data.posts.find((p) => p.id === postId);
+  assert.deepEqual(repostSource.repostUserIds, ["student-2"]);
+  const unposted = await call(`/api/v1/social/posts/${postId}/repost`, { method: "POST", user: "student-2" });
+  assert.equal(unposted.status, 200);
+  const bootAfterUnrepost = await call("/api/v1/social/bootstrap");
+  const repostSourceAfter = bootAfterUnrepost.body.data.posts.find((p) => p.id === postId);
+  assert.deepEqual(repostSourceAfter.repostUserIds, []);
+  assert.equal(bootAfterUnrepost.body.data.posts.filter((p) => p.repostOf?.id === postId && p.authorId === "student-2").length, 0);
+});
+
+test("Social polls round trip: composer pollOptions survive create, vote and bootstrap", async (t) => {
+  const call = await startHarness(t);
+  const created = await call("/api/v1/social/posts", {
+    method: "POST",
+    user: "student-1",
+    body: { type: "poll", body: "Moot prep session this weekend?", pollOptions: ["Saturday 10am", "Sunday 4pm"] }
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.type, "poll");
+  assert.equal(created.body.data.pollOptions.length, 2);
+  assert.deepEqual(created.body.data.pollOptions.map((o) => o.voterIds), [[], []]);
+
+  const postId = created.body.data.id;
+  const optionId = created.body.data.pollOptions[0].id;
+  const vote = await call(`/api/v1/social/posts/${postId}/vote`, { method: "POST", user: "student-2", body: { optionId } });
+  assert.equal(vote.status, 200);
+  assert.deepEqual(vote.body.data.pollOptions[0].voterIds, ["student-2"]);
+
+  const boot = await call("/api/v1/social/bootstrap");
+  const poll = boot.body.data.posts.find((p) => p.id === postId);
+  assert.ok(poll, "the poll is in the bootstrap");
+  assert.deepEqual(poll.pollOptions[0].voterIds, ["student-2"]);
+  assert.deepEqual(poll.pollOptions[1].voterIds, []);
+});

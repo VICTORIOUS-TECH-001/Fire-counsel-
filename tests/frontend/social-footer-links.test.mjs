@@ -10,7 +10,7 @@ const socialHref = "/student-workspace?tab=social";
 test("Fire Counsel Social footer URL opens the real Student Workspace Social tab", () => {
   const app = read("student-workspace/src/App.tsx");
   assert.match(app, /'social'/, "Social is an accepted workspace tab");
-  assert.match(app, /activeTab === 'social' && <SocialPage/, "the Social tab renders the in-app community");
+  assert.match(app, /activeTab === 'social' && <SocialErrorBoundary><SocialPage/, "the Social tab renders the in-app community inside an error boundary");
   assert.match(app, /const VALID_TABS = new Set<WorkspaceTab>/, "the deep link is parsed by the workspace router");
   assert.match(read("student-workspace/src/lib/api.ts"), /student-workspace\?tab=\$\{encodeURIComponent\(tab\)\}/, "auth/registration return URLs preserve the Social tab");
 });

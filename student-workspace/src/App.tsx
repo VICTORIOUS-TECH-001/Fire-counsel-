@@ -36,6 +36,7 @@ import { NotificationsPage } from './components/NotificationsPage.tsx';
 import { StudyCoachPage } from './components/StudyCoachPage.tsx';
 import { SettingsPage } from './components/SettingsPage.tsx';
 import { SocialPage } from './components/social/SocialPage.tsx';
+import { SocialErrorBoundary } from './components/social/SocialErrorBoundary.tsx';
 
 const VALID_TABS = new Set<WorkspaceTab>([
   'overview',
@@ -398,7 +399,7 @@ export function App() {
 
         {activeTab === 'authors' && <AuthorStudioPage />}
 
-        {activeTab === 'social' && <SocialPage user={user} />}
+        {activeTab === 'social' && <SocialErrorBoundary><SocialPage user={user} /></SocialErrorBoundary>}
 
         {activeTab === 'library' && (
           <LibraryPage
