@@ -206,7 +206,9 @@ test("static hero fallback retains the brand, readable copy and Google-only Sign
   await expectSingleHero(page);
   await expectNoHorizontalOverflow(page);
   await page.locator("#home .hero-signup").click();
-  await expect(page).toHaveURL(/\/auth\.html$/);
+  // The pill carries the mode the account is being made in; the sign-in page
+  // it opens is the same Google-only page either way.
+  await expect(page).toHaveURL(/\/auth\.html(\?mode=signup)?$/);
   await expect(page.locator("#google-signin-button")).toBeVisible();
   await expect(page.locator('input[type="email"], input[type="password"]')).toHaveCount(0);
 });

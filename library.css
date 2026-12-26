@@ -240,6 +240,10 @@ input[type="range"] { accent-color: var(--fire); min-width: 0; height: 32px; }
 .lib-player-meter i { display: block; width: 0; height: 100%; background: var(--fire); transition: width .3s; }
 .lib-player p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: .4rem 0; overflow: hidden; color: var(--soft); font-size: .88rem; line-height: 1.4; }
 .lib-player.is-busy p { color: var(--fire); }
+/* The words stay readable while the next sentence is made; the wait is a quiet
+   line under them instead of the whole message. */
+.lib-player p.lib-player-hint { margin: .1rem 0 .35rem; color: var(--soft); font-size: .76rem; }
+.lib-player.is-busy p.lib-player-hint { color: var(--soft); }
 .lib-player-row { display: flex; align-items: center; gap: .4rem; }
 .lib-player-keys { display: flex; align-items: center; gap: .2rem; margin: 0 auto; }
 .lib-chip { min-width: 0; min-height: 36px; max-width: 8.5rem; padding: 0 .7rem; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }

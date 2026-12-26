@@ -101,7 +101,9 @@ test("the video and desk action join the same AI/ending background, retain the l
       };
     });
     expect(theme.bg).toBe("rgba(0, 0, 0, 0)"); expect(theme.ai).toBe(theme.bg); expect(theme.endingBg).toBe(theme.bg);
-    expect(theme.next).toBe("exam-ready"); expect(Math.abs(theme.endingGap)).toBeLessThanOrEqual(.5);
+    // The About panel now follows the case desk; the ending still closes the
+    // page after it, sharing the same transparent fill.
+    expect(theme.next).toBe("about-fire-counsel");
     expect(theme.action.top - theme.media.bottom).toBeGreaterThanOrEqual(20);
     expect(theme.action.height).toBeGreaterThanOrEqual(44);
     expect(theme.media.height).toBe(width <= 760 ? 320 : 450);

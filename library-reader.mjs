@@ -466,6 +466,15 @@ const ACTIONS = {
     const front = await askText("New flashcard", { label: "Question side", value: splitWords(back).length > 3 ? makeCloze(back) || "" : `What is “${back}”?`, long: true, quote: back });
     if (front) { await save("flashcards", { id: uid(), docId: doc.id, front, back, source: back, page: picked?.page, again: 0 }); toast("Flashcard added to Study"); }
   },
+  // Holding a word and choosing Read from here plays the document on from that
+  // word, in the player, the way the Listen button reads it — not only the
+  // words under the finger. The place is taken now, because the selection goes
+  // away as soon as the bar is used.
+  read: () => {
+    const { page, at } = picked;
+    const units = allUnits();
+    withVoice(() => narrate(units, unitAt(units, { page, at }), true));
+  },
   speak: () => {
     const { text, page, at } = picked;
     withVoice(() => narrate(unitsFrom(text, page, at), 0, false));
@@ -834,7 +843,27 @@ async function openVoices(after) {
 }
 
 let scrolledAt = 0; // when the reader last moved the page by hand
+let waitingSince = 0; // when the sentence now being made was asked for
+let waitingClock = 0; // the second-by-second count shown while it is made
+
+/** The line under the words: what is being made, and for how long it has been. */
+function drawWaiting(waiting) {
+  const hint = $("#player-hint");
+  clearInterval(waitingClock);
+  waitingClock = 0;
+  hint.hidden = !waiting;
+  if (!waiting) { hint.textContent = ""; return; }
+  if (!waitingSince) waitingSince = Date.now();
+  const draw = () => {
+    const seconds = Math.round((Date.now() - waitingSince) / 1000);
+    hint.textContent = seconds > 2 ? `${waiting} ${seconds} seconds` : waiting;
+  };
+  draw();
+  waitingClock = setInterval(draw, 1000);
+}
+
 function showPlayer() {
+  if (narrator.status !== "buffering") waitingSince = 0;
   const { status, unit } = narrator;
   const { stage, missing, loaded, total, waited } = kokoroState();
   const downloading = status === "loading" && stage === "downloading" && missing;
@@ -844,17 +873,31 @@ function showPlayer() {
   $("#player-play").setAttribute("aria-label", narrator.active ? "Pause" : "Play");
   $("#player-voice").textContent = voiceName();
   $("#player-speed").textContent = `${narrator.speed}×`;
+  // While the next sentence is made, the words it will say stay on screen: the
+  // waiting is what the reader needs to know, but only as a line underneath,
+  // and it counts the seconds so a slow phone does not look like a dead one.
+  const waiting = status === "buffering"
+    ? narrator.slow ? "Making the next sentence. This device is slower than the voice, so there are pauses." : narrator.first ? "Making the first sentence…" : "Making the next sentence…"
+    : "";
   const text = {
     loading: downloading ? `Downloading the voices once: ${megabytes(loaded)} of ${megabytes(total)} MB` : waited > 3 ? `Starting the voice… ${waited} seconds` : "Starting the voice…",
-    buffering: narrator.slow ? "Making the next sentence. This device is slower than the voice, so there are pauses." : narrator.first ? "Making the first sentence…" : "Making the next sentence…",
+    buffering: unit?.text || waiting,
     playing: unit?.text, paused: narrator.message === "tap" ? "Ready. Tap play to listen." : unit?.text, idle: narrator.message === "finished" ? "Finished" : "", failed: narrator.message,
   }[status];
   $("#player-text").textContent = narrator.note && text ? `${text} — ${narrator.note}` : text || "";
+  drawWaiting(waiting);
   $("#player-meter").style.width = downloading ? `${(loaded / total) * 100}%` : `${listenUnits ? ((narrator.index + 1) / listenUnits.length) * 100 : 0}%`;
   $("#player-switch").hidden = !(narrator.voice?.engine === "kokoro" && hasDeviceVoice() && (status === "loading" || (status === "buffering" && narrator.first) || failed || narrator.slow));
 }
 function onNarrator() {
   showPlayer();
+  // Kokoro said nothing for a minute, so the device voice took over. Say so
+  // once: the reader should know why the voice changed, and that the download
+  // they started is still going.
+  if (narrator.autoSwitched) {
+    narrator.autoSwitched = false;
+    toast("Kokoro did not start in a minute, so the device voice is reading now. Pick Kokoro again in Voice when it is ready.", { time: 7000 });
+  }
   const { status, unit } = narrator;
   if (status === "idle") { spoken = null; paintMarks(); return; }
   if (!unit || status !== "playing") return;

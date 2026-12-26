@@ -163,7 +163,7 @@ function initStudio() {
     // Never silently uncheck a student's online-search choice just because
     // a key is missing. They may explicitly choose a non-web answer instead.
     $("#ai-web-search").disabled = false;
-    if (!announce && config.configured && config.email_verified) return;
+    if (!announce && config.configured && config.email_verified) { setStatus(""); return; }
     if (!config.configured) setStatus("The AI engine has not been connected on the server yet. Ask the administrator to add AI_API_KEY, AI_BASE_URL and AI_DEFAULT_MODEL on the API server.", "error");
     else if (!config.email_verified) setStatus("Verify your email address to use Fire Counsel Ai: open the link we emailed you, then sign out and in again.", "error");
     else setStatus("");

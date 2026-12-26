@@ -156,6 +156,7 @@
       <section class="lib-player" id="player" aria-label="Reading aloud" hidden>
         <div class="lib-player-meter"><i id="player-meter"></i></div>
         <p id="player-text"></p>
+        <p class="lib-player-hint" id="player-hint" hidden></p>
         <div class="lib-player-row">
           <button class="lib-chip" id="player-voice" type="button">Voice</button>
           <button class="lib-chip" id="player-speed" type="button" aria-label="Speed">1×</button>
@@ -194,7 +195,8 @@
       <button type="button" data-action="bookmark"><i data-icon="bookmark"></i>Bookmark</button>
       <button type="button" data-action="define"><i data-icon="help"></i>Define</button>
       <button type="button" data-action="flashcard"><i data-icon="cards"></i>Card</button>
-      <button type="button" data-action="speak" class="is-wide"><i data-icon="play"></i>Speak <small id="popup-voice"></small></button>
+      <button type="button" data-action="read" class="is-wide"><i data-icon="play"></i>Read from here <small id="popup-voice"></small></button>
+      <button type="button" data-action="speak"><i data-icon="listen"></i>Speak</button>
       <button type="button" data-action="rsvp"><i data-icon="bolt"></i>Speed</button>
       <button type="button" data-action="ask"><i data-icon="spark"></i>Ask Ai</button>
       <button type="button" data-action="copy"><i data-icon="copy"></i>Copy</button>
