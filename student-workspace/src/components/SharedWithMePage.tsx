@@ -63,7 +63,7 @@ export const SharedWithMePage: React.FC<SharedWithMePageProps> = ({
                 className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-4 flex flex-col justify-between gap-3"
               >
                 <div>
-                  <div className="text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C] capitalize">
+                  <div className="text-[11px] font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] capitalize">
                     {item.sourceType.replace('_', ' ')} · Shared by {item.ownerName}
                   </div>
                   <div className="text-sm font-semibold text-neutral-900 dark:text-white mt-0.5">{item.title}</div>
@@ -72,7 +72,7 @@ export const SharedWithMePage: React.FC<SharedWithMePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenLibrarySource(item.sourceId)}
-                  className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline"
+                  className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>Open in Library</span>

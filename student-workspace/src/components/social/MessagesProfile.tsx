@@ -79,8 +79,8 @@ export const MessagesView: React.FC<MessagesProps> = ({ conversations, messages,
         {/* Conversation list */}
         <aside className={`${active && !picking ? 'hidden md:block' : 'block'} border-r border-neutral-100 dark:border-white/[0.06]`}>
           <div className="px-4 py-3.5 border-b border-neutral-100 dark:border-white/[0.06] flex items-center justify-between">
-            <h2 className="font-display font-semibold flex items-center gap-2"><MessageCircle className="w-5 h-5 text-[#EA580C]" /> Messages</h2>
-            <button type="button" onClick={() => setPicking((v) => !v)} className="rounded-full bg-[#EA580C]/12 text-[#EA580C] px-3 min-h-[32px] text-xs font-bold">New</button>
+            <h2 className="font-display font-semibold flex items-center gap-2"><MessageCircle className="w-5 h-5 text-[#FF8C1A]" /> Messages</h2>
+            <button type="button" onClick={() => setPicking((v) => !v)} className="rounded-full bg-[#FF8C1A]/12 text-[#FF8C1A] px-3 min-h-[32px] text-xs font-bold">New</button>
           </div>
           {picking ? (
             <div className="p-2 space-y-0.5 max-h-[480px] overflow-y-auto">
@@ -103,10 +103,10 @@ export const MessagesView: React.FC<MessagesProps> = ({ conversations, messages,
                 const last = [...messages].filter((m) => m.conversationId === conv.id).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0];
                 const unread = unreadOf(conv.id);
                 return (
-                  <button key={conv.id} type="button" onClick={() => setActiveId(conv.id)} className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left ${active?.id === conv.id ? 'bg-[#EA580C]/10' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
+                  <button key={conv.id} type="button" onClick={() => setActiveId(conv.id)} className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left ${active?.id === conv.id ? 'bg-[#FF8C1A]/10' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
                     <Avatar profile={other} size={40} />
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 font-bold text-sm">{other?.displayName ?? 'Student'}{other?.isPseudo && <PseudoBadge />}{unread > 0 && <span className="ml-auto shrink-0 min-w-[20px] h-5 px-1 rounded-full bg-[#EA580C] text-white text-[11px] font-bold flex items-center justify-center">{unread}</span>}</span>
+                      <span className="flex items-center gap-1.5 font-bold text-sm">{other?.displayName ?? 'Student'}{other?.isPseudo && <PseudoBadge />}{unread > 0 && <span className="ml-auto shrink-0 min-w-[20px] h-5 px-1 rounded-full bg-[#FF8C1A] text-[#171721] text-[11px] font-bold flex items-center justify-center">{unread}</span>}</span>
                       <span className="block text-xs text-neutral-400 truncate mt-0.5">{last ? `${last.senderId === me.id ? 'You: ' : ''}${last.body}` : 'Say hello — cite a case if you can.'}</span>
                     </span>
                   </button>
@@ -143,7 +143,7 @@ export const MessagesView: React.FC<MessagesProps> = ({ conversations, messages,
                   const mine = m.senderId === me.id;
                   return (
                     <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${mine ? 'bg-[#EA580C] text-white rounded-br-md' : 'bg-white dark:bg-[#17181f] border border-neutral-200 dark:border-white/[0.08] rounded-bl-md'}`}>
+                      <div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 ${mine ? 'bg-[#FF8C1A] text-[#171721] rounded-br-md' : 'bg-white dark:bg-[#17181f] border border-neutral-200 dark:border-white/[0.08] rounded-bl-md'}`}>
                         <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words">{m.body}</p>
                         <p className={`text-[10px] mt-1 ${mine ? 'text-white/70' : 'text-neutral-400'}`}>{timeAgo(m.createdAt)}{mine ? ` · ${m.readBy.length > 1 ? 'Seen' : 'Sent'}` : ''}</p>
                       </div>
@@ -154,11 +154,11 @@ export const MessagesView: React.FC<MessagesProps> = ({ conversations, messages,
               </div>
               <div className="border-t border-neutral-100 dark:border-white/[0.06] p-3">
                 <div className="flex items-end gap-2">
-                  <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} placeholder="Message… (Enter to send)" className="flex-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2 text-sm focus:outline-none focus:border-[#F97316] resize-none" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} aria-label="Message text" />
+                  <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} placeholder="Message… (Enter to send)" className="flex-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2 text-sm focus:outline-none focus:border-[#FF8C1A] resize-none" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} aria-label="Message text" />
                   <button type="button" disabled={!draft.trim() || polishing} onClick={() => void polish()} title="AI polish this message" className="shrink-0 min-w-[42px] min-h-[42px] rounded-full border border-violet-500/40 text-violet-500 flex items-center justify-center disabled:opacity-40 hover:bg-violet-500/10">
                     <Sparkles className="w-5 h-5" />
                   </button>
-                  <button type="button" disabled={!draft.trim()} onClick={() => void send()} className="shrink-0 min-w-[42px] min-h-[42px] rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white flex items-center justify-center disabled:opacity-40" aria-label="Send message">
+                  <button type="button" disabled={!draft.trim()} onClick={() => void send()} className="shrink-0 min-w-[42px] min-h-[42px] rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] flex items-center justify-center disabled:opacity-40" aria-label="Send message">
                     <Send className="w-5 h-5" />
                   </button>
                 </div>
@@ -251,12 +251,12 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
   }
 
   const list = (items: string[]) => items.length
-    ? <div className="flex flex-wrap gap-1.5">{items.map((x) => <span key={x} className="rounded-full bg-[#EA580C]/10 border border-[#F97316]/25 text-[#EA580C] px-2.5 py-1 text-xs font-bold">{x}</span>)}</div>
+    ? <div className="flex flex-wrap gap-1.5">{items.map((x) => <span key={x} className="rounded-full bg-[#FF8C1A]/10 border border-[#FF8C1A]/25 text-[#FF8C1A] px-2.5 py-1 text-xs font-bold">{x}</span>)}</div>
     : <p className="text-sm text-neutral-400">Nothing added yet.</p>;
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-bold text-[#EA580C] hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Social</button>
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-bold text-[#FF8C1A] hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Social</button>
 
       <section className="rounded-3xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] overflow-hidden">
         <div className="h-32 sm:h-40 relative" style={{ background: `linear-gradient(115deg, hsl(${profile.hue} 82% 40%), hsl(${(profile.hue + 55) % 360} 85% 22%) 60%, #0B0B0D)` }}>
@@ -268,22 +268,22 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
             <span className="rounded-full border-4 border-white dark:border-[#101116] overflow-hidden inline-flex"><Avatar profile={profile} size={84} /></span>
             <div className="flex flex-wrap gap-2 ml-auto pb-1">
               {isMe ? (
-                <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white px-4 min-h-[40px] text-sm font-bold">
+                <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-4 min-h-[40px] text-sm font-bold">
                   {editing ? 'Cancel editing' : 'Edit profile'}
                 </button>
               ) : (
                 <>
-                  <button type="button" onClick={() => onFollowToggle(profile.id)} className={`inline-flex items-center gap-1.5 rounded-full px-4 min-h-[40px] text-sm font-bold ${following ? 'border border-neutral-300 dark:border-white/15' : 'bg-[#EA580C] text-white hover:bg-[#F97316]'}`}>
+                  <button type="button" onClick={() => onFollowToggle(profile.id)} className={`inline-flex items-center gap-1.5 rounded-full px-4 min-h-[40px] text-sm font-bold ${following ? 'border border-neutral-300 dark:border-white/15' : 'bg-[#FF8C1A] text-[#171721] hover:bg-[#FF8C1A]'}`}>
                     {following ? <UserCheck className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />} {following ? 'Following' : 'Follow'}
                   </button>
                   {isFriend ? (
                     <button type="button" onClick={() => onUnfriend(profile.id)} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 text-emerald-600 px-4 min-h-[40px] text-sm font-bold"><Users className="w-4 h-4" /> Friends</button>
                   ) : (
-                    <button type="button" disabled={friendRequestPending} onClick={() => onFriendRequest(profile.id)} className="inline-flex items-center gap-1.5 rounded-full border border-[#F97316]/50 text-[#EA580C] px-4 min-h-[40px] text-sm font-bold disabled:opacity-50">
+                    <button type="button" disabled={friendRequestPending} onClick={() => onFriendRequest(profile.id)} className="inline-flex items-center gap-1.5 rounded-full border border-[#FF8C1A]/50 text-[#FF8C1A] px-4 min-h-[40px] text-sm font-bold disabled:opacity-50">
                       <UserPlus className="w-4 h-4" /> {friendRequestPending ? 'Request sent' : 'Add friend'}
                     </button>
                   )}
-                  <button type="button" onClick={() => onMessage(profile.id)} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 dark:border-white/15 px-4 min-h-[40px] text-sm font-bold hover:border-[#F97316]/50">
+                  <button type="button" onClick={() => onMessage(profile.id)} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 dark:border-white/15 px-4 min-h-[40px] text-sm font-bold hover:border-[#FF8C1A]/50">
                     <MessageCircle className="w-4 h-4" /> Message
                   </button>
                   <button type="button" onClick={() => onBlock(profile.id)} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 dark:border-white/15 px-3.5 min-h-[40px] text-sm font-bold text-neutral-500 hover:text-red-500" aria-label={blockedByMe ? 'Unblock user' : 'Block user'}>
@@ -298,16 +298,16 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
           </div>
 
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2 flex-wrap text-neutral-900 dark:text-white">
-            {profile.displayName} {profile.verified && <BadgeCheck className="w-6 h-6 text-[#F97316]" />}
+            {profile.displayName} {profile.verified && <BadgeCheck className="w-6 h-6 text-[#FF8C1A]" />}
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">@{profile.username} · {profile.headline}</p>
           <p className="text-[15px] leading-relaxed mt-2.5 whitespace-pre-wrap">{profile.bio || (isMe ? 'Add a bio so classmates know what you study and what you can teach.' : '')}</p>
 
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3 text-sm text-neutral-500 dark:text-neutral-400">
-            {profile.privacy.showInstitution && profile.institution && <span className="inline-flex items-center gap-1.5"><GraduationCap className="w-4 h-4 text-[#EA580C]" />{profile.institution}</span>}
+            {profile.privacy.showInstitution && profile.institution && <span className="inline-flex items-center gap-1.5"><GraduationCap className="w-4 h-4 text-[#FF8C1A]" />{profile.institution}</span>}
             {profile.faculty && <span>{profile.faculty}</span>}
             {profile.academicLevel && <span>{profile.academicLevel}</span>}
-            {profile.website && <a href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#EA580C] hover:underline"><Link2 className="w-4 h-4" />{profile.website.replace(/^https?:\/\//, '')}</a>}
+            {profile.website && <a href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#FF8C1A] hover:underline"><Link2 className="w-4 h-4" />{profile.website.replace(/^https?:\/\//, '')}</a>}
             <span className="inline-flex items-center gap-1"><MapPin className="w-4 h-4" />Joined {new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span>
           </div>
 
@@ -324,14 +324,14 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
             <div className="grid sm:grid-cols-3 gap-4 mt-6">
               <div><SectionTitle>Skills</SectionTitle>{list(profile.skills)}</div>
               <div><SectionTitle>Interests</SectionTitle>{list(profile.interests)}</div>
-              <div><SectionTitle><Award className="w-4 h-4 inline mr-1 text-[#EA580C]" />Achievements</SectionTitle>
-                {profile.achievements.length ? <ul className="space-y-1.5">{profile.achievements.map((a) => <li key={a} className="text-sm flex gap-2"><BadgeCheck className="w-4 h-4 text-[#F97316] shrink-0 mt-0.5" />{a}</li>)}</ul> : <p className="text-sm text-neutral-400">None listed yet.</p>}
+              <div><SectionTitle><Award className="w-4 h-4 inline mr-1 text-[#FF8C1A]" />Achievements</SectionTitle>
+                {profile.achievements.length ? <ul className="space-y-1.5">{profile.achievements.map((a) => <li key={a} className="text-sm flex gap-2"><BadgeCheck className="w-4 h-4 text-[#FF8C1A] shrink-0 mt-0.5" />{a}</li>)}</ul> : <p className="text-sm text-neutral-400">None listed yet.</p>}
               </div>
             </div>
           )}
 
           {editing && isMe && (
-            <div className="mt-6 rounded-2xl border border-[#F97316]/35 bg-[#EA580C]/[0.04] p-4 space-y-3">
+            <div className="mt-6 rounded-2xl border border-[#FF8C1A]/35 bg-[#FF8C1A]/[0.04] p-4 space-y-3">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div><label className={labelCls}>Headline</label><input value={headline} onChange={(e) => setHeadline(e.target.value)} className={inputCls} maxLength={160} /></div>
                 <div><label className={labelCls}>Role label</label><input value={roleLabel} onChange={(e) => setRoleLabel(e.target.value)} className={inputCls} placeholder="Law Student · Moot Oralist" maxLength={80} /></div>
@@ -364,10 +364,10 @@ export const ProfileView: React.FC<ProfileProps> = ({ profile, me, isMe, posts, 
                     <option value="everyone">Everyone</option><option value="followers">People I follow / followers</option><option value="friends">Friends only</option>
                   </select></div>
                 <label className="flex items-center gap-2 text-sm font-semibold pt-6">
-                  <input type="checkbox" checked={showInstitution} onChange={(e) => setShowInstitution(e.target.checked)} className="w-4 h-4 accent-[#EA580C]" /> Show institution publicly
+                  <input type="checkbox" checked={showInstitution} onChange={(e) => setShowInstitution(e.target.checked)} className="w-4 h-4 accent-[#FF8C1A]" /> Show institution publicly
                 </label>
               </div>
-              <button type="button" disabled={saving} onClick={() => void save()} className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] text-white px-5 min-h-[44px] text-sm font-bold disabled:opacity-50">{saving ? 'Saving…' : 'Save profile'}</button>
+              <button type="button" disabled={saving} onClick={() => void save()} className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-5 min-h-[44px] text-sm font-bold disabled:opacity-50">{saving ? 'Saving…' : 'Save profile'}</button>
             </div>
           )}
         </div>

@@ -44,14 +44,14 @@ export const AiAssistantPanel: React.FC<Props> = ({ onAi, onUseInComposer }) => 
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 to-[#EA580C] text-white pl-3.5 pr-4 min-h-[48px] text-sm font-bold shadow-2xl hover:scale-[1.03] transition"
+        className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 to-[#FF8C1A] text-white pl-3.5 pr-4 min-h-[48px] text-sm font-bold shadow-2xl hover:scale-[1.03] transition"
       >
         <Sparkles className="w-5 h-5" /> AI writing desk
       </button>
 
       {open && (
         <div className="fixed bottom-[8.5rem] lg:bottom-24 right-4 lg:right-6 z-40 w-[calc(100vw-2rem)] max-w-sm rounded-3xl border border-violet-500/30 bg-white dark:bg-[#14151c] shadow-2xl overflow-hidden" role="dialog" aria-label="Fire Counsel AI writing assistant">
-          <div className="bg-gradient-to-r from-violet-600/[0.12] to-[#EA580C]/12 px-4 py-3 flex items-center gap-2 border-b border-violet-500/20">
+          <div className="bg-gradient-to-r from-violet-600/[0.12] to-[#FF8C1A]/12 px-4 py-3 flex items-center gap-2 border-b border-violet-500/20">
             <Sparkles className="w-5 h-5 text-violet-500" />
             <div className="flex-1 min-w-0">
               <p className="font-bold text-sm">Fire Counsel AI — beside you</p>
@@ -105,7 +105,7 @@ export const AiAssistantPanel: React.FC<Props> = ({ onAi, onUseInComposer }) => 
                   <button
                     type="button"
                     onClick={() => { onUseInComposer(result.text, action.composerType); setOpen(false); }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white px-3.5 min-h-[38px] text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-3.5 min-h-[38px] text-xs font-bold"
                   >
                     <PenLine className="w-3.5 h-3.5" /> Use in composer
                   </button>

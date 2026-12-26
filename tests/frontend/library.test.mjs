@@ -405,7 +405,7 @@ test("library page is the reader.to destination and has no Admin link", () => {
   assert.doesNotMatch(page, /library-flame\.svg/);
   assert.match(page, /library-hero\.jpg" alt="" width="634" height="668"/, "the hero carries the artwork sent for it");
   const css = read("library.css");
-  assert.match(css, /--fire: #c2410c/, "the root orange is the brand's root colour");
+  assert.match(css, /--fire: #FF8C1A/, "the root orange is the brand's root colour");
   assert.match(css, /\.lib-hero p \{[^}]*font-size: 12px/, "the hero write-up is set at 12");
   // The same database as the first version: documents already stored stay.
   assert.match(read("library-store.mjs"), /fire-counsel-library/);

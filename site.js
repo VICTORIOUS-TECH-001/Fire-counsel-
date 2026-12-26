@@ -60,7 +60,7 @@
       bar = document.createElement("div");
       bar.id = "preview-banner";
       bar.setAttribute("role", "status");
-      bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:10px 14px;background:#c55a11;color:#fff;font:600 14px/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 -4px 16px rgba(0,0,0,.25)";
+      bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:10px 14px;background:#FF8C1A;color:#fff;font:600 14px/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 -4px 16px rgba(0,0,0,.25)";
       document.body.append(bar);
     }
     bar.textContent = text;

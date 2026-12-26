@@ -91,7 +91,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
           </div>
           <p className="text-sm text-neutral-700 dark:text-neutral-300">
             Institution: <strong>{user.institution || 'not set'}</strong>. Update your matric number, faculty, department, and photo in{' '}
-            <a href={`${baseUrl}/complete-profile.html`} className="inline-flex items-center gap-1 font-medium text-[#C2410C] dark:text-[#FB923C] underline">
+            <a href={`${baseUrl}/complete-profile.html`} className="inline-flex items-center gap-1 font-medium text-[#FF8C1A] dark:text-[#FF8C1A] underline">
               your Fire Counsel student profile <ArrowUpRight className="w-3.5 h-3.5" />
             </a>.
           </p>
@@ -102,7 +102,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-5 py-2.5 text-xs font-semibold text-white"
+            className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-5 py-2.5 text-xs font-semibold text-[#171721]"
           >
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
@@ -114,7 +114,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
         {/* Student Study Governance & Account Security (No backend/AI vendor internals exposed) */}
         <div className="lg:col-span-5 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#F97316]" />
+            <ShieldCheck className="w-4 h-4 text-[#FF8C1A]" />
             <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
               Workspace Governance & Security
             </h2>
@@ -157,14 +157,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
           </div>
 
           <div className="rounded-xl bg-neutral-50 dark:bg-[#0D0E12] border border-neutral-200 dark:border-white/[0.06] p-3 text-[11px] text-neutral-500 leading-relaxed flex items-start gap-2">
-            <Lock className="w-4 h-4 text-[#F97316] shrink-0 mt-0.5" />
+            <Lock className="w-4 h-4 text-[#FF8C1A] shrink-0 mt-0.5" />
             <span>
               Your private uploads, examination attempts, and reading group messages remain scoped to your authenticated session and authorised peer circles.
             </span>
           </div>
 
           <div className="rounded-xl bg-neutral-50 dark:bg-[#0D0E12] border border-neutral-200 dark:border-white/[0.06] p-3 text-[11px] text-neutral-500 leading-relaxed flex items-start gap-2">
-            <BookOpen className="w-4 h-4 text-[#F97316] shrink-0 mt-0.5" />
+            <BookOpen className="w-4 h-4 text-[#FF8C1A] shrink-0 mt-0.5" />
             <span>
               Authorities are verified strictly against indexed curriculum sources and lecturer rubrics.
             </span>
@@ -181,19 +181,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
               Victorious AI performs all exam creation, built-in Examination Hall transcription, rubric marking, Flashcards, Legal Author Studio, Study Coach, Reading Group Assistant, and Fire Counsel Social with shared Neon memory.
             </p>
             <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-              <a href={`${baseUrl}/examiner.html?create=1&from=student`} className="font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline">Create Exam in Hall ↗</a>
+              <a href={`${baseUrl}/examiner.html?create=1&from=student`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Create Exam in Hall ↗</a>
               <span className="text-neutral-400">·</span>
-              <a href={`${baseUrl}/examiner.html?from=student`} className="font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline">Built-in Exam Hall ↗</a>
+              <a href={`${baseUrl}/examiner.html?from=student`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Built-in Exam Hall ↗</a>
               <span className="text-neutral-400">·</span>
-              <a href={`${baseUrl}/exam-results.html`} className="font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline">Results Centre ↗</a>
+              <a href={`${baseUrl}/exam-results.html`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Results Centre ↗</a>
               <span className="text-neutral-400">·</span>
-              <a href={`${baseUrl}/ai.html`} className="font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline">Fire Counsel Ai ↗</a>
+              <a href={`${baseUrl}/ai.html`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Fire Counsel Ai ↗</a>
               <span className="text-neutral-400">·</span>
-              <a href={`${baseUrl}/library.html`} className="font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline">Law Library ↗</a>
+              <a href={`${baseUrl}/library.html`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Law Library ↗</a>
               <span className="text-neutral-400">·</span>
-              <a href={`${baseUrl}/publications`} className="font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline">Publications ↗</a>
+              <a href={`${baseUrl}/publications`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Publications ↗</a>
               <span className="text-neutral-400">·</span>
-              <a href={`${baseUrl}/social`} className="font-medium text-[#C2410C] dark:text-[#FB923C] hover:underline">Fire Counsel Social ↗</a>
+              <a href={`${baseUrl}/social`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Fire Counsel Social ↗</a>
             </div>
           </div>
         </div>

@@ -94,7 +94,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
       : post.type === 'reel'
         ? <span className="inline-flex items-center gap-1 rounded-full bg-pink-500/15 text-pink-600 dark:text-pink-300 border border-pink-500/30 px-2 py-0.5 text-[10px] font-bold"><Play className="w-3 h-3" /> Reel</span>
         : post.type === 'article'
-          ? <span className="inline-flex items-center rounded-full bg-[#EA580C]/15 text-[#EA580C] border border-[#F97316]/30 px-2 py-0.5 text-[10px] font-bold">Article · {readingMinutes(post.body)} min read</span>
+          ? <span className="inline-flex items-center rounded-full bg-[#FF8C1A]/15 text-[#FF8C1A] border border-[#FF8C1A]/30 px-2 py-0.5 text-[10px] font-bold">Article · {readingMinutes(post.body)} min read</span>
           : post.type === 'poll'
             ? <span className="inline-flex items-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30 px-2 py-0.5 text-[10px] font-bold">Poll</span>
             : null;
@@ -117,14 +117,14 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
           <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
             @{author?.username} · {author?.institution || author?.headline || ''} · {timeAgo(post.createdAt)}
           </p>
-          {group && <p className="text-[11px] font-semibold text-[#EA580C]">in {group.name}</p>}
+          {group && <p className="text-[11px] font-semibold text-[#FF8C1A]">in {group.name}</p>}
         </div>
         <div className="flex items-center gap-1">
           {!mine && author && (
             <button
               type="button"
               onClick={() => actions.onFollowToggle(author.id)}
-              className={`min-h-[32px] rounded-full px-3 text-xs font-bold transition ${actions.isFollowing(author.id) ? 'border border-neutral-300 dark:border-white/15 text-neutral-600 dark:text-neutral-300' : 'bg-[#EA580C] hover:bg-[#F97316] text-white'}`}
+              className={`min-h-[32px] rounded-full px-3 text-xs font-bold transition ${actions.isFollowing(author.id) ? 'border border-neutral-300 dark:border-white/15 text-neutral-600 dark:text-neutral-300' : 'bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721]'}`}
             >
               {actions.isFollowing(author.id) ? 'Following' : 'Follow'}
             </button>
@@ -170,7 +170,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
         {post.subtitle && <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{post.subtitle}</p>}
         <RichText text={excerpt} onTag={actions.onTag} className="block text-[15px] leading-relaxed text-neutral-800 dark:text-neutral-200 mt-2 whitespace-pre-wrap" />
         {post.type === 'article' && (
-          <button type="button" onClick={() => actions.onOpenArticle(post)} className="mt-2 text-sm font-bold text-[#EA580C] hover:underline">
+          <button type="button" onClick={() => actions.onOpenArticle(post)} className="mt-2 text-sm font-bold text-[#FF8C1A] hover:underline">
             Continue reading →
           </button>
         )}
@@ -187,10 +187,10 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
           {(post.videoPoster ?? post.coverImage) ? (
             <img src={post.videoPoster ?? post.coverImage} alt="" className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy" />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-[#EA580C] to-[#7C2D12]" />
+            <div className="w-full h-full bg-gradient-to-br from-[#FF8C1A] to-[#FF8C1A]" />
           )}
           <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
-            <span className="w-14 h-14 rounded-full bg-white/90 flex items-center justify-center shadow-xl"><Play className="w-7 h-7 text-[#EA580C] ml-1" /></span>
+            <span className="w-14 h-14 rounded-full bg-white/90 flex items-center justify-center shadow-xl"><Play className="w-7 h-7 text-[#FF8C1A] ml-1" /></span>
           </span>
           <span className="absolute bottom-3 right-3 rounded-full bg-black/60 text-white text-[11px] font-bold px-2.5 py-1">Watch Reel</span>
         </button>
@@ -210,9 +210,9 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
                 key={opt.id}
                 type="button"
                 onClick={() => actions.onVote(post.id, opt.id)}
-                className={`relative w-full overflow-hidden rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium transition ${voted ? 'border-[#F97316] text-[#EA580C] dark:text-[#FB923C]' : 'border-neutral-200 dark:border-white/10 hover:border-[#F97316]/60 text-neutral-700 dark:text-neutral-200'}`}
+                className={`relative w-full overflow-hidden rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium transition ${voted ? 'border-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A]' : 'border-neutral-200 dark:border-white/10 hover:border-[#FF8C1A]/60 text-neutral-700 dark:text-neutral-200'}`}
               >
-                {totalVotes > 0 && <span className="absolute inset-y-0 left-0 bg-[#EA580C]/12" style={{ width: `${pct}%` }} />}
+                {totalVotes > 0 && <span className="absolute inset-y-0 left-0 bg-[#FF8C1A]/12" style={{ width: `${pct}%` }} />}
                 <span className="relative flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5">{opt.text}{voted && <Check className="w-4 h-4" />}</span>
                   {totalVotes > 0 && <span className="font-mono-tabular text-xs">{pct}%</span>}
@@ -227,7 +227,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
       {post.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-4 sm:px-5 pt-3">
           {post.tags.map((t) => (
-            <button key={t} type="button" onClick={() => actions.onTag(t)} className="rounded-full bg-neutral-100 dark:bg-white/[0.06] hover:bg-[#EA580C]/15 px-2.5 py-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
+            <button key={t} type="button" onClick={() => actions.onTag(t)} className="rounded-full bg-neutral-100 dark:bg-white/[0.06] hover:bg-[#FF8C1A]/15 px-2.5 py-1 text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
               #{t}
             </button>
           ))}
@@ -245,7 +245,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
                 type="button"
                 onClick={() => actions.onReact(post.id, r.kind)}
                 aria-pressed={active}
-                className={`min-h-[38px] px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition ${active ? 'bg-[#EA580C]/15 text-[#EA580C]' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.06] hover:text-[#EA580C]'}`}
+                className={`min-h-[38px] px-2 sm:px-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition ${active ? 'bg-[#FF8C1A]/15 text-[#FF8C1A]' : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.06] hover:text-[#FF8C1A]'}`}
               >
                 {r.icon}<span className="font-mono-tabular">{formatCount(counts[r.kind])}</span>
                 <span className="hidden md:inline">{r.label}</span>
@@ -280,7 +280,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
             onClick={() => actions.onBookmark(post.id)}
             aria-pressed={bookmarked}
             title="Save"
-            className={`min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center ${bookmarked ? 'text-[#EA580C] bg-[#EA580C]/12' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.06]'}`}
+            className={`min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center ${bookmarked ? 'text-[#FF8C1A] bg-[#FF8C1A]/12' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.06]'}`}
           >
             <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} />
           </button>
@@ -299,7 +299,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
           )}
           <div>
             {replyTo && (
-              <p className="text-xs font-semibold text-[#EA580C] mb-1.5">
+              <p className="text-xs font-semibold text-[#FF8C1A] mb-1.5">
                 Replying… <button type="button" className="underline text-neutral-400" onClick={() => setReplyTo(null)}>cancel</button>
               </p>
             )}
@@ -311,7 +311,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
                   onChange={(e) => setDraft(e.target.value)}
                   rows={2}
                   placeholder={replyTo ? 'Write a reply…' : 'Add your voice — cite an authority if you can…'}
-                  className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#14151b] px-3 py-2 text-sm focus:outline-none focus:border-[#F97316] resize-y"
+                  className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#14151b] px-3 py-2 text-sm focus:outline-none focus:border-[#FF8C1A] resize-y"
                 />
                 <div className="flex items-center gap-2 mt-1.5">
                   <button
@@ -326,7 +326,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
                     type="button"
                     disabled={!draft.trim()}
                     onClick={() => void submitComment()}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white px-3.5 min-h-[32px] text-xs font-bold disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-3.5 min-h-[32px] text-xs font-bold disabled:opacity-40"
                   >
                     <Send className="w-3.5 h-3.5" /> {replyTo ? 'Reply' : 'Comment'}
                   </button>
@@ -366,10 +366,10 @@ const CommentRow: React.FC<{
             <RichText text={comment.body} onTag={actions.onTag} className="block text-sm text-neutral-800 dark:text-neutral-200 mt-0.5 whitespace-pre-wrap" />
           </div>
           <div className="flex items-center gap-3 mt-1 pl-1 text-xs font-semibold text-neutral-500">
-            <button type="button" onClick={() => actions.onReactComment(comment.id)} className={`inline-flex items-center gap-1 hover:text-[#EA580C] ${liked ? 'text-[#EA580C]' : ''}`}>
+            <button type="button" onClick={() => actions.onReactComment(comment.id)} className={`inline-flex items-center gap-1 hover:text-[#FF8C1A] ${liked ? 'text-[#FF8C1A]' : ''}`}>
               <Heart className={`w-3.5 h-3.5 ${liked ? 'fill-current' : ''}`} /> {likeCount > 0 ? likeCount : 'Like'}
             </button>
-            {depth === 0 && <button type="button" onClick={() => onReply(comment.id)} className="hover:text-[#EA580C]">Reply</button>}
+            {depth === 0 && <button type="button" onClick={() => onReply(comment.id)} className="hover:text-[#FF8C1A]">Reply</button>}
             {comment.authorId === meId && (
               <button type="button" onClick={() => actions.onDeleteComment(comment.id)} className="hover:text-red-500">Delete</button>
             )}

@@ -72,7 +72,7 @@ interface GroupDetailData {
 const MAX_CHAT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 const SENDER_ACCENTS = [
-  { text: 'text-[#FB923C]', avatarBg: 'bg-[#EA580C]/25 border-[#F97316]/40 text-[#FB923C]' },
+  { text: 'text-[#FF8C1A]', avatarBg: 'bg-[#FF8C1A]/25 border-[#FF8C1A]/40 text-[#FF8C1A]' },
   { text: 'text-emerald-400', avatarBg: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' },
   { text: 'text-sky-400', avatarBg: 'bg-sky-500/20 border-sky-500/40 text-sky-300' },
   { text: 'text-amber-300', avatarBg: 'bg-amber-500/20 border-amber-500/40 text-amber-300' },
@@ -629,16 +629,16 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
           <button
             type="button"
             onClick={() => setInviteOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#121319] px-3.5 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:border-[#F97316]/50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white dark:bg-[#121319] px-3.5 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:border-[#FF8C1A]/50"
           >
-            <Link2 className="w-3.5 h-3.5 text-[#F97316]" />
+            <Link2 className="w-3.5 h-3.5 text-[#FF8C1A]" />
             <span>Join by Code</span>
           </button>
           {workspace.allowReadingGroupCreation && (
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721] whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>New Group</span>
@@ -659,7 +659,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
             placeholder="Paste reading group invitation code..."
             className="flex-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0C10] px-3.5 py-2 text-xs font-mono-tabular text-neutral-900 dark:text-white"
           />
-          <button type="submit" className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] text-white px-4 py-2 text-xs font-semibold">
+          <button type="submit" className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-4 py-2 text-xs font-semibold">
             Redeem Code
           </button>
         </form>
@@ -690,7 +690,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                 value={groupSearch}
                 onChange={(e) => setGroupSearch(e.target.value)}
                 placeholder="Search study groups..."
-                className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#08090C] pl-9 pr-3 py-2 text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-[#F97316]"
+                className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#08090C] pl-9 pr-3 py-2 text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-[#FF8C1A]"
               />
             </div>
           </div>
@@ -708,7 +708,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                   key={g.id}
                   className={`p-3.5 transition-colors flex items-center justify-between gap-3 ${
                     active
-                      ? 'bg-[#EA580C]/12 border-l-2 border-l-[#F97316]'
+                      ? 'bg-[#FF8C1A]/12 border-l-2 border-l-[#FF8C1A]'
                       : 'hover:bg-neutral-50 dark:hover:bg-white/[0.03]'
                   }`}
                 >
@@ -722,7 +722,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                     }}
                     className="flex items-center gap-3 min-w-0 flex-1 text-left"
                   >
-                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#EA580C]/30 to-[#EA580C]/10 border border-[#F97316]/30 text-[#F97316] flex items-center justify-center font-display text-sm font-bold shrink-0">
+                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF8C1A]/30 to-[#FF8C1A]/10 border border-[#FF8C1A]/30 text-[#FF8C1A] flex items-center justify-center font-display text-sm font-bold shrink-0">
                       {initials || 'RG'}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -744,7 +744,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleJoinGroup(g)}
-                      className="rounded-lg border border-[#F97316]/50 px-2.5 py-1.5 text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C] shrink-0 hover:bg-[#EA580C] hover:text-white transition-colors"
+                      className="rounded-lg border border-[#FF8C1A]/50 px-2.5 py-1.5 text-[11px] font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] shrink-0 hover:bg-[#FF8C1A] hover:text-[#171721] transition-colors"
                     >
                       {g.joinPolicy === 'open' ? 'Join' : 'Request'}
                     </button>
@@ -763,7 +763,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
         >
           {!selectedGroupId || (!detail && loadingDetail) ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-[#EA580C]/15 text-[#F97316] flex items-center justify-center mb-3">
+              <div className="w-14 h-14 rounded-2xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center mb-3">
                 <MessageSquare className="w-7 h-7" />
               </div>
               <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">
@@ -787,7 +787,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                     >
                       <ArrowLeft className="w-5 h-5" />
                     </button>
-                    <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#EA580C]/35 to-[#EA580C]/10 border border-[#F97316]/40 text-[#FB923C] flex items-center justify-center font-display text-xs font-bold shrink-0">
+                    <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#FF8C1A]/35 to-[#FF8C1A]/10 border border-[#FF8C1A]/40 text-[#FF8C1A] flex items-center justify-center font-display text-xs font-bold shrink-0">
                       {getInitials(detail.group.name)}
                       <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B0C11]" />
                     </div>
@@ -796,7 +796,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       onClick={() => setRoomTab('info')}
                       className="min-w-0 text-left group"
                     >
-                      <div className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white truncate group-hover:text-[#FB923C]">
+                      <div className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white truncate group-hover:text-[#FF8C1A]">
                         {detail.group.name}
                       </div>
                       <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
@@ -813,7 +813,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         setShareDocMode('file');
                         setShareDocModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#F97316]/40 bg-[#EA580C]/12 hover:bg-[#EA580C] text-[#EA580C] dark:text-[#FB923C] hover:text-white px-3 py-1.5 text-xs font-semibold transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#FF8C1A]/40 bg-[#FF8C1A]/12 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3 py-1.5 text-xs font-semibold transition-colors"
                       title="Attach file up to 10 MB"
                     >
                       <Paperclip className="w-3.5 h-3.5" />
@@ -828,8 +828,8 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         }}
                         className={`p-2 rounded-full border transition-colors ${
                           assistantOpen
-                            ? 'border-[#F97316] bg-[#EA580C]/20 text-[#FB923C]'
-                            : 'border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-300 hover:border-[#F97316]/50'
+                            ? 'border-[#FF8C1A] bg-[#FF8C1A]/20 text-[#FF8C1A]'
+                            : 'border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-300 hover:border-[#FF8C1A]/50'
                         }`}
                         title="Study Assistant"
                       >
@@ -841,8 +841,8 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       onClick={() => setRoomTab(roomTab === 'info' ? 'chat' : 'info')}
                       className={`p-2 rounded-full border transition-colors ${
                         roomTab === 'info'
-                          ? 'border-[#F97316] bg-[#EA580C]/20 text-[#FB923C]'
-                          : 'border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-300 hover:border-[#F97316]/50'
+                          ? 'border-[#FF8C1A] bg-[#FF8C1A]/20 text-[#FF8C1A]'
+                          : 'border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-300 hover:border-[#FF8C1A]/50'
                       }`}
                       title="Group Info"
                     >
@@ -866,8 +866,8 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       onClick={() => setRoomTab(t.id)}
                       className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
                         roomTab === t.id
-                          ? 'bg-[#EA580C] text-white'
-                          : 'bg-white dark:bg-white/[0.04] border border-neutral-200 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:border-[#F97316]/40'
+                          ? 'bg-[#FF8C1A] text-[#171721]'
+                          : 'bg-white dark:bg-white/[0.04] border border-neutral-200 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:border-[#FF8C1A]/40'
                       }`}
                     >
                       {t.label}
@@ -881,9 +881,9 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                 <div className="flex-1 flex flex-col min-h-0">
                   {/* Optional Inline Study Assistant Drawer */}
                   {assistantOpen && workspace.allowGroupAiAssistant && (
-                    <div className="p-3.5 border-b border-[#F97316]/25 bg-[#EA580C]/[0.06] space-y-2.5">
+                    <div className="p-3.5 border-b border-[#FF8C1A]/25 bg-[#FF8C1A]/[0.06] space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-[#F97316]">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#FF8C1A]">
                           <Sparkles className="w-4 h-4" />
                           <span>Study Assistant (Restricted to {detail.materials.length} Shared Group Materials)</span>
                         </div>
@@ -912,7 +912,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         <button
                           type="submit"
                           disabled={aiBusy}
-                          className="sm:col-span-2 rounded-xl bg-[#EA580C] hover:bg-[#F97316] text-white text-xs font-semibold px-3 py-2 disabled:opacity-50"
+                          className="sm:col-span-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] text-xs font-semibold px-3 py-2 disabled:opacity-50"
                         >
                           {aiBusy ? 'Posting...' : 'Post to Chat'}
                         </button>
@@ -948,7 +948,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                             <div
                               className={`w-7 h-7 rounded-full border flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5 ${
                                 m.isAiAssistant
-                                  ? 'border-[#F97316]/50 bg-[#EA580C]/20 text-[#FB923C]'
+                                  ? 'border-[#FF8C1A]/50 bg-[#FF8C1A]/20 text-[#FF8C1A]'
                                   : senderStyle.avatarBg
                               }`}
                               title={m.senderName}
@@ -960,9 +960,9 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                           <div
                             className={`max-w-[84%] sm:max-w-[74%] rounded-2xl px-3.5 py-2 text-xs sm:text-sm leading-relaxed shadow-sm break-words ${
                               m.isAiAssistant
-                                ? 'border border-[#F97316]/35 bg-[#EA580C]/12 text-neutral-900 dark:text-neutral-100 rounded-tl-sm'
+                                ? 'border border-[#FF8C1A]/35 bg-[#FF8C1A]/12 text-neutral-900 dark:text-neutral-100 rounded-tl-sm'
                                 : mine
-                                ? 'bg-gradient-to-br from-[#D94E0A] to-[#9A3412] text-white rounded-tr-sm'
+                                ? 'bg-gradient-to-br from-[#FF8C1A] to-[#FF8C1A] text-[#171721] rounded-tr-sm'
                                 : 'border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#171A23] text-neutral-900 dark:text-neutral-100 rounded-tl-sm'
                             }`}
                           >
@@ -972,7 +972,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                                 <span
                                   className={`text-[11px] font-semibold truncate ${
                                     m.isAiAssistant
-                                      ? 'text-[#FB923C]'
+                                      ? 'text-[#FF8C1A]'
                                       : mine
                                       ? 'text-amber-100'
                                       : senderStyle.text
@@ -1016,7 +1016,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
 
                             {/* Quoted Reply Preview */}
                             {quoted && (
-                              <div className="mb-2 rounded-lg border-l-2 border-[#FB923C] bg-black/20 px-2.5 py-1.5 text-[11px] opacity-90">
+                              <div className="mb-2 rounded-lg border-l-2 border-[#FF8C1A] bg-black/20 px-2.5 py-1.5 text-[11px] opacity-90">
                                 <div className="font-semibold">{quoted.senderName}</div>
                                 <div className="line-clamp-2">{quoted.body}</div>
                               </div>
@@ -1029,7 +1029,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                             {m.attachmentFileId && m.attachmentFileName && (
                               <div className="mt-2.5 rounded-xl border border-black/15 dark:border-white/12 bg-black/20 dark:bg-[#090B10]/85 p-3 space-y-2">
                                 <div className="flex items-center gap-2.5">
-                                  <div className="w-9 h-9 rounded-lg bg-[#EA580C]/20 text-[#FB923C] flex items-center justify-center shrink-0">
+                                  <div className="w-9 h-9 rounded-lg bg-[#FF8C1A]/20 text-[#FF8C1A] flex items-center justify-center shrink-0">
                                     <FileText className="w-4 h-4" />
                                   </div>
                                   <div className="min-w-0 flex-1">
@@ -1059,7 +1059,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                                       type="button"
                                       disabled={downloadingFileId === m.attachmentFileId}
                                       onClick={() => void handleDownloadGroupFile(m.attachmentFileId!, m.attachmentFileName!)}
-                                      className="inline-flex items-center gap-1 rounded-lg bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-semibold"
+                                      className="inline-flex items-center gap-1 rounded-lg bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-50 text-[#171721] px-2.5 py-1 text-[11px] font-semibold"
                                     >
                                       <Download className="w-3 h-3" />
                                       <span>{downloadingFileId === m.attachmentFileId ? 'Downloading...' : 'Download'}</span>
@@ -1073,7 +1073,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                             {(m.attachmentTitle || m.attachmentSourceId) && (
                               <div className="mt-2.5 rounded-xl border border-black/15 dark:border-white/12 bg-black/15 dark:bg-[#090B10]/80 p-3 space-y-2">
                                 <div className="flex items-center gap-2.5">
-                                  <div className="w-8 h-8 rounded-lg bg-[#EA580C]/20 text-[#FB923C] flex items-center justify-center shrink-0">
+                                  <div className="w-8 h-8 rounded-lg bg-[#FF8C1A]/20 text-[#FF8C1A] flex items-center justify-center shrink-0">
                                     <FileText className="w-4 h-4" />
                                   </div>
                                   <div className="min-w-0 flex-1">
@@ -1101,7 +1101,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => onCreateExamFromSource(linkedSource)}
-                                        className="inline-flex items-center gap-1 rounded-lg bg-[#EA580C] hover:bg-[#F97316] text-white px-2.5 py-1 text-[11px] font-semibold"
+                                        className="inline-flex items-center gap-1 rounded-lg bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-2.5 py-1 text-[11px] font-semibold"
                                       >
                                         <Scale className="w-3 h-3" />
                                         <span>Practice Exam</span>
@@ -1127,8 +1127,8 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                   {/* Reply Preview Banner */}
                   {replyTo && (
                     <div className="px-4 py-2 border-t border-neutral-200 dark:border-white/[0.08] bg-neutral-100 dark:bg-[#13151D] flex items-center justify-between text-xs">
-                      <div className="min-w-0 border-l-2 border-[#F97316] pl-2.5">
-                        <div className="font-semibold text-[#F97316]">Replying to {replyTo.senderName}</div>
+                      <div className="min-w-0 border-l-2 border-[#FF8C1A] pl-2.5">
+                        <div className="font-semibold text-[#FF8C1A]">Replying to {replyTo.senderName}</div>
                         <div className="text-neutral-500 truncate">{replyTo.body}</div>
                       </div>
                       <button type="button" onClick={() => setReplyTo(null)} className="text-neutral-400 hover:text-white p-1">
@@ -1142,15 +1142,15 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                     onSubmit={handleSendMessage}
                     className="p-2.5 sm:p-3 border-t border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#090A0E] flex items-end gap-2"
                   >
-                    <div className="flex-1 flex items-end gap-2 rounded-[26px] border border-neutral-300 dark:border-white/12 bg-white dark:bg-[#181B24] px-3 py-2 focus-within:border-[#F97316]">
+                    <div className="flex-1 flex items-end gap-2 rounded-[26px] border border-neutral-300 dark:border-white/12 bg-white dark:bg-[#181B24] px-3 py-2 focus-within:border-[#FF8C1A]">
                       {workspace.allowGroupAiAssistant && (
                         <button
                           type="button"
                           onClick={() => setAssistantOpen((v) => !v)}
                           className={`p-1.5 rounded-full shrink-0 self-end transition-colors ${
                             assistantOpen
-                              ? 'bg-[#EA580C]/20 text-[#FB923C]'
-                              : 'text-neutral-400 hover:text-[#FB923C]'
+                              ? 'bg-[#FF8C1A]/20 text-[#FF8C1A]'
+                              : 'text-neutral-400 hover:text-[#FF8C1A]'
                           }`}
                           title="Open Study Assistant"
                           aria-label="Open Study Assistant"
@@ -1182,7 +1182,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                           setShareDocMode('file');
                           setShareDocModalOpen(true);
                         }}
-                        className="p-1.5 rounded-full text-neutral-500 dark:text-neutral-300 hover:text-[#F97316] shrink-0 self-end"
+                        className="p-1.5 rounded-full text-neutral-500 dark:text-neutral-300 hover:text-[#FF8C1A] shrink-0 self-end"
                         title="Upload file up to 10 MB or attach library document"
                         aria-label="Attach file or document"
                       >
@@ -1193,7 +1193,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                     <button
                       type="submit"
                       disabled={!chatBody.trim()}
-                      className="w-11 h-11 rounded-full bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-50 text-white flex items-center justify-center shrink-0 self-end shadow-md transition-colors"
+                      className="w-11 h-11 rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-50 text-[#171721] flex items-center justify-center shrink-0 self-end shadow-md transition-colors"
                       aria-label="Send message"
                     >
                       <Send className="w-4 h-4" />
@@ -1219,7 +1219,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                           setDocAlsoCreatePost(true);
                           setShareDocModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#F97316] hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF8C1A] hover:underline"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         <span>Upload & Post Document</span>
@@ -1252,7 +1252,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                           <option key={s.id} value={s.id}>{s.title}</option>
                         ))}
                       </select>
-                      <button type="submit" className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-4 py-2 text-xs font-semibold text-white">
+                      <button type="submit" className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]">
                         Publish Post
                       </button>
                     </div>
@@ -1275,8 +1275,8 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                           <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-line">{post.body}</p>
 
                           {(post.sourceTitle || post.sourceId) && (
-                            <div className="rounded-xl border border-[#F97316]/30 bg-[#EA580C]/8 p-3 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                            <div className="rounded-xl border border-[#FF8C1A]/30 bg-[#FF8C1A]/8 p-3 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
                                 <BookOpen className="w-4 h-4" />
                                 <span>{post.sourceTitle ?? postSource?.title}</span>
                               </div>
@@ -1294,7 +1294,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => onCreateExamFromSource(postSource)}
-                                    className="rounded-lg bg-[#EA580C] text-white px-2.5 py-1 text-[11px] font-semibold"
+                                    className="rounded-lg bg-[#FF8C1A] text-[#171721] px-2.5 py-1 text-[11px] font-semibold"
                                   >
                                     Practice Exam
                                   </button>
@@ -1350,7 +1350,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         setShareDocMode('file');
                         setShareDocModalOpen(true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] hover:bg-[#F97316] px-3.5 py-2 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-3.5 py-2 text-xs font-semibold text-[#171721]"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload File (Max 10 MB) / Share Doc</span>
@@ -1389,7 +1389,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                               type="button"
                               disabled={downloadingFileId === cf.id}
                               onClick={() => void handleDownloadGroupFile(cf.id, cf.filename)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-white shrink-0"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#FF8C1A] hover:bg-[#FF8C1A] disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-[#171721] shrink-0"
                             >
                               <Download className="w-3.5 h-3.5" />
                               <span>{downloadingFileId === cf.id ? '...' : 'Download'}</span>
@@ -1414,7 +1414,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                             className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14161E] glass-tile-inner p-4 flex flex-col justify-between gap-3"
                           >
                             <div>
-                              <div className="text-[11px] text-[#EA580C] dark:text-[#FB923C] font-semibold capitalize">
+                              <div className="text-[11px] text-[#FF8C1A] dark:text-[#FF8C1A] font-semibold capitalize">
                                 {mat.sourceType.replace('_', ' ')} {mat.citation ? `· ${mat.citation}` : ''}
                               </div>
                               <div className="text-sm font-semibold text-neutral-900 dark:text-white mt-0.5">{mat.title}</div>
@@ -1437,7 +1437,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onCreateExamFromSource(src)}
-                                  className="rounded-lg bg-[#EA580C] hover:bg-[#F97316] px-3 py-1.5 text-xs font-semibold text-white"
+                                  className="rounded-lg bg-[#FF8C1A] hover:bg-[#FF8C1A] px-3 py-1.5 text-xs font-semibold text-[#171721]"
                                 >
                                   Practice Exam
                                 </button>
@@ -1476,7 +1476,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         placeholder="Add a syllabus reading task..."
                         className="flex-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#090A0E] px-3.5 py-2 text-xs text-neutral-900 dark:text-white"
                       />
-                      <button type="submit" className="rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-semibold text-white">
+                      <button type="submit" className="rounded-xl bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]">
                         Add Topic
                       </button>
                     </form>
@@ -1541,7 +1541,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         onChange={(e) => setEvtDate(e.target.value)}
                         className="rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#090A0E] px-3 py-2 text-xs font-mono-tabular text-neutral-900 dark:text-white"
                       />
-                      <button type="submit" className="rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-semibold text-white">
+                      <button type="submit" className="rounded-xl bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]">
                         Schedule Event
                       </button>
                     </form>
@@ -1549,7 +1549,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       {detail.events.map((ev) => (
                         <div key={ev.id} className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14161E] glass-tile-inner p-3.5 flex items-center justify-between gap-4">
                           <div>
-                            <div className="text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C] capitalize">
+                            <div className="text-[11px] font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] capitalize">
                               {ev.eventType.replace('_', ' ')}
                             </div>
                             <div className="text-xs font-semibold text-neutral-900 dark:text-white mt-0.5">{ev.title}</div>
@@ -1568,7 +1568,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
               {roomTab === 'info' && (
                 <div className="flex-1 overflow-y-auto p-5 space-y-5">
                   <div className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14161E] glass-tile-inner p-4 space-y-2">
-                    <div className="text-xs font-semibold text-[#F97316] uppercase tracking-wider">Group Charter & Rules</div>
+                    <div className="text-xs font-semibold text-[#FF8C1A] uppercase tracking-wider">Group Charter & Rules</div>
                     <p className="text-sm text-neutral-800 dark:text-neutral-200">{detail.group.description}</p>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">Rules: {detail.group.rules}</p>
                   </div>
@@ -1585,7 +1585,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                             placeholder="Student email (optional)"
                             className="flex-1 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#090A0E] px-3 py-2 text-xs text-neutral-900 dark:text-white"
                           />
-                          <button type="submit" className="rounded-xl bg-[#EA580C] px-3 py-2 text-xs font-semibold text-white whitespace-nowrap">
+                          <button type="submit" className="rounded-xl bg-[#FF8C1A] px-3 py-2 text-xs font-semibold text-[#171721] whitespace-nowrap">
                             Create Code
                           </button>
                         </form>
@@ -1663,7 +1663,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         <div>
                           <div className="text-xs font-semibold text-neutral-900 dark:text-white">{m.fullName}</div>
                           <div className="text-[11px] text-neutral-500">
-                            @{m.username} · {m.academicLevel} · <span className="capitalize text-[#EA580C] dark:text-[#FB923C]">{m.role}</span>
+                            @{m.username} · {m.academicLevel} · <span className="capitalize text-[#FF8C1A] dark:text-[#FF8C1A]">{m.role}</span>
                           </div>
                         </div>
                         {isAdmin && m.userId !== user.id && m.role !== 'owner' && (
@@ -1750,7 +1750,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       type="file"
                       accept=".pdf,.doc,.docx,.txt,.md,.csv,.ppt,.pptx,.png,.jpg,.jpeg,.webp"
                       onChange={handleChatBinaryFilePick}
-                      className="block w-full text-xs text-neutral-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#EA580C]/15 file:text-[#EA580C] dark:file:text-[#FB923C] file:font-semibold"
+                      className="block w-full text-xs text-neutral-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#FF8C1A]/15 file:text-[#FF8C1A] dark:file:text-[#FF8C1A] file:font-semibold"
                     />
                     {selectedBinaryFile && (
                       <div className="mt-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
@@ -1792,7 +1792,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       type="file"
                       accept=".txt,.md,.csv,.json"
                       onChange={handleInstantFilePick}
-                      className="block w-full text-xs text-neutral-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#EA580C]/15 file:text-[#EA580C] dark:file:text-[#FB923C] file:font-semibold"
+                      className="block w-full text-xs text-neutral-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#FF8C1A]/15 file:text-[#FF8C1A] dark:file:text-[#FF8C1A] file:font-semibold"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1865,7 +1865,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                   type="checkbox"
                   checked={docAlsoCreatePost}
                   onChange={(e) => setDocAlsoCreatePost(e.target.checked)}
-                  className="accent-[#EA580C]"
+                  className="accent-[#FF8C1A]"
                 />
                 <span>Also announce in Group Posts</span>
               </label>
@@ -1873,7 +1873,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
               <button
                 type="submit"
                 disabled={docBusy || (shareDocMode === 'file' && !selectedBinaryFile)}
-                className="w-full rounded-xl bg-[#EA580C] hover:bg-[#F97316] py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+                className="w-full rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] py-2.5 text-xs font-semibold text-[#171721] disabled:opacity-50"
               >
                 {docBusy
                   ? shareDocMode === 'file'
@@ -1965,7 +1965,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                   className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0D0E11] px-3.5 py-2 text-xs text-neutral-900 dark:text-white"
                 />
               </div>
-              <button type="submit" className="w-full rounded-xl bg-[#EA580C] py-2.5 text-xs font-semibold text-white">
+              <button type="submit" className="w-full rounded-xl bg-[#FF8C1A] py-2.5 text-xs font-semibold text-[#171721]">
                 Create Reading Group
               </button>
             </form>

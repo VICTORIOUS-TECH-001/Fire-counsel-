@@ -40,7 +40,7 @@ function pill(text, kind = "off") { return `<span class="sas-pill ${kind}">${esc
 function emptyRow(cols, message) { return `<tr><td colspan="${cols}" class="sas-muted" style="text-align:center;padding:22px">${esc(message)}</td></tr>`; }
 
 // ---- SVG charts (rendered only from server-provided numbers) --------------
-function barChart(items, { labelKey, valueKey, color = "#f2851f" } = {}) {
+function barChart(items, { labelKey, valueKey, color = "#FF8C1A" } = {}) {
   if (!items.length) return `<div class="sas-empty">No data yet — this chart fills in as students register.</div>`;
   const width = 520, height = 190, padL = 8, padB = 26, padT = 10;
   const max = Math.max(...items.map((item) => Number(item[valueKey]) || 0), 1);
@@ -57,7 +57,7 @@ function barChart(items, { labelKey, valueKey, color = "#f2851f" } = {}) {
   return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Bar chart">${bars}<line x1="${padL}" y1="${height - padB}" x2="${width - padL}" y2="${height - padB}" stroke="#e7e3eb"/></svg>`;
 }
 
-function hBarChart(items, { labelKey, valueKey, color = "#f2851f" } = {}) {
+function hBarChart(items, { labelKey, valueKey, color = "#FF8C1A" } = {}) {
   if (!items.length) return `<div class="sas-empty">No data yet.</div>`;
   const top = items.slice(0, 8);
   const width = 520, rowH = 22;
@@ -93,9 +93,9 @@ async function loadOverview() {
   $("sas-growth-chart").innerHTML = barChart(data.registration_growth, { labelKey: "month", valueKey: "students" });
   $("sas-plan-chart").innerHTML = barChart(
     [{ plan: "Free", n: data.plans.free }, { plan: "Premium", n: data.plans.active_premium }, { plan: "Expired", n: data.plans.expired_premium }],
-    { labelKey: "plan", valueKey: "n", color: "#f2a65a" });
+    { labelKey: "plan", valueKey: "n", color: "#FF8C1A" });
   $("sas-level-chart").innerHTML = hBarChart(data.by_level, { labelKey: "level", valueKey: "students" });
-  $("sas-inst-chart").innerHTML = hBarChart(data.by_institution, { labelKey: "institution", valueKey: "students", color: "#e6ab54" });
+  $("sas-inst-chart").innerHTML = hBarChart(data.by_institution, { labelKey: "institution", valueKey: "students", color: "#FF8C1A" });
 }
 
 const instState = { offset: 0, limit: 25 };
@@ -463,7 +463,7 @@ async function loadAnalytics() {
   const trend = await api(`/analytics/trends?days=${days}`);
   $("sas-trend-chart").innerHTML = barChart(trend.map((row) => ({ day: row.day, students: row.students })), { labelKey: "day", valueKey: "students" });
   const overview = state.overview || await api("/overview");
-  $("sas-state-chart").innerHTML = hBarChart(overview.institutions.by_state, { labelKey: "state", valueKey: "institutions", color: "#e6ab54" });
+  $("sas-state-chart").innerHTML = hBarChart(overview.institutions.by_state, { labelKey: "state", valueKey: "institutions", color: "#FF8C1A" });
 }
 
 const auditState = { offset: 0, limit: 25 };

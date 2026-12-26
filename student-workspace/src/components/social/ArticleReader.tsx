@@ -65,7 +65,7 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
         type="button"
         onClick={() => onReact(post.id, kind)}
         aria-pressed={active}
-        className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-[40px] text-sm font-bold transition ${active ? 'bg-[#EA580C] text-white' : 'border border-neutral-200 dark:border-white/12 text-neutral-600 dark:text-neutral-300 hover:border-[#F97316]/60'}`}
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-[40px] text-sm font-bold transition ${active ? 'bg-[#FF8C1A] text-[#171721]' : 'border border-neutral-200 dark:border-white/12 text-neutral-600 dark:text-neutral-300 hover:border-[#FF8C1A]/60'}`}
       >
         {icon} {label} <span className="font-mono-tabular">{formatCount(counts[kind])}</span>
       </button>
@@ -75,10 +75,10 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
   return (
     <div className="fixed inset-0 z-50 bg-white dark:bg-[#0B0B0D] flex flex-col" role="dialog" aria-modal="true" aria-label={post.title ?? 'Article'}>
       <div className="h-1 bg-neutral-100 dark:bg-white/[0.06] shrink-0">
-        <div className="h-full bg-[#EA580C] transition-[width] duration-150" style={{ width: `${progress}%` }} />
+        <div className="h-full bg-[#FF8C1A] transition-[width] duration-150" style={{ width: `${progress}%` }} />
       </div>
       <header className="shrink-0 border-b border-neutral-200 dark:border-white/[0.08] px-4 lg:px-8 h-14 flex items-center gap-3">
-        <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 dark:border-white/12 px-3 min-h-[38px] text-sm font-bold hover:border-[#F97316]/50">
+        <button type="button" onClick={onClose} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 dark:border-white/12 px-3 min-h-[38px] text-sm font-bold hover:border-[#FF8C1A]/50">
           <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">Back to Social</span>
         </button>
         <p className="hidden md:block flex-1 text-center text-sm font-semibold text-neutral-500 truncate px-4">{post.title}</p>
@@ -91,7 +91,7 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
       <div ref={bodyScrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto">
         <article className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="rounded-full bg-[#EA580C]/12 text-[#EA580C] border border-[#F97316]/30 px-2.5 py-1 text-[11px] font-bold">ARTICLE</span>
+            <span className="rounded-full bg-[#FF8C1A]/12 text-[#FF8C1A] border border-[#FF8C1A]/30 px-2.5 py-1 text-[11px] font-bold">ARTICLE</span>
             <span className="text-xs font-semibold text-neutral-400">{post.category} · {readingMinutes(post.body)} min read · {timeAgo(post.createdAt)}</span>
             {post.aiAssisted && <AiChip />}
           </div>
@@ -107,7 +107,7 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
               <p className="text-xs text-neutral-500 truncate">{author?.headline || author?.institution}</p>
             </div>
             {author && author.id !== meId && (
-              <button type="button" onClick={() => onFollowToggle(author.id)} className={`rounded-full px-4 min-h-[38px] text-sm font-bold ${isFollowing(author.id) ? 'border border-neutral-300 dark:border-white/15 text-neutral-600 dark:text-neutral-300' : 'bg-[#EA580C] text-white hover:bg-[#F97316]'}`}>
+              <button type="button" onClick={() => onFollowToggle(author.id)} className={`rounded-full px-4 min-h-[38px] text-sm font-bold ${isFollowing(author.id) ? 'border border-neutral-300 dark:border-white/15 text-neutral-600 dark:text-neutral-300' : 'bg-[#FF8C1A] text-[#171721] hover:bg-[#FF8C1A]'}`}>
                 {isFollowing(author.id) ? 'Following' : 'Follow'}
               </button>
             )}
@@ -151,7 +151,7 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
             {reactionBtn('insightful', 'Insightful', <Lightbulb className="w-4 h-4" />)}
             {reactionBtn('like', 'Like', <Heart className="w-4 h-4" />)}
             <span className="flex-1" />
-            <button type="button" onClick={() => onBookmark(post.id)} aria-pressed={bookmarked} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-[40px] text-sm font-bold border ${bookmarked ? 'border-[#F97316] text-[#EA580C] bg-[#EA580C]/10' : 'border-neutral-200 dark:border-white/12 text-neutral-600 dark:text-neutral-300'}`}>
+            <button type="button" onClick={() => onBookmark(post.id)} aria-pressed={bookmarked} className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-[40px] text-sm font-bold border ${bookmarked ? 'border-[#FF8C1A] text-[#FF8C1A] bg-[#FF8C1A]/10' : 'border-neutral-200 dark:border-white/12 text-neutral-600 dark:text-neutral-300'}`}>
               <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} /> {bookmarked ? 'Saved' : 'Save'}
             </button>
             <button type="button" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/#social/${post.id}`).catch(() => {}); }} className="inline-flex items-center gap-1.5 rounded-full px-3 min-h-[40px] text-sm font-bold border border-neutral-200 dark:border-white/12 text-neutral-600 dark:text-neutral-300">
@@ -166,7 +166,7 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
                 {related.slice(0, 4).map((r) => {
                   const ra = profileOf(r.authorId);
                   return (
-                    <button key={r.id} type="button" onClick={() => onOpenArticle(r)} className="text-left rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] overflow-hidden hover:border-[#F97316]/50 transition">
+                    <button key={r.id} type="button" onClick={() => onOpenArticle(r)} className="text-left rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#101116] overflow-hidden hover:border-[#FF8C1A]/50 transition">
                       {(r.coverImage ?? r.mediaUrls[0]) && <img src={r.coverImage ?? r.mediaUrls[0]} alt="" className="w-full h-28 object-cover" loading="lazy" />}
                       <div className="p-3.5">
                         <p className="font-display font-semibold leading-snug line-clamp-2">{r.title}</p>
@@ -180,16 +180,16 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
           )}
 
           <section className="mt-12 pb-10">
-            <h2 className="font-display text-xl font-semibold flex items-center gap-2"><MessageCircle className="w-5 h-5 text-[#EA580C]" /> Responses ({comments.filter((c) => c.postId === post.id && !c.deleted).length})</h2>
+            <h2 className="font-display text-xl font-semibold flex items-center gap-2"><MessageCircle className="w-5 h-5 text-[#FF8C1A]" /> Responses ({comments.filter((c) => c.postId === post.id && !c.deleted).length})</h2>
             <div className="flex gap-3 mt-4">
               <Avatar profile={me} size={38} />
               <div className="flex-1">
-                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="Respond with substance — a counter-argument, an authority, a worked example…" className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm focus:outline-none focus:border-[#F97316] resize-y" />
+                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="Respond with substance — a counter-argument, an authority, a worked example…" className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm focus:outline-none focus:border-[#FF8C1A] resize-y" />
                 <div className="flex gap-2 mt-2">
                   <button type="button" disabled={!draft.trim() || polishing} onClick={() => void polish()} className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/40 text-violet-600 dark:text-violet-300 px-3 min-h-[36px] text-xs font-bold disabled:opacity-40">
                     <Sparkles className="w-3.5 h-3.5" /> {polishing ? 'Polishing…' : 'AI polish'}
                   </button>
-                  <button type="button" disabled={!draft.trim()} onClick={() => { void onComment(post.id, draft.trim()); setDraft(''); }} className="inline-flex items-center gap-1.5 rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white px-4 min-h-[36px] text-xs font-bold disabled:opacity-40">
+                  <button type="button" disabled={!draft.trim()} onClick={() => { void onComment(post.id, draft.trim()); setDraft(''); }} className="inline-flex items-center gap-1.5 rounded-full bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-4 min-h-[36px] text-xs font-bold disabled:opacity-40">
                     <Send className="w-3.5 h-3.5" /> Publish response
                   </button>
                 </div>
@@ -231,7 +231,7 @@ function renderArticleBlocks(body: string): React.ReactNode[] {
         const text = line.replace(/^\d+[.)]\s*/, '').replace(/^[-•]\s*/, '');
         out.push(
           <p key={`${pi}-${line}`} className="flex gap-2.5">
-            <span className="mt-[0.62em] w-1.5 h-1.5 rounded-full bg-[#EA580C] shrink-0" />
+            <span className="mt-[0.62em] w-1.5 h-1.5 rounded-full bg-[#FF8C1A] shrink-0" />
             <span><RichText text={text} /></span>
           </p>,
         );

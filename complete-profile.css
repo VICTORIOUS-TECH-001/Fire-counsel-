@@ -7,8 +7,8 @@
   --cp-line-strong: rgba(255, 255, 255, 0.16);
   --cp-text: #f3f1ec;
   --cp-muted: #a29d94;
-  --cp-orange: #ff7900;
-  --cp-amber: #f59e0b;
+  --cp-orange: #FF8C1A;
+  --cp-amber: #FF8C1A;
   --cp-ok: #35c98c;
   --cp-danger: #ff6b6b;
   --cp-radius: 16px;
@@ -29,8 +29,8 @@ img { max-width: 100%; display: block; }
   position: sticky; top: 0; align-self: start; height: 100vh; overflow: hidden;
   display: flex; flex-direction: column; gap: 26px; padding: 40px 44px;
   background:
-    radial-gradient(120% 70% at 50% 8%, rgba(255, 121, 0, 0.14), transparent 60%),
-    radial-gradient(90% 60% at 80% 90%, rgba(245, 158, 11, 0.08), transparent 65%),
+    radial-gradient(120% 70% at 50% 8%, rgba(255,140,26, 0.14), transparent 60%),
+    radial-gradient(90% 60% at 80% 90%, rgba(255, 140, 26, 0.08), transparent 65%),
     var(--cp-surface);
   border-right: 1px solid var(--cp-line);
 }
@@ -41,7 +41,7 @@ img { max-width: 100%; display: block; }
 
 .cp-art { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .cp-art img { max-height: min(46vh, 420px); width: auto; object-fit: contain; filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.55)); border-radius: 22px; }
-.cp-art-glow { position: absolute; inset: auto 10% 4% 10%; height: 60px; background: radial-gradient(50% 100% at 50% 100%, rgba(255, 121, 0, 0.35), transparent 70%); filter: blur(8px); pointer-events: none; }
+.cp-art-glow { position: absolute; inset: auto 10% 4% 10%; height: 60px; background: radial-gradient(50% 100% at 50% 100%, rgba(255,140,26, 0.35), transparent 70%); filter: blur(8px); pointer-events: none; }
 
 .cp-pitch { display: flex; flex-direction: column; gap: 16px; }
 .cp-tagline { margin: 0; font-size: clamp(20px, 2vw, 26px); font-weight: 820; letter-spacing: -0.02em; line-height: 1.25; }
@@ -114,7 +114,7 @@ img { max-width: 100%; display: block; }
   background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
 }
 .cp-control input::placeholder { color: #6d675e; }
-.cp-control input:focus, .cp-control select:focus { border-color: var(--cp-orange); box-shadow: 0 0 0 3px rgba(255, 121, 0, 0.18); }
+.cp-control input:focus, .cp-control select:focus { border-color: var(--cp-orange); box-shadow: 0 0 0 3px rgba(255,140,26, 0.18); }
 .cp-control-locked input { color: var(--cp-muted); background: #0a0a0a; cursor: not-allowed; }
 .cp-verified-tag { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cp-ok); background: rgba(53, 201, 140, 0.12); border: 1px solid rgba(53, 201, 140, 0.35); padding: 3px 7px; border-radius: 999px; }
 
@@ -124,9 +124,9 @@ img { max-width: 100%; display: block; }
   color: var(--cp-text); font-size: 13.5px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
 }
 #cp-institution-pick option { padding: 8px 10px; border-radius: 7px; }
-#cp-institution-pick option:checked, #cp-institution-pick option:hover { background: rgba(255, 121, 0, 0.22); }
+#cp-institution-pick option:checked, #cp-institution-pick option:hover { background: rgba(255,140,26, 0.22); }
 
-.cp-request { grid-column: 1 / -1; border: 1px dashed rgba(245, 158, 11, 0.5); border-radius: 12px; padding: 13px 15px; background: rgba(245, 158, 11, 0.05); }
+.cp-request { grid-column: 1 / -1; border: 1px dashed rgba(255, 140, 26, 0.5); border-radius: 12px; padding: 13px 15px; background: rgba(255, 140, 26, 0.05); }
 .cp-request > span:first-child { display: flex; flex-direction: column; gap: 3px; }
 .cp-request strong { font-size: 13px; color: var(--cp-amber); }
 .cp-request small { color: var(--cp-muted); font-weight: 400; }
@@ -148,7 +148,7 @@ img { max-width: 100%; display: block; }
   padding: 14px 20px; border: none; border-radius: 13px; cursor: pointer;
   background: linear-gradient(135deg, var(--cp-orange), var(--cp-amber));
   color: #14100a; font: inherit; font-size: 15.5px; font-weight: 850; letter-spacing: 0.01em;
-  box-shadow: 0 12px 30px rgba(255, 121, 0, 0.28); transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+  box-shadow: 0 12px 30px rgba(255,140,26, 0.28); transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
 }
 .cp-submit:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
 .cp-submit:active:not(:disabled) { transform: translateY(0); }

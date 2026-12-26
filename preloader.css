@@ -7,8 +7,8 @@
    container), which keeps the design's proportions on phones, tablets and wide
    screens alike. If the script cannot run, the CSS hides it by itself after 10s. */
 .fc-preloader{
-  --fc-pre-orange:#fa8008;
-  --fc-pre-bar-fill:#fe7c01;
+  --fc-pre-orange:#FF8C1A;
+  --fc-pre-bar-fill:#FF8C1A;
   position:fixed;inset:0;z-index:2147483000;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:24px;overflow:hidden;box-sizing:border-box;max-width:100vw;
@@ -17,7 +17,7 @@
      Lady Justice and both orange waves stay inside the frame. */
   --fc-bg:url("assets/images/law-bg-dark.jpg");--fc-bg-pos:50% 26%;
   background:
-    radial-gradient(58% 44% at 50% 41%,rgba(255,96,16,.10),rgba(255,96,16,0) 70%) no-repeat 0 0/100% 100%,
+    radial-gradient(58% 44% at 50% 41%,rgba(255,140,26,.10),rgba(255,140,26,0) 70%) no-repeat 0 0/100% 100%,
     radial-gradient(125% 95% at 50% 50%,rgba(6,5,4,0) 42%,rgba(3,2,2,.62) 100%) no-repeat 0 0/100% 100%,
     var(--fc-bg) no-repeat var(--fc-bg-pos)/cover,#060504;
   color:#fff;
@@ -37,23 +37,23 @@
 .fc-pre-core{position:relative;z-index:1;display:grid;place-items:center;margin-bottom:.86em}
 .fc-pre-core:before{
   content:"";position:absolute;width:13em;height:13em;border-radius:50%;
-  background:radial-gradient(circle,rgba(194,65,12,.22),rgba(194,65,12,0) 66%);
+  background:radial-gradient(circle,rgba(255,140,26,.22),rgba(255,140,26,0) 66%);
   filter:blur(.5em);animation:fcPreHalo 3.4s ease-in-out infinite alternate;
 }
 .fc-pre-mark{position:relative;display:block;width:5.98em;height:7.13em;object-fit:contain;object-position:center;
-  filter:drop-shadow(0 0 1.1em rgba(255,112,20,.55))}
+  filter:drop-shadow(0 0 1.1em rgba(255,140,26,.55))}
 
 /* FIRE COUNSEL Ai — orange serif wordmark */
 .fc-pre-name{
   position:relative;z-index:1;max-width:100%;margin:0;
   font:700 3.5em/1.06 Georgia,"Times New Roman",serif;letter-spacing:.006em;
-  color:#f5730c;
-  filter:drop-shadow(0 0 .42em rgba(255,110,20,.38));
+  color:#FF8C1A;
+  filter:drop-shadow(0 0 .42em rgba(255,140,26,.38));
 }
-/* the measured wordmark ramp: #f9761c at the cap line to #d25604 at the baseline */
+/* the measured wordmark ramp: #FF8C1A at the cap line to #FF8C1A at the baseline */
 @supports (background-clip:text) or (-webkit-background-clip:text){
   .fc-pre-name{
-    background-image:linear-gradient(178deg,#f9761c 2%,#ee6812 56%,#d25604 98%);
+    background-image:linear-gradient(178deg,#FF8C1A 2%,#FF8C1A 56%,#FF8C1A 98%);
     -webkit-background-clip:text;background-clip:text;color:transparent;
   }
 }
@@ -62,8 +62,8 @@
 .fc-pre-ai{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:1.6em;
   width:29.4em;max-width:88vw;margin:.42em 0 0}
 .fc-pre-ai i{flex:1;min-width:0;height:.19em;border-radius:.1em}
-.fc-pre-ai i:first-child{background:linear-gradient(90deg,rgba(255,112,2,0),rgba(255,112,2,.5) 42%,#ff7002 96%)}
-.fc-pre-ai i:last-child{background:linear-gradient(90deg,#ff7002,rgba(255,112,2,.5) 58%,rgba(255,112,2,0))}
+.fc-pre-ai i:first-child{background:linear-gradient(90deg,rgba(255,140,26,0),rgba(255,140,26,.5) 42%,#FF8C1A 96%)}
+.fc-pre-ai i:last-child{background:linear-gradient(90deg,#FF8C1A,rgba(255,140,26,.5) 58%,rgba(255,140,26,0))}
 .fc-pre-ai b{flex:none;font:700 3.22em/1 Georgia,"Times New Roman",serif;letter-spacing:.05em;color:#fbfbfb;
   text-shadow:0 0 .34em rgba(255,255,255,.22)}
 
@@ -76,8 +76,8 @@
 .fc-pre-bar{position:relative;z-index:1;width:25em;max-width:80vw;height:1.2em;margin-top:3.9em;border-radius:999px;
   background:#14110e;border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 .08em .34em rgba(0,0,0,.55)}
 .fc-pre-bar i{position:absolute;top:-1px;left:-1px;height:calc(100% + 2px);width:calc(var(--fc-pre-p,.12) * 100%);
-  border-radius:999px;background:linear-gradient(90deg,#ff8b09,var(--fc-pre-bar-fill) 18%,var(--fc-pre-bar-fill) 82%,#ff8a08);
-  box-shadow:0 0 1.1em rgba(255,120,10,.8);transition:width .35s ease}
+  border-radius:999px;background:linear-gradient(90deg,#FF8C1A,var(--fc-pre-bar-fill) 18%,var(--fc-pre-bar-fill) 82%,#FF8C1A);
+  box-shadow:0 0 1.1em rgba(255,140,26,.8);transition:width .35s ease}
 
 /* Loading <Fire Counsel Ai…> */
 .fc-pre-status{position:relative;z-index:1;margin-top:1.36em;font-size:1.25em;font-weight:700;color:#fff;

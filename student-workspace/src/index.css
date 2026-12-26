@@ -27,7 +27,7 @@
 .dark .glass-tile-canvas {
   background-color: #040406;
   background-image:
-    radial-gradient(ellipse 70% 50% at 85% 5%, rgba(249, 115, 22, 0.08), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 85% 5%, rgba(255,140,26, 0.08), transparent 65%),
     radial-gradient(ellipse 60% 45% at 10% 90%, rgba(255, 255, 255, 0.03), transparent 70%),
     linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
@@ -72,7 +72,7 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(249, 115, 22, 0.5);
+  background: rgba(255,140,26, 0.5);
 }
 
 /* Fire Counsel Social — reels & stories motion */
@@ -91,7 +91,7 @@
 }
 .reel-progress {
   position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
-  background: linear-gradient(90deg, #EA580C, #F97316);
+  background: linear-gradient(90deg, #FF8C1A, #FF8C1A);
   transform-origin: left;
   animation: fc-reel-progress 15s linear forwards;
 }

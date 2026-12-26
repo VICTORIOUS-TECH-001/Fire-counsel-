@@ -79,8 +79,8 @@ body[data-theme="dark"] .integration-card p{color:#c1b0d0}
 .student-profile-heading{display:flex;align-items:center;gap:16px;margin-bottom:17px}
 .student-profile-heading>div:last-child{min-width:0}
 .student-profile-heading h2,.student-profile-heading p{overflow-wrap:anywhere}
-.integration-card .profile-welcome{font-size:16px;font-weight:750;overflow-wrap:anywhere;color:#c2410c}
-body[data-theme="dark"] .integration-card .profile-welcome{color:#fdba74}
+.integration-card .profile-welcome{font-size:16px;font-weight:750;overflow-wrap:anywhere;color:#FF8C1A}
+body[data-theme="dark"] .integration-card .profile-welcome{color:#FF8C1A}
 .student-profile-picture{position:relative;display:grid;place-items:center;flex:none;width:64px;height:64px;overflow:hidden;border-radius:20px;background:#eee5fb;color:#7352a9;font-size:22px;font-weight:800}
 .student-profile-picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#eee5fb}
 .student-profile-form{display:grid;gap:17px;margin-top:23px}
@@ -117,7 +117,7 @@ body[data-theme="dark"] .student-profile-grid .integration-status[data-kind="ok"
 .fc-uploads td{min-width:120px}.fc-upload-actions{display:flex;flex-wrap:wrap;gap:6px}.fc-upload-actions .button{padding:7px 11px;font-size:12px}
 .fc-upload-error{color:#a13748}.fc-upload-warning{color:#8a5a00!important}
 .fc-state[data-upload-state="saved"]{background:#dcf3e8;color:#11694e}.fc-state[data-upload-state="failed"]{background:#fde1e5;color:#9b1c31}
-.fc-state[data-upload-state="processing"],.fc-state[data-upload-state="uploaded"]{background:#fff1d6;color:#7a4b00}.fc-state[data-upload-state="ready"]{background:#fff1e6;color:#9a3412}
+.fc-state[data-upload-state="processing"],.fc-state[data-upload-state="uploaded"]{background:#fff1d6;color:#7a4b00}.fc-state[data-upload-state="ready"]{background:#fff1e6;color:#FF8C1A}
 #upload-text{min-height:320px;width:100%}
 #publish-note{flex:1 1 200px;min-width:0;padding:10px 12px;border:1px solid #dcd4e5;border-radius:8px;font:inherit}
 .fc-version-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
@@ -152,4 +152,4 @@ body[data-theme="dark"] .research-result-excerpt mark{background:#8a6a1f;color:#
 .fc-page-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1rem 1.25rem 1.5rem; margin-top: 2rem; border-top: 1px solid rgba(255,255,255,.12); color: #9a97a3; font-size: .85rem; }
 .fc-page-footer nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
 .fc-page-footer a { color: #e8e6ee; text-decoration: none; }
-.fc-page-footer a:hover { color: #c2410c; }
+.fc-page-footer a:hover { color: #FF8C1A; }

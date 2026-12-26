@@ -146,7 +146,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
       <div className="flex items-center gap-3 px-4 sm:px-5 pt-4">
         <Avatar profile={me} size={40} />
         {!open ? (
-          <button type="button" onClick={() => setOpen(true)} className="flex-1 text-left rounded-full border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-4 py-2.5 text-sm text-neutral-500 hover:border-[#F97316]/50">
+          <button type="button" onClick={() => setOpen(true)} className="flex-1 text-left rounded-full border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-4 py-2.5 text-sm text-neutral-500 hover:border-[#FF8C1A]/50">
             Share a thought, a case breakdown, or a question…
           </button>
         ) : (
@@ -170,7 +170,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
                 role="tab"
                 aria-selected={type === t.id}
                 onClick={() => setType(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-[36px] text-xs font-bold transition ${type === t.id ? 'bg-[#EA580C] text-white' : 'border border-neutral-200 dark:border-white/12 text-neutral-600 dark:text-neutral-300 hover:border-[#F97316]/50'}`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 min-h-[36px] text-xs font-bold transition ${type === t.id ? 'bg-[#FF8C1A] text-[#171721]' : 'border border-neutral-200 dark:border-white/12 text-neutral-600 dark:text-neutral-300 hover:border-[#FF8C1A]/50'}`}
               >
                 {t.icon}{t.label}
               </button>
@@ -298,7 +298,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
                 </div>
               ))}
               {pollOptions.length < 4 && (
-                <button type="button" onClick={() => setPollOptions([...pollOptions, ''])} className="text-xs font-bold text-[#EA580C] hover:underline">+ Add option</button>
+                <button type="button" onClick={() => setPollOptions([...pollOptions, ''])} className="text-xs font-bold text-[#FF8C1A] hover:underline">+ Add option</button>
               )}
             </div>
           )}
@@ -315,7 +315,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
 
           {/* Media + meta */}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => coverRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 dark:border-white/12 px-3 min-h-[38px] text-xs font-bold text-neutral-600 dark:text-neutral-300 hover:border-[#F97316]/50">
+            <button type="button" onClick={() => coverRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 dark:border-white/12 px-3 min-h-[38px] text-xs font-bold text-neutral-600 dark:text-neutral-300 hover:border-[#FF8C1A]/50">
               <ImagePlus className="w-4 h-4" /> {type === 'reel' ? 'Poster image' : type === 'article' ? 'Cover image' : 'Add image'}
             </button>
             <input ref={coverRef} type="file" accept="image/*" className="hidden" onChange={(e) => void pickImage(e.target.files?.[0], setCoverImage)} />
@@ -379,7 +379,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
               type="button"
               disabled={posting}
               onClick={() => void submit()}
-              className="rounded-xl bg-[#EA580C] hover:bg-[#F97316] text-white px-5 min-h-[44px] text-sm font-bold disabled:opacity-50 shadow-sm"
+              className="rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-5 min-h-[44px] text-sm font-bold disabled:opacity-50 shadow-sm"
             >
               {posting ? 'Publishing…' : status === 'draft' ? 'Save draft' : type === 'article' ? 'Publish article' : type === 'reel' ? 'Post reel' : 'Post to Social'}
             </button>
@@ -392,7 +392,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
 };
 
 const inputClsLite =
-  'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#F97316] resize-y';
+  'w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#FF8C1A] resize-y';
 
 function cleanBodyLen(s: string): number { return s.trim().length; }
 function stripNumber(s: string): string { return s.replace(/^\s*\d+[.)]\s*/, '').trim(); }
