@@ -4,6 +4,7 @@
 import type { UserProfile } from '../shared/types.ts';
 import { FIRE_COUNSEL_URL } from './fireCounselSite.ts';
 import { currentIdToken, fireCounselSignInUrl, signOutOfGoogle } from './firebase.ts';
+import { browserInstallation, INSTALLATION_HEADER } from '../../../installation.mjs';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -65,6 +66,11 @@ export async function authorizedFetch(input: string, init: RequestInit = {}): Pr
     const token = await currentIdToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
+  // Profile endpoints are bound to the browser installation marker, exactly
+  // like the main site's own fetch client (installation.mjs).
+  if (/^\/api\/v1\/(?:profile|materials|research|search)(?:\/|$)/.test(target)) {
+    headers.set(INSTALLATION_HEADER, await browserInstallation());
+  }
   let res = await fetch(target, { ...init, headers });
   if (res.status === 401) {
     const fresh = await currentIdToken(true);
@@ -111,6 +117,9 @@ interface UnifiedUser {
   bio: string;
   avatarUrl: string | null;
   studentId?: string | null;
+  phone?: string | null;
+  stateOfOrigin?: string | null;
+  localGovernmentArea?: string | null;
 }
 
 /** The raw Neon row is retained for backwards compatibility with older APIs. */
@@ -137,6 +146,9 @@ interface UnifiedProfileRow {
   level?: string;
   matricNumber?: string;
   avatarUrl?: string | null;
+  phone_number?: string | null;
+  state_of_origin?: string | null;
+  local_government_area?: string | null;
 }
 
 interface UnifiedProfileResponse {
@@ -185,6 +197,9 @@ export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse): UserPr
     bio: p.bio || u.bio || '',
     headline: u.bio || p.bio || (p.facultyName ? `${p.facultyName} · ${p.universityName || 'Law Student'}` : 'Fire Counsel Law Student'),
     avatarUrl: p.avatarUrl || u.avatarUrl || p.avatar_url || p.profile_photo_url || null,
+    phone: u.phone || p.phone_number || null,
+    stateOfOrigin: u.stateOfOrigin || p.state_of_origin || null,
+    localGovernmentArea: u.localGovernmentArea || p.local_government_area || null,
     studentNumber: fireCounselStudentId || p.matricNumber || undefined,
     emailNotifications: true,
     inAppNotifications: true,
@@ -217,12 +232,54 @@ export async function updateStudentProfile(patch: {
   fullName?: string;
   academicLevel?: string;
   bio?: string;
+  avatarUrl?: string | null;
+  phone?: string | null;
+  faculty?: string;
+  department?: string;
 }): Promise<UserProfile> {
   const payload = await apiFetch<UnifiedProfileResponse>('/api/v1/student/profile', {
     method: 'PATCH',
     body: JSON.stringify(patch),
   });
   return mapUnifiedUserToProfile(payload);
+}
+
+/** Nigeria states + LGAs and the accepted academic levels, from the profile API. */
+export interface ProfileGeoState {
+  state: string;
+  lgas: string[];
+}
+
+export async function loadProfileGeo(): Promise<{ states: ProfileGeoState[]; levels: string[] }> {
+  return apiFetch<{ states: ProfileGeoState[]; levels: string[] }>('/api/v1/profile/geo');
+}
+
+/** Searchable institution directory used by the profile card's Institution select. */
+export interface InstitutionDirectoryEntry {
+  id: string;
+  name: string;
+  commonName?: string | null;
+  abbreviation?: string | null;
+  state?: string | null;
+  city?: string | null;
+}
+
+export async function loadInstitutionDirectory(query = ''): Promise<InstitutionDirectoryEntry[]> {
+  const rows = await apiFetch<{ data?: InstitutionDirectoryEntry[] } | InstitutionDirectoryEntry[]>(
+    `/api/v1/profile/institutions?q=${encodeURIComponent(query)}`
+  );
+  return Array.isArray(rows) ? rows : rows.data || [];
+}
+
+/**
+ * Saves registration-block fields (state + LGA, institution membership) through
+ * the same validated endpoint Complete Profile uses, for the signed-in student.
+ */
+export async function saveStudentRegistration(patch: Record<string, unknown>): Promise<void> {
+  await apiFetch<unknown>('/api/v1/profile/registration', {
+    method: 'POST',
+    body: JSON.stringify(patch),
+  });
 }
 
 /** Sends an unauthenticated visitor straight to Fire Counsel's main /auth.html Google sign-in. */
