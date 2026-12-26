@@ -58,3 +58,30 @@ are all server-backed; the database is the source of truth.
   authorities, image alt text, indexable) are editable per article in the
   admin editor, with Google + social previews and missing-field warnings.
   SEO title/description auto-generate from the title/excerpt when blank.
+
+## "Published but not appearing on /publications" — check these first
+
+The public listing and article pages only ever read rows whose
+`status = 'published'` from the database behind `DATABASE_URL` (Neon in
+production). They never read the Supabase `publications` table — that table
+is only a dormant mirror, and Supabase is used for featured-image storage.
+So an article can exist in the admin tab yet be invisible publicly when:
+
+1. **It was saved as a Draft.** The Status dropdown defaults to Draft, and
+   drafts/archived articles are admin-only by design (their public URL
+   returns 404). Check the Status column in Admin → Publications (and the
+   "N articles (M published)" analytics line). Fix: Edit → set Status to
+   **Published** → Save. The save confirmation now says "Saved as DRAFT …"
+   for drafts instead of printing a misleading public URL.
+2. **It was published on a different origin/deployment.** Admin Studio
+   saves through whichever API that origin proxies to; a local preview
+   (`npm run dev` + local backend) with a different `DATABASE_URL` writes
+   to a different database than `fire-counsel-2.onrender.com` reads.
+   Always publish from the live origin: `https://fire-counsel-2.onrender.com/admin.html`.
+3. **Verify what the live service sees:** `GET /api/v1/publications`
+   (`total` must be ≥ 1) and `/sitemap.xml` (article URLs appear there);
+   on Render, `npm --prefix backend run db:health` prints the total and
+   published counts in the same database the service uses. If the admin
+   analytics line says "1 published" but the public API says `total: 0`,
+   the admin page and the public page are talking to different databases
+   (case 2) — not a rendering bug.
