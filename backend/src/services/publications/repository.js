@@ -39,7 +39,10 @@ export function prepareArticle(input, { existing = null } = {}) {
   const title = String(input.title || "").trim();
   if (!title) throw Object.assign(new Error("Article title is required."), { status: 400, code: "VALIDATION_ERROR" });
   const markdown = String(input.content_markdown || "");
-  const status = ["draft", "published", "archived"].includes(input.status) ? input.status : "draft";
+  // Normalise case/whitespace first: a client sending "Published" must not be
+  // silently downgraded to a hidden draft. Unknown values still fall back.
+  const requestedStatus = String(input.status || "").trim().toLowerCase();
+  const status = ["draft", "published", "archived"].includes(requestedStatus) ? requestedStatus : "draft";
   const article = {
     slug: slugify(input.slug || title),
     title: title.slice(0, 300),

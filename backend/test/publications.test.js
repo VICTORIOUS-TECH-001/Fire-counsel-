@@ -427,3 +427,22 @@ test("AI assist falls back to an admin writer only when Victorious does not answ
   assert.equal(assist.provider, "gemini");
   assert.match(assist.warnings.join(" "), /Victorious AI did not answer \(victorious:AI_NOT_CONFIGURED\)/);
 });
+
+test("status is normalised so 'Published' cannot silently save as a hidden draft", async (t) => {
+  const base = await serve(t);
+  const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
+  const created = await (await fetch(`${base}/api/v1/admin/publications`, {
+    method: "POST", headers,
+    body: JSON.stringify({ ...article("Capitalised Status Article"), status: " Published " })
+  })).json();
+  assert.equal(created.data.status, "published");
+  const listed = await (await fetch(`${base}/api/v1/publications`)).json();
+  assert.ok(listed.data.articles.some((a) => a.slug === created.data.slug));
+  // An unknown status still falls back to a private draft.
+  const odd = await (await fetch(`${base}/api/v1/admin/publications`, {
+    method: "POST", headers,
+    body: JSON.stringify({ ...article("Odd Status Article"), status: "live-now" })
+  })).json();
+  assert.equal(odd.data.status, "draft");
+  await fetch(`${base}/api/v1/publications/odd-status-article`).then((r) => assert.equal(r.status, 404));
+});

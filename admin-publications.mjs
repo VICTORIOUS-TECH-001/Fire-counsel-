@@ -520,7 +520,14 @@ $("#publication-form")?.addEventListener("submit", async (event) => {
     const body = editingId
       ? await api(`/api/v1/admin/publications/${editingId}`, { method: "PUT", body: JSON.stringify(payload()) })
       : await api("/api/v1/admin/publications", { method: "POST", body: JSON.stringify(payload()) });
-    status.textContent = body.canonical_url ? `Saved. Public URL: ${body.canonical_url}` : "Saved.";
+    // Only a published article is visible on the public site; a draft/archived
+    // save must not claim a live public URL (that made drafts look published).
+    const savedStatus = body.data?.status;
+    status.textContent = savedStatus === "published"
+      ? `Saved and published. Public URL: ${body.canonical_url}`
+      : savedStatus === "archived"
+        ? "Saved as archived — hidden from the public site."
+        : "Saved as DRAFT — only the admin tab can see it. Set Status to Published and save again to show it on /publications.";
     pendingSource = null;
     $("#publication-form").hidden = true;
     await load();
