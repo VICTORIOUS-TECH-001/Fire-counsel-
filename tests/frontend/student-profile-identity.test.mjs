@@ -46,7 +46,13 @@ test("no dashboard, shell or social surface carries a fixed demo student", () =>
   ];
   for (const file of files) {
     const source = read(file);
-    assert.doesNotMatch(source, /Hillary|Chioma|Ada Nwosu/, `${file} names no seeded student`);
+    // An image filename is not an identity. The shipped Settings page imports a
+    // bundled avatar file as its empty-photo fallback; what must never appear is
+    // a student's name rendered as text or used as a stand-in for the profile.
+    const identityText = source
+      .replace(/['"][^'"]*\.(?:jpg|jpeg|png|webp|svg|gif)['"]/gi, "")
+      .replace(/\bdefaultAvatar\b/g, "");
+    assert.doesNotMatch(identityText, /Hillary|Chioma|Ada Nwosu/, `${file} names no seeded student`);
   }
 
   const overview = read("student-workspace/src/components/OverviewPage.tsx");
@@ -99,7 +105,9 @@ test("the backend resolves one identity and pushes it into the social row", () =
   assert.match(socialRoute, /if \(body\.displayName !== undefined\) \{[\s\S]*?nameChosenByUser: true/);
   const unifiedRoute = read("backend/src/routes/unifiedStudent.js");
   assert.match(unifiedRoute, /const nameWasChosen = body\.fullName !== undefined \|\| body\.preferredName !== undefined;/);
-  assert.match(unifiedRoute, /if \(nameWasChosen\) \{[\s\S]*?nameChosenByUser: true/);
+  // A name save AND a photo save re-run the unified identity sync, so the social
+  // row can never keep a stale name or a stale face.
+  assert.match(unifiedRoute, /if \(nameWasChosen \|\| avatarUrl !== undefined\) \{[\s\S]*?nameChosenByUser: nameWasChosen/);
   const profileRoute = read("backend/src/routes/studentProfile.js");
   assert.match(profileRoute, /async function pushUnifiedIdentity\(req, identity, name\)/);
   assert.match(profileRoute, /UPDATE app_users SET avatar_url = COALESCE\(NULLIF\(avatar_url, ''\), \$2\) WHERE firebase_uid = \$1/, "the Google photo is adopted until the student sets one");

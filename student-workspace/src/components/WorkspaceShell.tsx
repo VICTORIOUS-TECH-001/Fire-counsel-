@@ -390,9 +390,18 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               className="flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#15161B] pl-1.5 pr-2.5 py-1 hover:border-[#FF8C1A]/50 transition-colors"
               aria-label="Your profile"
             >
-              <span className="w-7 h-7 rounded-lg bg-[#FF8C1A] text-[#171721] text-xs font-bold flex items-center justify-center">
-                {user.fullName.slice(0, 1).toUpperCase()}
-              </span>
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-lg object-cover border border-[#FF8C1A]/60"
+                />
+              ) : (
+                <span className="w-7 h-7 rounded-lg bg-[#FF8C1A] text-[#171721] text-xs font-bold flex items-center justify-center">
+                  {user.fullName.slice(0, 1).toUpperCase()}
+                </span>
+              )}
               <ChevronDown className="w-3.5 h-3.5 text-neutral-500 hidden sm:block" />
             </button>
           </div>

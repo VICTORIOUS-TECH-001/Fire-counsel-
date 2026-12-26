@@ -1109,10 +1109,13 @@ export function createStudentWorkspaceRouter({
       if (!name) return res.status(400).json({ error: "Enter a reading group name.", code: "VALIDATION_ERROR" });
       const id = `grp-${randomUUID().slice(0, 10)}`;
       const topics = Array.isArray(req.body?.topics) ? req.body.topics.map((t) => clean(t, 100)).filter(Boolean).slice(0, 12) : [];
+      // Normalise the open/private visibility so only valid Neon-stored values are kept.
+      const privacy = ["private", "discoverable"].includes(req.body?.privacy) ? req.body.privacy : "private";
+      const joinPolicy = ["open", "request", "invitation_only"].includes(req.body?.joinPolicy) ? req.body.joinPolicy : "invitation_only";
       await db.query(
         `INSERT INTO student_workspace.reading_groups (id, owner_id, name, description, subject_id, topics, institution, academic_level, privacy, join_policy, rules)
          VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11)`,
-        [id, req.user.uid, name, clean(req.body?.description, 1000), clean(req.body?.subjectId, 80) || null, JSON.stringify(topics), clean(req.body?.institution, 120) || "", clean(req.body?.academicLevel, 60) || user.academicLevel || "", clean(req.body?.privacy, 20) || "discoverable", clean(req.body?.joinPolicy, 30) || "open", clean(req.body?.rules, 1000) || "Be respectful and cite verified authorities."]
+        [id, req.user.uid, name, clean(req.body?.description, 1000), clean(req.body?.subjectId, 80) || null, JSON.stringify(topics), clean(req.body?.institution, 120) || "", clean(req.body?.academicLevel, 60) || user.academicLevel || "", privacy, joinPolicy, clean(req.body?.rules, 1000) || "Be respectful and cite verified authorities."]
       );
       await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'owner')", [id, req.user.uid]);
       const { rows } = await db.query("SELECT * FROM student_workspace.reading_groups WHERE id = $1", [id]);
@@ -1135,6 +1138,19 @@ export function createStudentWorkspaceRouter({
         db.query("SELECT sm.*, ks.title, ks.source_type, ks.citation FROM student_workspace.reading_group_shared_materials sm JOIN student_workspace.knowledge_sources ks ON ks.id = sm.source_id WHERE sm.group_id = $1", [req.params.groupId])
       ]);
       const myMembership = mems.rows.find((m) => m.user_id === req.user.uid);
+      const myRole = myMembership?.role || null;
+      const isOwner = gRes.rows[0].owner_id === req.user.uid;
+      const canManage = isOwner || myRole === "admin" || myRole === "owner";
+      let invitations = [];
+      let joinRequests = [];
+      if (canManage) {
+        const [invRes, jrRes] = await Promise.all([
+          db.query("SELECT id, token, max_uses, uses_count, expires_at, invitee_email, revoked_at, created_at FROM student_workspace.reading_group_invitations WHERE group_id = $1 ORDER BY created_at DESC", [req.params.groupId]),
+          db.query(`SELECT r.id, r.group_id, r.user_id, r.message, r.status, r.created_at, COALESCE(u.full_name, 'Student') AS full_name FROM student_workspace.reading_group_join_requests r LEFT JOIN app_users u ON u.firebase_uid = r.user_id WHERE r.group_id = $1 AND r.status = 'pending' ORDER BY r.created_at ASC`, [req.params.groupId])
+        ]);
+        invitations = invRes.rows.map((i) => ({ id: i.id, groupId: req.params.groupId, token: i.token, maxUses: i.max_uses, usesCount: i.uses_count, expiresAt: i.expires_at, inviteeEmail: i.invitee_email, revokedAt: i.revoked_at || null, createdAt: i.created_at }));
+        joinRequests = jrRes.rows.map((r) => ({ id: r.id, groupId: r.group_id, userId: r.user_id, userName: r.full_name, userInstitution: "", message: r.message, status: r.status, createdAt: r.created_at }));
+      }
       return res.json({
         data: {
           group: mapGroup({ ...gRes.rows[0], member_count: mems.rows.length, my_role: myMembership?.role || null }),
@@ -1144,7 +1160,9 @@ export function createStudentWorkspaceRouter({
           topics: topics.rows.map((t) => ({ id: t.id, groupId: t.group_id, title: t.title, targetDate: t.target_date, completedByUsers: t.completed_by_users || [], createdBy: t.created_by, createdAt: t.created_at })),
           events: events.rows.map((e) => ({ id: e.id, groupId: e.group_id, title: e.title, description: e.description, eventType: e.event_type, startsAt: e.starts_at, examId: e.exam_id, createdBy: e.created_by, createdAt: e.created_at })),
           sharedMaterials: mats.rows.map((m) => ({ id: m.id, groupId: m.group_id, sourceId: m.source_id, title: m.title, sourceType: m.source_type, citation: m.citation, sharedBy: m.shared_by, sharedByName: m.shared_by, description: m.description, createdAt: m.created_at })),
-          myRole: myMembership?.role || null
+          myRole: myMembership?.role || null,
+          invitations,
+          joinRequests
         }
       });
     } catch (error) { return handleError(res, error); }
@@ -1154,10 +1172,179 @@ export function createStudentWorkspaceRouter({
     try {
       await ensureUser(req);
       const db = poolProvider();
-      const g = await db.query("SELECT * FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      const g = await db.query("SELECT id, join_policy FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
       if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
-      await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [req.params.groupId, req.user.uid]);
-      return res.json({ data: { joined: true } });
+      const existing = await db.query("SELECT 1 FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      if (existing.rows.length) return res.json({ data: { joined: true, alreadyMember: true } });
+      const policy = g.rows[0].join_policy;
+      if (policy === "open") {
+        await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [req.params.groupId, req.user.uid]);
+        return res.json({ data: { joined: true } });
+      }
+      if (policy === "invitation_only") {
+        return res.status(403).json({ error: "This group is invite-only. Use an invitation code to join.", code: "INVITE_ONLY" });
+      }
+      // "request" policy: record a join request instead of adding the member directly.
+      const existingReq = await db.query("SELECT id FROM student_workspace.reading_group_join_requests WHERE group_id = $1 AND user_id = $2 AND status = 'pending' LIMIT 1", [req.params.groupId, req.user.uid]);
+      if (existingReq.rows.length) return res.json({ data: { joined: false, requested: true, requestId: existingReq.rows[0].id } });
+      const id = `jrq-${randomUUID().slice(0, 10)}`;
+      await db.query("INSERT INTO student_workspace.reading_group_join_requests (id, group_id, user_id, message, status) VALUES ($1,$2,$3,$4,'pending') ON CONFLICT DO NOTHING", [id, req.params.groupId, req.user.uid, clean(req.body?.message, 500) || ""]);
+      return res.json({ data: { joined: false, requested: true, requestId: id } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Request to join a group (used by the "request" join policy).
+  router.post("/groups/:groupId/join-requests", async (req, res) => {
+    try {
+      const user = await ensureUser(req);
+      const db = poolProvider();
+      const g = await db.query("SELECT id, join_policy FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const existingMember = await db.query("SELECT 1 FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      if (existingMember.rows.length) return res.json({ data: { requested: false, alreadyMember: true } });
+      const policy = g.rows[0].join_policy;
+      if (policy === "open") {
+        await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [req.params.groupId, req.user.uid]);
+        return res.json({ data: { requested: false, joined: true } });
+      }
+      if (policy === "invitation_only") {
+        return res.status(403).json({ error: "This group is invite-only. Use an invitation code to join.", code: "INVITE_ONLY" });
+      }
+      const message = clean(req.body?.message, 500) || "";
+      const existingReq = await db.query("SELECT id FROM student_workspace.reading_group_join_requests WHERE group_id = $1 AND user_id = $2 AND status = 'pending' LIMIT 1", [req.params.groupId, req.user.uid]);
+      if (existingReq.rows.length) return res.json({ data: { requested: true, request: { id: existingReq.rows[0].id, groupId: req.params.groupId, userId: req.user.uid, userName: user.fullName || "Student", userInstitution: user.institution || "", message, status: "pending", createdAt: new Date().toISOString() } } });
+      const id = `jrq-${randomUUID().slice(0, 10)}`;
+      await db.query("INSERT INTO student_workspace.reading_group_join_requests (id, group_id, user_id, message, status) VALUES ($1,$2,$3,$4,'pending') ON CONFLICT DO NOTHING", [id, req.params.groupId, req.user.uid, message]);
+      return res.json({ data: { requested: true, request: { id, groupId: req.params.groupId, userId: req.user.uid, userName: user.fullName || "Student", userInstitution: user.institution || "", message, status: "pending", createdAt: new Date().toISOString() } } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // List pending join requests (group owners/admins only).
+  router.get("/groups/:groupId/join-requests", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const db = poolProvider();
+      const g = await db.query("SELECT owner_id FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const mem = await db.query("SELECT role FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      const role = mem.rows[0]?.role;
+      if (g.rows[0].owner_id !== req.user.uid && role !== "admin" && role !== "owner") {
+        return res.status(403).json({ error: "Only group owners can view join requests.", code: "FORBIDDEN" });
+      }
+      const { rows } = await db.query(
+        `SELECT r.id, r.group_id, r.user_id, r.message, r.status, r.created_at, COALESCE(u.full_name, 'Student') AS full_name
+           FROM student_workspace.reading_group_join_requests r
+           LEFT JOIN app_users u ON u.firebase_uid = r.user_id
+          WHERE r.group_id = $1 AND r.status = 'pending' ORDER BY r.created_at ASC`,
+        [req.params.groupId]
+      );
+      return res.json({ data: { requests: rows.map((r) => ({ id: r.id, groupId: r.group_id, userId: r.user_id, userName: r.full_name, userInstitution: "", message: r.message, status: r.status, createdAt: r.created_at })) } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Approve or decline a pending join request (group owners/admins only).
+  router.post("/groups/:groupId/join-requests/:requestId", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const db = poolProvider();
+      const g = await db.query("SELECT owner_id FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const mem = await db.query("SELECT role FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      const role = mem.rows[0]?.role;
+      if (g.rows[0].owner_id !== req.user.uid && role !== "admin" && role !== "owner") {
+        return res.status(403).json({ error: "Only group owners can review join requests.", code: "FORBIDDEN" });
+      }
+      const decision = clean(req.body?.decision, 20);
+      if (!["approved", "declined"].includes(decision)) return res.status(400).json({ error: "Decision must be 'approved' or 'declined'.", code: "VALIDATION_ERROR" });
+      const reqRes = await db.query("SELECT * FROM student_workspace.reading_group_join_requests WHERE id = $1 AND group_id = $2", [req.params.requestId, req.params.groupId]);
+      if (!reqRes.rows.length) return res.status(404).json({ error: "Join request not found.", code: "NOT_FOUND" });
+      const jr = reqRes.rows[0];
+      if (jr.status !== "pending") return res.status(409).json({ error: "This request was already reviewed.", code: "ALREADY_REVIEWED" });
+      if (decision === "approved") {
+        await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [req.params.groupId, jr.user_id]);
+      }
+      await db.query("UPDATE student_workspace.reading_group_join_requests SET status = $1, reviewed_by = $2 WHERE id = $3", [decision, req.user.uid, jr.id]);
+      return res.json({ data: { requestId: jr.id, status: decision } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Create an invitation code (group owners/admins only).
+  router.post("/groups/:groupId/invitations", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const db = poolProvider();
+      const g = await db.query("SELECT owner_id FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const mem = await db.query("SELECT role FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      const role = mem.rows[0]?.role;
+      if (g.rows[0].owner_id !== req.user.uid && role !== "admin" && role !== "owner") {
+        return res.status(403).json({ error: "Only group owners can create invitation codes.", code: "FORBIDDEN" });
+      }
+      const maxUses = Math.min(100, Math.max(1, Number(req.body?.maxUses) || 10));
+      const expiresInDays = Math.min(30, Math.max(1, Number(req.body?.expiresInDays) || 7));
+      const token = randomUUID().replace(/-/g, "").slice(0, 12);
+      const id = `inv-${randomUUID().slice(0, 10)}`;
+      const expiresAt = new Date(Date.now() + expiresInDays * 86400_000).toISOString();
+      await db.query(
+        "INSERT INTO student_workspace.reading_group_invitations (id, group_id, invited_by, invitee_email, token, max_uses, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+        [id, req.params.groupId, req.user.uid, clean(req.body?.inviteeEmail, 200) || null, token, maxUses, expiresAt]
+      );
+      return res.status(201).json({ data: { id, groupId: req.params.groupId, token, maxUses, usesCount: 0, expiresAt } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Revoke an invitation code (group owners/admins only).
+  router.delete("/groups/:groupId/invitations/:invitationId", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const db = poolProvider();
+      const g = await db.query("SELECT owner_id FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const mem = await db.query("SELECT role FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      const role = mem.rows[0]?.role;
+      if (g.rows[0].owner_id !== req.user.uid && role !== "admin" && role !== "owner") {
+        return res.status(403).json({ error: "Only group owners can revoke invitations.", code: "FORBIDDEN" });
+      }
+      await db.query("UPDATE student_workspace.reading_group_invitations SET revoked_at = now() WHERE id = $1 AND group_id = $2", [req.params.invitationId, req.params.groupId]);
+      return res.json({ data: { ok: true } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Remove a member from a group (self, owner, or admin).
+  router.delete("/groups/:groupId/members/:userId", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const db = poolProvider();
+      const g = await db.query("SELECT owner_id FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const target = req.params.userId;
+      const mem = await db.query("SELECT role FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      const role = mem.rows[0]?.role;
+      const isSelf = target === req.user.uid;
+      if (!isSelf && g.rows[0].owner_id !== req.user.uid && role !== "admin" && role !== "owner") {
+        return res.status(403).json({ error: "You cannot remove this member.", code: "FORBIDDEN" });
+      }
+      if (target === g.rows[0].owner_id) return res.status(400).json({ error: "The group owner cannot be removed.", code: "VALIDATION_ERROR" });
+      await db.query("DELETE FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, target]);
+      return res.json({ data: { ok: true } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Report a group, message, or member for moderator review.
+  router.post("/groups/:groupId/reports", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const db = poolProvider();
+      const g = await db.query("SELECT id FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!g.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const reason = clean(req.body?.reason, 500);
+      if (!reason) return res.status(400).json({ error: "Describe the issue so moderators can review it.", code: "VALIDATION_ERROR" });
+      const id = `rpt-${randomUUID().slice(0, 10)}`;
+      await db.query(
+        "INSERT INTO student_workspace.reading_group_reports (id, group_id, reporter_id, target_type, target_id, reason, status) VALUES ($1,$2,$3,$4,$5,$6,'open')",
+        [id, req.params.groupId, req.user.uid, clean(req.body?.targetType, 30) || "group", clean(req.body?.targetId, 120) || req.params.groupId, reason]
+      );
+      return res.status(201).json({ data: { id, status: "open" } });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -1167,7 +1354,13 @@ export function createStudentWorkspaceRouter({
       const db = poolProvider();
       const body = clean(req.body?.body, 4000);
       if (!body) return res.status(400).json({ error: "Write a message.", code: "VALIDATION_ERROR" });
-      await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [req.params.groupId, req.user.uid]);
+      const gChk = await db.query("SELECT join_policy FROM student_workspace.reading_groups WHERE id = $1", [req.params.groupId]);
+      if (!gChk.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      const memChk = await db.query("SELECT 1 FROM student_workspace.reading_group_members WHERE group_id = $1 AND user_id = $2", [req.params.groupId, req.user.uid]);
+      if (!memChk.rows.length) {
+        if (gChk.rows[0].join_policy !== "open") return res.status(403).json({ error: "Join this group before posting messages.", code: "NOT_A_MEMBER" });
+        await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [req.params.groupId, req.user.uid]);
+      }
       const id = `gmsg-${randomUUID().slice(0, 10)}`;
       await db.query("INSERT INTO student_workspace.reading_group_messages (id, group_id, sender_id, body, reply_to_id) VALUES ($1,$2,$3,$4,$5)", [id, req.params.groupId, user.fullName, body, req.body?.replyToId || null]);
       return res.status(201).json({ data: { id, body } });
@@ -1505,10 +1698,14 @@ export function createStudentWorkspaceRouter({
       const db = poolProvider();
       const token = clean(req.body?.token, 120);
       if (!token) return res.status(400).json({ error: "Enter a group code.", code: "VALIDATION_ERROR" });
-      const g = await db.query("SELECT * FROM student_workspace.reading_groups WHERE id = $1 OR invite_token = $1 LIMIT 1", [token]);
-      if (!g.rows.length) return res.status(404).json({ error: "No reading group matches that code.", code: "NOT_FOUND" });
-      await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [g.rows[0].id, req.user.uid]);
-      return res.json({ data: { group: mapGroup({ ...g.rows[0], my_role: "member" }) } });
+      // Resolve the invitation code (token lives on reading_group_invitations, not the group row).
+      const inv = await db.query("SELECT * FROM student_workspace.reading_group_invitations WHERE token = $1 AND revoked_at IS NULL AND uses_count < max_uses AND expires_at > now() LIMIT 1", [token]);
+      if (!inv.rows.length) return res.status(404).json({ error: "That invitation code is invalid, used up, or expired.", code: "NOT_FOUND" });
+      const gRes = await db.query("SELECT * FROM student_workspace.reading_groups WHERE id = $1", [inv.rows[0].group_id]);
+      if (!gRes.rows.length) return res.status(404).json({ error: "Reading group not found.", code: "NOT_FOUND" });
+      await db.query("INSERT INTO student_workspace.reading_group_members (group_id, user_id, role) VALUES ($1,$2,'member') ON CONFLICT DO NOTHING", [inv.rows[0].group_id, req.user.uid]);
+      await db.query("UPDATE student_workspace.reading_group_invitations SET uses_count = uses_count + 1 WHERE id = $1", [inv.rows[0].id]);
+      return res.json({ data: { group: mapGroup({ ...gRes.rows[0], member_count: 0, my_role: "member" }) } });
     } catch (error) { return handleError(res, error); }
   });
 

@@ -29,6 +29,9 @@ export interface UserProfile {
   bio?: string;
   headline?: string;
   studentNumber?: string;
+  phone?: string | null;
+  stateOfOrigin?: string | null;
+  localGovernmentArea?: string | null;
   emailNotifications?: boolean;
   inAppNotifications?: boolean;
   createdAt?: string;
