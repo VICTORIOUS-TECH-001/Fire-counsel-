@@ -15,6 +15,9 @@
      Its URLs are therefore root-absolute, like every other URL in this file.
      No inline script: the API serves this page with script-src 'self'. -->
 <link rel="stylesheet" href="/auth-gate.css">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/pwa-install.css">
 </head>
 <body data-auth-gate="pending">
 
@@ -37,5 +40,6 @@
     <a class="auth-gate-home" href="./index.html">&larr; Back to the homepage</a>
   </div>
 </div>
+<script type="module" src="/pwa-install.mjs"></script>
 </body>
 </html>
