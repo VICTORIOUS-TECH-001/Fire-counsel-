@@ -680,7 +680,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
             {
               label: 'Peer Sharing & Reading Groups',
               detail: workspace.allowDirectSharing
-                ? 'Direct peer sharing and WhatsApp-style group document sharing enabled'
+                ? 'Direct peer sharing and group document sharing enabled'
                 : 'Group sharing only',
             },
           ].map((row) => (
