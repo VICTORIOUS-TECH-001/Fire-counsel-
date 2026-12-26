@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v75";
+const CACHE_NAME = "fire-counsel-shell-v76";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
@@ -13,8 +13,8 @@ const APP_SHELL = [
   "./examiner.css", "./examiner.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
   "./preloader.css", "./preloader.js",
   "./library.html", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs", "./library-pronounce.mjs",
-  "./data/site-content.json", "./manifest.webmanifest",
-  "./assets/fire-counsel-192.png", "./assets/fire-counsel-512.png",
+  "./data/site-content.json", "./manifest.webmanifest", "./pwa-install.css", "./pwa-install.mjs",
+  "./assets/fire-counsel-192.png", "./assets/fire-counsel-512.png", "./assets/fire-counsel-maskable-512.png", "./assets/apple-touch-icon.png",
   "./assets/images/fire-counsel-flame.png", "./assets/images/pexels-law-judge.jpg",
   "./assets/images/library-hero.jpg", "./assets/images/library-flame.svg", "./assets/fonts/figtree.woff2",
   "./assets/images/law-bg-dark.jpg", "./assets/images/law-bg-dark-portrait.jpg",

@@ -1,6 +1,15 @@
 # FIRE COUNSEL Ai — status and verification report
 
-**Latest update:** 25 December 2026 (UTC), branch `arena/f38dac63-fire-counsel` (the pinned Node version that stopped the checks from starting the API)
+**Latest update:** 26 December 2026 (UTC), branch `arena/ab6e10da-fire-counsel` (the branded Fire Counsel Ai install sheet and the rebuilt PWA icons)
+
+## Current pass — “Install Fire Counsel Ai?” on the home screen, then it stops
+
+- **The install sheet.** `pwa-install.mjs`/`pwa-install.css` render the owner's card — our own flame logo in a black tile, **Fire** Counsel **Ai**, *Study Smart. Succeed More.*, “Install Fire Counsel Ai?”, “This will install the Fire Counsel Ai app on your device.”, Cancel and the orange Install button — on the home screen and every other student landing page (About, Features, Terms, Privacy, Sign in, Registration, AI studio, Examiner, Library, Case Portal, Results Centre). The staff-only Admin Studio and Student Administration Suite never carry it. Chromium's `beforeinstallprompt` is captured and deferred to the Install button (no mini-infobar); iOS Safari, which never fires it, gets the same sheet with Share → Add to Home Screen help, and other browsers get menu help from the same button. The sheet is a labelled dialog with focus moved in, trapped, returned on close, and Escape/backdrop dismissal. On sign-in-gated pages the existing gate CSS keeps it behind the lock screen until sign-in unlocks.
+- **It stops once installed.** Standalone launches (display-mode, iOS `navigator.standalone`, Android referrer) persist `fire-counsel-pwa-installed-v1`, and the `appinstalled` event persists it too; from then on the show path always refuses and hides the sheet, permanently, on every page. Cancel/close/dismissing the browser prompt only snoozes it for seven days (`fire-counsel-pwa-dismissed-v1`) — installed is the only permanent stop.
+- **The PWA is rebuilt.** Manifest name/short name are now exactly **Fire Counsel Ai**, with a stable `id`, dark `#08090d` splash background, and icons rebuilt from the owner's flame artwork by the new `tools/build-pwa-icons.mjs`: the previous icons centred the 135×161 flame tiny and lost in a 512px canvas; the rebuilt 192/512 “any” icons centre the hexagon at ≈78% of the canvas, the new 512 maskable icon at ≈70% (inside the safe zone), plus a proper 180px `apple-touch-icon` now linked (relatively) from every landing page, several of which previously had no manifest link at all. The service worker shell carries the new module, stylesheet and icons, and its cache is **v76**. Page headers/preloaders keep the unchanged flame artwork.
+- **Tests.** New `tests/frontend/pwa-install.test.mjs` (manifest fields and real PNG sizes, sheet mounted on the student pages but not the staff suites, own-logo artwork, stop-after-install logic, standalone/iOS/snooze helpers) and `tests/browser/pwa-install.spec.mjs` (the sheet appears on the home screen from `beforeinstallprompt` with our logo, Install drives the deferred prompt, Cancel snoozes across a reload, and after `appinstalled` neither a reload, a fresh prompt nor a forced show brings it back). The service-worker version assertion moved from v75 to v76.
+
+## Previous pass — the checks can start the API again
 
 ## Current pass — the checks can start the API again
 
