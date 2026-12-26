@@ -65,3 +65,17 @@ test("the profile card edits phone, origin and faculty through the unified profi
   assert.match(backend, /resolveAvatarInput/, "the server accepts only https photo URLs");
   assert.match(backend, /avatar_url/, "the photo URL is stored on app_users");
 });
+
+test("the profile page is centered and no longer carries the workspace governance card", () => {
+  assert.match(settings, /max-w-5xl mx-auto/, "the profile column is centered in the workspace instead of hugging the left edge");
+  assert.match(settings, /flex flex-col items-center gap-5 text-center/, "the summary card stacks its photo, name and details centered at every width");
+  assert.doesNotMatch(settings, /Workspace Governance/, "the governance card was removed from the profile page");
+  assert.doesNotMatch(settings, /Unified Fire Counsel AI/, "the AI/Neon status card was removed with it");
+});
+
+test("the dashboard Firebase app carries the storage bucket so Change Photo can upload", () => {
+  const firebase = read("student-workspace/src/lib/firebase.ts");
+  assert.match(firebase, /storageBucket:/, "initializeApp names a bucket, so getStorage() finds a default bucket");
+  assert.match(firebase, /fire-counsel\.firebasestorage\.app/, "the bucket matches /firebase/firebase-config.mjs");
+  assert.match(settings, /getStorage\(undefined, FIREBASE_STORAGE_BUCKET\)/, "the upload names the bucket explicitly");
+});
