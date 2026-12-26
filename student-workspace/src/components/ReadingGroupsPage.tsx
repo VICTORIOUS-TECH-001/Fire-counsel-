@@ -61,7 +61,7 @@ interface GroupDetailData {
   members: ReadingGroupMember[];
   posts: ReadingGroupPost[];
   messages: ReadingGroupMessage[];
-  materials: ReadingGroupSharedMaterial[];
+  sharedMaterials: ReadingGroupSharedMaterial[];
   chatFiles?: ReadingGroupChatFileMeta[];
   topics: ReadingGroupTopic[];
   events: ReadingGroupEvent[];
@@ -136,7 +136,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
   const [inviteTokenInput, setInviteTokenInput] = useState('');
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-  // WhatsApp Chat state
+  // Reading-group chat state
   const [chatBody, setChatBody] = useState('');
   const [replyTo, setReplyTo] = useState<ReadingGroupMessage | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -179,7 +179,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
 
   const sourceMap = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
 
-  // Auto-select first joined group on initial mount for immediate WhatsApp split experience on wide screens
+  // Auto-select first joined group on initial mount for an immediate split-pane reading-room experience on wide screens
   useEffect(() => {
     if (!selectedGroupId && groups.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 1024) {
       const firstJoined = groups.find((g) => Boolean(g.myRole));
@@ -227,7 +227,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
     }
   }, [detail?.messages.length, roomTab]);
 
-  // Auto-expand WhatsApp textarea vertically as text wraps or spans multiple lines
+  // Auto-expand the chat textarea vertically as text wraps or spans multiple lines
   useEffect(() => {
     const el = chatTextareaRef.current;
     if (!el) return;
@@ -240,7 +240,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
     e.preventDefault();
     setActionMsg(null);
     try {
-      const res = await apiFetch<{ group: ReadingGroup }>('/api/reading-groups', {
+      const res = await apiFetch<ReadingGroup>('/api/reading-groups', {
         method: 'POST',
         body: JSON.stringify({
           name: gName,
@@ -257,7 +257,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
       setGName('');
       setGDesc('');
       await onRefreshGroups();
-      onSelectGroup(res.group.id);
+      onSelectGroup(res.id);
     } catch (err) {
       setActionMsg(err instanceof Error ? err.message : 'Unable to create reading group');
     }
@@ -282,6 +282,10 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
 
   async function handleJoinGroup(group: ReadingGroup) {
     setActionMsg(null);
+    if (group.joinPolicy === 'invitation_only') {
+      setActionMsg(`This group is invite-only. Use Join by Code with a valid invitation code.`);
+      return;
+    }
     try {
       if (group.joinPolicy === 'open') {
         await apiFetch(`/api/reading-groups/${group.id}/join`, { method: 'POST' });
@@ -303,7 +307,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
     if (!detail || !chatBody.trim()) return;
     setActionMsg(null);
     try {
-      const res = await apiFetch<{ message: ReadingGroupMessage }>(`/api/reading-groups/${detail.group.id}/messages`, {
+      await apiFetch(`/api/reading-groups/${detail.group.id}/messages`, {
         method: 'POST',
         body: JSON.stringify({
           body: chatBody,
@@ -312,11 +316,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
       });
       setChatBody('');
       setReplyTo(null);
-      setDetail((prev) =>
-        prev && !prev.messages.some((m) => m.id === res.message.id)
-          ? { ...prev, messages: [...prev.messages, res.message] }
-          : prev
-      );
+      await loadGroupDetail(detail.group.id);
     } catch (err) {
       setActionMsg(err instanceof Error ? err.message : 'Unable to send message');
     }
@@ -674,7 +674,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
         </div>
       )}
 
-      {/* WhatsApp-Style Split Pane */}
+      {/* Split-Pane Reading Room */}
       <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#0D0E13] glass-tile overflow-hidden min-h-[640px] lg:h-[calc(100vh-12.5rem)]">
         {/* LEFT PANE: Group Conversations List */}
         <aside
@@ -746,7 +746,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       onClick={() => void handleJoinGroup(g)}
                       className="rounded-lg border border-[#FF8C1A]/50 px-2.5 py-1.5 text-[11px] font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] shrink-0 hover:bg-[#FF8C1A] hover:text-[#171721] transition-colors"
                     >
-                      {g.joinPolicy === 'open' ? 'Join' : 'Request'}
+                      {g.joinPolicy === 'open' ? 'Join' : g.joinPolicy === 'request' ? 'Request' : 'Invite Only'}
                     </button>
                   )}
                 </div>
@@ -755,7 +755,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
           </div>
         </aside>
 
-        {/* RIGHT PANE: WhatsApp-Style Active Group Room */}
+        {/* RIGHT PANE: Active Reading Group Room */}
         <section
           className={`lg:col-span-8 flex flex-col min-h-0 ${
             selectedGroupId ? 'flex' : 'hidden lg:flex'
@@ -775,7 +775,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
             </div>
           ) : detail ? (
             <>
-              {/* WhatsApp-Style Top Header Bar */}
+              {/* Top Header Bar */}
               <div className="border-b border-neutral-200 dark:border-white/[0.08] bg-neutral-50/90 dark:bg-[#0B0C11]/95">
                 <div className="px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -800,12 +800,12 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                         {detail.group.name}
                       </div>
                       <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                        {detail.members.length} members · {detail.materials.length + (detail.chatFiles?.length ?? 0)} docs &amp; files
+                        {detail.members.length} members · {detail.sharedMaterials.length + (detail.chatFiles?.length ?? 0)} docs &amp; files
                       </div>
                     </button>
                   </div>
 
-                  {/* Compact WhatsApp-Style Header Action Icons */}
+                  {/* Compact Header Action Icons */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
@@ -856,7 +856,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                   {[
                     { id: 'chat' as RoomTab, label: 'Chat' },
                     { id: 'posts' as RoomTab, label: `Posts (${detail.posts.length})` },
-                    { id: 'materials' as RoomTab, label: `Shared Docs (${detail.materials.length + (detail.chatFiles?.length ?? 0)})` },
+                    { id: 'materials' as RoomTab, label: `Shared Docs (${detail.sharedMaterials.length + (detail.chatFiles?.length ?? 0)})` },
                     { id: 'plan' as RoomTab, label: 'Study Plan' },
                     { id: 'info' as RoomTab, label: 'Info' },
                   ].map((t) => (
@@ -876,7 +876,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                 </div>
               </div>
 
-              {/* ROOM TAB 1: WHATSAPP-STYLE CHAT */}
+              {/* ROOM TAB 1: ROOM CHAT */}
               {roomTab === 'chat' && (
                 <div className="flex-1 flex flex-col min-h-0">
                   {/* Optional Inline Study Assistant Drawer */}
@@ -885,7 +885,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 text-xs font-semibold text-[#FF8C1A]">
                           <Sparkles className="w-4 h-4" />
-                          <span>Study Assistant (Restricted to {detail.materials.length} Shared Group Materials)</span>
+                          <span>Study Assistant (Restricted to {detail.sharedMaterials.length} Shared Group Materials)</span>
                         </div>
                         <button type="button" onClick={() => setAssistantOpen(false)} className="text-neutral-400 hover:text-white">
                           <X className="w-4 h-4" />
@@ -943,7 +943,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                           key={m.id}
                           className={`flex items-start gap-2 ${mine ? 'justify-end' : 'justify-start'}`}
                         >
-                          {/* Incoming Sender Avatar like WhatsApp Group */}
+                          {/* Incoming Sender Avatar */}
                           {!mine && (
                             <div
                               className={`w-7 h-7 rounded-full border flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5 ${
@@ -1137,7 +1137,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                     </div>
                   )}
 
-                  {/* WhatsApp-Style Vertically Auto-Expanding Composer */}
+                  {/* Vertically Auto-Expanding Composer */}
                   <form
                     onSubmit={handleSendMessage}
                     className="p-2.5 sm:p-3 border-t border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#090A0E] flex items-end gap-2"
@@ -1403,10 +1403,10 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                   {/* Permanent Knowledge Library Materials */}
                   <div className="space-y-2.5 pt-2 border-t border-neutral-200 dark:border-white/[0.06]">
                     <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                      Permanent Study Library Materials ({detail.materials.length})
+                      Permanent Study Library Materials ({detail.sharedMaterials.length})
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {detail.materials.map((mat) => {
+                      {detail.sharedMaterials.map((mat) => {
                         const src = sourceMap.get(mat.sourceId);
                         return (
                           <div

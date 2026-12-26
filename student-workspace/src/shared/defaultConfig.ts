@@ -44,7 +44,7 @@ export const DEFAULT_WORKSPACE_COPY: WorkspaceCopy = {
 
   readingGroupsHeading: 'Reading Groups',
   readingGroupsSubtitle:
-    'WhatsApp-style private or discoverable peer study rooms with instant document sharing, group posts, discussions, and reading plans.',
+    'Open or private peer study rooms with instant document sharing, group posts, discussions, and reading plans.',
   recentActivityHeading: 'Recent Activity',
   stayUpdatedHeading: 'Stay Updated',
   stayUpdatedBody:
