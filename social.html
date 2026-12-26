@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0a08">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Fire Counsel Social</title>
+  <link rel="icon" href="./assets/fire-counsel-192.png" type="image/png">
+  <link rel="stylesheet" href="./social.css">
+</head>
+<body data-social-auth="pending">
+  <div class="social-preloader" id="social-preloader">
+    <div class="social-pre-core">🔥</div>
+    <div class="social-pre-name">FIRE COUNSEL Social</div>
+    <div class="social-pre-bar"><i></i></div>
+  </div>
+
+  <header class="social-topbar">
+    <a class="social-brand" href="./index.html">
+      <img src="./assets/images/fire-counsel-flame.png" alt="" width="34" height="34" onerror="this.style.display='none'">
+      <span><strong>FIRE COUNSEL</strong><small>Social</small></span>
+    </a>
+    <div class="social-search">
+      <input id="social-search" type="search" placeholder="Search people, posts and circles…" maxlength="120" aria-label="Search">
+      <div id="social-search-results" class="social-search-results" hidden></div>
+    </div>
+    <div class="social-top-actions">
+      <button class="social-icon-btn" id="social-notif-btn" type="button" title="Notifications" aria-label="Notifications">🔔<span class="social-badge-dot" id="social-notif-dot" hidden></span></button>
+      <button class="social-icon-btn" id="social-msg-btn" type="button" title="Messages" aria-label="Messages">✉️</button>
+      <div id="social-account"></div>
+    </div>
+  </header>
+
+  <div class="social-layout">
+    <aside class="social-left" aria-label="Navigation and profile">
+      <section class="social-card social-profile-card" id="social-profile-card"></section>
+      <nav class="social-nav" id="social-nav">
+        <button class="social-nav-item is-active" type="button" data-view="feed"><span>🏠</span> Home feed</button>
+        <button class="social-nav-item" type="button" data-view="explore"><span>🧭</span> Explore people</button>
+        <button class="social-nav-item" type="button" data-view="circles"><span>⭕</span> Study circles</button>
+        <button class="social-nav-item" type="button" data-view="bookmarks"><span>🔖</span> Saved</button>
+        <button class="social-nav-item" type="button" data-view="messages"><span>✉️</span> Messages</button>
+        <button class="social-nav-item" type="button" data-view="profile"><span>👤</span> My profile</button>
+      </nav>
+      <section class="social-card social-mini-circles" id="social-mini-circles"></section>
+    </aside>
+
+    <main class="social-center" id="social-view" aria-live="polite"></main>
+
+    <aside class="social-right" aria-label="Community">
+      <section class="social-card" id="social-announcements"></section>
+      <section class="social-card" id="social-suggested"></section>
+      <section class="social-card" id="social-circles-card"></section>
+    </aside>
+  </div>
+
+  <div class="social-auth-gate" id="social-auth-gate" hidden>
+    <div class="social-auth-card">
+      <div class="social-auth-flame">🔥</div>
+      <h2>Welcome to Fire Counsel Social</h2>
+      <p>The Nigerian law students community for ideas, authorities, study circles and official announcements. Sign in with your Google account to post, follow and join circles.</p>
+      <button class="social-btn social-btn-primary" id="social-signin" type="button">Sign in with Google</button>
+      <p class="social-auth-note" id="social-auth-note"></p>
+    </div>
+  </div>
+
+  <div class="social-toast" id="social-toast" hidden></div>
+
+  <script type="module" src="./social-app.js"></script>
+</body>
+</html>
