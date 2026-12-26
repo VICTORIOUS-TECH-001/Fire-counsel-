@@ -1,5 +1,5 @@
 // Admin Studio -> Social media. Manage the whole Fire Counsel Social community:
-// posts (edit/delete), people (create demo people + delete), announcements,
+// posts (delete), people (create demo people + delete), announcements,
 // study circles, reports and settings. All calls go through the server's
 // /api/v1/social/admin/* routes, which verify the Firebase admin claim.
 import { escapeHTML } from "./admin-escape.mjs";
@@ -114,7 +114,6 @@ async function loadPosts(mySession = session) {
           <p>${multiline(p.title ? `${p.title}\n${p.body || ""}` : (p.body || ""))}</p>
         </div>
         <div class="social-post-actions">
-          <button class="button button-light" type="button" data-social-edit-post="${escapeHTML(p.id)}">Edit</button>
           <button class="button button-light" type="button" data-social-delete-post="${escapeHTML(p.id)}">Delete</button>
         </div>
       </article>`;
@@ -275,37 +274,7 @@ async function deletePost(id) {
     loadAnnouncements(session);
     loadOverview(session);
   } catch (error) {
-    setText("#social-post-form-status", error.message, "error");
-  }
-}
-
-function openPostEditor(post) {
-  $("#social-post-edit-id").value = post.id;
-  $("#social-post-title").value = post.title || "";
-  $("#social-post-body").value = post.body || "";
-  $("#social-post-type").value = post.type || "text";
-  $("#social-post-status").value = post.status || "published";
-  $("#social-post-form-status").textContent = "";
-  $("#social-post-modal").hidden = false;
-}
-
-async function savePostEdit() {
-  if (!verified) return;
-  const id = $("#social-post-edit-id").value;
-  const record = {
-    title: $("#social-post-title").value,
-    body: $("#social-post-body").value,
-    type: $("#social-post-type").value,
-    status: $("#social-post-status").value
-  };
-  setText("#social-post-form-status", "Saving…", "");
-  try {
-    await api(`/api/v1/social/admin/posts/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(record) });
-    $("#social-post-modal").hidden = true;
-    loadPosts(session);
-    loadAnnouncements(session);
-  } catch (error) {
-    setText("#social-post-form-status", error.message, "error");
+    setText("#social-posts-status", error.message, "error");
   }
 }
 
@@ -400,21 +369,9 @@ $("#social-demo-create")?.addEventListener("click", createDemoPeople);
 $("#social-ann-submit")?.addEventListener("click", postAnnouncement);
 $("#social-circle-submit")?.addEventListener("click", createCircle);
 $("#social-set-save")?.addEventListener("click", saveSettings);
-$("#social-post-save")?.addEventListener("click", savePostEdit);
-$("#social-post-cancel")?.addEventListener("click", () => { $("#social-post-modal").hidden = true; });
-
 $("#social-posts-list")?.addEventListener("click", (event) => {
-  const edit = event.target.closest("[data-social-edit-post]");
   const del = event.target.closest("[data-social-delete-post]");
-  if (edit) {
-    const id = edit.dataset.socialEditPost;
-    api(`/api/v1/social/admin/overview`).then((b) => {
-      const post = (b.data.posts || []).find((p) => p.id === id);
-      if (post) openPostEditor(post);
-    }).catch(() => {});
-  } else if (del) {
-    deletePost(del.dataset.socialDeletePost);
-  }
+  if (del) deletePost(del.dataset.socialDeletePost);
 });
 
 $("#social-people-list")?.addEventListener("click", (event) => {

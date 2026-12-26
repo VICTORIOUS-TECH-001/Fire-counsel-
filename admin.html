@@ -665,6 +665,7 @@
           <div class="social-toolbar">
             <input id="social-post-search" class="social-input" type="search" placeholder="Search posts by text, author or tag…" maxlength="120">
             <button class="button button-light" id="social-post-refresh" type="button">Refresh</button>
+            <span class="fc-status" id="social-posts-status" role="status" aria-live="polite"></span>
           </div>
           <div id="social-posts-list" class="social-list"></div>
         </section>
@@ -744,30 +745,6 @@
           </div>
         </section>
       </section>
-
-      <div class="social-modal" id="social-post-modal" hidden>
-        <div class="social-modal-card">
-          <h3>Edit post</h3>
-          <label class="social-block">Title<input id="social-post-title" type="text" maxlength="240"></label>
-          <label class="social-block">Body<textarea id="social-post-body" rows="6" maxlength="8000"></textarea></label>
-          <label class="social-block">Type
-            <select id="social-post-type">
-              <option value="text">Text</option><option value="article">Article</option><option value="question">Question</option><option value="poll">Poll</option><option value="announcement">Announcement</option>
-            </select>
-          </label>
-          <label class="social-block">Status
-            <select id="social-post-status">
-              <option value="published">Published</option><option value="hidden">Hidden</option><option value="deleted">Deleted</option>
-            </select>
-          </label>
-          <div class="social-row">
-            <button class="button button-primary" id="social-post-save" type="button">Save changes</button>
-            <button class="button button-light" id="social-post-cancel" type="button">Cancel</button>
-            <span class="fc-status" id="social-post-form-status" role="status" aria-live="polite"></span>
-          </div>
-          <input type="hidden" id="social-post-edit-id">
-        </div>
-      </div>
 
                   <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="/student-workspace?tab=social" target="_blank" rel="noopener">Fire Counsel Social ↗</a> · <a href="./complete-profile.html">Student Profile</a> · Server-verified admin · Neon content · AI settings</span></footer>
 
