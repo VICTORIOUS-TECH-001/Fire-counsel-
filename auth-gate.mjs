@@ -45,7 +45,7 @@ const MESSAGES = {
 // Private pages: the gate unlocks only for a verified Google sign-in.
 export const GATED_PAGES = new Set([
   "ai.html", "examiner.html", "library.html",
-  "exam-results.html", "sas.html", "admin.html"
+  "exam-results.html", "sas.html", "admin.html", "smas.html"
 ]);
 
 function boot() {

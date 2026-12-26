@@ -47,6 +47,7 @@
       <button class="admin-tab" type="button" data-panel="publications"><span>✎</span>Publications</button>
       <button class="admin-tab" type="button" data-panel="cases"><span>⚖</span>Cases</button>
       <button class="admin-tab" type="button" data-panel="social"><span>✦</span>Social media</button>
+      <a class="admin-tab" id="smas-suite-link" href="./smas.html"><span>⚑</span>SMAS · Social Administration Suite</a>
       <a class="admin-tab" id="sas-suite-link" href="./sas.html" hidden><span>⚑</span>Student Administration Suite</a>
       <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL Ai</a></div>
     </aside>
@@ -637,7 +638,7 @@
           <div>
             <span class="eyebrow">NEON · FIRE COUNSEL SOCIAL</span>
             <h1 id="social-title">Social media.</h1>
-            <p>Run the whole community from here — posts, people, announcements, study circles, reports and settings. Create demo people to test, then delete them when you&rsquo;re done.</p>
+            <p>Manage the community in <a href="./smas.html"><strong>SMAS — Social Media Administration Suite</strong></a>: public posts and articles, people, announcements, study circles, reports and settings. Demo accounts are clearly marked and can be deleted after testing.</p>
           </div>
           <span class="panel-status" id="social-panel-status">SIGN IN AS ADMIN</span>
         </div>
@@ -655,9 +656,10 @@
         <section class="social-pane is-active" id="social-pane-overview" aria-labelledby="social-title">
           <div class="social-stat-grid" id="social-stat-grid"></div>
           <div class="social-admin-card">
-            <h3>Open the social site</h3>
-            <p>The public social media app is rebuilt and connects to this same Neon database. Open it to watch posts, people and circles render live.</p>
-            <a class="button button-primary" href="./social.html" target="_blank" rel="noopener">Open social site ↗</a>
+            <h3>Social Media Administration Suite (SMAS)</h3>
+            <p>Manage public posts and articles, accounts, demo students, study circles, announcements, reports and settings. Student articles publish directly to the public; there is no admin approval queue.</p>
+            <a class="button button-primary" href="./smas.html">Open SMAS portal ↗</a>
+            <a class="button button-light" href="/social.html" target="_blank" rel="noopener">Open public social site ↗</a>
           </div>
         </section>
 
@@ -685,6 +687,7 @@
               </label>
               <label class="social-inline"><input type="checkbox" id="social-demo-posts"> Give each a sample post</label>
               <button class="button button-primary" id="social-demo-create" type="button">Create demo people</button>
+              <button class="button button-light" id="social-demo-delete" type="button">Delete all demo accounts</button>
               <span class="fc-status" id="social-people-status" role="status" aria-live="polite"></span>
             </div>
           </div>
@@ -746,7 +749,7 @@
         </section>
       </section>
 
-                  <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="/student-workspace?tab=social" target="_blank" rel="noopener">Fire Counsel Social ↗</a> · <a href="./complete-profile.html">Student Profile</a> · Server-verified admin · Neon content · AI settings</span></footer>
+                  <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="./smas.html">SMAS ↗</a> · <a href="/social.html" target="_blank" rel="noopener">Fire Counsel Social ↗</a> · <a href="./complete-profile.html">Student Profile</a> · Server-verified admin · Neon content · AI settings</span></footer>
 
     </section>
   </main>

@@ -19,7 +19,7 @@ const authMode = new URLSearchParams(location.search).get("mode");
 const loginMode = authMode === "login";
 const signupMode = authMode === "signup";
 const noAccountNotice = new URLSearchParams(location.search).get("notice") === "no-account";
-const allowedNextFiles = new Set(["admin.html", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html", "student-workspace", "dashboard", "social.html", "social"]);
+const allowedNextFiles = new Set(["admin.html", "smas.html", "smas", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html", "student-workspace", "dashboard", "social.html", "social"]);
 let authClient;
 const sessionScope = createRequestScope();
 
@@ -46,7 +46,7 @@ function safeNextUrl(value) {
 }
 
 const nextUrl = safeNextUrl(requestedNext);
-const wantsAdmin = nextUrl.pathname.endsWith("/admin.html");
+const wantsAdmin = nextUrl.pathname.endsWith("/admin.html") || nextUrl.pathname.endsWith("/smas.html") || nextUrl.pathname.endsWith("/smas");
 const wantsAI = nextUrl.pathname.endsWith("/ai.html");
 const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html");
 const wantsResults = nextUrl.pathname.endsWith("/exam-results.html");

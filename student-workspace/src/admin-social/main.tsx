@@ -1,4 +1,5 @@
 import { FIRE_COUNSEL_URL } from '../lib/fireCounselSite.ts';
 
-// Unified into Fire Counsel's single Admin Studio (/admin.html) — no separate admin login wall.
-window.location.replace(`${FIRE_COUNSEL_URL || ''}/admin.html`);
+// Legacy entry point for the dedicated Social Media Administration Suite.
+// It uses the same Firebase administrator claim as Admin Studio.
+window.location.replace(`${FIRE_COUNSEL_URL || ''}/smas.html`);

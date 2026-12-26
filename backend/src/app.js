@@ -178,7 +178,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     // it renders: a visitor from Google reads a case before signing in.
     || /^\/api\/v1\/public\/cases(\/[a-z0-9-]+|\/filters)?\/?$/.test(req.path)
     || /^\/api\/v1\/site-pages(\/[^/]+)?\/?$/.test(req.path)
-    || /^\/api\/v1\/social\/(public|ai\/status)\/?$/.test(req.path)
+    || /^\/api\/v1\/social\/(public(?:\/posts\/[^/]+)?|ai\/status)\/?$/.test(req.path)
     || /^\/api\/v1\/workspace\/(config|health)\/?$/.test(req.path)
   );
   app.use(createAnonymousGate({ env, skip: publicReadPaths }));

@@ -71,11 +71,9 @@ test("Fire Counsel Social shows the same student profile", () => {
   assert.match(social, /import \{[^}]*studentProfileToSocialProfile[^}]*\} from '\.\.\/\.\.\/shared\/socialLogic\.ts'/);
   assert.match(social, /const meProfile: SocialProfile = boot\?\.me \?\? boot\?\.profiles\.find\(\(p\) => p\.id === user\.id\) \?\? studentProfileToSocialProfile\(user\);/);
 
-  // Social lives inside the authenticated workspace; the retired /social.html
-  // destination must not be linked from the workspace any more.
-  for (const file of ["student-workspace/src/components/social/SocialPage.tsx", "student-workspace/src/components/OverviewPage.tsx", "student-workspace/src/components/WorkspaceShell.tsx"]) {
-    assert.doesNotMatch(read(file), /social\.html/, `${file} no longer links the retired page`);
-  }
+  // The workspace mounts the same public UI; its in-app tab stays available.
+  assert.match(social, /mountSocial\(root\.current/);
+  assert.match(social, /user: meProfile/);
 });
 
 test("the backend resolves one identity and pushes it into the social row", () => {
