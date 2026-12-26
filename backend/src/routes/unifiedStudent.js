@@ -13,8 +13,44 @@ import {
 } from "../services/unifiedUsers.js";
 import { isVictoriousConfigured } from "../services/ai/victorious.js";
 import { registrationState } from "../services/studentAccounts.js";
+import { validatePhone } from "../services/sas/students.js";
+import { NIGERIA_STATES } from "../data/nigeriaStates.js";
 
 const clean = (v, max = 200) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+
+/** A 400 the unified router's handleError turns into a readable JSON error. */
+const validationError = (message, code = "VALIDATION_ERROR") => Object.assign(new Error(message), { status: 400, code });
+
+/**
+ * State + LGA pair edited from the dashboard profile card. Both must come from
+ * the server's own Nigeria list; one is never stored without the other.
+ */
+function resolveOriginInput(body) {
+  if (body.stateOfOrigin === undefined && body.localGovernmentArea === undefined) return undefined;
+  const state = String(body.stateOfOrigin ?? "").trim();
+  const lga = String(body.localGovernmentArea ?? "").trim();
+  const entry = NIGERIA_STATES.find((s) => s.state.toLowerCase() === state.toLowerCase());
+  if (!entry) throw validationError("Choose your state of origin from the Nigerian states list.");
+  const matchedLga = entry.lgas.find((l) => l.toLowerCase() === lga.toLowerCase());
+  if (!matchedLga) throw validationError(`Choose a local government area in ${entry.state}, or complete your registration to request one.`);
+  return { state_of_origin: entry.state, local_government_area: matchedLga };
+}
+
+/** Dashboard photo uploads are Firebase Storage https URLs only. */
+function resolveAvatarInput(body) {
+  if (body.avatarUrl === undefined) return undefined;
+  const value = clean(body.avatarUrl, 600);
+  if (!value) return null;
+  if (!/^https:\/\/[^\s"'<>]+$/i.test(value)) throw validationError("The profile photo must be a secure https URL.");
+  return value;
+}
+
+/** Empty string clears the stored number; anything else must be a valid phone. */
+function resolvePhoneInput(body) {
+  if (body.phone === undefined) return undefined;
+  const raw = String(body.phone ?? "").trim();
+  return raw ? validatePhone(raw) : null;
+}
 
 /**
  * The dashboard and the installation-bound registration API must agree on what
@@ -64,6 +100,9 @@ function withUnifiedUser(bundle, current, role) {
     headline: p.headline || current.headline || "",
     avatarUrl: p.avatar_url || current.avatarUrl || null,
     role,
+    phone: p.phone_number || current.phone || null,
+    stateOfOrigin: p.state_of_origin || null,
+    localGovernmentArea: p.local_government_area || null,
     studentId: p.fire_counsel_student_id || null
   };
   return { ...bundle, user, role: user.role };
@@ -123,6 +162,14 @@ export function createUnifiedStudentRouter({
       const academicLevel = body.academicLevel !== undefined ? clean(body.academicLevel, 60) : undefined;
       const interests = Array.isArray(body.interests) ? body.interests.map((i) => clean(i, 60)).filter(Boolean).slice(0, 12) : undefined;
 
+      // Registration-block fields editable straight from the dashboard card.
+      // Validated here; stored with the rest of the profile below.
+      const phone = resolvePhoneInput(body);
+      const origin = resolveOriginInput(body);
+      const avatarUrl = resolveAvatarInput(body);
+      const faculty = body.faculty !== undefined ? clean(body.faculty, 120) : undefined;
+      const department = body.department !== undefined ? clean(body.department, 160) : undefined;
+
       const appUserRes = await db.query("SELECT id, preferred_name, username, headline, bio, academic_level, interests FROM app_users WHERE firebase_uid = $1 LIMIT 1", [req.user.uid]);
       const row = appUserRes.rows[0] || {};
       const nextPreferred = preferredName !== undefined ? preferredName : row.preferred_name || null;
@@ -139,6 +186,33 @@ export function createUnifiedStudentRouter({
           WHERE firebase_uid = $8`,
         [fullName, nextPreferred, nextUsername, nextHeadline, nextBio, nextLevel, JSON.stringify(nextInterests), req.user.uid]
       );
+
+      // Phone, origin, photo and faculty live on the same app_users row. The
+      // guarded codes keep older schemas from failing the whole save.
+      const extraSets = [];
+      const extraValues = [];
+      const pushExtra = (column, value) => {
+        extraValues.push(value);
+        extraSets.push(`${column} = $${extraValues.length}`);
+      };
+      if (phone !== undefined) pushExtra("phone_number", phone);
+      if (origin !== undefined) {
+        pushExtra("state_of_origin", origin.state_of_origin);
+        pushExtra("local_government_area", origin.local_government_area);
+      }
+      if (avatarUrl !== undefined) pushExtra("avatar_url", avatarUrl);
+      if (faculty !== undefined) pushExtra("faculty", faculty);
+      if (department !== undefined) pushExtra("department", department);
+      if (extraSets.length) {
+        try {
+          await db.query(
+            `UPDATE app_users SET ${extraSets.join(", ")}, updated_at = now() WHERE firebase_uid = $${extraValues.length + 1}`,
+            [...extraValues, req.user.uid]
+          );
+        } catch (err) {
+          if (!["42P01", "42703", "3F000"].includes(err?.code)) throw err;
+        }
+      }
 
       // Keep Fire Counsel Social profile synced in the same Neon database.
       try {

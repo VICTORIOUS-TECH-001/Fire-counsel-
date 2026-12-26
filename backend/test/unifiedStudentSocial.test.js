@@ -125,6 +125,49 @@ test("Unified student profile and Neon memory store everything about a user in o
   assert.equal(patched.body.data.registration.missing.includes("phone_number"), true);
   assert.equal(patched.body.data.memory.some((m) => m.key === "preferred_name" && m.value === "Ada"), true);
 
+  // The dashboard profile card edits the photo, phone, origin and faculty on
+  // the same unified row; a bad origin pair or photo URL is refused.
+  const cardPatched = await call("/api/v1/student/profile", {
+    method: "PATCH",
+    body: {
+      phone: "0803 123 4567",
+      avatarUrl: "https://firebasestorage.googleapis.com/v0/b/bucket/o/users/student-1%2Fprofile-photo.jpg",
+      faculty: "Law"
+    }
+  });
+  assert.equal(cardPatched.status, 200);
+  assert.equal(cardPatched.body.data.user.phone, "+2348031234567");
+  assert.equal(cardPatched.body.data.user.avatarUrl, "https://firebasestorage.googleapis.com/v0/b/bucket/o/users/student-1%2Fprofile-photo.jpg");
+  assert.equal(cardPatched.body.data.user.faculty, "Law");
+
+  const rejectedOrigin = await call("/api/v1/student/profile", {
+    method: "PATCH",
+    body: { stateOfOrigin: "Enugu", localGovernmentArea: "Not a real LGA" }
+  });
+  assert.equal(rejectedOrigin.status, 400);
+
+  const acceptedOrigin = await call("/api/v1/student/profile", {
+    method: "PATCH",
+    body: { stateOfOrigin: "Enugu", localGovernmentArea: "Enugu East" }
+  });
+  assert.equal(acceptedOrigin.status, 200);
+  assert.equal(acceptedOrigin.body.data.user.stateOfOrigin, "Enugu");
+  assert.equal(acceptedOrigin.body.data.user.localGovernmentArea, "Enugu East");
+
+  const rejectedPhoto = await call("/api/v1/student/profile", {
+    method: "PATCH",
+    body: { avatarUrl: "http://insecure.example/photo.jpg" }
+  });
+  assert.equal(rejectedPhoto.status, 400);
+
+  // Clearing the phone is allowed; the registration requirement returns.
+  const clearedPhone = await call("/api/v1/student/profile", {
+    method: "PATCH",
+    body: { phone: null }
+  });
+  assert.equal(clearedPhone.status, 200);
+  assert.equal(clearedPhone.body.data.user.phone, null);
+
   const addedMem = await call("/api/v1/student/memory", { method: "POST", body: { key: "struggling_topic", value: "Consideration and privity in Contract Law" } });
   assert.equal(addedMem.status, 201);
   const memList = await call("/api/v1/student/memory");

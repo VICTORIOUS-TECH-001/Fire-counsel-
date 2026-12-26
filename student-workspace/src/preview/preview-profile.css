@@ -1,0 +1,10 @@
+/* Dark canvas for the standalone profile preview harness. */
+@import "../index.css";
+
+:root {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: #040406;
+}
