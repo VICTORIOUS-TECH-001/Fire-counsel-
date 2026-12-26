@@ -33,6 +33,7 @@ import { describePastedKey, firebaseAdminStatus, getFirebaseAuth } from "./confi
 import { createAdminDocumentsRouter } from "./routes/adminDocuments.js";
 import { createAdminWorkstationRouter } from "./routes/adminWorkstation.js";
 import { createAdminSiteRouter, createPublicSiteHandlers } from "./routes/siteContent.js";
+import { createStudentPhotoHandlers } from "./services/studentPhotos.js";
 import { createPublicationsRouter, createAdminPublicationsRouter, createPublicationPageHandlers } from "./routes/publications.js";
 import { createCasesRouter, createAdminCasesRouter, createCasePageHandlers } from "./routes/cases.js";
 import { sitemapCases } from "./services/cases/repository.js";
@@ -102,6 +103,11 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   // behind Helmet security headers and a rate limit. When nothing is published
   // (or Neon is asleep/unset) the bundled data file is served.
   const site = createPublicSiteHandlers({ configured: databaseConfigured });
+  // Student profile photos live in Neon and are served from this origin, so a
+  // phone on a weak connection never has to reach a third-party upload host to
+  // show or change a face.
+  const studentPhotos = createStudentPhotoHandlers({ configured: databaseConfigured });
+  app.get("/media/avatar/:file", websiteHeaders, publicMediaLimiter, studentPhotos.avatar);
   app.get("/media/:file", websiteHeaders, publicMediaLimiter, site.media);
   if (serveWebsite) app.get("/data/site-content.json", websiteHeaders, publicMediaLimiter, site.content);
   // Public Publications: server-rendered pages, dynamic sitemap and robots.

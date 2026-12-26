@@ -23,5 +23,7 @@ export const EXPECTED_TABLES = Object.freeze([
   "legal_authority_candidates", "authority_verification_history",
   "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log",
   "institution_sources", "premium_admin_actions", "sas_audit_logs", "sas_settings",
-  "student_flashcard_decks", "student_flashcards", "site_pages"
+  "student_flashcard_decks", "student_flashcards", "site_pages",
+  // 028: the student's own profile photo, stored with the rest of the profile.
+  "student_avatars"
 ]);

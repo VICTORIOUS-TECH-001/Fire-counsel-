@@ -4,6 +4,7 @@ import {
   ShieldCheck, Sparkles, TrendingUp, Users, MessageCircle, ChevronRight,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
+import { saveProfilePhoto } from '../../lib/profilePhoto.ts';
 import { areFriends, isFollowing, rankFeedPosts, studentProfileToSocialProfile } from '../../shared/socialLogic.ts';
 import { normalizeSocialBootstrap } from '../../shared/socialNormalize.ts';
 import type {
@@ -342,9 +343,16 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
           onBlock={actions.onBlock}
           onReport={(t, id) => setReportTarget({ type: t, id })}
           onSaveProfile={async (patch) => {
+            // The save must be visible: the API's own message is shown in the
+            // editor, and the profile reloads from the server afterwards.
             await apiFetch('/api/social/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
             await load();
             say('Profile saved.');
+          }}
+          onPhotoChange={async (file) => {
+            await saveProfilePhoto(file);
+            await load();
+            say('Profile photo updated.');
           }}
           onAiBio={async (payload) => {
             const res = await runAi('bio', { topic: payload });
