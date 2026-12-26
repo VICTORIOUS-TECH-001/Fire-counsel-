@@ -236,14 +236,15 @@ export function createUnifiedStudentRouter({
 
       // A name the student typed is now their profile everywhere: it overrides the
       // Google account and is pushed into the unified social identity (photo,
-      // institution and level included) instead of only the social row above.
-      if (nameWasChosen) {
+      // institution and level included) instead of only the social row above. A
+      // photo-only save re-syncs too, so the social profile never keeps a stale face.
+      if (nameWasChosen || avatarUrl !== undefined) {
         await ensureUnifiedUser(db, {
           uid: req.user.uid,
           email: req.user.email || current.email,
           fullName: nextPreferred || fullName,
           role: req.user.admin ? "admin" : "student",
-          nameChosenByUser: true
+          nameChosenByUser: nameWasChosen
         });
       }
 

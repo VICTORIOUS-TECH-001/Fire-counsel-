@@ -161,6 +161,15 @@ test("a profile name set in the workspace overrides Google and reaches every sur
   users["student-1"].name = GOOGLE_NAME;
 });
 
+test("a photo saved on the student profile reaches Fire Counsel Social too", async () => {
+  const photo = "https://firebasestorage.googleapis.com/v0/b/fire-counsel-1a29f.appspot.com/o/users%2Fstudent-1%2Fprofile-photo.jpg?alt=media&token=abc";
+  const saved = await call("/api/v1/student/profile", { method: "PATCH", body: { avatarUrl: photo } });
+  assert.equal(saved.status, 200);
+  assert.equal((await storedRow()).avatar_url, photo, "the photo is saved on the student profile");
+  assert.equal((await socialRow()).avatar_url, photo, "the social profile shows the same photo");
+  assert.equal(nameSourceOf(await storedRow()), "student", "a photo save does not hand the name back to Google");
+});
+
 test("editing the name on the social profile page updates the same student profile", async () => {
   const edited = await call("/api/v1/social/profile", { method: "PATCH", body: { displayName: "Ada Social Edit" } });
   assert.equal(edited.status, 200);
