@@ -4,7 +4,7 @@ import {
   ShieldCheck, Sparkles, TrendingUp, Users, MessageCircle, ChevronRight,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
-import { areFriends, isFollowing, rankFeedPosts } from '../../shared/socialLogic.ts';
+import { areFriends, isFollowing, rankFeedPosts, studentProfileToSocialProfile } from '../../shared/socialLogic.ts';
 import type {
   ReactionKind, SocialAiResponse, SocialBootstrap, SocialGroup, SocialPost, SocialProfile,
 } from '../../shared/socialTypes.ts';
@@ -91,7 +91,10 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
 
   const profileOf = useCallback((id: string) => boot?.profiles.find((p) => p.id === id), [boot]);
   const meId = boot?.meId ?? user.id;
-  const meProfile: SocialProfile | undefined = boot?.me ?? boot?.profiles.find((p) => p.id === user.id);
+  // "Me" in Fire Counsel Social is the student's one Fire Counsel profile: the
+  // network row when the server has it (it is synced from Neon on every load),
+  // and the signed-in student profile projected into one until it arrives.
+  const meProfile: SocialProfile = boot?.me ?? boot?.profiles.find((p) => p.id === user.id) ?? studentProfileToSocialProfile(user);
 
   const say = useCallback((msg: string) => {
     setBanner(msg);
@@ -220,7 +223,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
       </div>
     );
   }
-  if (!boot || !meProfile) return null;
+  if (!boot) return null;
 
   const selectedProfile = selectedProfileId ? boot.profiles.find((p) => p.id === selectedProfileId) : undefined;
   const viewingProfile = selectedProfileId && selectedProfile ? selectedProfile : subTab === 'profile' ? meProfile : undefined;
@@ -455,7 +458,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
                 ].map(([label, fn]) => (
                   <li key={label as string}><button type="button" onClick={fn as () => void} className="w-full flex items-center justify-between rounded-lg px-2 py-2 hover:bg-neutral-50 dark:hover:bg-white/[0.04]">{label as string}<ChevronRight className="w-4 h-4 text-neutral-300" /></button></li>
                 ))}
-                <li><a href="/social.html" className="flex items-center justify-between rounded-lg px-2 py-2 hover:bg-neutral-50 dark:hover:bg-white/[0.04]">Open Fire Counsel Social page<ChevronRight className="w-4 h-4 text-neutral-300" /></a></li>
+                <li><button type="button" onClick={() => setSubTab('profile')} className="w-full flex items-center justify-between rounded-lg px-2 py-2 hover:bg-neutral-50 dark:hover:bg-white/[0.04]">My Profile<ChevronRight className="w-4 h-4 text-neutral-300" /></button></li>
                 <li><a href="/admin.html" className="flex items-center justify-between rounded-lg px-2 py-2 hover:bg-neutral-50 dark:hover:bg-white/[0.04]">Admin Studio<ChevronRight className="w-4 h-4 text-neutral-300" /></a></li>
               </ul>
             </div>

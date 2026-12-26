@@ -3,6 +3,10 @@
 // exams, flashcards, legal author drafts, reading groups, and Fire Counsel
 // Social profile & activity live in the same Neon database under their Firebase UID.
 import { looksLikeInstruction } from "./intelligence/learnerMemory.js";
+import {
+  NAME_SOURCE_GOOGLE, NAME_SOURCE_STUDENT, cleanName, hasChosenName, nameSourceOf,
+  resolveStudentAvatar, resolveStudentName, withNameSource
+} from "./studentIdentity.js";
 
 export const ALLOWED_MEMORY_KEYS = Object.freeze({
   preferred_name: "Preferred name",
@@ -37,11 +41,17 @@ export function slugifyUsername(input, fallback = "student") {
 /**
  * Ensures a single unified user record exists in Neon `app_users` AND syncs
  * their `fc_social.profiles` row under the exact same Firebase UID.
+ *
+ * `fullName` is the Google account name for this request. It is only ever the
+ * student's displayed name while they have not chosen one in Fire Counsel
+ * (`nameChosenByUser: false` and no user-set name in Neon). Once the student or
+ * an administrator sets a profile name, that value wins everywhere — dashboard,
+ * social, messages, groups — and later Google renames no longer touch it.
  */
-export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", role = "student" } = {}) {
+export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", role = "student", nameChosenByUser = false } = {}) {
   if (!db || !uid) throw new Error("User uid and database are required.");
   const safeEmail = String(email || `${uid}@fire-counsel.local`).trim().toLowerCase().slice(0, 254);
-  const safeName = String(fullName || safeEmail.split("@")[0] || "Student").trim().slice(0, 160) || "Student";
+  const googleName = cleanName(fullName || safeEmail.split("@")[0] || "Student");
   const safeRole = ["student", "lecturer", "admin"].includes(role) ? role : "student";
 
   let appUser = null;
@@ -52,19 +62,44 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", ro
     );
     if (existing.rows[0]) {
       appUser = existing.rows[0];
-      if (safeName && !appUser.full_name) {
-        await db.query("UPDATE app_users SET full_name = $1, updated_at = now(), last_login_at = now() WHERE firebase_uid = $2", [safeName, uid]);
-        appUser.full_name = safeName;
+      const storedName = cleanName(appUser.preferred_name || appUser.full_name);
+      const copiedFromGoogle = nameSourceOf(appUser) === NAME_SOURCE_GOOGLE;
+      if (!appUser.full_name && (googleName || nameChosenByUser)) {
+        // Nothing stored yet: take this request's name and record where it came
+        // from, so a Google name copied now keeps following Google later.
+        const seed = nameChosenByUser ? cleanName(fullName) || googleName : googleName;
+        await db.query(
+          "UPDATE app_users SET full_name = $1, workspace_profile = $2::jsonb, updated_at = now(), last_login_at = now() WHERE firebase_uid = $3",
+          [seed, JSON.stringify(withNameSource(appUser.workspace_profile, nameChosenByUser ? NAME_SOURCE_STUDENT : NAME_SOURCE_GOOGLE)), uid]
+        );
+        appUser.full_name = seed;
+        appUser.workspace_profile = withNameSource(appUser.workspace_profile, nameChosenByUser ? NAME_SOURCE_STUDENT : NAME_SOURCE_GOOGLE);
+      } else if (nameChosenByUser && storedName && copiedFromGoogle) {
+        // The student has just set their own name: it becomes authoritative.
+        await db.query(
+          "UPDATE app_users SET workspace_profile = $1::jsonb, updated_at = now(), last_login_at = now() WHERE firebase_uid = $2",
+          [JSON.stringify(withNameSource(appUser.workspace_profile, NAME_SOURCE_STUDENT)), uid]
+        );
+        appUser.workspace_profile = withNameSource(appUser.workspace_profile, NAME_SOURCE_STUDENT);
+      } else if (copiedFromGoogle && !nameChosenByUser && googleName && googleName !== appUser.full_name) {
+        // No profile name of their own yet, so the live Google name is the
+        // profile — and it must reach every surface that reads Neon.
+        await db.query(
+          "UPDATE app_users SET full_name = $1, updated_at = now(), last_login_at = now() WHERE firebase_uid = $2",
+          [googleName, uid]
+        );
+        appUser.full_name = googleName;
       } else {
         await db.query("UPDATE app_users SET last_login_at = now() WHERE firebase_uid = $1", [uid]);
       }
     } else {
+      const seed = nameChosenByUser ? cleanName(fullName) || googleName : googleName;
       const inserted = await db.query(
-        `INSERT INTO app_users (firebase_uid, email, full_name, username, account_status, last_login_at)
-         VALUES ($1, $2, $3, $4, 'active', now())
+        `INSERT INTO app_users (firebase_uid, email, full_name, username, account_status, workspace_profile, last_login_at)
+         VALUES ($1, $2, $3, $4, 'active', $5::jsonb, now())
          ON CONFLICT (firebase_uid) DO UPDATE SET last_login_at = now()
          RETURNING id, firebase_uid, email, full_name, preferred_name, academic_level, username, headline, bio, avatar_url, interests, social_profile, workspace_profile, account_status`,
-        [uid, safeEmail, safeName, slugifyUsername(safeName)]
+        [uid, safeEmail, seed, slugifyUsername(seed), JSON.stringify(withNameSource({}, nameChosenByUser ? NAME_SOURCE_STUDENT : NAME_SOURCE_GOOGLE))]
       );
       appUser = inserted.rows[0];
     }
@@ -90,15 +125,21 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", ro
         }
       } catch { /* institution tables optional in unit tests */ }
     }
-    const displayName = appUser?.preferred_name || appUser?.full_name || safeName;
-    const username = appUser?.username || slugifyUsername(displayName);
+    const displayName = resolveStudentName({ appUser, googleName, email: safeEmail });
+    const username = appUser?.username || slugifyUsername(displayName || "student");
+    const avatarUrl = resolveStudentAvatar({ storedAvatar: appUser?.avatar_url || null });
+    // The unified student profile is authoritative: a name, photo, headline or
+    // institution set in Fire Counsel must reach Fire Counsel Social too.
     await db.query(
       `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, headline, bio, institution, academic_level, avatar_url, role, interests)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
        ON CONFLICT (firebase_uid) DO UPDATE SET
-         display_name = COALESCE(NULLIF(fc_social.profiles.display_name, ''), EXCLUDED.display_name),
-         institution = CASE WHEN fc_social.profiles.institution = '' THEN EXCLUDED.institution ELSE fc_social.profiles.institution END,
-         academic_level = CASE WHEN fc_social.profiles.academic_level = '' THEN EXCLUDED.academic_level ELSE fc_social.profiles.academic_level END,
+         display_name = CASE WHEN EXCLUDED.display_name <> '' THEN EXCLUDED.display_name ELSE fc_social.profiles.display_name END,
+         headline = CASE WHEN EXCLUDED.headline <> '' THEN EXCLUDED.headline ELSE fc_social.profiles.headline END,
+         bio = CASE WHEN EXCLUDED.bio <> '' THEN EXCLUDED.bio ELSE fc_social.profiles.bio END,
+         institution = CASE WHEN EXCLUDED.institution <> '' THEN EXCLUDED.institution ELSE fc_social.profiles.institution END,
+         academic_level = CASE WHEN EXCLUDED.academic_level <> '' THEN EXCLUDED.academic_level ELSE fc_social.profiles.academic_level END,
+         avatar_url = COALESCE(EXCLUDED.avatar_url, fc_social.profiles.avatar_url),
          role = CASE WHEN EXCLUDED.role = 'admin' THEN 'admin' ELSE fc_social.profiles.role END,
          updated_at = now()`,
       [
@@ -109,7 +150,7 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", ro
         appUser?.bio || "",
         institution,
         academicLevel,
-        appUser?.avatar_url || null,
+        avatarUrl,
         safeRole,
         JSON.stringify(Array.isArray(appUser?.interests) ? appUser.interests : [])
       ]
@@ -123,8 +164,9 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", ro
     firebaseUid: uid,
     appUserId: appUser?.id || null,
     email: appUser?.email || safeEmail,
-    username: appUser?.username || slugifyUsername(safeName),
-    fullName: appUser?.preferred_name || appUser?.full_name || safeName,
+    username: appUser?.username || slugifyUsername(resolveStudentName({ appUser, googleName, email: safeEmail }) || "student"),
+    fullName: resolveStudentName({ appUser, googleName, email: safeEmail }),
+    nameSetByUser: hasChosenName(appUser),
     academicLevel: appUser?.academic_level || "",
     headline: appUser?.headline || "",
     bio: appUser?.bio || "",

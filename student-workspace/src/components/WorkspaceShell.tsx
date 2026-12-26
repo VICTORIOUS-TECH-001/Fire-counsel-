@@ -155,8 +155,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
           </a>
 
-          <a
-            href={`${baseUrl}/social.html`}
+          <button
+            type="button"
+            onClick={() => handleNav('social')}
             className="w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] hover:from-[#FF8C1A] hover:to-[#FF8C1A] text-[#171721] px-3.5 py-3 text-left shadow-[0_4px_16px_rgba(255,140,26,0.35)] transition-colors"
           >
             <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
@@ -167,7 +168,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               <span className="block text-[11px] text-white/80 leading-tight mt-0.5">Real Feed · Circles · Messages</span>
             </span>
             <ArrowUpRight className="w-4 h-4 shrink-0" />
-          </a>
+          </button>
 
           <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
             <a href={`${baseUrl}/index.html`} className="hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] transition-colors">

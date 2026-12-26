@@ -30,6 +30,26 @@ export function currentFirebaseUser(): FirebaseUser | null {
 }
 
 /** The current Fire Counsel Google ID token, or null when not signed in on this browser. */
+export interface GoogleAccountIdentity {
+  displayName: string;
+  photoURL: string;
+}
+
+/**
+ * The Google account behind the current session. It is only ever the stand-in
+ * profile: the student profile set inside Fire Counsel is shown first, and this
+ * is what a student who has not set one yet keeps as their name and photo.
+ * The linked-provider entry covers a session whose top-level fields were never
+ * refreshed after the account was linked.
+ */
+export function googleIdentityFor(user: FirebaseUser | null): GoogleAccountIdentity {
+  const linked = user?.providerData?.find((info) => info.providerId === 'google.com');
+  return {
+    displayName: String(user?.displayName || linked?.displayName || '').trim(),
+    photoURL: String(user?.photoURL || linked?.photoURL || '').trim(),
+  };
+}
+
 export async function currentIdToken(forceRefresh = false): Promise<string | null> {
   await auth.authStateReady();
   if (!auth.currentUser) return null;

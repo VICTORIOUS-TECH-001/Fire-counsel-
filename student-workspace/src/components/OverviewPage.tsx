@@ -217,6 +217,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       ? flashcardsDue
       : (dashboardStats?.flashcardsTotal ?? study.reviewLoad.total);
 
+  // The account owner's own name: the Fire Counsel profile they set, falling back
+  // to the Google account they signed in with (never a fixed demo student).
+  const displayName = (user.fullName || user.username || user.email?.split('@')[0] || 'Student').trim() || 'Student';
+
   const quickLaunch: Array<{
     key: string;
     title: string;
@@ -272,7 +276,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
           <div className="space-y-2">
             <h1 className="font-display text-[28px] sm:text-4xl font-semibold leading-tight tracking-tight text-neutral-900 dark:text-white text-balance">
-              {copy.overviewGreetingPrefix} <span className="text-[#FF8C1A]">{user.fullName}</span>
+              {copy.overviewGreetingPrefix} <span className="text-[#FF8C1A]">{displayName}</span>
             </h1>
             <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 max-w-2xl">
               {[user.academicLevel, user.faculty, user.institution].filter(Boolean).join(' · ') || copy.overviewSubtitle}
@@ -433,21 +437,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-neutral-200 dark:border-[#FF8C1A]/15 pt-3.5">
-            <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-              <span className="relative flex h-2 w-2" aria-hidden="true">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              Victorious AI Active · Neon Memory On
-            </span>
-            {user.studentNumber && registrationCompleted && (
-              <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-mono-tabular text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
-                <UserCheck className="w-3.5 h-3.5 text-[#FF8C1A]" />
+          {user.studentNumber && registrationCompleted && (
+            <div className="flex items-center gap-2 border-t border-neutral-200 dark:border-[#FF8C1A]/15 pt-3.5">
+              <UserCheck className="w-3.5 h-3.5 text-[#FF8C1A]" />
+              <span className="text-[10px] sm:text-[11px] font-mono-tabular text-neutral-500 dark:text-neutral-400">
                 {user.studentNumber}
               </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -527,7 +524,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a
-              href={`${baseUrl}/social.html`}
+              href={`${baseUrl}/student-workspace?tab=social`}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-5 py-3 text-sm font-bold text-[#171721] transition-colors"
             >
               <Flame className="w-4 h-4" />
@@ -553,9 +550,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <Bell className="w-4 h-4 text-[#FF8C1A]" />
               Official Fire Counsel Announcements
             </h2>
-            <a href={`${baseUrl}/social.html`} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
+            <button type="button" onClick={() => onNavigate('social')} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
               View in Social →
-            </a>
+            </button>
           </div>
           <div className="space-y-2">
             {dashboardStats.announcements.slice(0, 2).map((a) => (

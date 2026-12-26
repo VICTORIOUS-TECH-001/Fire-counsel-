@@ -3,7 +3,7 @@
 // on the same Render origin. NO separate student-side auth gate or backend.
 import type { UserProfile } from '../shared/types.ts';
 import { FIRE_COUNSEL_URL } from './fireCounselSite.ts';
-import { currentIdToken, fireCounselSignInUrl, signOutOfGoogle } from './firebase.ts';
+import { currentFirebaseUser, currentIdToken, fireCounselSignInUrl, googleIdentityFor, signOutOfGoogle } from './firebase.ts';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -155,7 +155,36 @@ interface UnifiedProfileResponse {
 }
 
 /** Maps Fire Counsel's unified Neon user profile into the workspace UserProfile shape. */
-export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse): UserProfile {
+export interface GoogleAccountIdentity {
+  displayName?: string | null;
+  photoURL?: string | null;
+}
+
+const cleanName = (value: unknown, max = 160) =>
+  String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Only real Google photos, over https — never an arbitrary URL. */
+export function safeGooglePhotoUrl(value: unknown): string | null {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.port && url.hostname.endsWith('.googleusercontent.com')) {
+      return url.href;
+    }
+  } catch {
+    /* initials are used instead */
+  }
+  return null;
+}
+
+/**
+ * The signed-in student's one Fire Counsel identity.
+ *
+ * The profile set in Fire Counsel is authoritative and overrides Google. Only
+ * when the student has never set one does the Google account stand in as their
+ * profile — name and photo — so their own details show up everywhere, Fire
+ * Counsel Social included.
+ */
+export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse, google: GoogleAccountIdentity = {}): UserProfile {
   if (!payload.user && !payload.profile) {
     throw new Error('The profile service returned no student profile.');
   }
@@ -166,12 +195,20 @@ export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse): UserPr
   const role = payload.role === 'admin' || u.role === 'admin' ? 'admin' : 'student';
   const email = u.email || p.email || '';
   const emailUsername = email ? email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) : '';
-  const fullName = u.fullName && u.fullName !== 'New Fire Counsel student'
-    ? u.fullName
-    : (p.preferred_name || p.full_name || u.username || p.username || emailUsername || 'Law Student');
+  // Everything the profile holds, in the order the student set it. The email is
+  // deliberately NOT part of this chain: it only speaks when neither the
+  // profile nor the Google account gives a name.
+  const storedName = cleanName(p.preferred_name) || cleanName(p.full_name) || cleanName(u.fullName) || cleanName(u.username) || cleanName(p.username);
+  const googleName = cleanName(google.displayName);
+  // A server that already resolved the identity wins; otherwise the profile the
+  // student set beats the Google name, and the Google name beats the email.
+  const fullName = storedName && storedName !== 'New Fire Counsel student'
+    ? storedName
+    : (googleName || cleanName(emailUsername) || 'Fire Counsel Student');
   const username = u.username || p.username || emailUsername || 'student';
   const fireCounselStudentId = payload.registration?.fireCounselStudentId
     || u.studentId || p.fire_counsel_student_id || undefined;
+  const storedAvatar = cleanName(p.avatarUrl, 500) || cleanName(u.avatarUrl, 500) || cleanName(p.avatar_url, 500) || cleanName(p.profile_photo_url, 500);
   return {
     id: u.firebaseUid || u.id || p.firebase_uid || payload.uid || '',
     email,
@@ -184,7 +221,7 @@ export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse): UserPr
     department: p.departmentName || u.department || p.department || '',
     bio: p.bio || u.bio || '',
     headline: u.bio || p.bio || (p.facultyName ? `${p.facultyName} · ${p.universityName || 'Law Student'}` : 'Fire Counsel Law Student'),
-    avatarUrl: p.avatarUrl || u.avatarUrl || p.avatar_url || p.profile_photo_url || null,
+    avatarUrl: storedAvatar || safeGooglePhotoUrl(google.photoURL) || null,
     studentNumber: fireCounselStudentId || p.matricNumber || undefined,
     emailNotifications: true,
     inAppNotifications: true,
@@ -203,7 +240,7 @@ export async function loadCurrentStudentProfile(): Promise<{
     || payload.user?.studentId || payload.profile?.fire_counsel_student_id || null;
   const registration = payload.registration;
   return {
-    user: mapUnifiedUserToProfile(payload),
+    user: mapUnifiedUserToProfile(payload, googleIdentityFor(currentFirebaseUser())),
     // A completion flag with a non-empty server missing-field list is not
     // complete; the API sends the same list used by Complete Profile.
     registrationCompleted: registration?.completed === true
@@ -222,7 +259,7 @@ export async function updateStudentProfile(patch: {
     method: 'PATCH',
     body: JSON.stringify(patch),
   });
-  return mapUnifiedUserToProfile(payload);
+  return mapUnifiedUserToProfile(payload, googleIdentityFor(currentFirebaseUser()));
 }
 
 /** Sends an unauthenticated visitor straight to Fire Counsel's main /auth.html Google sign-in. */

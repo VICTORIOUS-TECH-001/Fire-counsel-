@@ -37,8 +37,8 @@ test("student dashboard card follows the new black + flame-orange mobile design"
   assert.doesNotMatch(overview, /hero_law_library/);
   assert.doesNotMatch(overview, /xl:grid-cols-4/);
 
-  // Status and Student ID survive the redesign as the card's footer strip.
-  assert.match(overview, /Victorious AI Active · Neon Memory On/);
+  // The AI status strip was removed by the owner; the Student ID stays in the footer.
+  assert.doesNotMatch(overview, /Neon Memory On/);
   assert.match(overview, /border-t border-neutral-200 dark:border-\[#FF8C1A\]\/15/);
   assert.match(overview, /user\.studentNumber/);
   assert.doesNotMatch(overview, /bg-blue-/);
