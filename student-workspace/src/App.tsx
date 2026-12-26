@@ -548,7 +548,6 @@ export function App() {
         {activeTab === 'settings' && (
           <SettingsPage
             user={user}
-            health={health}
             onUserUpdated={(updated) => setUser(updated)}
             onSignOut={handleSignOut}
           />

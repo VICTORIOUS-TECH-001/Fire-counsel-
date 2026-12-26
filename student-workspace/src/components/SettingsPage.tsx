@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowUpRight,
-  BookOpen,
   Camera,
   CheckCircle2,
   Feather,
@@ -29,15 +27,12 @@ import {
   type ProfileGeoState,
 } from '../lib/api.ts';
 import { changeWorkspacePassword } from '../lib/passwordChange.ts';
-import { currentFirebaseUser } from '../lib/firebase.ts';
-import { FIRE_COUNSEL_URL } from '../lib/fireCounselSite.ts';
-import { useWorkspaceConfig } from '../lib/workspaceConfig.tsx';
+import { currentFirebaseUser, FIREBASE_STORAGE_BUCKET } from '../lib/firebase.ts';
 import defaultAvatar from '../assets/images/avatar_student_hillary.jpg';
-import type { SystemHealthStatus, UserProfile } from '../shared/types.ts';
+import type { UserProfile } from '../shared/types.ts';
 
 interface SettingsPageProps {
   user: UserProfile;
-  health: SystemHealthStatus | null;
   onUserUpdated: (user: UserProfile) => void;
   onSignOut: () => void;
 }
@@ -179,10 +174,7 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUserUpdated, onSignOut }) => {
-  const { workspace } = useWorkspaceConfig();
-  const baseUrl = FIRE_COUNSEL_URL || '';
-  const aiConnected = Boolean(health?.providers?.firecounsel ?? health?.providers?.victorious);
+export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated }) => {
 
   const [fullName, setFullName] = useState(user.fullName);
   const [academicLevel, setAcademicLevel] = useState(user.academicLevel);
@@ -252,7 +244,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
       if (!fbUser) throw new Error('Your session expired. Sign in again to upload a photo.');
       const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
       const { updateProfile } = await import('firebase/auth');
-      const photoRef = ref(getStorage(), `users/${fbUser.uid}/profile-photo.jpg`);
+      const photoRef = ref(getStorage(undefined, FIREBASE_STORAGE_BUCKET), `users/${fbUser.uid}/profile-photo.jpg`);
       const blob = await (await fetch(jpegDataUrl)).blob();
       await uploadBytes(photoRef, blob, { contentType: 'image/jpeg' });
       const url = await getDownloadURL(photoRef);
@@ -261,7 +253,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
       onUserUpdated(updated);
       setPhotoMsg('Profile photo updated.');
     } catch (err) {
-      setPhotoMsg(err instanceof Error ? err.message : 'Could not upload your photo.');
+      const code = (err as { code?: string } | null)?.code || '';
+      if (code === 'storage/no-default-bucket' || code === 'storage/bucket-not-found') {
+        setPhotoMsg('Profile photo upload is not configured yet. Please try again later.');
+      } else if (code === 'storage/unauthorized' || code === 'storage/unauthenticated') {
+        setPhotoMsg('Your session expired. Sign in again to upload a photo.');
+      } else {
+        setPhotoMsg(err instanceof Error ? err.message : 'Could not upload your photo.');
+      }
     } finally {
       setPhotoBusy(false);
     }
@@ -337,7 +336,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
   const avatarSrc = user.avatarUrl || defaultAvatar;
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full max-w-5xl mx-auto">
       {/* Page heading with the Fire Counsel justice ornament */}
       <div className="relative overflow-hidden rounded-b-3xl">
         <div className="absolute -top-10 -right-6 w-[380px] h-[300px] pointer-events-none opacity-90">
@@ -362,8 +361,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
 
       {/* Profile summary card */}
       <div className="rounded-3xl border border-[#FF8C1A]/45 bg-white dark:bg-[#0B0C10] shadow-[0_0_44px_rgba(255,140,26,0.12)] p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row items-center sm:items-center gap-5">
-          <div className="relative shrink-0">
+        <div className="flex flex-col items-center gap-5 text-center">
+          <div className="relative shrink-0 mx-auto">
             <span className="absolute -inset-1.5 rounded-full bg-gradient-to-br from-[#FF8C1A] to-[#b45309]" aria-hidden />
             <img
               src={avatarSrc}
@@ -382,8 +381,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
             </button>
           </div>
 
-          <div className="sm:border-l sm:border-[#FF8C1A]/40 sm:pl-6 flex-1 min-w-0 text-center sm:text-left">
-            <div className="flex items-center justify-center sm:justify-start gap-2.5">
+          <div className="w-full min-w-0">
+            <div className="flex items-center justify-center gap-2.5">
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white truncate">
                 {user.fullName}
               </h2>
@@ -397,12 +396,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
               </button>
             </div>
             <div className="mt-2.5 space-y-1.5 text-sm text-neutral-700 dark:text-neutral-200">
-              <div className="flex items-center justify-center sm:justify-start gap-2.5">
-                <GraduationCap className="w-4.5 h-4.5 text-[#FF8C1A]" />
+              <div className="flex items-center justify-center gap-2.5">
+                <GraduationCap className="w-4.5 h-4.5 shrink-0 text-[#FF8C1A]" />
                 <span>{user.academicLevel || 'Level not set'}</span>
               </div>
-              <div className="flex items-center justify-center sm:justify-start gap-2.5">
-                <Landmark className="w-4.5 h-4.5 text-[#FF8C1A]" />
+              <div className="flex items-center justify-center gap-2.5">
+                <Landmark className="w-4.5 h-4.5 shrink-0 text-[#FF8C1A]" />
                 <span className="truncate">{user.institution || 'Institution not set'}</span>
               </div>
             </div>
@@ -651,97 +650,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, health, onUser
           </button>
         </div>
       </form>
-
-      {/* Student Study Governance & Account Security (No backend/AI vendor internals exposed) */}
-      <div className="rounded-3xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[#FF8C1A]" />
-          <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
-            Workspace Governance &amp; Security
-          </h2>
-        </div>
-
-        <div className="space-y-2.5 text-xs">
-          {[
-            {
-              label: 'Exam Paper & Script Autosave',
-              detail: 'Answers and handwritten uploads are preserved continuously with server-enforced timers.',
-            },
-            {
-              label: 'Default Examination Rules',
-              detail: `${workspace.defaultExamDurationMinutes} minutes · Pass mark ${workspace.defaultPassMark}%`,
-            },
-            {
-              label: 'Personal Study Uploads',
-              detail: workspace.allowStudentUploads
-                ? 'Enabled for private library documents and study notes'
-                : 'Managed by faculty administrators',
-            },
-            {
-              label: 'Peer Sharing & Reading Groups',
-              detail: workspace.allowDirectSharing
-                ? 'Direct peer sharing and group document sharing enabled'
-                : 'Group sharing only',
-            },
-          ].map((row) => (
-            <div
-              key={row.label}
-              className="rounded-xl border border-neutral-200 dark:border-white/[0.06] bg-neutral-50 dark:bg-[#14161D] glass-tile-inner p-3 flex items-start justify-between gap-2"
-            >
-              <div>
-                <div className="font-semibold text-neutral-900 dark:text-white">{row.label}</div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">{row.detail}</div>
-              </div>
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-            </div>
-          ))}
-        </div>
-
-        <div className="rounded-xl bg-neutral-50 dark:bg-[#0D0E12] border border-neutral-200 dark:border-white/[0.06] p-3 text-[11px] text-neutral-500 leading-relaxed flex items-start gap-2">
-          <LockKeyhole className="w-4 h-4 text-[#FF8C1A] shrink-0 mt-0.5" />
-          <span>
-            Your private uploads, examination attempts, and reading group messages remain scoped to your authenticated session and authorised peer circles.
-          </span>
-        </div>
-
-        <div className="rounded-xl bg-neutral-50 dark:bg-[#0D0E12] border border-neutral-200 dark:border-white/[0.06] p-3 text-[11px] text-neutral-500 leading-relaxed flex items-start gap-2">
-          <BookOpen className="w-4 h-4 text-[#FF8C1A] shrink-0 mt-0.5" />
-          <span>
-            Authorities are verified strictly against indexed curriculum sources and lecturer rubrics.
-          </span>
-        </div>
-
-        <div className="rounded-xl bg-neutral-50 dark:bg-[#0D0E12] border border-neutral-200 dark:border-white/[0.06] p-3.5 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-xs text-neutral-900 dark:text-white">Unified Fire Counsel AI &amp; Neon Memory</span>
-            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${aiConnected ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>
-              {aiConnected ? 'Connected' : 'Not configured'}
-            </span>
-          </div>
-          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
-            Victorious AI performs all exam creation, built-in Examination Hall transcription, rubric marking, Flashcards, Legal Author Studio, Study Coach, Reading Group Assistant, and Fire Counsel Social with shared Neon memory.
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
-            <a href={`${baseUrl}/examiner.html?create=1&from=student`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Create Exam in Hall ↗</a>
-            <span className="text-neutral-400">·</span>
-            <a href={`${baseUrl}/examiner.html?from=student`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Built-in Exam Hall ↗</a>
-            <span className="text-neutral-400">·</span>
-            <a href={`${baseUrl}/exam-results.html`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Results Centre ↗</a>
-            <span className="text-neutral-400">·</span>
-            <a href={`${baseUrl}/ai.html`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Fire Counsel Ai ↗</a>
-            <span className="text-neutral-400">·</span>
-            <a href={`${baseUrl}/library.html`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Law Library ↗</a>
-            <span className="text-neutral-400">·</span>
-            <a href={`${baseUrl}/publications`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Publications ↗</a>
-            <span className="text-neutral-400">·</span>
-            <a href={`${baseUrl}/social`} className="font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">Fire Counsel Social ↗</a>
-            <span className="text-neutral-400">·</span>
-            <a href={`${baseUrl}/complete-profile.html`} className="inline-flex items-center gap-1 font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
-              Matric number &amp; registration details <ArrowUpRight className="w-3 h-3" />
-            </a>
-          </div>
-        </div>
-      </div>
 
       {pwOpen && <ChangePasswordDialog onClose={() => setPwOpen(false)} />}
     </div>

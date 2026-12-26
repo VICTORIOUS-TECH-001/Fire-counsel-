@@ -3,7 +3,7 @@
 // on the same Render origin. NO separate student-side auth gate or backend.
 import type { UserProfile } from '../shared/types.ts';
 import { FIRE_COUNSEL_URL } from './fireCounselSite.ts';
-import { currentIdToken, fireCounselSignInUrl, signOutOfGoogle } from './firebase.ts';
+import { currentFirebaseUser, currentIdToken, fireCounselSignInUrl, googleIdentityFor, signOutOfGoogle } from './firebase.ts';
 import { browserInstallation, INSTALLATION_HEADER } from '../../../installation.mjs';
 
 export class ApiError extends Error {
@@ -233,7 +233,7 @@ export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse, google:
     department: p.departmentName || u.department || p.department || '',
     bio: p.bio || u.bio || '',
     headline: u.bio || p.bio || (p.facultyName ? `${p.facultyName} · ${p.universityName || 'Law Student'}` : 'Fire Counsel Law Student'),
-    avatarUrl: p.avatarUrl || u.avatarUrl || p.avatar_url || p.profile_photo_url || null,
+    avatarUrl: storedAvatar || safeGooglePhotoUrl(google.photoURL) || null,
     phone: u.phone || p.phone_number || null,
     stateOfOrigin: u.stateOfOrigin || p.state_of_origin || null,
     localGovernmentArea: u.localGovernmentArea || p.local_government_area || null,

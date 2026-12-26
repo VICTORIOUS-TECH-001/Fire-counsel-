@@ -32,7 +32,6 @@ createRoot(document.getElementById('root')!).render(
           <div className="max-w-5xl mx-auto">
             <SettingsPage
               user={stubUser}
-              health={null}
               onUserUpdated={() => {}}
               onSignOut={() => {}}
             />
