@@ -1,20 +1,26 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FileText,
   Users,
   BookOpen,
   Calendar,
-  Scale,
-  BarChart3,
-  Clock,
+  CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Home,
+  ListChecks,
   Play,
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   Bell,
   Trophy,
   Zap,
   Flame,
+  RefreshCw,
+  Scale,
   Sparkles,
   Brain,
   Feather,
@@ -48,6 +54,29 @@ export interface UnifiedDashboardStats {
   examHallCount?: number;
   aiProvider: string;
   announcements?: Array<{ id: string; title: string; body: string; createdAt: string }>;
+}
+
+/** Consistency tracker shown inside the student dashboard card ("Every Week"). */
+type ConsistencyPeriod = 'week' | 'month' | 'term';
+
+const CONSISTENCY_PERIODS: Array<{
+  id: ConsistencyPeriod;
+  heading: string;
+  label: string;
+  note: string;
+  days: number;
+}> = [
+  { id: 'week', heading: 'Every Week', label: 'This Week', note: 'Stay consistent. Excel more.', days: 7 },
+  { id: 'month', heading: 'Every Month', label: 'This Month', note: 'Small daily wins compound into first-class results.', days: 30 },
+  { id: 'term', heading: 'Every Term', label: 'This Term', note: 'Your whole semester of steady revision, measured.', days: 120 },
+];
+
+const CONSISTENCY_PERIOD_KEY = 'fc-student-dashboard-period';
+
+function readStoredPeriod(): ConsistencyPeriod {
+  if (typeof window === 'undefined') return 'week';
+  const saved = window.localStorage.getItem(CONSISTENCY_PERIOD_KEY);
+  return CONSISTENCY_PERIODS.some((p) => p.id === saved) ? (saved as ConsistencyPeriod) : 'week';
 }
 
 interface OverviewPageProps {
@@ -128,141 +157,294 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const authorDraftsCount = dashboardStats?.authorDrafts ?? 0;
   const aiMemoryCount = dashboardStats?.aiMemoryCount ?? study.memory.length;
 
+  // "Every Week" consistency tracker — real activity read from the student's own records.
+  const [period, setPeriod] = useState<ConsistencyPeriod>(readStoredPeriod);
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const periodRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    window.localStorage.setItem(CONSISTENCY_PERIOD_KEY, period);
+  }, [period]);
+
+  useEffect(() => {
+    if (!periodOpen) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      if (periodRef.current && !periodRef.current.contains(event.target as Node)) setPeriodOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPeriodOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [periodOpen]);
+
+  const activePeriod = CONSISTENCY_PERIODS.find((p) => p.id === period) ?? CONSISTENCY_PERIODS[0];
+  const windowStartMs = Date.now() - activePeriod.days * 86_400_000;
+  const inWindow = (value?: string | null) => {
+    if (!value) return false;
+    const ms = new Date(value).getTime();
+    return Number.isFinite(ms) && ms >= windowStartMs;
+  };
+  const activeDayKeys = new Set<string>();
+  const collectDay = (value?: string | null) => {
+    if (!inWindow(value)) return;
+    activeDayKeys.add(String(value).slice(0, 10));
+  };
+  attempts.forEach((a) => {
+    collectDay(a.startedAt);
+    collectDay(a.submittedAt);
+    a.answers?.forEach((ans) => collectDay(ans.savedAt));
+  });
+  hallExams.forEach((h) => {
+    collectDay(h.created_at);
+    collectDay(h.submitted_at);
+  });
+  notifications.forEach((n) => collectDay(n.createdAt));
+  const daysActive = activeDayKeys.size;
+  const consistencyPct = Math.min(100, Math.round((daysActive / activePeriod.days) * 100));
+  const examsSubmittedInWindow =
+    attempts.filter((a) => inWindow(a.submittedAt)).length +
+    hallExams.filter((h) => inWindow(h.submitted_at)).length;
+  const tasksOpenInWindow = study.tasks.filter((t) => !t.done && (inWindow(t.dueOn) || !t.dueOn)).length;
+  const cardsDueInWindow =
+    activePeriod.id === 'week'
+      ? flashcardsDue
+      : (dashboardStats?.flashcardsTotal ?? study.reviewLoad.total);
+
+  // The account owner's own name: the Fire Counsel profile they set, falling back
+  // to the Google account they signed in with (never a fixed demo student).
+  const displayName = (user.fullName || user.username || user.email?.split('@')[0] || 'Student').trim() || 'Student';
+
+  const quickLaunch: Array<{
+    key: string;
+    title: string;
+    subtitle: string;
+    Icon: React.ComponentType<{ className?: string }>;
+    href?: string;
+    onClick?: () => void;
+  }> = [
+    {
+      key: 'ai-tutor',
+      title: 'Fire Counsel Ai Tutor',
+      subtitle: 'Ask Nigerian law questions',
+      Icon: Sparkles,
+      href: `${baseUrl}/ai.html`,
+    },
+    {
+      key: 'flashcards',
+      title: 'AI Flashcards',
+      subtitle: flashcardsDue > 0 ? `${flashcardsDue} due · Generate & spaced-revise` : 'Generate & spaced-revise',
+      Icon: Layers,
+      onClick: () => onNavigate('flashcards'),
+    },
+    {
+      key: 'author-studio',
+      title: 'AI Legal Author Studio',
+      subtitle: authorDraftsCount > 0 ? `${authorDraftsCount} drafts · 8 author personas` : '8 author personas',
+      Icon: Feather,
+      onClick: () => onNavigate('authors'),
+    },
+    {
+      key: 'exam-hall',
+      title: 'Create Exam in Exam Hall',
+      subtitle: 'Built & marked by Victorious AI',
+      Icon: FileText,
+      href: createExamHallHref,
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Student Landing Dashboard Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#0D0E13] glass-tile">
-        <img
-          src="./src/assets/images/hero_law_library_1797122510121.jpg"
-          alt="Law library desk"
-          referrerPolicy="no-referrer"
-          className="hidden md:block absolute right-0 top-0 h-full w-2/3 object-cover opacity-55 dark:opacity-45 pointer-events-none"
+      {/* Student Dashboard Card — Fire Counsel neon black + flame orange */}
+      <section className="relative rounded-[26px] border-2 border-[#FF8C1A]/45 bg-white dark:border-[#FF8C1A] dark:bg-[#07070A] p-5 sm:p-7 space-y-6 shadow-[0_10px_34px_-16px_rgba(255,140,26,0.45)] dark:shadow-[0_0_58px_-12px_rgba(255,140,26,0.55),inset_0_1px_0_0_rgba(255,255,255,0.06)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 rounded-t-[24px] bg-[radial-gradient(120%_100%_at_50%_0%,rgba(255,140,26,0.16),transparent_70%)]"
         />
-        <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-white via-white/95 to-white/25 dark:from-[#08090C] dark:via-[#08090C]/92 dark:to-[#08090C]/35 pointer-events-none" />
 
-        <div className="relative z-10 p-5 sm:p-7 space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-            <div className="space-y-2">
-              <div className="inline-flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF8C1A]/35 bg-[#FF8C1A]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FF8C1A] dark:text-[#FF8C1A]">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Fire Counsel Student Dashboard
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Victorious AI Active · Neon Memory On
-                </span>
-                {user.studentNumber && registrationCompleted && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 dark:border-white/15 bg-neutral-100 dark:bg-white/[0.06] px-3 py-1 text-[11px] font-mono-tabular font-semibold text-neutral-800 dark:text-neutral-200">
-                    <UserCheck className="w-3.5 h-3.5 text-[#FF8C1A]" />
-                    {user.studentNumber}
-                  </span>
-                )}
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-900 dark:text-white text-balance">
-                {copy.overviewGreetingPrefix} <span className="text-[#FF8C1A] dark:text-[#FF8C1A]">{user.fullName}</span>
-              </h1>
-              <p className="text-sm text-neutral-600 dark:text-neutral-300 max-w-2xl">
-                {[user.academicLevel, user.faculty, user.institution].filter(Boolean).join(' · ') || copy.overviewSubtitle}
-              </p>
-            </div>
+        <div className="relative space-y-5">
+          <span className="inline-flex items-center gap-2 self-start rounded-full border border-[#FF8C1A]/60 bg-[#FF8C1A]/10 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.12em] text-[#C2410C] dark:text-[#FF8C1A]">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            Fire Counsel Student Dashboard
+          </span>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <a
-                href={`${baseUrl}/ai.html`}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721] transition-colors shadow-[0_4px_16px_rgba(255,140,26,0.3)]"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Open Fire Counsel Ai</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href={`${baseUrl}/index.html`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 bg-white/90 dark:bg-[#14151A]/90 hover:border-[#FF8C1A]/60 px-3.5 py-2.5 text-xs font-semibold text-neutral-800 dark:text-neutral-100 transition-colors"
-              >
-                <span>Fire Counsel Home</span>
-              </a>
-            </div>
+          <div className="space-y-2">
+            <h1 className="font-display text-[28px] sm:text-4xl font-semibold leading-tight tracking-tight text-neutral-900 dark:text-white text-balance">
+              {copy.overviewGreetingPrefix} <span className="text-[#FF8C1A]">{displayName}</span>
+            </h1>
+            <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 max-w-2xl">
+              {[user.academicLevel, user.faculty, user.institution].filter(Boolean).join(' · ') || copy.overviewSubtitle}
+            </p>
           </div>
 
-          {/* 4 Primary Quick Launch Actions */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          {/* Consistency tracker with period selector */}
+          <div
+            ref={periodRef}
+            className="relative rounded-2xl border border-[#FF8C1A]/55 bg-[#FF8C1A]/[0.07] dark:bg-[#FF8C1A]/[0.06] p-3.5 sm:p-4 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 shadow-[0_0_26px_-14px_rgba(255,140,26,0.7)]"
+          >
+            <div className="row-span-2 self-center flex items-center justify-center w-9 h-9 shrink-0 text-[#FF8C1A]">
+              <Calendar className="w-6 h-6" strokeWidth={2.2} />
+            </div>
+            <div className="row-span-2 self-stretch w-px bg-[#FF8C1A]/30" aria-hidden="true" />
+            <div className="row-start-1 col-start-3 min-w-0 text-base sm:text-lg font-bold text-neutral-900 dark:text-white leading-tight">
+              {activePeriod.heading}
+            </div>
+            <div className="row-start-2 col-start-3 col-span-2 min-w-0 text-[11px] sm:text-xs text-neutral-600 dark:text-neutral-400 leading-snug">
+              {activePeriod.note}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPeriodOpen((open) => !open)}
+              id="fc-period-trigger"
+              aria-expanded={periodOpen}
+              aria-controls="fc-period-panel"
+              aria-haspopup="true"
+              className="row-start-1 col-start-4 self-center justify-self-end inline-flex items-center gap-1.5 rounded-full border border-[#FF8C1A]/70 bg-[#FF8C1A]/15 hover:bg-[#FF8C1A]/25 px-2.5 sm:px-3 py-1.5 text-[11px] font-bold text-[#C2410C] dark:text-[#FF8C1A] transition-colors whitespace-nowrap"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{activePeriod.label}</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${periodOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {periodOpen && (
+              <div
+                id="fc-period-panel"
+                role="group"
+                aria-labelledby="fc-period-trigger"
+                className="absolute right-0 top-[calc(100%+8px)] z-20 w-[min(20rem,calc(100vw-3rem))] rounded-2xl border border-neutral-200 dark:border-[#FF8C1A]/25 bg-white dark:bg-[#0C0D12] p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]"
+              >
+                <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                  <CalendarDays className="w-4 h-4 text-[#FF8C1A]" />
+                  {daysActive} of {activePeriod.days} days active
+                </div>
+                <div className="mt-2 h-2 rounded-full bg-neutral-200 dark:bg-white/10 overflow-hidden">
+                  <div className="h-full rounded-full bg-[#FF8C1A]" style={{ width: `${consistencyPct}%` }} />
+                </div>
+
+                <dl className="mt-3.5 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
+                      <Layers className="w-3.5 h-3.5 text-[#FF8C1A]" /> Flashcards in view
+                    </dt>
+                    <dd className="font-mono-tabular font-semibold text-neutral-900 dark:text-white">{cardsDueInWindow}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Exams submitted
+                    </dt>
+                    <dd className="font-mono-tabular font-semibold text-neutral-900 dark:text-white">{examsSubmittedInWindow}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
+                      <ListChecks className="w-3.5 h-3.5 text-[#FF8C1A]" /> Open study tasks
+                    </dt>
+                    <dd className="font-mono-tabular font-semibold text-neutral-900 dark:text-white">{tasksOpenInWindow}</dd>
+                  </div>
+                </dl>
+
+                <div className="mt-3.5 grid grid-cols-3 gap-1.5">
+                  {CONSISTENCY_PERIODS.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => {
+                        setPeriod(option.id);
+                        setPeriodOpen(false);
+                      }}
+                      aria-pressed={option.id === period}
+                      className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                        option.id === period
+                          ? 'border-[#FF8C1A] bg-[#FF8C1A]/15 text-[#C2410C] dark:text-[#FF8C1A]'
+                          : 'border-neutral-200 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:border-[#FF8C1A]/50'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeriodOpen(false);
+                    onNavigate('coach');
+                  }}
+                  className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF8C1A] px-3 py-2 text-[11px] font-bold text-[#171721] transition-opacity hover:opacity-90"
+                >
+                  <Brain className="w-3.5 h-3.5" />
+                  <span>Open Study Coach</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col items-stretch gap-3">
             <a
               href={`${baseUrl}/ai.html`}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#FFA22B] via-[#FF8C1A] to-[#F97316] px-6 py-3.5 text-base font-bold text-[#171721] transition-shadow shadow-[0_10px_30px_-10px_rgba(255,140,26,0.8)] hover:shadow-[0_14px_38px_-10px_rgba(255,140,26,0.95)]"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-neutral-900 dark:text-white leading-snug">
-                    Fire Counsel Ai Tutor
-                  </div>
-                  <div className="text-xs text-neutral-500 dark:text-neutral-400">Ask Nigerian law questions</div>
-                </div>
-              </div>
-              <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
+              <Sparkles className="w-5 h-5" />
+              <span>Open Fire Counsel Ai</span>
+              <ArrowUpRight className="w-5 h-5" />
             </a>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('flashcards')}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
-                  <Layers className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-neutral-900 dark:text-white leading-snug">
-                    AI Flashcards {flashcardsDue > 0 ? `(${flashcardsDue} due)` : ''}
-                  </div>
-                  <div className="text-xs text-neutral-500 dark:text-neutral-400">Generate & spaced-revise</div>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('authors')}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
-                  <Feather className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-neutral-900 dark:text-white leading-snug">
-                    AI Legal Author Studio
-                  </div>
-                  <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                    {authorDraftsCount > 0 ? `${authorDraftsCount} drafts saved · ` : ''}8 author personas
-                  </div>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
-            </button>
-
             <a
-              href={createExamHallHref}
-              className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#12141B]/90 glass-tile-inner hover:border-[#FF8C1A]/60 px-4 py-3.5 text-left transition-colors"
+              href={`${baseUrl}/index.html`}
+              className="self-start inline-flex items-center gap-2 rounded-2xl border border-neutral-200 dark:border-white/10 bg-neutral-100 dark:bg-[#14151A] hover:border-[#FF8C1A]/60 px-5 py-3 text-sm font-bold text-neutral-900 dark:text-white transition-colors"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-neutral-900 dark:text-white leading-snug">
-                    Create Exam in Exam Hall
-                  </div>
-                  <div className="text-xs text-neutral-500 dark:text-neutral-400">Built &amp; marked by Victorious AI</div>
-                </div>
-              </div>
-              <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-[#FF8C1A] shrink-0" />
+              <Home className="w-4 h-4 text-[#FF8C1A]" />
+              <span>Fire Counsel Home</span>
             </a>
           </div>
+
+          {/* Quick launch list */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {quickLaunch.map((item) => {
+              const Icon = item.Icon;
+              const inner = (
+                <>
+                  <div className="flex w-11 h-11 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm sm:text-[15px] font-bold text-neutral-900 dark:text-white leading-snug">
+                      {item.title}
+                    </div>
+                    <div className="text-xs sm:text-[13px] text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-1">
+                      {item.subtitle}
+                    </div>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-neutral-400 dark:text-neutral-500 group-hover:text-[#FF8C1A] shrink-0" />
+                </>
+              );
+              const tileClass =
+                'group flex items-center gap-3.5 rounded-2xl border border-neutral-200 dark:border-white/[0.09] bg-neutral-50 dark:bg-white/[0.035] hover:border-[#FF8C1A]/70 dark:hover:border-[#FF8C1A]/70 px-4 py-3.5 text-left transition-colors';
+
+              return item.href ? (
+                <a key={item.key} href={item.href} className={tileClass}>
+                  {inner}
+                </a>
+              ) : (
+                <button key={item.key} type="button" onClick={item.onClick} className={tileClass}>
+                  {inner}
+                </button>
+              );
+            })}
+          </div>
+
+          {user.studentNumber && registrationCompleted && (
+            <div className="flex items-center gap-2 border-t border-neutral-200 dark:border-[#FF8C1A]/15 pt-3.5">
+              <UserCheck className="w-3.5 h-3.5 text-[#FF8C1A]" />
+              <span className="text-[10px] sm:text-[11px] font-mono-tabular text-neutral-500 dark:text-neutral-400">
+                {user.studentNumber}
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -342,7 +524,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a
-              href={`${baseUrl}/social.html`}
+              href={`${baseUrl}/student-workspace?tab=social`}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-5 py-3 text-sm font-bold text-[#171721] transition-colors"
             >
               <Flame className="w-4 h-4" />
@@ -368,9 +550,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <Bell className="w-4 h-4 text-[#FF8C1A]" />
               Official Fire Counsel Announcements
             </h2>
-            <a href={`${baseUrl}/social.html`} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
+            <button type="button" onClick={() => onNavigate('social')} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
               View in Social →
-            </a>
+            </button>
           </div>
           <div className="space-y-2">
             {dashboardStats.announcements.slice(0, 2).map((a) => (
@@ -389,14 +571,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <div className="xl:col-span-8 space-y-6">
           {/* Examination Centre Card */}
           <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex items-center gap-2.5">
                 <Scale className="w-5 h-5 text-[#FF8C1A]" />
                 <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">
                   {copy.examCentreHeading}
                 </h2>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <a
                   href={createExamHallHref}
                   className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline whitespace-nowrap"

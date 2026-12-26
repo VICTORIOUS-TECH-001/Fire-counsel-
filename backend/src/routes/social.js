@@ -409,6 +409,17 @@ export function createSocialRouter({
         `UPDATE app_users SET full_name = $1, headline = $2, bio = $3, academic_level = COALESCE(NULLIF($4,''), academic_level), interests = $5::jsonb, updated_at = now() WHERE firebase_uid = $6`,
         [displayName, headline, bio, academicLevel, JSON.stringify(interests), req.user.uid]
       );
+      // Editing the name on the social profile is editing the student's one
+      // Fire Counsel profile: mark it as theirs and re-sync the unified identity.
+      if (body.displayName !== undefined) {
+        await ensureUnifiedUser(db, {
+          uid: req.user.uid,
+          email: req.user.email || current.email,
+          fullName: displayName,
+          role: req.user.admin ? "admin" : "student",
+          nameChosenByUser: true
+        });
+      }
       const { rows } = await db.query("SELECT * FROM fc_social.profiles WHERE firebase_uid = $1", [req.user.uid]);
       return res.json({ data: mapProfile(rows[0]) });
     } catch (error) { return handleError(res, error); }

@@ -395,6 +395,21 @@ async function syncRegisteredProfileToUnifiedNeon(client, account, membership) {
   const uid = account?.firebase_uid;
   if (!uid) return;
   const displayName = (account.preferred_name || account.full_name || "").trim();
+  // The registration form is the student typing their own name: from now on the
+  // Fire Counsel profile, not the Google account, is their identity everywhere.
+  await client.query("SAVEPOINT sp_fc_name_source");
+  try {
+    await client.query(
+      `UPDATE app_users
+          SET workspace_profile = jsonb_set(COALESCE(NULLIF(workspace_profile, 'null'::jsonb), '{}'::jsonb), '{nameSource}', '"student"'::jsonb)
+        WHERE id = $1`,
+      [account.id]
+    );
+    await client.query("RELEASE SAVEPOINT sp_fc_name_source");
+  } catch (error) {
+    await client.query("ROLLBACK TO SAVEPOINT sp_fc_name_source").catch(() => {});
+    if (!["42P01", "42703"].includes(error?.code)) throw error;
+  }
   const institutionName = (membership?.institution_name || account.institution_request || "").trim();
   const academicLevel = (membership?.academic_level || account.academic_level || "").trim();
   const memoryEntries = [

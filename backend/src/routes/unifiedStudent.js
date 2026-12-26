@@ -179,6 +179,7 @@ export function createUnifiedStudentRouter({
       const nextLevel = academicLevel !== undefined ? academicLevel : row.academic_level || "";
       const nextInterests = interests !== undefined ? interests : (Array.isArray(row.interests) ? row.interests : []);
 
+      const nameWasChosen = body.fullName !== undefined || body.preferredName !== undefined;
       await db.query(
         `UPDATE app_users
             SET full_name = $1, preferred_name = $2, username = $3, headline = $4, bio = $5,
@@ -231,6 +232,19 @@ export function createUnifiedStudentRouter({
         );
       } catch (err) {
         if (!["42P01", "3F000"].includes(err?.code)) throw err;
+      }
+
+      // A name the student typed is now their profile everywhere: it overrides the
+      // Google account and is pushed into the unified social identity (photo,
+      // institution and level included) instead of only the social row above.
+      if (nameWasChosen) {
+        await ensureUnifiedUser(db, {
+          uid: req.user.uid,
+          email: req.user.email || current.email,
+          fullName: nextPreferred || fullName,
+          role: req.user.admin ? "admin" : "student",
+          nameChosenByUser: true
+        });
       }
 
       if (nextPreferred) await upsertLearnerMemoryFact(db, req.user.uid, "preferred_name", nextPreferred, "profile");

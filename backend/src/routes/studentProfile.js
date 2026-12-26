@@ -3,9 +3,10 @@ import { getPool } from "../config/database.js";
 import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import {
   applyRegistration, firebaseProfileIdentity, installationHash, isStudentProfilesEnabled, observedAddress, profileResponse,
-  readBoundStudent, readRegistrationFields, registrationState, requireProfileSetup, studentAccountError,
+  readBoundStudent, readRegistrationFields, registrationState, requireProfileSetup, safeGooglePhoto, studentAccountError,
   StudentAccountError, validateProfileName, writeStudentProfile, INSTALLATION_POLICY
 } from "../services/studentAccounts.js";
+import { ensureUnifiedUser } from "../services/unifiedUsers.js";
 import { recordSasAudit } from "../services/sas/audit.js";
 import { premiumState } from "../services/sas/premium.js";
 import { ACADEMIC_LEVELS, NIGERIA_STATES } from "../data/nigeriaStates.js";
@@ -150,9 +151,41 @@ export function createStudentProfileRouter({
         const result = await writeStudentProfile(poolProvider(), {
           user: req.user, identity, hash, name, address: observedAddress(req), create: method === "post"
         });
+        await pushUnifiedIdentity(req, identity, name);
         res.status(result.created ? 201 : 200).json({ data: profileResponse(result.account, identity) });
       } catch (error) { studentAccountError(res, error); }
     });
   }
+
+  /**
+   * Keep the unified store the other surfaces read in step with this profile:
+   * an edited name becomes the student's own identity (overriding Google) and is
+   * pushed to Fire Counsel Social; the Google photo is adopted only while the
+   * student has no photo of their own, so their face appears in socials too.
+   */
+  async function pushUnifiedIdentity(req, identity, name) {
+    const db = poolProvider();
+    try {
+      const googlePhoto = safeGooglePhoto(identity.photoUrl);
+      if (googlePhoto) {
+        await db.query(
+          "UPDATE app_users SET avatar_url = COALESCE(NULLIF(avatar_url, ''), $2) WHERE firebase_uid = $1",
+          [req.user.uid, googlePhoto]
+        );
+      }
+      await ensureUnifiedUser(db, {
+        uid: req.user.uid,
+        email: identity.email,
+        fullName: name || identity.name || "",
+        role: req.user.admin ? "admin" : "student",
+        nameChosenByUser: Boolean(name)
+      });
+    } catch (error) {
+      if (!["42P01", "42703", "3F000"].includes(error?.code)) {
+        console.error("Unified identity sync after profile edit failed:", error?.code || error?.message);
+      }
+    }
+  }
+
   return router;
 }

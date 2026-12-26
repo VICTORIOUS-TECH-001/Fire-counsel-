@@ -374,3 +374,55 @@ export const SOCIAL_CATEGORIES = [
 ] as const;
 
 export const todayIso = nowIso;
+
+// ---------- the student profile is the social profile ----------
+
+/**
+ * One Fire Counsel identity: the student profile (name, photo, institution and
+ * level set in Fire Counsel, with the Google account standing in until the
+ * student sets their own) projected into a social profile. Used whenever the
+ * social area needs "me" and the network row is not available yet, so a student
+ * never sees a blank or a placeholder person in their own community.
+ */
+export function studentProfileToSocialProfile(user: {
+  id: string;
+  username?: string;
+  fullName: string;
+  email?: string;
+  institution?: string;
+  faculty?: string;
+  academicLevel?: string;
+  bio?: string;
+  headline?: string;
+  avatarUrl?: string | null;
+  role?: string;
+}): SocialProfile {
+  let hash = 0;
+  const seed = String(user.id || user.username || user.fullName || 'fc');
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) % 360;
+  const username = String(user.username || (user.email ? user.email.split('@')[0] : '') || 'student')
+    .toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'student';
+  return {
+    id: user.id,
+    username,
+    displayName: user.fullName,
+    headline: user.headline || '',
+    bio: user.bio || '',
+    avatarUrl: user.avatarUrl || undefined,
+    hue: 16 + (hash % 36),
+    institution: user.institution || '',
+    faculty: user.faculty || '',
+    academicLevel: user.academicLevel || '',
+    roleLabel: user.academicLevel || 'Law Student',
+    skills: [],
+    interests: [],
+    achievements: [],
+    website: '',
+    verified: user.role === 'admin',
+    isPseudo: false,
+    role: user.role === 'admin' ? 'admin' : 'member',
+    isOnline: true,
+    privacy: { profileVisibility: 'public', showInstitution: true, showOnlineStatus: true, allowMessagesFrom: 'everyone' },
+    createdAt: nowIso(),
+  };
+}

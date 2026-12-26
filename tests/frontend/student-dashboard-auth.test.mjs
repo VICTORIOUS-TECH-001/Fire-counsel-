@@ -56,7 +56,11 @@ test("student dashboard routes and built bundle are wired cleanly with Fire Coun
   assert.doesNotMatch(builtHtml, /<script>(?!<)/, "no inline script violates strict CSP");
 
   assert.match(overview, /Fire Counsel Student Dashboard/);
-  assert.match(overview, /Victorious AI Active · Neon Memory On/);
+  // The owner removed the AI status line from the dashboard card: the greeting
+  // names the account owner instead.
+  assert.doesNotMatch(overview, /Victorious AI Active · Neon Memory On/);
+  assert.doesNotMatch(overview, /Neon Memory On/);
+  assert.match(overview, /\{displayName\}/);
   assert.match(overview, /Open Fire Counsel Social/);
   assert.doesNotMatch(overview, /bg-blue-/);
   assert.doesNotMatch(read("student-workspace/src/components/FlashcardsPage.tsx"), /bg-blue-/);
