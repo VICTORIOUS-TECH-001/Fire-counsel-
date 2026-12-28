@@ -15,6 +15,7 @@ import {
   Sparkles,
   FileText,
   BookOpen,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { useWorkspaceConfig } from '../lib/workspaceConfig.tsx';
@@ -97,6 +98,8 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
 }) => {
   const { copy, workspace } = useWorkspaceConfig();
   const [statusFilter, setStatusFilter] = useState<'all' | 'upcoming' | 'in_progress' | 'results_ready'>('all');
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // 6-Step Wizard State
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
@@ -222,6 +225,74 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
         },
       ];
     });
+  }
+
+  // Students own their exam records: an examination (with its takes), a
+  // single take, or the whole history can be deleted at any time. The server
+  // decides scope — a hall host deleting a paper removes every take on it,
+  // while an invited candidate deleting the same card removes only their take.
+  async function handleDeleteHallExam(hall: ExamHallRecord) {
+    const message = hall.is_host
+      ? `Delete "${hall.title}"? This removes the examination and every student's take on it. This cannot be undone.`
+      : `Delete your take of "${hall.title}"? The examination itself stays for its setter. This cannot be undone.`;
+    if (!window.confirm(message)) return;
+    setDeletingKey(`hall-${hall.id}`);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/v1/exams/${hall.id}`, { method: 'DELETE' });
+      await onRefreshExams();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete that examination. Please try again.');
+    } finally {
+      setDeletingKey(null);
+    }
+  }
+
+  async function handleDeleteWorkspaceExam(exam: ExamRecord) {
+    if (!window.confirm(`Delete "${exam.title}" and all its takes? This cannot be undone.`)) return;
+    setDeletingKey(`ws-${exam.id}`);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/student-workspace/exams/${exam.id}`, { method: 'DELETE' });
+      await onRefreshExams();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete that examination. Please try again.');
+    } finally {
+      setDeletingKey(null);
+    }
+  }
+
+  async function handleDeleteTake(attemptId: string, examTitle: string) {
+    if (!window.confirm(`Delete your take of "${examTitle}"? Your answers and result for it will be removed. This cannot be undone.`)) return;
+    setDeletingKey(`take-${attemptId}`);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/student-workspace/exam-attempts/${attemptId}`, { method: 'DELETE' });
+      await onRefreshExams();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete that take. Please try again.');
+    } finally {
+      setDeletingKey(null);
+    }
+  }
+
+  async function handleClearExamHistory() {
+    if (
+      !window.confirm(
+        'Delete ALL your examination history? Every examination you set and every take you made, in the workspace and the Exam Hall, will be removed. This cannot be undone.'
+      )
+    ) return;
+    setDeletingKey('history');
+    setDeleteError(null);
+    try {
+      await apiFetch('/api/student-workspace/exams/history', { method: 'DELETE' });
+      await apiFetch('/api/v1/exams/mine/history', { method: 'DELETE' });
+      await onRefreshExams();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not clear your exam history. Please try again.');
+    } finally {
+      setDeletingKey(null);
+    }
   }
 
   function resetWizard() {
@@ -408,8 +479,25 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
             <BookOpen className="w-4 h-4" />
             <span>Create from Library Sources</span>
           </button>
+          {(exams.length > 0 || hallExams.length > 0) && (
+            <button
+              type="button"
+              disabled={deletingKey === 'history'}
+              onClick={() => void handleClearExamHistory()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-600 dark:text-red-400 disabled:opacity-50 whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>{deletingKey === 'history' ? 'Clearing…' : 'Clear exam history'}</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {deleteError && (
+        <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+          {deleteError}
+        </p>
+      )}
 
       {/* Built-in Examination Hall Bridge Card */}
       <div className="rounded-2xl border border-[#FF8C1A]/40 bg-gradient-to-r from-[#FF8C1A]/15 via-[#FF8C1A]/[0.07] to-transparent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -608,6 +696,16 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                       <Play className="w-3.5 h-3.5" />
                       <span>{isMarked ? 'Open in Exam Hall' : isInProgress ? 'Resume in Exam Hall' : 'Enter Exam Hall'}</span>
                     </a>
+                    <button
+                      type="button"
+                      disabled={deletingKey === `hall-${h.id}`}
+                      onClick={() => void handleDeleteHallExam(h)}
+                      title={h.is_host ? 'Delete this examination' : 'Delete my take'}
+                      aria-label={h.is_host ? `Delete ${h.title}` : `Delete my take of ${h.title}`}
+                      className="inline-flex items-center justify-center rounded-xl border border-red-500/40 bg-red-500/10 p-2.5 text-red-600 dark:text-red-400 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               );
@@ -670,6 +768,28 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>{isOpening ? 'Opening Exam Hall…' : isInProgress ? 'Resume in Exam Hall' : 'Open in Exam Hall'}</span>
+                  </button>
+                  {attempt && (
+                    <button
+                      type="button"
+                      disabled={deletingKey === `take-${attempt.id}`}
+                      onClick={() => void handleDeleteTake(attempt.id, ex.title)}
+                      title="Delete this take"
+                      aria-label={`Delete my take of ${ex.title}`}
+                      className="inline-flex items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-amber-600 dark:text-amber-400 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={deletingKey === `ws-${ex.id}`}
+                    onClick={() => void handleDeleteWorkspaceExam(ex)}
+                    title="Delete this examination"
+                    aria-label={`Delete ${ex.title}`}
+                    className="inline-flex items-center justify-center rounded-xl border border-red-500/40 bg-red-500/10 p-2.5 text-red-600 dark:text-red-400 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>

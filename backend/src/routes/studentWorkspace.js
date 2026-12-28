@@ -308,10 +308,17 @@ export function createStudentWorkspaceRouter({
     try {
       await ensureUser(req);
       const db = poolProvider();
+      // Only examinations the student actually started (or scheduled) are
+      // history. 'draft' / 'awaiting_approval' rows with no attempt are the
+      // wizard's transient working state — the student never sat them, so
+      // they must not appear as dummy examinations in lists or counters.
       const { rows } = await db.query(
         `SELECT e.*, s.name AS subject_name FROM student_workspace.exams e
           LEFT JOIN student_workspace.subjects s ON s.id = e.subject_id
-         WHERE e.owner_id = $1 ORDER BY e.created_at DESC LIMIT 100`,
+         WHERE e.owner_id = $1
+           AND NOT (e.status IN ('draft', 'awaiting_approval')
+                    AND NOT EXISTS (SELECT 1 FROM student_workspace.exam_attempts a WHERE a.exam_id = e.id))
+         ORDER BY e.created_at DESC LIMIT 100`,
         [req.user.uid]
       );
       const exams = await Promise.all(rows.map((r) => hydrateExam(db, r)));
@@ -566,10 +573,58 @@ export function createStudentWorkspaceRouter({
     } catch (error) { return handleError(res, error, "Could not open this examination in the Exam Hall."); }
   });
 
+  // Linked Exam Hall copies owned by this student (best-effort: the hall
+  // tables may not exist on a partially migrated database). Deleting a
+  // workspace examination must not leave its hall twin behind as a dummy.
+  async function deleteLinkedHallExams(db, uid, workspaceExamIds) {
+    if (!workspaceExamIds.length) return 0;
+    try {
+      const { rows } = await db.query(
+        `SELECT id FROM exams WHERE owner_uid = $1 AND format_snapshot->>'workspace_exam_id' = ANY($2::text[])`,
+        [uid, workspaceExamIds]
+      ).catch(() => ({ rows: [] }));
+      let deleted = 0;
+      for (const row of rows) {
+        const removed = await db.query("DELETE FROM exams WHERE id = $1 AND owner_uid = $2", [row.id, uid]).catch(() => ({ rowCount: 0 }));
+        deleted += removed.rowCount || 0;
+      }
+      return deleted;
+    } catch { return 0; }
+  }
+
+  // Clear the student's whole workspace exam history: every workspace
+  // examination they own (attempts cascade) plus the linked Exam Hall
+  // copies. Registered before /exams/:examId so "history" is never read
+  // as an examination id.
+  router.delete("/exams/history", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const db = poolProvider();
+      const mine = await db.query("SELECT id, frozen_snapshot FROM student_workspace.exams WHERE owner_id = $1", [req.user.uid]).catch(() => ({ rows: [] }));
+      const hallIds = new Set((mine.rows || []).map((r) => r.frozen_snapshot?.hallExamId).filter((v) => /^[0-9a-f-]{36}$/i.test(String(v || ""))));
+      let deletedHallExams = 0;
+      for (const hallId of hallIds) {
+        const removed = await db.query("DELETE FROM exams WHERE id = $1 AND owner_uid = $2", [hallId, req.user.uid]).catch(() => ({ rowCount: 0 }));
+        deletedHallExams += removed.rowCount || 0;
+      }
+      deletedHallExams += await deleteLinkedHallExams(db, req.user.uid, (mine.rows || []).map((r) => r.id));
+      const removed = await db.query("DELETE FROM student_workspace.exams WHERE owner_id = $1", [req.user.uid]);
+      return res.json({ data: { deleted_exams: removed.rowCount || 0, deleted_hall_exams: deletedHallExams } });
+    } catch (error) { return handleError(res, error); }
+  });
+
   router.delete("/exams/:examId", async (req, res) => {
     try {
       await ensureUser(req);
-      await poolProvider().query("DELETE FROM student_workspace.exams WHERE id = $1 AND owner_id = $2", [req.params.examId, req.user.uid]);
+      const db = poolProvider();
+      const { rows } = await db.query("SELECT id, frozen_snapshot FROM student_workspace.exams WHERE id = $1 AND owner_id = $2", [req.params.examId, req.user.uid]);
+      if (!rows.length) return res.status(404).json({ error: "Exam not found.", code: "NOT_FOUND" });
+      const linkedHallId = rows[0].frozen_snapshot?.hallExamId;
+      if (/^[0-9a-f-]{36}$/i.test(String(linkedHallId || ""))) {
+        await db.query("DELETE FROM exams WHERE id = $1 AND owner_uid = $2", [linkedHallId, req.user.uid]).catch(() => {});
+      }
+      await deleteLinkedHallExams(db, req.user.uid, [rows[0].id]);
+      await db.query("DELETE FROM student_workspace.exams WHERE id = $1 AND owner_id = $2", [req.params.examId, req.user.uid]);
       return res.status(204).end();
     } catch (error) { return handleError(res, error); }
   });
@@ -626,6 +681,20 @@ export function createStudentWorkspaceRouter({
       if (!rows.length) return res.status(404).json({ error: "Attempt not found.", code: "NOT_FOUND" });
       const attempt = await hydrateAttempt(db, rows[0]);
       return res.json({ data: { ...attempt, serverTime: new Date().toISOString() } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  // Delete one of the student's own takes (attempt) without deleting the
+  // examination paper. Answers, files and grading rows cascade with it.
+  router.delete("/exam-attempts/:attemptId", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const removed = await poolProvider().query(
+        "DELETE FROM student_workspace.exam_attempts WHERE id = $1 AND student_id = $2 RETURNING id",
+        [req.params.attemptId, req.user.uid]
+      );
+      if (!removed.rowCount) return res.status(404).json({ error: "Exam attempt not found.", code: "NOT_FOUND" });
+      return res.status(204).end();
     } catch (error) { return handleError(res, error); }
   });
 

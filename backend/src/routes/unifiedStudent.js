@@ -352,9 +352,11 @@ export function createUnifiedStudentRouter({
         recentExams, recentAttempts, recentHallExams, recentHallResults, dueCards, recentDrafts, upcomingTasks, recentAnnouncements, circles,
         flashcardsDue, flashcardsTotal, flashcardDecks, authorDrafts, studyTasksOpen, socialPosts, socialGroups, aiMemoryCount, examHallCount
       ] = await Promise.all([
-        safeList("SELECT id, title, status, total_marks, duration_minutes, created_at FROM student_workspace.exams WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 5", [req.user.uid]),
+        // Dashboard history counts only examinations actually started (or
+        // scheduled with friends) — never wizard drafts or unstarted papers.
+        safeList("SELECT e.id, e.title, e.status, e.total_marks, e.duration_minutes, e.created_at FROM student_workspace.exams e WHERE e.owner_id = $1 AND NOT (e.status IN ('draft', 'awaiting_approval') AND NOT EXISTS (SELECT 1 FROM student_workspace.exam_attempts a WHERE a.exam_id = e.id)) ORDER BY e.created_at DESC LIMIT 5", [req.user.uid]),
         safeList("SELECT a.id, a.exam_id, e.title AS exam_title, a.status, a.total_awarded_marks, a.percentage, a.grade_label, a.created_at FROM student_workspace.exam_attempts a JOIN student_workspace.exams e ON e.id = a.exam_id WHERE a.student_id = $1 ORDER BY a.created_at DESC LIMIT 5", [req.user.uid]),
-        safeList("SELECT e.id, e.title, e.course_name, e.status, e.created_at, s.id AS session_id, s.status AS session_status, r.score, r.total_marks AS result_total_marks, r.status AS result_status FROM exams e LEFT JOIN exam_sessions s ON s.exam_id = e.id AND s.student_uid = $1 LEFT JOIN exam_results r ON r.session_id = s.id WHERE (e.owner_uid = $1 OR s.student_uid = $1) AND e.expires_at > NOW() ORDER BY e.created_at DESC LIMIT 5", [req.user.uid]),
+        safeList("SELECT e.id, e.title, e.course_name, e.status, e.created_at, s.id AS session_id, s.status AS session_status, r.score, r.total_marks AS result_total_marks, r.status AS result_status FROM exams e LEFT JOIN exam_sessions s ON s.exam_id = e.id AND s.student_uid = $1 LEFT JOIN exam_results r ON r.session_id = s.id WHERE (e.owner_uid = $1 OR s.student_uid = $1) AND e.expires_at > NOW() AND (s.started_at IS NOT NULL OR e.synchronized = true OR EXISTS (SELECT 1 FROM exam_invitations i WHERE i.exam_id = e.id AND i.status = 'accepted')) ORDER BY e.created_at DESC LIMIT 5", [req.user.uid]),
         safeList("SELECT r.session_id AS attempt_id, r.exam_id, e.title AS exam_title, e.course_name, r.score, r.total_marks, r.status, r.provider, r.marked_at FROM exam_results r JOIN exam_sessions s ON s.id = r.session_id JOIN exams e ON e.id = r.exam_id WHERE r.student_uid = $1 AND r.expires_at > NOW() ORDER BY COALESCE(s.submitted_at, r.marked_at) DESC NULLS LAST LIMIT 5", [req.user.uid]),
         safeList("SELECT id, front, back, topic, course_name, next_review_at FROM student_flashcards WHERE firebase_uid = $1 AND next_review_at <= now() ORDER BY next_review_at ASC LIMIT 6", [req.user.uid]),
         safeList("SELECT id, doc_type, title, course_name, topic, updated_at FROM student_workspace.legal_author_drafts WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 5", [req.user.uid]),
@@ -369,7 +371,7 @@ export function createUnifiedStudentRouter({
         safeCount("SELECT count(*)::int AS c FROM fc_social.posts WHERE author_id = $1 AND COALESCE(status, 'published') <> 'deleted'", [req.user.uid]),
         safeCount("SELECT count(*)::int AS c FROM fc_social.\"groups\"", []),
         safeCount("SELECT count(*)::int AS c FROM ai_learner_memory WHERE firebase_uid = $1", [req.user.uid]),
-        safeCount("SELECT count(*)::int AS c FROM exams WHERE owner_uid = $1 AND expires_at > NOW()", [req.user.uid])
+        safeCount("SELECT count(*)::int AS c FROM exams e WHERE e.owner_uid = $1 AND e.expires_at > NOW() AND (e.synchronized = true OR EXISTS (SELECT 1 FROM exam_sessions s WHERE s.exam_id = e.id AND s.started_at IS NOT NULL) OR EXISTS (SELECT 1 FROM exam_invitations i WHERE i.exam_id = e.id AND i.status = 'accepted'))", [req.user.uid])
       ]);
 
       const announcements = recentAnnouncements.map((r) => r.data).filter(Boolean);
