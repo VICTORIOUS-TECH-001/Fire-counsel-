@@ -5,6 +5,7 @@
 
 import { Router } from "express";
 import { createStorageService, StorageError } from "../services/storage/index.js";
+import { runR2Migration } from "../services/storage/migrate.js";
 
 function handleStorageError(res, error) {
   if (error instanceof StorageError) {
@@ -281,6 +282,30 @@ export function createStorageRouter({
       }
       const result = await storageService.abortMultipartUpload({ objectKey, uploadId });
       return res.json(result);
+    } catch (error) {
+      return handleStorageError(res, error);
+    }
+  });
+
+  // 8. Admin-only Neon bytea -> Cloudflare R2 batch migration endpoint
+  // (for deployments without shell access, e.g. Render Free plan).
+  router.post("/admin/migrate", async (req, res) => {
+    try {
+      if (!isAdminUser(req)) {
+        return res.status(403).json({ error: "Administrator access required.", code: "ADMIN_REQUIRED" });
+      }
+      if (!configured() || !poolProvider) {
+        return res.status(503).json({ error: "Database is not configured.", code: "DB_NOT_CONFIGURED" });
+      }
+      const { dryRun = true, source = "all", batchSize = 10 } = req.body || {};
+      const summary = await runR2Migration({
+        pool: poolProvider(),
+        storage: storageService,
+        source: String(source || "all"),
+        batchSize: Math.max(1, Math.min(50, Number(batchSize) || 10)),
+        dryRun: Boolean(dryRun)
+      });
+      return res.json(summary);
     } catch (error) {
       return handleStorageError(res, error);
     }
