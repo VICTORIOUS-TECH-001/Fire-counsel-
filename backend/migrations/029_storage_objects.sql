@@ -1,4 +1,4 @@
--- 028_storage_objects.sql
+-- 029_storage_objects.sql
 -- Additive Cloudflare R2 object-storage metadata layer for Fire Counsel.
 -- NEON = APPLICATION DATA AND RELATIONSHIPS.
 -- R2   = ACTUAL FILES AND MEDIA.
@@ -74,6 +74,6 @@ CREATE INDEX IF NOT EXISTS idx_storage_object_links_entity
 
 -- Record migration if schema_migrations table exists.
 INSERT INTO schema_migrations (version)
-SELECT '028_storage_objects'
+SELECT '029_storage_objects'
 WHERE to_regclass('schema_migrations') IS NOT NULL
 ON CONFLICT DO NOTHING;
