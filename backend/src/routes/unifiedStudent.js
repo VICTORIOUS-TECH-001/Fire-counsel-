@@ -12,8 +12,11 @@ import {
   upsertLearnerMemoryFact
 } from "../services/unifiedUsers.js";
 import { isVictoriousConfigured } from "../services/ai/victorious.js";
-import { registrationState } from "../services/studentAccounts.js";
-import { validatePhone } from "../services/sas/students.js";
+import { applyRegistration, registrationState, validateProfileName } from "../services/studentAccounts.js";
+import {
+  validateDepartment, validateFaculty, validateLevel, validatePhone, validatePreferredName
+} from "../services/sas/students.js";
+import { AVATAR_PATH_RE, saveStudentAvatar } from "../services/studentPhotos.js";
 import { NIGERIA_STATES } from "../data/nigeriaStates.js";
 
 const clean = (v, max = 200) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
@@ -36,13 +39,47 @@ function resolveOriginInput(body) {
   return { state_of_origin: entry.state, local_government_area: matchedLga };
 }
 
-/** Dashboard photo uploads are Firebase Storage https URLs only. */
+/**
+ * Dashboard photos are either a photo this server stores and serves itself
+ * (/media/avatar/<id>.jpg, written by POST /api/v1/student/photo) or a secure
+ * https URL. Anything else is refused.
+ */
 function resolveAvatarInput(body) {
   if (body.avatarUrl === undefined) return undefined;
   const value = clean(body.avatarUrl, 600);
   if (!value) return null;
+  if (AVATAR_PATH_RE.test(value)) return value;
   if (!/^https:\/\/[^\s"'<>]+$/i.test(value)) throw validationError("The profile photo must be a secure https URL.");
   return value;
+}
+
+/** The academic level the student picked, from the server's own list of levels. */
+function resolveLevelInput(body) {
+  const raw = body.academicLevel !== undefined ? body.academicLevel : body.level;
+  if (raw === undefined || raw === null) return undefined;
+  const value = clean(raw, 60);
+  if (!value) return undefined;
+  return validateLevel(value);
+}
+
+/** An institution chosen from the directory, or a request for one not listed. */
+function resolveInstitutionInput(body) {
+  const input = {};
+  if (body.institutionId !== undefined && body.institutionId !== null) {
+    const id = clean(body.institutionId, 64);
+    if (id) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+        throw validationError("Choose your institution from the directory.");
+      }
+      input.institution_id = id;
+    }
+  }
+  if (body.institutionRequest !== undefined) {
+    const request = clean(body.institutionRequest, 200);
+    if (request.length < 4) throw validationError("Type your institution's full name (at least 4 characters).");
+    input.institution_request = request;
+  }
+  return Object.keys(input).length ? input : undefined;
 }
 
 /** Empty string clears the stored number; anything else must be a valid phone. */
@@ -93,7 +130,8 @@ function withUnifiedUser(bundle, current, role) {
     username: p.username || current.username || slugifyUsername(fullName),
     fullName,
     academicLevel: p.membership_level || p.academic_level || current.academicLevel || "",
-    institution: p.institution_name || "",
+    // A student whose institution is "not listed" still sees the name they asked for.
+    institution: p.institution_name || p.institution_request || "",
     faculty: p.faculty || "",
     department: p.department || "",
     bio: p.bio || current.bio || "",
@@ -148,116 +186,152 @@ export function createUnifiedStudentRouter({
     } catch (error) { return handleError(res, error); }
   });
 
+  /**
+   * Every field the dashboard's Student Profile card can change, saved in one
+   * request. Registration fields (institution, level, state + LGA) go through
+   * the same validated code Complete Profile uses, so the card can never store
+   * a value the form itself would refuse.
+   */
   router.patch("/profile", async (req, res) => {
     try {
       const db = poolProvider();
       const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
+      const role = req.user.admin ? "admin" : "student";
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
 
-      const fullName = body.fullName !== undefined ? clean(body.fullName, 160) || current.fullName : current.fullName;
-      const preferredName = body.preferredName !== undefined ? clean(body.preferredName, 120) || null : undefined;
-      const username = body.username !== undefined ? slugifyUsername(body.username, "student") : undefined;
-      const headline = body.headline !== undefined ? clean(body.headline, 200) : undefined;
-      const bio = body.bio !== undefined ? clean(body.bio, 2000) : undefined;
-      const academicLevel = body.academicLevel !== undefined ? clean(body.academicLevel, 60) : undefined;
-      const interests = Array.isArray(body.interests) ? body.interests.map((i) => clean(i, 60)).filter(Boolean).slice(0, 12) : undefined;
+      const { rows } = await db.query(
+        `SELECT id, full_name, preferred_name, username, headline, bio, academic_level, interests, faculty, department
+           FROM app_users WHERE firebase_uid = $1 LIMIT 1`, [req.user.uid]);
+      const row = rows[0] || {};
 
-      // Registration-block fields editable straight from the dashboard card.
-      // Validated here; stored with the rest of the profile below.
-      const phone = resolvePhoneInput(body);
+      // ---- validated inputs: an invalid value is a readable 400, never a silent no-op
+      const level = resolveLevelInput(body);
       const origin = resolveOriginInput(body);
       const avatarUrl = resolveAvatarInput(body);
-      const faculty = body.faculty !== undefined ? clean(body.faculty, 120) : undefined;
-      const department = body.department !== undefined ? clean(body.department, 160) : undefined;
+      const phone = resolvePhoneInput(body);
+      const institution = resolveInstitutionInput(body);
 
-      const appUserRes = await db.query("SELECT id, preferred_name, username, headline, bio, academic_level, interests FROM app_users WHERE firebase_uid = $1 LIMIT 1", [req.user.uid]);
-      const row = appUserRes.rows[0] || {};
-      const nextPreferred = preferredName !== undefined ? preferredName : row.preferred_name || null;
-      const nextUsername = username !== undefined ? username : row.username || slugifyUsername(fullName);
-      const nextHeadline = headline !== undefined ? headline : row.headline || "";
-      const nextBio = bio !== undefined ? bio : row.bio || "";
-      const nextLevel = academicLevel !== undefined ? academicLevel : row.academic_level || "";
-      const nextInterests = interests !== undefined ? interests : (Array.isArray(row.interests) ? row.interests : []);
+      const submittedName = body.fullName !== undefined ? validateProfileName(body.fullName) : undefined;
+      // A cleared field is stored as NULL, never as an empty string: the profile
+      // columns accept 1..N characters (or nothing), and "" violated that check
+      // so a save with an empty Faculty box failed outright.
+      const submittedPreferred = body.preferredName !== undefined ? validatePreferredName(body.preferredName) : undefined;
+      const headline = body.headline !== undefined ? clean(body.headline, 200) : undefined;
+      const bio = body.bio !== undefined ? clean(body.bio, 2000) : undefined;
+      const faculty = body.faculty !== undefined ? validateFaculty(body.faculty) : undefined;
+      const department = body.department !== undefined ? validateDepartment(body.department) : undefined;
+      const username = body.username !== undefined ? slugifyUsername(body.username, "student") : undefined;
+      const interests = Array.isArray(body.interests) ? body.interests.map((i) => clean(i, 60)).filter(Boolean).slice(0, 12) : undefined;
 
-      const nameWasChosen = body.fullName !== undefined || body.preferredName !== undefined;
-      await db.query(
-        `UPDATE app_users
-            SET full_name = $1, preferred_name = $2, username = $3, headline = $4, bio = $5,
-                academic_level = $6, interests = $7::jsonb, updated_at = now()
-          WHERE firebase_uid = $8`,
-        [fullName, nextPreferred, nextUsername, nextHeadline, nextBio, nextLevel, JSON.stringify(nextInterests), req.user.uid]
-      );
-
-      // Phone, origin, photo and faculty live on the same app_users row. The
-      // guarded codes keep older schemas from failing the whole save.
-      const extraSets = [];
-      const extraValues = [];
-      const pushExtra = (column, value) => {
-        extraValues.push(value);
-        extraSets.push(`${column} = $${extraValues.length}`);
-      };
-      if (phone !== undefined) pushExtra("phone_number", phone);
-      if (origin !== undefined) {
-        pushExtra("state_of_origin", origin.state_of_origin);
-        pushExtra("local_government_area", origin.local_government_area);
+      // ---- institution, level and state + LGA (shared registration code)
+      const registrationPatch = { ...(institution || {}) };
+      // A level only needs the registration writer when it actually changes (or
+      // when it travels with a new institution, which requires one).
+      const levelChanged = Boolean(level) && level !== clean(row.academic_level, 20);
+      if (level && (levelChanged || institution)) registrationPatch.level = level;
+      if (origin) {
+        registrationPatch.state_of_origin = origin.state_of_origin;
+        registrationPatch.local_government_area = origin.local_government_area;
       }
-      if (avatarUrl !== undefined) pushExtra("avatar_url", avatarUrl);
-      if (faculty !== undefined) pushExtra("faculty", faculty);
-      if (department !== undefined) pushExtra("department", department);
-      if (extraSets.length) {
+      if (Object.keys(registrationPatch).length) await applyRegistration(db, { uid: req.user.uid, input: registrationPatch });
+
+      // ---- the name the student typed is THE name everywhere
+      const shownName = clean(row.preferred_name, 120) || clean(row.full_name, 160);
+      const renaming = submittedName !== undefined && submittedName !== shownName;
+      const nextFullName = submittedName !== undefined ? submittedName : clean(row.full_name, 160);
+      let nextPreferred = row.preferred_name || null;
+      // A rename drops a stale preferred name so the saved name is the one that
+      // shows on the dashboard, in social and in every AI surface.
+      if (renaming) nextPreferred = null;
+      if (submittedPreferred !== undefined) nextPreferred = submittedPreferred;
+      const displayName = nextPreferred || nextFullName;
+
+      const coreValues = [];
+      const coreSets = [];
+      const extraValues = [];
+      const extraSets = [];
+      const addCore = (column, value) => { coreValues.push(value); coreSets.push(`${column} = $${coreValues.length}`); };
+      const addExtra = (column, value) => { extraValues.push(value); extraSets.push(`${column} = $${coreValues.length + extraValues.length}`); };
+
+      if (submittedName !== undefined || submittedPreferred !== undefined) {
+        addCore("full_name", nextFullName);
+        addCore("preferred_name", nextPreferred);
+      }
+      if (username !== undefined) addCore("username", username);
+      if (headline !== undefined) addCore("headline", headline);
+      if (bio !== undefined) addCore("bio", bio);
+      if (level) addCore("academic_level", level);
+      if (interests !== undefined) { coreValues.push(JSON.stringify(interests)); coreSets.push(`interests = $${coreValues.length}::jsonb`); }
+      // Columns that older deployments may not have yet stay in their own guard.
+      if (phone !== undefined) addExtra("phone_number", phone);
+      if (avatarUrl !== undefined) addExtra("avatar_url", avatarUrl);
+      if (faculty !== undefined) addExtra("faculty", faculty);
+      if (department !== undefined) addExtra("department", department);
+
+      if (coreSets.length || extraSets.length) {
+        const values = [...coreValues, ...extraValues];
+        const sets = [...coreSets, ...extraSets];
+        values.push(req.user.uid);
         try {
-          await db.query(
-            `UPDATE app_users SET ${extraSets.join(", ")}, updated_at = now() WHERE firebase_uid = $${extraValues.length + 1}`,
-            [...extraValues, req.user.uid]
-          );
+          await db.query(`UPDATE app_users SET ${sets.join(", ")}, updated_at = now() WHERE firebase_uid = $${values.length}`, values);
+        } catch (err) {
+          if (!["42P01", "42703"].includes(err?.code) || !coreSets.length) throw err;
+          // A schema without the optional columns still saves the profile itself.
+          const fallback = [...coreValues, req.user.uid];
+          await db.query(`UPDATE app_users SET ${coreSets.join(", ")}, updated_at = now() WHERE firebase_uid = $${fallback.length}`, fallback);
+        }
+      }
+
+      // ---- keep the one Fire Counsel identity (and Fire Counsel Social) in step
+      const nameChanged = submittedName !== undefined || submittedPreferred !== undefined;
+      const identityTouched = nameChanged || avatarUrl !== undefined || headline !== undefined
+        || bio !== undefined || interests !== undefined || faculty !== undefined || department !== undefined;
+      if (identityTouched) {
+        await ensureUnifiedUser(db, {
+          uid: req.user.uid,
+          email: req.user.email || current.email,
+          fullName: nameChanged ? displayName : (req.user.name || current.fullName),
+          role,
+          nameChosenByUser: nameChanged
+        });
+      }
+      if (faculty !== undefined) {
+        try {
+          await db.query("UPDATE fc_social.profiles SET faculty = $1, updated_at = now() WHERE firebase_uid = $2", [faculty || "", req.user.uid]);
         } catch (err) {
           if (!["42P01", "42703", "3F000"].includes(err?.code)) throw err;
         }
       }
 
-      // Keep Fire Counsel Social profile synced in the same Neon database.
-      try {
-        await db.query(
-          `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, headline, bio, academic_level, role, interests)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
-           ON CONFLICT (firebase_uid) DO UPDATE SET
-             username = EXCLUDED.username,
-             display_name = EXCLUDED.display_name,
-             headline = EXCLUDED.headline,
-             bio = EXCLUDED.bio,
-             academic_level = CASE WHEN EXCLUDED.academic_level <> '' THEN EXCLUDED.academic_level ELSE fc_social.profiles.academic_level END,
-             interests = EXCLUDED.interests,
-             updated_at = now()`,
-          [req.user.uid, nextUsername, nextPreferred || fullName, nextHeadline, nextBio, nextLevel, req.user.admin ? "admin" : "student", JSON.stringify(nextInterests)]
-        );
-      } catch (err) {
-        if (!["42P01", "3F000"].includes(err?.code)) throw err;
-      }
-
-      // A name the student typed is now their profile everywhere: it overrides the
-      // Google account and is pushed into the unified social identity (photo,
-      // institution and level included) instead of only the social row above. A
-      // photo-only save re-syncs too, so the social profile never keeps a stale face.
-      if (nameWasChosen || avatarUrl !== undefined) {
-        await ensureUnifiedUser(db, {
-          uid: req.user.uid,
-          email: req.user.email || current.email,
-          fullName: nextPreferred || fullName,
-          role: req.user.admin ? "admin" : "student",
-          nameChosenByUser: nameWasChosen
-        });
-      }
-
       if (nextPreferred) await upsertLearnerMemoryFact(db, req.user.uid, "preferred_name", nextPreferred, "profile");
-      if (nextLevel) await upsertLearnerMemoryFact(db, req.user.uid, "level", nextLevel, "profile");
-      if (nextInterests.length) await upsertLearnerMemoryFact(db, req.user.uid, "social_interests", nextInterests.join(", "), "profile");
+      if (level) await upsertLearnerMemoryFact(db, req.user.uid, "level", level, "profile");
+      if (interests?.length) await upsertLearnerMemoryFact(db, req.user.uid, "social_interests", interests.join(", "), "profile");
 
       const bundle = await readUnifiedUserBundle(db, req.user.uid);
       return res.json({ data: {
-        ...withUnifiedUser(bundle, current, req.user.admin ? "admin" : "student"),
+        ...withUnifiedUser(bundle, current, role),
         registration: registrationSummary(bundle.profile)
       } });
     } catch (error) { return handleError(res, error, "Could not save your profile."); }
+  });
+
+  /**
+   * The student's photo, sent as the JPEG bytes the browser already cropped, and
+   * stored in Neon with the rest of the profile. Served back from
+   * /media/avatar/<id>.jpg on this same origin.
+   */
+  router.post("/photo", express.raw({ type: () => true, limit: "3mb" }), async (req, res) => {
+    try {
+      const db = poolProvider();
+      const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (!buffer.length) return res.status(400).json({ error: "Choose a photo to upload.", code: "VALIDATION_ERROR" });
+      const saved = await saveStudentAvatar(db, { uid: req.user.uid, buffer });
+      await db.query("UPDATE app_users SET avatar_url = $1, updated_at = now() WHERE firebase_uid = $2", [saved.url, req.user.uid]);
+      const role = req.user.admin ? "admin" : "student";
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const bundle = await readUnifiedUserBundle(db, req.user.uid);
+      return res.status(201).json({ data: { url: saved.url, ...withUnifiedUser(bundle, current, role) } });
+    } catch (error) { return handleError(res, error, "Could not save your photo."); }
   });
 
   router.get("/dashboard", async (req, res) => {

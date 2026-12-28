@@ -29,6 +29,13 @@ if (!firebaseApp) {
 export const firebaseAuth = getAuth(firebaseApp);
 export { getRedirectResult, onAuthStateChanged, onIdTokenChanged, signOut };
 
+export async function updateAccountPhoto(photoURL) {
+  const user = currentAccount();
+  if (!photoURL) return;
+  const { updateProfile } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js");
+  await updateProfile(user, { photoURL });
+}
+
 let pendingMfaResolver = null;
 
 export function beginMfaChallenge(error) {

@@ -36,7 +36,9 @@ before(async () => {
     "016_learning_intelligence.sql",
     "019_sas_administration.sql",
     "024_student_profile_completion.sql",
-    "026_unified_student_social_workspace.sql"
+    "026_unified_student_social_workspace.sql",
+    "028_student_profile_editing.sql",
+    "029_social_administration_suite.sql"
   ]) {
     const sql = readFileSync(new URL(file, migDir), "utf8").replace(/CREATE EXTENSION IF NOT EXISTS vector;/gi, "");
     await db.exec(sql);
@@ -315,19 +317,21 @@ test("Student workspace creates exams, runs Victorious AI exam generation & mark
   }
 });
 
-test("Fire Counsel Social launches clean_real_only with zero fake demo posts, real student interaction, and Victorious AI writing desk", async (t) => {
+test("Fire Counsel Social launches with marked demo students, public real student interaction, and Victorious AI writing desk", async (t) => {
   const call = await startHarness(t);
   const pub = await call("/api/v1/social/public", { user: null });
   assert.equal(pub.status, 200);
-  assert.equal(pub.body.data.settings.feedMode, "clean_real_only");
+  assert.equal(pub.body.data.settings.feedMode, "public_with_demo");
   assert.equal(pub.body.data.announcements.length, 0);
   assert.equal(pub.body.data.circles.length, 0);
+  assert.equal(pub.body.data.profiles.filter((p) => p.isDemo).length, 14);
+  assert.equal(pub.body.data.posts.length, 5);
 
   const boot = await call("/api/v1/social/bootstrap");
   assert.equal(boot.status, 200);
-  assert.equal(boot.body.data.mode, "clean_real_only");
+  assert.equal(boot.body.data.mode, "public_with_demo");
   assert.equal(boot.body.data.meId, "student-1");
-  assert.equal(boot.body.data.posts.length, 0);
+  assert.equal(boot.body.data.posts.length, 5);
   assert.ok(boot.body.data.me.displayName);
 
   const dir = await call("/api/v1/workspace/students", { user: "student-1" });
@@ -343,6 +347,11 @@ test("Fire Counsel Social launches clean_real_only with zero fake demo posts, re
   // Student creates real post, comments, reacts, joins circle, messages another student
   const post = await call("/api/v1/social/posts", { method: "POST", user: "student-1", body: { title: "Offer & Acceptance Note", body: "Reviewing Carlill v Carbolic Smoke Ball Co tonight.", tags: ["Contract Law"] } });
   assert.equal(post.status, 201);
+  assert.equal(post.body.data.status, 'published');
+  assert.equal(post.body.data.audience, 'public');
+  const publicPost = await call(`/api/v1/social/public/posts/${post.body.data.id}`, { user: null });
+  assert.equal(publicPost.status, 200);
+  assert.equal(publicPost.body.data.id, post.body.data.id);
   const react = await call(`/api/v1/social/posts/${post.body.data.id}/react`, { method: "POST", user: "student-2" });
   assert.equal(react.status, 200);
   assert.equal(react.body.data.likeCount, 1);
@@ -520,4 +529,56 @@ test("Social polls round trip: composer pollOptions survive create, vote and boo
   assert.ok(poll, "the poll is in the bootstrap");
   assert.deepEqual(poll.pollOptions[0].voterIds, ["student-2"]);
   assert.deepEqual(poll.pollOptions[1].voterIds, []);
+});
+
+test("SMAS sees all accounts, student articles publish publicly, drafts stay private, and bulk demo deletion never reseeds", async (t) => {
+  const call = await startHarness(t);
+  await call('/api/v1/student/profile', { user: 'student-1' });
+  const appOnly = 'account-without-social';
+  await db.query("INSERT INTO app_users (firebase_uid, email, full_name, username) VALUES ($1,$2,$3,$4) ON CONFLICT (firebase_uid) DO NOTHING", [appOnly, 'app-only@example.invalid', 'App Only Student', 'app_only_student']);
+  const forbidden = await call('/api/v1/social/admin/overview', { user: 'student-1' });
+  assert.equal(forbidden.status, 403);
+  const overview = await call('/api/v1/social/admin/overview', { user: 'admin-1' });
+  assert.equal(overview.status, 200);
+  assert.ok(overview.body.data.profiles.some((p) => p.id === appOnly && p.email === 'app-only@example.invalid'));
+  assert.ok(overview.body.data.profiles.some((p) => p.id === 'student-1' && !p.isDemo), JSON.stringify(overview.body.data.profiles.map((p) => ({ id: p.id, demo: p.isDemo }))));
+  assert.ok(overview.body.data.profiles.some((p) => p.id === 'demo-mmaka' && p.isDemo));
+
+  const draft = await call('/api/v1/social/posts', { method: 'POST', user: 'student-1', body: { type: 'article', title: 'Private draft', body: 'Only the author should see this.', status: 'draft' } });
+  assert.equal(draft.status, 201);
+  const hidden = await call(`/api/v1/social/public/posts/${draft.body.data.id}`, { user: null });
+  assert.equal(hidden.status, 404);
+  const other = await call('/api/v1/social/bootstrap', { user: 'student-2' });
+  assert.equal(other.body.data.posts.some((p) => p.id === draft.body.data.id), false);
+  const own = await call('/api/v1/social/bootstrap', { user: 'student-1' });
+  assert.equal(own.body.data.posts.some((p) => p.id === draft.body.data.id), true);
+  const published = await call(`/api/v1/social/posts/${draft.body.data.id}`, { method: 'PATCH', user: 'student-1', body: { status: 'published', references: '1999 Constitution' } });
+  assert.equal(published.status, 200);
+  assert.equal(published.body.data.audience, 'public');
+  const publicArticle = await call(`/api/v1/social/public/posts/${draft.body.data.id}`, { user: null });
+  assert.equal(publicArticle.status, 200);
+  assert.equal(publicArticle.body.data.references, '1999 Constitution');
+  const notOwner = await call(`/api/v1/social/posts/${draft.body.data.id}`, { method: 'PATCH', user: 'student-2', body: { title: 'No' } });
+  assert.equal(notOwner.status, 403);
+
+  const privateChat = await call('/api/v1/social/conversations', { method: 'POST', user: 'student-1', body: { targetUserId: 'student-2' } });
+  const chat = await call(`/api/v1/social/conversations/${privateChat.body.data.id}/messages`, { user: 'complete-1' });
+  assert.equal(chat.status, 403);
+
+  const generated = await call('/api/v1/social/admin/demo-people', { method: 'POST', user: 'admin-1', body: { count: 2, withPosts: true } });
+  assert.equal(generated.status, 201);
+  assert.equal(generated.body.data.count, 2);
+  assert.ok(generated.body.data.created.every((p) => p.isDemo));
+  const removed = await call('/api/v1/social/admin/demo-people', { method: 'DELETE', user: 'admin-1' });
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.data.deleted, 16);
+  const after = await call('/api/v1/social/admin/overview', { user: 'admin-1' });
+  assert.equal(after.body.data.counts.demoProfiles, 0);
+  assert.ok(after.body.data.profiles.some((p) => p.id === 'student-1' && !p.isDemo));
+  assert.equal(after.body.data.posts.some((p) => p.id === 'demo-post-mmaka'), false);
+  assert.ok(after.body.data.auditLogs.some((a) => a.action === 'demo.delete_all'));
+  const again = await call('/api/v1/social/public', { user: null });
+  assert.equal(again.body.data.demoMode, false);
+  assert.equal(again.body.data.settings.feedMode, 'clean_real_only');
+  assert.equal(again.body.data.profiles.some((p) => p.isDemo), false);
 });

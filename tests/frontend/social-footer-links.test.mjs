@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
-const socialHref = "/student-workspace?tab=social";
+const socialHref = "/social.html";
 
 test("Fire Counsel Social footer URL opens the real Student Workspace Social tab", () => {
   const app = read("student-workspace/src/App.tsx");
@@ -24,7 +24,7 @@ test("homepage and shared footer data use the canonical Social deep link", () =>
 
   const defaults = read("backend/src/routes/sitePages.js");
   assert.ok(defaults.includes(`{ label: "Fire Counsel Social", href: "${socialHref}" }`), "shared site footer default targets the Social tab");
-  assert.doesNotMatch(defaults, /href: ["']\.\/social\.html/, "no default shared footer points to the retired, unserved page");
+  assert.doesNotMatch(defaults, /href: ["']\.\/social\.html/, "public footer links use the canonical root path");
 });
 
 test("every navigational site footer includes Fire Counsel Social", () => {
@@ -51,7 +51,7 @@ test("every navigational site footer includes Fire Counsel Social", () => {
 
 test("old published homepage footer entries are repaired and missing Social links are restored", () => {
   const source = read("site.js");
-  assert.match(source, /const FIRE_COUNSEL_SOCIAL_HREF = "\/student-workspace\?tab=social"/);
+  assert.match(source, /const FIRE_COUNSEL_SOCIAL_HREF = "\/social\.html"/);
   assert.match(source, /function ensureSocialLink\(items\)/);
   assert.match(source, /socialColumn\.items = ensureSocialLink\(socialColumn\.items\)/);
   assert.match(source, /communityColumn\.items = ensureSocialLink\(communityColumn\.items\)/);

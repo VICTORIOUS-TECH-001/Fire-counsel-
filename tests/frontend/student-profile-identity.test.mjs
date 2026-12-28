@@ -71,11 +71,9 @@ test("Fire Counsel Social shows the same student profile", () => {
   assert.match(social, /import \{[^}]*studentProfileToSocialProfile[^}]*\} from '\.\.\/\.\.\/shared\/socialLogic\.ts'/);
   assert.match(social, /const meProfile: SocialProfile = boot\?\.me \?\? boot\?\.profiles\.find\(\(p\) => p\.id === user\.id\) \?\? studentProfileToSocialProfile\(user\);/);
 
-  // Social lives inside the authenticated workspace; the retired /social.html
-  // destination must not be linked from the workspace any more.
-  for (const file of ["student-workspace/src/components/social/SocialPage.tsx", "student-workspace/src/components/OverviewPage.tsx", "student-workspace/src/components/WorkspaceShell.tsx"]) {
-    assert.doesNotMatch(read(file), /social\.html/, `${file} no longer links the retired page`);
-  }
+  // The workspace mounts the same public UI; its in-app tab stays available.
+  assert.match(social, /mountSocial\(root\.current/);
+  assert.match(social, /user: meProfile/);
 });
 
 test("the backend resolves one identity and pushes it into the social row", () => {
@@ -102,12 +100,14 @@ test("the backend resolves one identity and pushes it into the social row", () =
   assert.match(accounts, /'\{nameSource\}', '"student"'::jsonb/, "completing registration makes the name the student's own");
 
   const socialRoute = read("backend/src/routes/social.js");
-  assert.match(socialRoute, /if \(body\.displayName !== undefined\) \{[\s\S]*?nameChosenByUser: true/);
+  assert.match(socialRoute, /const renaming = submittedName !== undefined && submittedName !== clean\(current\.fullName, 120\);/);
+  assert.match(socialRoute, /if \(effectiveName !== undefined\) \{[\s\S]*?nameChosenByUser: true/);
   const unifiedRoute = read("backend/src/routes/unifiedStudent.js");
-  assert.match(unifiedRoute, /const nameWasChosen = body\.fullName !== undefined \|\| body\.preferredName !== undefined;/);
+  assert.match(unifiedRoute, /const nameChanged = submittedName !== undefined \|\| submittedPreferred !== undefined;/);
   // A name save AND a photo save re-run the unified identity sync, so the social
   // row can never keep a stale name or a stale face.
-  assert.match(unifiedRoute, /if \(nameWasChosen \|\| avatarUrl !== undefined\) \{[\s\S]*?nameChosenByUser: nameWasChosen/);
+  assert.match(unifiedRoute, /if \(identityTouched\) \{[\s\S]*?nameChosenByUser: nameChanged/);
+  assert.match(unifiedRoute, /avatarUrl !== undefined/, "a photo save counts as an identity change");
   const profileRoute = read("backend/src/routes/studentProfile.js");
   assert.match(profileRoute, /async function pushUnifiedIdentity\(req, identity, name\)/);
   assert.match(profileRoute, /UPDATE app_users SET avatar_url = COALESCE\(NULLIF\(avatar_url, ''\), \$2\) WHERE firebase_uid = \$1/, "the Google photo is adopted until the student sets one");

@@ -264,21 +264,75 @@ export async function loadCurrentStudentProfile(): Promise<{
   };
 }
 
-/** Updates the signed-in student's unified Neon profile. */
-export async function updateStudentProfile(patch: {
+/** The academic levels the server accepts, in the order the form shows them. */
+export const ACADEMIC_LEVEL_OPTIONS = Object.freeze([
+  '100 Level', '200 Level', '300 Level', '400 Level', '500 Level', '600 Level', 'Postgraduate', 'Other',
+]);
+
+/**
+ * Every field the Student Profile card can edit, saved in one request.
+ * Institution, level and state + LGA are written by the same validated
+ * registration code Complete Profile uses, so they are always accepted here —
+ * on any phone or browser, with no installation binding in the way.
+ */
+export interface StudentProfilePatch {
   fullName?: string;
+  preferredName?: string | null;
   academicLevel?: string;
+  institutionId?: string;
+  institutionRequest?: string;
+  stateOfOrigin?: string;
+  localGovernmentArea?: string;
   bio?: string;
+  headline?: string;
   avatarUrl?: string | null;
   phone?: string | null;
   faculty?: string;
   department?: string;
-}): Promise<UserProfile> {
+  interests?: string[];
+}
+
+/** Updates the signed-in student's unified Neon profile. */
+export async function updateStudentProfile(patch: StudentProfilePatch): Promise<UserProfile> {
   const payload = await apiFetch<UnifiedProfileResponse>('/api/v1/student/profile', {
     method: 'PATCH',
     body: JSON.stringify(patch),
   });
   return mapUnifiedUserToProfile(payload, googleIdentityFor(currentFirebaseUser()));
+}
+
+/**
+ * Uploads the already-cropped photo bytes and returns the URL the profile now
+ * carries. The photo is stored with the profile in Neon and served from this
+ * same origin (/media/avatar/…), so nothing depends on a reachable third party.
+ */
+export async function uploadStudentPhoto(image: Blob): Promise<string> {
+  const res = await authorizedFetch('/api/v1/student/photo', {
+    method: 'POST',
+    headers: { 'Content-Type': image.type || 'image/jpeg' },
+    body: image,
+  });
+  const body = await res.json().catch(() => null) as
+    | { data?: { url?: string; user?: { avatarUrl?: string | null } }; error?: unknown; code?: string }
+    | null;
+  const message = typeof body?.error === 'string'
+    ? body.error
+    : (body?.error as { message?: string } | undefined)?.message;
+  if (!res.ok) throw new ApiError(message || `Could not save your photo (${res.status}).`, res.status, body?.code);
+  const url = body?.data?.url || body?.data?.user?.avatarUrl;
+  if (!url) throw new ApiError('Your photo was saved but the profile did not come back. Reload the page.', 500, 'PHOTO_URL_MISSING');
+  return url;
+}
+
+/** A readable sentence for any failure the student can hit while saving. */
+export function describeSaveError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.message) return err.message;
+  const message = err instanceof Error ? err.message : '';
+  if (/failed to fetch|network ?error|load failed|networkrequestfailed|fetch failed/i.test(message)) {
+    return 'We could not reach Fire Counsel. Check your connection and try again.';
+  }
+  if (/timeout|timed out/i.test(message)) return 'The save timed out. Check your connection and try again.';
+  return message || fallback;
 }
 
 /** Nigeria states + LGAs and the accepted academic levels, from the profile API. */

@@ -28,4 +28,6 @@ export const EXPECTED_TABLES = Object.freeze([
   "student_avatars",
   // 029: Cloudflare R2 object-storage metadata layer
   "storage_objects", "storage_object_links"
+  // 028: the student's own profile photo, stored with the rest of the profile.
+  "student_avatars"
 ]);

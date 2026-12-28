@@ -136,8 +136,8 @@ async function loadPeople(mySession = session) {
     list.innerHTML = people.map((p) => `<article class="social-person">
       ${avatar(p.displayName, p.id)}
       <div class="social-person-meta">
-        <strong>${escapeHTML(p.displayName || p.username || "Unknown")}</strong> ${p.role === "admin" ? `<span class="social-badge social-badge-ann">Admin</span>` : ""}
-        <small>@${escapeHTML(p.username || "")} · ${escapeHTML(p.academicLevel || "")} · ${escapeHTML(p.institution || "")}</small>
+        <strong>${escapeHTML(p.displayName || p.username || "Unknown")}</strong> ${p.role === "admin" ? `<span class="social-badge social-badge-ann">Admin</span>` : ""} ${p.isDemo || p.isPseudo || /^(demo|pseudo)-/.test(p.id || '') ? '<span class="social-badge social-badge-ann">Demo</span>' : ''}
+        <small>@${escapeHTML(p.username || "")} · ${escapeHTML(p.academicLevel || "")} · ${escapeHTML(p.institution || "")}${p.email ? ` · ${escapeHTML(p.email)}` : ''}</small>
         <p>${escapeHTML(p.headline || p.bio || "")}</p>
       </div>
       <div class="social-person-actions">
@@ -253,6 +253,15 @@ async function createDemoPeople() {
   }
 }
 
+async function deleteDemoPeople() {
+  if (!verified || !confirm('Delete ALL demo accounts and their content? Real accounts are never included.')) return;
+  try {
+    const body = await api('/api/v1/social/admin/demo-people', { method: 'DELETE' });
+    setText('#social-people-status', `Deleted ${body.data.deleted} demo accounts.`, 'ok');
+    loadPeople(session); loadOverview(session);
+  } catch (error) { setText('#social-people-status', error.message, 'error'); }
+}
+
 async function deletePerson(id) {
   if (!verified) return;
   if (!confirm("Delete this person and everything they posted? This cannot be undone.")) return;
@@ -366,6 +375,7 @@ $("#social-post-search")?.addEventListener("input", () => { clearTimeout(window.
 $("#social-people-search")?.addEventListener("input", () => { clearTimeout(window.__socialPeopleSearch); window.__socialPeopleSearch = setTimeout(() => loadPeople(session), 300); });
 
 $("#social-demo-create")?.addEventListener("click", createDemoPeople);
+$("#social-demo-delete")?.addEventListener("click", deleteDemoPeople);
 $("#social-ann-submit")?.addEventListener("click", postAnnouncement);
 $("#social-circle-submit")?.addEventListener("click", createCircle);
 $("#social-set-save")?.addEventListener("click", saveSettings);

@@ -2,10 +2,9 @@
 // using the SAME Firebase Auth, SAME Neon database, and SAME Victorious Tech AI
 // key already in Render.
 //
-// Launch mode: clean_real_only — NO fake seeded demo students or fake posts.
-// Real Fire Counsel student profiles, empty feed ready for real posts + official
-// admin announcements, real Study Circles ready to join/create, real student
-// directory & direct messages, and Victorious AI Writing Desk.
+// Published student posts and articles are public immediately; administration
+// moderates published content, never approves it. The explicitly marked demo
+// community is seeded once and can be permanently removed in SMAS.
 import { randomUUID } from "node:crypto";
 import express from "express";
 import { getPool } from "../config/database.js";
@@ -13,9 +12,49 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { createAdminRequestGate } from "../middleware/adminRateLimit.js";
 import { SOCIAL_AI_ACTIONS, describeUnifiedAi, runSocialAiWithVictorious } from "../services/ai/victorious.js";
-import { ensureUnifiedUser } from "../services/unifiedUsers.js";
+import { ensureUnifiedUser, upsertLearnerMemoryFact } from "../services/unifiedUsers.js";
+import { applyRegistration } from "../services/studentAccounts.js";
+import { validateLevel } from "../services/sas/students.js";
+import { auditSocial, deleteSocialProfile, ensureSocialDemo, isDemoProfile } from "../services/socialDemo.js";
+import { demoCommunity, isDemoId } from "../../../social-demo.mjs";
 
 const clean = (v, max = 4000) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, max);
+const publishedPublic = (post) => post && (post.status || "published") === "published" && (post.audience || "public") === "public";
+const safeImage = (value) => {
+  const text = String(value || "").trim();
+  if (/^\/assets\/[a-zA-Z0-9_./-]+\.(?:png|jpe?g|webp|gif)$/i.test(text)) return text;
+  if (/^https:\/\/[^\s"'<>]+$/i.test(text) && text.length <= 1500) return text;
+  if (/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(text) && text.length <= 1_450_000) return text;
+  return "";
+};
+const safeVideo = (value) => /^https:\/\/[^\s"'<>]+$/i.test(String(value || "")) ? String(value).slice(0, 1500) : "";
+const profileId = (value) => String(value?.firebase_uid || value?.id || "");
+const feedMode = (profiles) => profiles.some((p) => p.isDemo) ? 'public_with_demo' : 'clean_real_only';
+async function adminProfiles(db, query = '') {
+  const [social, accounts] = await Promise.all([
+    db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC"),
+    db.query("SELECT firebase_uid, email, full_name, preferred_name, username, headline, bio, avatar_url, profile_photo_url, academic_level, interests, created_at, updated_at FROM app_users ORDER BY updated_at DESC").catch(() => ({ rows: [] }))
+  ]);
+  const accountsById = new Map(accounts.rows.map((row) => [row.firebase_uid, row]));
+  const rows = social.rows.map((row) => ({ ...row, email: accountsById.get(row.firebase_uid)?.email || '' }));
+  const existing = new Set(rows.map(profileId));
+  for (const account of accounts.rows) {
+    if (existing.has(account.firebase_uid)) continue;
+    rows.push({ firebase_uid: account.firebase_uid, email: account.email, username: account.username || account.firebase_uid, display_name: account.preferred_name || account.full_name, headline: account.headline, bio: account.bio, avatar_url: account.avatar_url || account.profile_photo_url, academic_level: account.academic_level, interests: account.interests, role: 'student', created_at: account.created_at, updated_at: account.updated_at });
+  }
+  const needle = String(query || '').toLowerCase();
+  return rows.map(mapProfile).filter((p) => !needle || `${p.displayName} ${p.username} ${p.institution} ${p.headline} ${p.email}`.toLowerCase().includes(needle));
+}
+async function participant(db, id, uid) {
+  const { rows } = await db.query("SELECT data FROM fc_social.conversations WHERE id = $1", [id]);
+  return rows[0]?.data && Array.isArray(rows[0].data.participantIds) && rows[0].data.participantIds.includes(uid) ? rows[0].data : null;
+}
+
+async function notify(db, targetId, actor, type, summary, target) {
+  if (!targetId || targetId === actor?.uid || !db) return;
+  const id = `notif-${randomUUID().slice(0, 12)}`;
+  await db.query("INSERT INTO fc_social.notifications (id, data) VALUES ($1,$2::jsonb)", [id, JSON.stringify({ id, userId: targetId, actorId: actor?.uid, actorName: actor?.name || 'A student', type, summary, targetId: target, read: false, createdAt: new Date().toISOString() })]);
+}
 
 export const DEFAULT_SOCIAL_SETTINGS = Object.freeze({
   pageTitle: "Fire Counsel Social",
@@ -29,7 +68,7 @@ export const DEFAULT_SOCIAL_SETTINGS = Object.freeze({
   allowStudentPosts: true,
   allowCircleCreation: true,
   allowDirectMessages: true,
-  feedMode: "clean_real_only"
+  feedMode: "public_with_demo"
 });
 
 export function createSocialRouter({
@@ -59,28 +98,53 @@ export function createSocialRouter({
     return DEFAULT_SOCIAL_SETTINGS;
   }
 
-  // Public read of social page settings & official announcements (clean real content only).
+  // Public read of published content. Private drafts and direct messages never
+  // enter this endpoint. The unconfigured preview is explicitly demo data.
   router.get("/public", async (_req, res) => {
     res.set("Cache-Control", "no-cache");
-    if (!configured()) return res.json({ data: { settings: DEFAULT_SOCIAL_SETTINGS, announcements: [], circles: [] } });
+    if (!configured()) return res.json({ data: { settings: DEFAULT_SOCIAL_SETTINGS, ...demoCommunity(), circles: [], preview: true } });
     try {
       const db = poolProvider();
-      const [settings, annRes, circRes] = await Promise.all([
+      await ensureSocialDemo(db);
+      const [settings, profiles, posts, groups, stories, comments] = await Promise.all([
         readSocialSettings(db),
-        db.query("SELECT data FROM fc_social.posts WHERE data->>'isAnnouncement' = 'true' AND data->>'status' <> 'deleted' ORDER BY updated_at DESC LIMIT 10").catch(() => ({ rows: [] })),
-        db.query("SELECT data FROM fc_social.\"groups\" ORDER BY updated_at DESC LIMIT 20").catch(() => ({ rows: [] }))
+        db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC LIMIT 200"),
+        db.query("SELECT data FROM fc_social.posts ORDER BY updated_at DESC LIMIT 150"),
+        db.query("SELECT data FROM fc_social.\"groups\" ORDER BY updated_at DESC LIMIT 30"),
+        db.query("SELECT data FROM fc_social.stories ORDER BY updated_at DESC LIMIT 60"),
+        db.query("SELECT data FROM fc_social.comments ORDER BY updated_at DESC LIMIT 400")
       ]);
-      return res.json({
-        data: {
-          settings,
-          announcements: annRes.rows.map((r) => mapPost(r.data)),
-          circles: circRes.rows.map((r) => mapGroup(r.data))
-        }
-      });
+      const publicPosts = posts.rows.map((r) => mapPost(r.data)).filter(publishedPublic);
+      const postIds = new Set(publicPosts.map((p) => p.id));
+      const mappedProfiles = profiles.rows.map(mapProfile);
+      return res.json({ data: {
+        settings: { ...settings, feedMode: feedMode(mappedProfiles) }, profiles: mappedProfiles, posts: publicPosts,
+        comments: comments.rows.map((r) => mapComment(r.data)).filter((c) => postIds.has(c.postId) && !c.deleted),
+        announcements: publicPosts.filter((p) => p.isAnnouncement),
+        circles: groups.rows.map((r) => mapGroup(r.data)).filter((g) => g.visibility !== 'private'),
+        groups: groups.rows.map((r) => mapGroup(r.data)).filter((g) => g.visibility !== 'private'),
+        stories: stories.rows.map((r) => r.data).filter((s) => !s.expiresAt || new Date(s.expiresAt) > new Date()),
+        demoMode: mappedProfiles.some((p) => p.isDemo), preview: false
+      } });
     } catch {
-      return res.json({ data: { settings: DEFAULT_SOCIAL_SETTINGS, announcements: [], circles: [] } });
+      return res.json({ data: { settings: DEFAULT_SOCIAL_SETTINGS, ...demoCommunity(), circles: [], preview: true } });
     }
   });
+
+  router.get("/public/posts/:id", async (req, res) => {
+    if (!configured()) {
+      const post = demoPostsForPreview().find((p) => p.id === req.params.id);
+      return post ? res.json({ data: post }) : res.status(404).json({ error: 'Post not found.', code: 'NOT_FOUND' });
+    }
+    try {
+      const { rows } = await poolProvider().query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
+      const post = rows[0] ? mapPost(rows[0].data) : null;
+      if (!publishedPublic(post)) return res.status(404).json({ error: 'Post not found.', code: 'NOT_FOUND' });
+      return res.json({ data: post });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  function demoPostsForPreview() { return demoCommunity().posts; }
 
   // Public secret-free Social AI status (registered before verifyToken).
   router.get("/ai/status", (_req, res) => {
@@ -100,18 +164,23 @@ export function createSocialRouter({
   router.get("/bootstrap", async (req, res) => {
     try {
       const db = poolProvider();
+      await ensureSocialDemo(db);
       const role = req.user.admin ? "admin" : "student";
       const meUser = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
-      const [settings, profilesRes, postsRes, commentsRes, groupsRes, followsRes, bookmarksRes, convsRes, notifsRes] = await Promise.all([
+      const [settings, profilesRes, postsRes, commentsRes, groupsRes, followsRes, bookmarksRes, convsRes, notifsRes, storiesRes, friendsRes, blocksRes, requestsRes] = await Promise.all([
         readSocialSettings(db),
         db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC LIMIT 200"),
-        db.query("SELECT data FROM fc_social.posts WHERE COALESCE(data->>'status','published') <> 'deleted' ORDER BY updated_at DESC LIMIT 100"),
-        db.query("SELECT data FROM fc_social.comments ORDER BY updated_at DESC LIMIT 300"),
+        db.query("SELECT data FROM fc_social.posts ORDER BY updated_at DESC LIMIT 150"),
+        db.query("SELECT data FROM fc_social.comments ORDER BY updated_at DESC LIMIT 400"),
         db.query("SELECT data FROM fc_social.\"groups\" ORDER BY updated_at DESC LIMIT 100"),
-        db.query("SELECT data FROM fc_social.follows WHERE data->>'followerId' = $1", [req.user.uid]),
-        db.query("SELECT id FROM fc_social.bookmarks WHERE data->>'userId' = $1", [req.user.uid]),
+        db.query("SELECT data FROM fc_social.follows WHERE data->>'followerId' = $1 OR data->>'followingId' = $1", [req.user.uid]),
+        db.query("SELECT data FROM fc_social.bookmarks WHERE data->>'userId' = $1", [req.user.uid]),
         db.query("SELECT data FROM fc_social.conversations WHERE data->'participantIds' ? $1 ORDER BY updated_at DESC LIMIT 50", [req.user.uid]),
-        db.query("SELECT data FROM fc_social.notifications WHERE data->>'userId' = $1 ORDER BY updated_at DESC LIMIT 40", [req.user.uid])
+        db.query("SELECT data FROM fc_social.notifications WHERE data->>'userId' = $1 ORDER BY updated_at DESC LIMIT 100", [req.user.uid]),
+        db.query("SELECT data FROM fc_social.stories ORDER BY updated_at DESC LIMIT 60"),
+        db.query("SELECT data FROM fc_social.friendships WHERE data->>'userA' = $1 OR data->>'userB' = $1", [req.user.uid]),
+        db.query("SELECT data FROM fc_social.blocks WHERE data->>'blockerId' = $1 OR data->>'blockedId' = $1", [req.user.uid]),
+        db.query("SELECT data FROM fc_social.friend_requests WHERE data->>'fromUserId' = $1 OR data->>'toUserId' = $1", [req.user.uid])
       ]);
 
       const meProfile = profilesRes.rows.find((p) => p.firebase_uid === req.user.uid);
@@ -122,8 +191,22 @@ export function createSocialRouter({
         avatarUrl: meUser.avatarUrl, role, hue: 24, verified: role === "admin",
         followerCount: 0, followingCount: 0, joinedAt: new Date().toISOString()
       };
-      const followsList = followsRes.rows.map((r) => r.data).filter(Boolean);
-      const bookmarkList = bookmarksRes.rows.map((r) => ({ userId: req.user.uid, postId: String(r.id).split(":").slice(1).join(":") || r.id, createdAt: new Date().toISOString() }));
+      if (me && !mappedProfiles.some((p) => p.id === me.id)) mappedProfiles.unshift(me);
+      const followsList = followsRes.rows.map((r) => r.data).filter((f) => f && f.followerId && f.followingId);
+      const following = new Set(followsList.filter((f) => f.followerId === req.user.uid).map((f) => f.followingId));
+      const friendships = friendsRes.rows.map((r) => r.data).filter(Boolean);
+      const friends = new Set(friendships.map((f) => f.userA === req.user.uid ? f.userB : f.userA));
+      const bookmarkList = bookmarksRes.rows.map((r) => r.data).filter(Boolean);
+      const visiblePosts = postsRes.rows.map((r) => mapPost(r.data)).filter((p) => {
+        if (p.authorId === req.user.uid) return p.status !== 'deleted' && p.status !== 'removed';
+        if (!p || (p.status || 'published') !== 'published') return false;
+        if (publishedPublic(p)) return true;
+        if (p.audience === 'followers') return following.has(p.authorId);
+        if (p.audience === 'friends') return friends.has(p.authorId);
+        if (p.audience === 'group') return groupsRes.rows.some((r) => r.data?.id === p.groupId && Array.isArray(r.data.memberIds) && r.data.memberIds.includes(req.user.uid));
+        return false;
+      });
+      const visibleIds = new Set(visiblePosts.map((p) => p.id));
       const allMsgs = [];
       if (convsRes.rows.length) {
         const convIds = convsRes.rows.map((r) => r.data?.id).filter(Boolean);
@@ -134,26 +217,27 @@ export function createSocialRouter({
       }
       return res.json({
         data: {
-          mode: "clean_real_only",
+          mode: feedMode(mappedProfiles),
           meId: req.user.uid,
-          settings,
+          settings: { ...settings, feedMode: feedMode(mappedProfiles) },
           me,
           profiles: mappedProfiles,
-          posts: postsRes.rows.map((r) => mapPost(r.data)),
-          comments: commentsRes.rows.map((r) => mapComment(r.data)),
+          posts: visiblePosts,
+          comments: commentsRes.rows.map((r) => mapComment(r.data)).filter((c) => visibleIds.has(c.postId) && !c.deleted),
           groups: groupsRes.rows.map((r) => mapGroup(r.data)),
-          stories: [],
+          stories: storiesRes.rows.map((r) => r.data).filter((s) => !s.expiresAt || new Date(s.expiresAt) > new Date()),
           events: [],
           follows: followsList,
-          followingIds: followsList.map((f) => f.followingId).filter(Boolean),
+          followingIds: [...following],
           bookmarks: bookmarkList,
           bookmarkedPostIds: bookmarkList.map((b) => b.postId),
-          friendships: [],
-          friendRequests: [],
-          blocks: [],
+          friendships,
+          friendRequests: requestsRes.rows.map((r) => r.data).filter(Boolean),
+          blocks: blocksRes.rows.map((r) => r.data).filter(Boolean),
           conversations: convsRes.rows.map((r) => mapConversation(r.data)),
           messages: allMsgs,
-          notifications: notifsRes.rows.map((r) => mapNotification(r.data))
+          notifications: notifsRes.rows.map((r) => mapNotification(r.data)),
+          demoMode: mappedProfiles.some((p) => p.isDemo)
         }
       });
     } catch (error) { return handleError(res, error); }
@@ -169,11 +253,18 @@ export function createSocialRouter({
         return res.status(403).json({ error: "Student posting is currently paused by the administrator.", code: "POSTING_DISABLED" });
       }
       const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: isAdmin ? "admin" : "student" });
-      const bodyText = clean(req.body?.body || req.body?.content, 8000);
+      const bodyText = clean(req.body?.body || req.body?.content, 12000);
       const title = clean(req.body?.title, 240);
-      const type = ["text", "article", "question", "poll", "announcement"].includes(req.body?.type) ? req.body.type : "text";
+      const requestedType = clean(req.body?.type, 30);
+      const type = ["text", "post", "article", "question", "poll", "discussion", "achievement", "reel", "announcement"].includes(requestedType) ? requestedType : "text";
       const isAnnouncement = Boolean(req.body?.isAnnouncement && isAdmin) || type === "announcement" && isAdmin;
       if (!bodyText && !title) return res.status(400).json({ error: "Write something to post.", code: "VALIDATION_ERROR" });
+      if (type === 'article' && !title) return res.status(400).json({ error: 'Give your article a title.', code: 'VALIDATION_ERROR' });
+      if (type === 'poll' && (!Array.isArray(req.body?.pollOptions) || req.body.pollOptions.length < 2)) return res.status(400).json({ error: 'Add at least two poll options.', code: 'VALIDATION_ERROR' });
+      const requestedStatus = clean(req.body?.status, 20);
+      const status = requestedStatus === 'draft' ? 'draft' : 'published';
+      const requestedAudience = clean(req.body?.audience, 20);
+      const audience = status === 'draft' && ['public', 'followers', 'friends', 'group', 'private'].includes(requestedAudience) ? requestedAudience : 'public';
 
       const id = `post-${randomUUID().slice(0, 12)}`;
       const rawPollOptions = Array.isArray(req.body?.pollOptions)
@@ -193,23 +284,28 @@ export function createSocialRouter({
         isAnnouncement,
         isPinned: isAnnouncement || Boolean(req.body?.isPinned && isAdmin),
         title: title || "",
+        subtitle: clean(req.body?.subtitle, 300),
         body: bodyText,
         groupId: clean(req.body?.groupId, 80) || null,
-        tags: Array.isArray(req.body?.tags) ? req.body.tags.map((t) => clean(t, 40)).filter(Boolean).slice(0, 8) : [],
+        tags: Array.isArray(req.body?.tags) ? req.body.tags.map((t) => clean(t, 40)).filter(Boolean).slice(0, 10) : [],
         aiAssisted: Boolean(req.body?.aiAssisted),
         likes: [],
         likeCount: 0,
         commentCount: 0,
-        mediaUrls: [],
+        mediaUrls: Array.isArray(req.body?.mediaUrls) ? req.body.mediaUrls.map(safeImage).filter(Boolean).slice(0, 4) : [],
+        coverImage: safeImage(req.body?.coverImage),
+        videoUrl: safeVideo(req.body?.videoUrl),
+        videoPoster: safeImage(req.body?.videoPoster),
+        references: clean(req.body?.references, 4000),
         views: 0,
         viewCount: 0,
         reactionsByUser: {},
         repostUserIds: [],
-        audience: "public",
-        category: "",
+        audience,
+        category: clean(req.body?.category, 80) || 'General',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        status: "published"
+        status
       };
       if (poll) {
         post.poll = poll;
@@ -220,12 +316,46 @@ export function createSocialRouter({
     } catch (error) { return handleError(res, error, "Could not create post."); }
   });
 
+  router.patch("/posts/:id", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
+      if (!rows.length) return res.status(404).json({ error: 'Post not found.', code: 'NOT_FOUND' });
+      const post = rows[0].data;
+      if (post.authorId !== req.user.uid && !req.user.admin) return res.status(403).json({ error: 'You can only edit your own posts.', code: 'FORBIDDEN' });
+      const body = req.body || {};
+      const title = body.title !== undefined ? clean(body.title, 240) : post.title;
+      const text = body.body !== undefined ? clean(body.body, 12000) : post.body;
+      if (!text && !title) return res.status(400).json({ error: 'Write something to post.', code: 'VALIDATION_ERROR' });
+      const status = body.status === 'draft' ? 'draft' : body.status === 'published' ? 'published' : post.status || 'published';
+      if (post.type === 'article' && !title) return res.status(400).json({ error: 'Give your article a title.', code: 'VALIDATION_ERROR' });
+      const next = { ...post, title, body: text, status, audience: status === 'published' ? 'public' : post.audience || 'public', updatedAt: new Date().toISOString() };
+      if (body.subtitle !== undefined) next.subtitle = clean(body.subtitle, 300);
+      if (body.category !== undefined) next.category = clean(body.category, 80);
+      if (body.references !== undefined) next.references = clean(body.references, 4000);
+      if (Array.isArray(body.tags)) next.tags = body.tags.map((t) => clean(t, 40)).filter(Boolean).slice(0, 10);
+      if (body.coverImage !== undefined) next.coverImage = safeImage(body.coverImage);
+      if (Array.isArray(body.mediaUrls)) next.mediaUrls = body.mediaUrls.map(safeImage).filter(Boolean).slice(0, 4);
+      if (body.videoUrl !== undefined) next.videoUrl = safeVideo(body.videoUrl);
+      if (body.videoPoster !== undefined) next.videoPoster = safeImage(body.videoPoster);
+      if (Array.isArray(body.pollOptions) && post.type === 'poll') {
+        const options = body.pollOptions.map((o) => typeof o === 'string' ? o : o?.text).map((t) => clean(t, 140)).filter(Boolean).slice(0, 6);
+        if (options.length < 2) return res.status(400).json({ error: 'Add at least two poll options.', code: 'VALIDATION_ERROR' });
+        next.pollOptions = options.map((text, index) => ({ id: `opt-${index}`, text, voterIds: post.pollOptions?.[index]?.voterIds || [] }));
+        next.poll = { options: next.pollOptions.map(({ id, text: label }) => ({ id, text: label })), votes: post.poll?.votes || {}, totalVotes: post.poll?.totalVotes || 0 };
+      }
+      await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(next), post.id]);
+      return res.json({ data: mapPost(next) });
+    } catch (error) { return handleError(res, error); }
+  });
+
   router.post("/posts/:id/react", async (req, res) => {
     try {
       const db = poolProvider();
       const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const post = rows[0].data;
+      if (!publishedPublic(post) && post.authorId !== req.user.uid) return res.status(404).json({ error: 'Post not found.', code: 'NOT_FOUND' });
       const requested = typeof req.body?.kind === "string" ? req.body.kind : "like";
       const kind = ["like", "insightful", "applaud"].includes(requested) ? requested : "like";
       const reactions = reactionsObject(post.reactionsByUser);
@@ -237,6 +367,7 @@ export function createSocialRouter({
       post.likeCount = post.likes.length;
       post.updatedAt = new Date().toISOString();
       await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(post), post.id]);
+      if (merged[req.user.uid] === kind) await notify(db, post.authorId, req.user, 'reaction', 'liked your post', post.id);
       return res.json({ data: mapPost(post) });
     } catch (error) { return handleError(res, error); }
   });
@@ -249,6 +380,7 @@ export function createSocialRouter({
       if (rows[0].data.authorId !== req.user.uid && !req.user.admin) {
         return res.status(403).json({ error: "You can only delete your own posts.", code: "FORBIDDEN" });
       }
+      await db.query("DELETE FROM fc_social.comments WHERE data->>'postId' = $1", [req.params.id]);
       await db.query("DELETE FROM fc_social.posts WHERE id = $1", [req.params.id]);
       return res.status(204).end();
     } catch (error) { return handleError(res, error); }
@@ -262,10 +394,11 @@ export function createSocialRouter({
       const body = clean(req.body?.body, 2000);
       if (!body) return res.status(400).json({ error: "Write a comment.", code: "VALIDATION_ERROR" });
       const cRes = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
-      if (!cRes.rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
+      if (!cRes.rows.length || !publishedPublic(cRes.rows[0].data) && cRes.rows[0].data.authorId !== req.user.uid) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const comment = {
         id: `cmt-${randomUUID().slice(0, 10)}`,
         postId: req.params.id,
+        parentId: clean(req.body?.parentId, 128) || null,
         authorId: req.user.uid,
         authorName: me.fullName,
         authorUsername: me.username,
@@ -279,6 +412,7 @@ export function createSocialRouter({
       const post = cRes.rows[0].data;
       post.commentCount = (Number(post.commentCount) || 0) + 1;
       await db.query("UPDATE fc_social.posts SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(post), post.id]);
+      await notify(db, post.authorId, req.user, 'comment', `commented: “${body.slice(0, 100)}”`, post.id);
       return res.status(201).json({ data: comment });
     } catch (error) { return handleError(res, error); }
   });
@@ -310,6 +444,7 @@ export function createSocialRouter({
         return res.json({ data: { following: false } });
       }
       await db.query("INSERT INTO fc_social.follows (id, data) VALUES ($1, $2::jsonb)", [id, JSON.stringify({ followerId: req.user.uid, followingId: targetId, createdAt: new Date().toISOString() })]);
+      await notify(db, targetId, req.user, 'follow', 'started following you', targetId);
       return res.json({ data: { following: true } });
     } catch (error) { return handleError(res, error); }
   });
@@ -383,6 +518,8 @@ export function createSocialRouter({
   router.post("/conversations", async (req, res) => {
     try {
       const db = poolProvider();
+      const settings = await readSocialSettings(db);
+      if (!settings.allowDirectMessages && !req.user.admin) return res.status(403).json({ error: 'Direct messages are currently paused.', code: 'MESSAGING_DISABLED' });
       const targetUserId = clean(req.body?.targetUserId || req.body?.targetId, 128);
       if (!targetUserId || targetUserId === req.user.uid) return res.status(400).json({ error: "Choose a student to message.", code: "VALIDATION_ERROR" });
       const convId = [req.user.uid, targetUserId].sort().join("::");
@@ -397,6 +534,7 @@ export function createSocialRouter({
   router.get("/conversations/:id/messages", async (req, res) => {
     try {
       const db = poolProvider();
+      if (!await participant(db, req.params.id, req.user.uid)) return res.status(403).json({ error: 'This conversation is private.', code: 'FORBIDDEN' });
       const { rows } = await db.query("SELECT data FROM fc_social.messages WHERE data->>'conversationId' = $1 ORDER BY updated_at ASC LIMIT 100", [req.params.id]);
       return res.json({ data: { messages: rows.map((r) => mapMessage(r.data)) } });
     } catch (error) { return handleError(res, error); }
@@ -405,56 +543,169 @@ export function createSocialRouter({
   router.post("/conversations/:id/messages", async (req, res) => {
     try {
       const db = poolProvider();
+      const conversation = await participant(db, req.params.id, req.user.uid);
+      if (!conversation) return res.status(403).json({ error: 'This conversation is private.', code: 'FORBIDDEN' });
+      const settings = await readSocialSettings(db);
+      if (!settings.allowDirectMessages && !req.user.admin) return res.status(403).json({ error: 'Direct messages are currently paused.', code: 'MESSAGING_DISABLED' });
       const body = clean(req.body?.body, 3000);
       if (!body) return res.status(400).json({ error: "Type a message.", code: "VALIDATION_ERROR" });
       const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
       const msg = { id: `msg-${randomUUID().slice(0, 10)}`, conversationId: req.params.id, senderId: req.user.uid, senderName: me.fullName, body, reactionsByUser: {}, readBy: [req.user.uid], createdAt: new Date().toISOString() };
       await db.query("INSERT INTO fc_social.messages (id, data) VALUES ($1, $2::jsonb)", [msg.id, JSON.stringify(msg)]);
       await db.query("UPDATE fc_social.conversations SET data = jsonb_set(data, '{updatedAt}', to_jsonb(now()::text)), updated_at = now() WHERE id = $1", [req.params.id]);
+      for (const target of conversation.participantIds.filter((id) => id !== req.user.uid)) await notify(db, target, req.user, 'message', 'sent you a message', req.params.id);
       return res.status(201).json({ data: msg });
     } catch (error) { return handleError(res, error); }
   });
 
   // ---------------- Profile Update & Reports ----------------
+  /**
+   * Fire Counsel Social "My profile" editor.
+   *
+   * Everything the editor shows is saved here — headline, bio, faculty, role
+   * label, website, skills, interests, achievements, privacy — and the name,
+   * photo, institution and level stay in step with the student's one Fire
+   * Counsel profile. Fields the browser does not send keep their stored value,
+   * so a partial save never blanks the profile.
+   */
   router.patch("/profile", async (req, res) => {
     try {
       const db = poolProvider();
-      const body = req.body && typeof req.body === "object" ? req.body : {};
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
-      const displayName = clean(body.displayName, 120) || current.fullName;
-      const headline = clean(body.headline, 200);
-      const bio = clean(body.bio, 2000);
-      const institution = clean(body.institution, 160);
-      const academicLevel = clean(body.academicLevel, 60) || current.academicLevel;
-      const interests = Array.isArray(body.interests) ? body.interests.map((i) => clean(i, 50)).filter(Boolean).slice(0, 10) : [];
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const role = req.user.admin ? "admin" : "student";
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
 
-      await db.query(
-        `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, headline, bio, institution, academic_level, role, interests)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
-         ON CONFLICT (firebase_uid) DO UPDATE SET
-           display_name = EXCLUDED.display_name, headline = EXCLUDED.headline, bio = EXCLUDED.bio,
-           institution = EXCLUDED.institution, academic_level = EXCLUDED.academic_level,
-           interests = EXCLUDED.interests, updated_at = now()`,
-        [req.user.uid, clean(body.username, 60) || current.username, displayName, headline, bio, institution, academicLevel, req.user.admin ? "admin" : "student", JSON.stringify(interests)]
-      );
-      await db.query(
-        `UPDATE app_users SET full_name = $1, headline = $2, bio = $3, academic_level = COALESCE(NULLIF($4,''), academic_level), interests = $5::jsonb, updated_at = now() WHERE firebase_uid = $6`,
-        [displayName, headline, bio, academicLevel, JSON.stringify(interests), req.user.uid]
-      );
-      // Editing the name on the social profile is editing the student's one
-      // Fire Counsel profile: mark it as theirs and re-sync the unified identity.
-      if (body.displayName !== undefined) {
+      const existingRes = await db.query("SELECT * FROM fc_social.profiles WHERE firebase_uid = $1 LIMIT 1", [req.user.uid]);
+      const existing = existingRes.rows[0] || {};
+
+      const submittedName = body.displayName !== undefined ? clean(body.displayName, 120) : undefined;
+      if (submittedName !== undefined && !submittedName) {
+        return res.status(400).json({ error: "Enter your name (1 to 120 characters).", code: "VALIDATION_ERROR" });
+      }
+      // Only an actual change renames the one student profile. Re-saving the
+      // editor with the name it already shows must never rewrite the dashboard name.
+      const renaming = submittedName !== undefined && submittedName !== clean(current.fullName, 120);
+      const effectiveName = renaming ? submittedName : undefined;
+      const displayName = submittedName || existing.display_name || current.fullName;
+      const headline = body.headline !== undefined ? clean(body.headline, 200) : (existing.headline || "");
+      const bio = body.bio !== undefined ? clean(body.bio, 2000) : (existing.bio || "");
+      const faculty = body.faculty !== undefined ? clean(body.faculty, 120) : (existing.faculty || "");
+      const roleLabel = body.roleLabel !== undefined ? clean(body.roleLabel, 80) : (existing.role_label || "");
+      const website = body.website !== undefined ? clean(body.website, 200) : (existing.website || "");
+      const institution = body.institution !== undefined ? clean(body.institution, 160) : (existing.institution || "");
+      const academicLevel = body.academicLevel !== undefined ? clean(body.academicLevel, 60) : "";
+      const skills = body.skills !== undefined ? listInput(body.skills, 12, 60) : strList(existing.skills);
+      const interests = body.interests !== undefined ? listInput(body.interests, 12, 50) : strList(existing.interests);
+      const achievements = body.achievements !== undefined ? listInput(body.achievements, 8, 120) : strList(existing.achievements);
+      const privacy = normalizePrivacy(body.privacy, existing.privacy);
+      if (website && !/^https?:\/\/[^\s"'<>]+$/i.test(website) && !/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(website)) {
+        return res.status(400).json({ error: "Enter your website as a link, such as yourname.dev.", code: "VALIDATION_ERROR" });
+      }
+
+      // The institution and the level are registration facts: they are written
+      // by the same validated code Complete Profile uses, so the two pages can
+      // never disagree and a bad value never lands on the profile.
+      let nextInstitution = institution;
+      let nextLevel = academicLevel || existing.academic_level || current.academicLevel || "";
+      if (academicLevel) validateLevel(academicLevel);
+      const institutionChanged = body.institution !== undefined && institution !== (existing.institution || "");
+      if (academicLevel || institutionChanged) {
+        const registrationInput = {};
+        if (academicLevel) registrationInput.level = academicLevel;
+        else if (nextLevel) registrationInput.level = nextLevel;
+        if (institutionChanged) {
+          if (!nextLevel) {
+            return res.status(400).json({ error: "Choose your academic level together with your institution.", code: "VALIDATION_ERROR" });
+          }
+          const match = await db.query("SELECT id, name FROM universities WHERE lower(name) = lower($1) AND is_active = true LIMIT 1", [institution]).catch(() => ({ rows: [] }));
+          if (match.rows[0]) {
+            registrationInput.institution_id = match.rows[0].id;
+            nextInstitution = match.rows[0].name;
+          } else if (institution) {
+            registrationInput.institution_request = institution;
+            nextInstitution = institution;
+          }
+        }
+        if (Object.keys(registrationInput).length) {
+          const applied = await applyRegistration(db, { uid: req.user.uid, input: registrationInput });
+          const membership = applied.memberships?.[0];
+          if (membership?.institution_name) nextInstitution = membership.institution_name;
+          nextLevel = membership?.academic_level || applied.account?.academic_level || nextLevel;
+        }
+      }
+
+      const username = clean(body.username, 60) || existing.username || current.username;
+      // Written in one statement so an older schema without the newer columns
+      // still saves the profile instead of failing the whole edit.
+      const rowValues = [req.user.uid, username, displayName, headline, bio, nextInstitution, nextLevel, role];
+      let saved;
+      try {
+        saved = await db.query(
+          `INSERT INTO fc_social.profiles
+             (firebase_uid, username, display_name, headline, bio, institution, academic_level, role,
+              faculty, role_label, website, skills, interests, achievements, privacy)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb)
+           ON CONFLICT (firebase_uid) DO UPDATE SET
+             username = EXCLUDED.username, display_name = EXCLUDED.display_name,
+             headline = EXCLUDED.headline, bio = EXCLUDED.bio,
+             institution = EXCLUDED.institution, academic_level = EXCLUDED.academic_level,
+             faculty = EXCLUDED.faculty, role_label = EXCLUDED.role_label, website = EXCLUDED.website,
+             skills = EXCLUDED.skills, interests = EXCLUDED.interests, achievements = EXCLUDED.achievements,
+             privacy = EXCLUDED.privacy, updated_at = now()
+           RETURNING *`,
+          [...rowValues, faculty, roleLabel, website, JSON.stringify(skills), JSON.stringify(interests), JSON.stringify(achievements), JSON.stringify(privacy)]
+        );
+      } catch (error) {
+        if (!["42P01", "42703", "3F000"].includes(error?.code)) throw error;
+        saved = await db.query(
+          `INSERT INTO fc_social.profiles (firebase_uid, username, display_name, headline, bio, institution, academic_level, role, interests)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
+           ON CONFLICT (firebase_uid) DO UPDATE SET
+             username = EXCLUDED.username, display_name = EXCLUDED.display_name,
+             headline = EXCLUDED.headline, bio = EXCLUDED.bio,
+             institution = EXCLUDED.institution, academic_level = EXCLUDED.academic_level,
+             interests = EXCLUDED.interests, updated_at = now()
+           RETURNING *`,
+          [...rowValues, JSON.stringify(interests)]
+        );
+      }
+
+      // The same facts on the unified student profile, so the dashboard, the AI
+      // memory and every other surface read the edit.
+      const sets = [];
+      const values = [];
+      const add = (column, value) => { values.push(value); sets.push(`${column} = $${values.length}`); };
+      if (headline !== undefined) add("headline", headline);
+      if (bio !== undefined) add("bio", bio);
+      values.push(JSON.stringify(interests));
+      sets.push(`interests = $${values.length}::jsonb`);
+      if (effectiveName !== undefined) { add("full_name", effectiveName); add("preferred_name", null); }
+      if (nextLevel) add("academic_level", nextLevel);
+      try {
+        values.push(req.user.uid);
+        await db.query(`UPDATE app_users SET ${sets.join(", ")}, updated_at = now() WHERE firebase_uid = $${values.length}`, values);
+      } catch (error) {
+        if (!["42P01", "42703"].includes(error?.code)) throw error;
+      }
+      try {
+        await db.query("UPDATE app_users SET faculty = $1, updated_at = now() WHERE firebase_uid = $2", [faculty || null, req.user.uid]);
+      } catch (error) {
+        if (!["42P01", "42703"].includes(error?.code)) throw error;
+      }
+      if (interests.length) await upsertLearnerMemoryFact(db, req.user.uid, "social_interests", interests.join(", "), "profile");
+      if (effectiveName !== undefined) {
+        // A name typed on the social profile is the student's name everywhere.
         await ensureUnifiedUser(db, {
           uid: req.user.uid,
           email: req.user.email || current.email,
-          fullName: displayName,
-          role: req.user.admin ? "admin" : "student",
+          fullName: effectiveName,
+          role,
           nameChosenByUser: true
         });
       }
       const { rows } = await db.query("SELECT * FROM fc_social.profiles WHERE firebase_uid = $1", [req.user.uid]);
-      return res.json({ data: mapProfile(rows[0]) });
-    } catch (error) { return handleError(res, error); }
+      return res.json({ data: mapProfile(rows[0] || saved.rows[0]) });
+    } catch (error) { return handleError(res, error, "Could not save your social profile."); }
   });
 
   router.post("/reports", async (req, res) => {
@@ -463,7 +714,7 @@ export function createSocialRouter({
       const targetId = clean(req.body?.targetId, 128);
       const reason = clean(req.body?.reason, 600);
       if (!targetId || !reason) return res.status(400).json({ error: "Select content and enter a reason.", code: "VALIDATION_ERROR" });
-      const report = { id: `rep-${randomUUID().slice(0, 10)}`, reporterId: req.user.uid, targetType: clean(req.body?.targetType, 40) || "post", targetId, reason, status: "open", createdAt: new Date().toISOString() };
+      const report = { id: `rep-${randomUUID().slice(0, 10)}`, reporterId: req.user.uid, targetType: clean(req.body?.targetType, 40) || "post", targetId, reason, detail: clean(req.body?.details || req.body?.detail, 1200), status: "open", createdAt: new Date().toISOString() };
       await db.query("INSERT INTO fc_social.reports (id, data) VALUES ($1, $2::jsonb)", [report.id, JSON.stringify(report)]);
       return res.status(201).json({ data: report });
     } catch (error) { return handleError(res, error); }
@@ -515,6 +766,7 @@ export function createSocialRouter({
       const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const post = rows[0].data;
+      if (!publishedPublic(post) && post.authorId !== req.user.uid) return res.status(404).json({ error: 'Post not found.', code: 'NOT_FOUND' });
       const viewers = Array.isArray(post.viewers) ? [...new Set([...post.viewers, req.user.uid])] : [req.user.uid];
       post.viewers = viewers;
       post.viewCount = viewers.length;
@@ -530,6 +782,7 @@ export function createSocialRouter({
       const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const orig = rows[0].data;
+      if (!publishedPublic(orig) && orig.authorId !== req.user.uid) return res.status(404).json({ error: 'Post not found.', code: 'NOT_FOUND' });
       const uid = req.user.uid;
       const reposterIds = [...new Set([...strArr(orig.repostUserIds)])];
       const already = reposterIds.includes(uid);
@@ -582,6 +835,7 @@ export function createSocialRouter({
       const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const post = rows[0].data;
+      if (!publishedPublic(post) && post.authorId !== req.user.uid) return res.status(404).json({ error: 'Post not found.', code: 'NOT_FOUND' });
       const poll = post.poll && typeof post.poll === "object" ? { ...post.poll } : null;
       if (!poll || !Array.isArray(poll.options) || !poll.options.length) {
         return res.status(400).json({ error: "Choose a valid poll option.", code: "VALIDATION_ERROR" });
@@ -656,9 +910,11 @@ export function createSocialRouter({
       const match = (s) => !q || String(s || "").toLowerCase().includes(q);
       return res.json({
         data: {
-          posts: postRes.rows.map((r) => mapPost(r.data)).filter((p) => match(`${p.title || ""} ${p.body || ""} ${(p.tags || []).join(" ")}`)).slice(0, 30),
+          posts: postRes.rows.map((r) => mapPost(r.data)).filter((p) => (publishedPublic(p) || p.authorId === req.user.uid) && match(`${p.title || ""} ${p.body || ""} ${(p.tags || []).join(" ")}`)).slice(0, 30),
+          profiles: profRes.rows.map(mapProfile).filter((p) => match(`${p.displayName} ${p.username} ${p.institution} ${p.headline}`)).slice(0, 30),
           people: profRes.rows.map(mapProfile).filter((p) => match(`${p.displayName} ${p.username} ${p.institution} ${p.headline}`)).slice(0, 30),
-          circles: groupRes.rows.map((r) => mapGroup(r.data)).filter((g) => match(`${g.name || ""} ${g.topic || ""} ${g.description || ""}`)).slice(0, 30)
+          groups: groupRes.rows.map((r) => mapGroup(r.data)).filter((g) => g.visibility !== 'private' && match(`${g.name || ""} ${g.topic || ""} ${g.description || ""}`)).slice(0, 30),
+          circles: groupRes.rows.map((r) => mapGroup(r.data)).filter((g) => g.visibility !== 'private' && match(`${g.name || ""} ${g.topic || ""} ${g.description || ""}`)).slice(0, 30)
         }
       });
     } catch (error) { return handleError(res, error); }
@@ -667,7 +923,14 @@ export function createSocialRouter({
   router.post("/conversations/:id/read", async (req, res) => {
     try {
       const db = poolProvider();
-      await db.query("UPDATE fc_social.conversations SET data = jsonb_set(data, '{lastReadAt}', to_jsonb(now()::text)), updated_at = now() WHERE id = $1", [req.params.id]).catch(() => {});
+      if (!await participant(db, req.params.id, req.user.uid)) return res.status(403).json({ error: 'This conversation is private.', code: 'FORBIDDEN' });
+      await db.query("UPDATE fc_social.conversations SET data = jsonb_set(data, '{lastReadAt}', to_jsonb(now()::text)), updated_at = now() WHERE id = $1", [req.params.id]);
+      const rows = await db.query("SELECT data FROM fc_social.messages WHERE data->>'conversationId' = $1", [req.params.id]);
+      for (const row of rows.rows || []) {
+        const m = row.data;
+        if (!Array.isArray(m.readBy)) m.readBy = [];
+        if (!m.readBy.includes(req.user.uid)) { m.readBy.push(req.user.uid); await db.query("UPDATE fc_social.messages SET data = $1::jsonb WHERE id = $2", [JSON.stringify(m), m.id]); }
+      }
       return res.json({ data: { conversationId: req.params.id, read: true } });
     } catch (error) { return handleError(res, error); }
   });
@@ -736,7 +999,17 @@ export function createSocialRouter({
   });
 
   router.post("/notifications/read-all", async (req, res) => {
-    return res.json({ data: { readAll: true, userId: req.user.uid } });
+    try {
+      await poolProvider().query("UPDATE fc_social.notifications SET data = jsonb_set(data, '{read}', 'true'::jsonb), updated_at = now() WHERE data->>'userId' = $1", [req.user.uid]);
+      return res.json({ data: { readAll: true, userId: req.user.uid } });
+    } catch (error) { return handleError(res, error); }
+  });
+
+  router.post("/notifications/:id/read", async (req, res) => {
+    try {
+      await poolProvider().query("UPDATE fc_social.notifications SET data = jsonb_set(data, '{read}', 'true'::jsonb), updated_at = now() WHERE id = $1 AND data->>'userId' = $2", [req.params.id, req.user.uid]);
+      return res.json({ data: { read: true } });
+    } catch (error) { return handleError(res, error); }
   });
 
   // ---------------- Victorious AI Social Writing Desk ----------------
@@ -760,21 +1033,26 @@ export function createSocialRouter({
   router.get("/admin/overview", async (_req, res) => {
     try {
       const db = poolProvider();
-      const [settings, profiles, posts, groups, reports] = await Promise.all([
+      await ensureSocialDemo(db);
+      const [settings, profiles, posts, groups, reports, audit] = await Promise.all([
         readSocialSettings(db),
-        db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC LIMIT 200"),
-        db.query("SELECT data FROM fc_social.posts ORDER BY updated_at DESC LIMIT 100"),
+        adminProfiles(db),
+        db.query("SELECT data FROM fc_social.posts ORDER BY updated_at DESC LIMIT 150"),
         db.query("SELECT data FROM fc_social.\"groups\" ORDER BY updated_at DESC LIMIT 100"),
-        db.query("SELECT data FROM fc_social.reports ORDER BY updated_at DESC LIMIT 100")
+        db.query("SELECT data FROM fc_social.reports ORDER BY updated_at DESC LIMIT 100"),
+        db.query("SELECT data FROM fc_social.audit_logs ORDER BY updated_at DESC LIMIT 40").catch(() => ({ rows: [] }))
       ]);
+      const mappedProfiles = profiles;
+      const published = posts.rows.map((r) => mapPost(r.data)).filter(publishedPublic);
       return res.json({
         data: {
-          settings,
-          counts: { profiles: profiles.rows.length, posts: posts.rows.length, circles: groups.rows.length, openReports: reports.rows.filter((r) => r.data?.status === "open").length },
-          profiles: profiles.rows.map(mapProfile),
-          posts: posts.rows.map((r) => mapPost(r.data)),
+          settings: { ...settings, feedMode: feedMode(mappedProfiles) },
+          counts: { profiles: mappedProfiles.length, demoProfiles: mappedProfiles.filter((p) => p.isDemo).length, realProfiles: mappedProfiles.filter((p) => !p.isDemo).length, posts: published.length, circles: groups.rows.length, openReports: reports.rows.filter((r) => r.data?.status === "open").length },
+          profiles: mappedProfiles,
+          posts: published,
           circles: groups.rows.map((r) => mapGroup(r.data)),
-          reports: reports.rows.map((r) => r.data)
+          reports: reports.rows.map((r) => r.data),
+          auditLogs: audit.rows.map((r) => r.data)
         }
       });
     } catch (error) { return handleError(res, error); }
@@ -815,13 +1093,17 @@ export function createSocialRouter({
         status: "published"
       };
       await db.query("INSERT INTO fc_social.posts (id, data) VALUES ($1, $2::jsonb)", [post.id, JSON.stringify(post)]);
+      await auditSocial(db, req.user, 'announcement.publish', post.id, title);
       return res.status(201).json({ data: post });
     } catch (error) { return handleError(res, error); }
   });
 
   router.delete("/admin/posts/:id", async (req, res) => {
     try {
-      await poolProvider().query("DELETE FROM fc_social.posts WHERE id = $1", [req.params.id]);
+      const db = poolProvider();
+      await db.query("DELETE FROM fc_social.posts WHERE id = $1", [req.params.id]);
+      await db.query("DELETE FROM fc_social.comments WHERE data->>'postId' = $1", [req.params.id]);
+      await auditSocial(db, req.user, 'post.delete', req.params.id);
       return res.status(204).end();
     } catch (error) { return handleError(res, error); }
   });
@@ -852,13 +1134,16 @@ export function createSocialRouter({
         createdAt: new Date().toISOString()
       };
       await db.query("INSERT INTO fc_social.\"groups\" (id, data) VALUES ($1, $2::jsonb)", [circle.id, JSON.stringify(circle)]);
+      await auditSocial(db, req.user, 'circle.create', circle.id, name);
       return res.status(201).json({ data: circle });
     } catch (error) { return handleError(res, error); }
   });
 
   router.delete("/admin/circles/:id", async (req, res) => {
     try {
-      await poolProvider().query("DELETE FROM fc_social.\"groups\" WHERE id = $1", [req.params.id]);
+      const db = poolProvider();
+      await db.query("DELETE FROM fc_social.\"groups\" WHERE id = $1", [req.params.id]);
+      await auditSocial(db, req.user, 'circle.delete', req.params.id);
       return res.status(204).end();
     } catch (error) { return handleError(res, error); }
   });
@@ -870,6 +1155,7 @@ export function createSocialRouter({
       if (!rows.length) return res.status(404).json({ error: "Report not found.", code: "NOT_FOUND" });
       const rep = { ...rows[0].data, status: "resolved", resolvedAt: new Date().toISOString() };
       await db.query("UPDATE fc_social.reports SET data = $1::jsonb, updated_at = now() WHERE id = $2", [JSON.stringify(rep), rep.id]);
+      await auditSocial(db, req.user, 'report.resolve', rep.id, rep.reason);
       return res.json({ data: rep });
     } catch (error) { return handleError(res, error); }
   });
@@ -887,13 +1173,14 @@ export function createSocialRouter({
         ...(typeof body.allowStudentPosts === "boolean" ? { allowStudentPosts: body.allowStudentPosts } : {}),
         ...(typeof body.allowCircleCreation === "boolean" ? { allowCircleCreation: body.allowCircleCreation } : {}),
         ...(typeof body.allowDirectMessages === "boolean" ? { allowDirectMessages: body.allowDirectMessages } : {}),
-        feedMode: "clean_real_only"
+        feedMode: cur.feedMode || DEFAULT_SOCIAL_SETTINGS.feedMode
       };
       await db.query(
         `INSERT INTO fc_social.settings (key, data, updated_at) VALUES ('global', $1::jsonb, now())
          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
         [JSON.stringify(next)]
       );
+      await auditSocial(db, req.user, 'settings.update', 'global');
       return res.json({ data: next });
     } catch (error) { return handleError(res, error); }
   });
@@ -905,14 +1192,8 @@ export function createSocialRouter({
     try {
       const db = poolProvider();
       const q = clean(req.query?.q || "", 80).toLowerCase();
-      const base = "SELECT * FROM fc_social.profiles";
-      const rowsRes = q
-        ? await db.query(
-            `${base} WHERE lower(display_name) LIKE $1 OR lower(username) LIKE $1 OR lower(institution) LIKE $1 OR lower(headline) LIKE $1 ORDER BY updated_at DESC LIMIT 300`,
-            [`%${q}%`]
-          )
-        : await db.query(`${base} ORDER BY updated_at DESC LIMIT 300`);
-      return res.json({ data: { profiles: rowsRes.rows.map(mapProfile), total: rowsRes.rows.length } });
+      const profiles = await adminProfiles(db, q);
+      return res.json({ data: { profiles, total: profiles.length } });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -922,12 +1203,22 @@ export function createSocialRouter({
       const db = poolProvider();
       const id = clean(req.params.id, 128);
       if (!id) return res.status(400).json({ error: "Missing profile reference.", code: "VALIDATION_ERROR" });
-      await db.query("DELETE FROM fc_social.posts WHERE data->>'authorId' = $1", [id]);
-      await db.query("DELETE FROM fc_social.comments WHERE data->>'authorId' = $1", [id]);
-      await db.query("DELETE FROM fc_social.follows WHERE data->>'fromId' = $1 OR data->>'toId' = $1", [id]);
-      await db.query("DELETE FROM fc_social.bookmarks WHERE data->>'userId' = $1", [id]);
-      await db.query("DELETE FROM fc_social.profiles WHERE firebase_uid = $1", [id]);
+      if (id === req.user.uid) return res.status(400).json({ error: 'You cannot delete your own administrator account here.', code: 'VALIDATION_ERROR' });
+      const removed = await deleteSocialProfile(db, id);
+      await auditSocial(db, req.user, isDemoId(id) ? 'demo.delete' : 'profile.delete', id, `Removed ${removed.posts} posts`);
       return res.status(204).end();
+    } catch (error) { return handleError(res, error); }
+  });
+
+  router.delete("/admin/demo-people", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const profiles = await db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC");
+      const demos = profiles.rows.filter(isDemoProfile);
+      for (const p of demos) await deleteSocialProfile(db, profileId(p));
+      await db.query("INSERT INTO fc_social.settings (key, data) VALUES ('demo_world_v1',$1::jsonb) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data", [JSON.stringify({ seededAt: new Date().toISOString(), removedAt: new Date().toISOString(), version: 1 })]);
+      await auditSocial(db, req.user, 'demo.delete_all', 'demo', `Removed ${demos.length} demo accounts and their content`);
+      return res.json({ data: { deleted: demos.length } });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -986,6 +1277,7 @@ export function createSocialRouter({
         }
         created.push(mapProfile(profile));
       }
+      await auditSocial(db, req.user, 'demo.create', 'demo', `Created ${created.length} demo accounts`);
       return res.status(201).json({ data: { created, count: created.length } });
     } catch (error) { return handleError(res, error, "Could not create demo people."); }
   });
@@ -1110,25 +1402,65 @@ function mapNotification(n) {
   return { summary: "Notification", type: "mention", ...n, read: Boolean(n.read), createdAt: n.createdAt || new Date().toISOString() };
 }
 
+const strList = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()).map((item) => item.trim()) : []);
+/** A list field from the profile editor: trimmed, de-blanked and capped. */
+const listInput = (value, max, itemMax) => strList(Array.isArray(value) ? value.map((item) => clean(item, itemMax)) : []).slice(0, max);
+
+/** The privacy switches the profile editor writes; always a complete object. */
+export const DEFAULT_SOCIAL_PRIVACY = Object.freeze({
+  profileVisibility: "public",
+  showInstitution: true,
+  showOnlineStatus: false,
+  allowMessagesFrom: "everyone"
+});
+
+function normalizePrivacy(value, current = DEFAULT_SOCIAL_PRIVACY) {
+  const p = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const base = current && typeof current === "object" && !Array.isArray(current) ? current : DEFAULT_SOCIAL_PRIVACY;
+  const visibility = p.profileVisibility !== undefined ? p.profileVisibility : base.profileVisibility;
+  const messages = p.allowMessagesFrom !== undefined ? p.allowMessagesFrom : base.allowMessagesFrom;
+  return {
+    profileVisibility: ["public", "connections", "private"].includes(visibility) ? visibility : DEFAULT_SOCIAL_PRIVACY.profileVisibility,
+    showInstitution: typeof p.showInstitution === "boolean" ? p.showInstitution : base.showInstitution !== false,
+    showOnlineStatus: typeof p.showOnlineStatus === "boolean" ? p.showOnlineStatus : base.showOnlineStatus === true,
+    allowMessagesFrom: ["everyone", "followers", "friends"].includes(messages) ? messages : DEFAULT_SOCIAL_PRIVACY.allowMessagesFrom
+  };
+}
+
 function mapProfile(p) {
   const seed = String(p.firebase_uid || p.username || "fc");
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) % 360;
+  const demo = isDemoProfile(p);
+  const createdAt = p.created_at ? new Date(p.created_at).toISOString() : new Date().toISOString();
   return {
     id: p.firebase_uid,
     username: p.username,
     displayName: p.display_name,
+    ...(p.email ? { email: p.email } : {}),
     headline: p.headline || "",
     bio: p.bio || "",
     institution: p.institution || "",
+    faculty: p.faculty || "",
     academicLevel: p.academic_level || "",
+    roleLabel: p.role_label || "",
+    website: p.website || "",
     avatarUrl: p.avatar_url || null,
     role: p.role || "student",
-    interests: Array.isArray(p.interests) ? p.interests : [],
+    skills: strList(p.skills),
+    interests: strList(p.interests),
+    achievements: strList(p.achievements),
+    privacy: normalizePrivacy(p.privacy),
     hue: 16 + (hash % 36),
-    verified: p.role === "admin",
+    verified: Boolean(p.verified) || p.role === "admin" || p.firebase_uid === 'demo-mmaka',
+    isDemo: demo,
+    isPseudo: demo,
+    isOnline: Boolean(p.is_online),
+    profileVisibility: normalizePrivacy(p.privacy).profileVisibility,
     followerCount: 0,
     followingCount: 0,
-    joinedAt: p.created_at ? new Date(p.created_at).toISOString() : new Date().toISOString()
+    // The joined date is the real one: the card used to print today's month.
+    createdAt,
+    joinedAt: createdAt
   };
 }
