@@ -475,12 +475,14 @@ export function App() {
             selectedAttemptId={activeAttemptId}
             onSelectAttempt={(attemptId) => setActiveAttemptId(attemptId)}
             onRefreshAttempts={async () => {
-              const [attRes, studyRes] = await Promise.all([
+              const [attRes, studyRes, hallRes] = await Promise.all([
                 apiFetch<{ attempts: ExamAttempt[] }>('/api/exam-attempts'),
                 apiFetch<StudyOverview>('/api/study'),
+                apiFetch<{ data?: { exams?: ExamHallRecord[] }; exams?: ExamHallRecord[] }>('/api/v1/exams/mine').catch(() => null),
               ]);
               setAttempts(attRes.attempts || []);
               setStudy(studyRes);
+              if (hallRes) setHallExams(hallRes?.data?.exams || hallRes?.exams || []);
             }}
             onPracticeFromSource={(source) => openCreateExamWithSource(source)}
           />

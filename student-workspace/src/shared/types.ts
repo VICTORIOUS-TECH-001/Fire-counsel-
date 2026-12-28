@@ -195,6 +195,10 @@ export interface ExamHallRecord {
   duration_minutes: number;
   question_count: number;
   workspace_exam_id?: string | null;
+  /** True when the signed-in student owns (set) this paper; deleting it removes every take. */
+  is_host?: boolean;
+  /** True once writing actually started — a merely created paper is not history yet. */
+  started?: boolean;
   synchronized?: boolean;
   created_at: string;
   submitted_at?: string | null;

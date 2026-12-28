@@ -1344,6 +1344,7 @@ function initExaminer() {
           <span class="ex-saved-pill">${escapeHTML(status)}</span>
         </div>
         <a class="ex-btn ex-btn-go" href="${escapeHTML(href)}">${escapeHTML(actionLabel)} →</a>
+        <button type="button" class="ex-btn ex-btn-danger" data-exam-delete="${escapeHTML(item.id)}" data-exam-host="${item.is_host ? "1" : ""}" data-exam-title="${escapeHTML(item.title || "Examination")}" aria-label="Delete ${escapeHTML(item.is_host ? "examination" : "my take of this examination")}">Delete</button>
       </article>`;
     }).join("");
   }
@@ -1369,6 +1370,44 @@ function initExaminer() {
       // Unauthenticated or isolated browser previews keep the clean waiting hall.
     }
   }
+
+  // Students can delete an examination (host) or their own take (invited
+  // candidate), and clear their whole Exam Hall history, at any time. The
+  // server scopes the deletion; the confirm text says which one will happen.
+  async function deleteSavedExam(button) {
+    const id = button.dataset.examDelete;
+    if (!id || button.disabled) return;
+    const title = button.dataset.examTitle || "this examination";
+    const message = button.dataset.examHost
+      ? `Delete "${title}"? This removes the examination and every student's take on it. This cannot be undone.`
+      : `Delete your take of "${title}"? The examination itself stays for its setter. This cannot be undone.`;
+    if (!window.confirm(message)) return;
+    button.disabled = true;
+    try {
+      await examApi(`/${id}`, "DELETE");
+      await loadSavedExamsForHall();
+    } catch (error) {
+      button.disabled = false;
+      toast(error.message || "Could not delete that examination. Please try again.");
+    }
+  }
+
+  async function clearExamHistory() {
+    if (!window.confirm("Delete ALL your examination history? Every examination you set and every take you made in the Exam Hall will be removed. This cannot be undone.")) return;
+    try {
+      await examApi("/mine/history", "DELETE");
+      await loadSavedExamsForHall();
+      toast("Your exam history has been cleared.");
+    } catch (error) {
+      toast(error.message || "Could not clear your exam history. Please try again.");
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const deleteButton = event.target.closest?.("[data-exam-delete]");
+    if (deleteButton) { void deleteSavedExam(deleteButton); return; }
+    if (event.target.closest?.("[data-exam-clear-history]")) void clearExamHistory();
+  });
 
   async function submitCreateExam(event) {
     event.preventDefault();
