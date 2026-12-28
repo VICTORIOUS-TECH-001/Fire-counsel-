@@ -7,6 +7,7 @@
 // /case-files/<slug>.pdf route. Either way the public URL is stable.
 import { randomUUID } from "node:crypto";
 import { supabaseStorageConfig } from "../publications/storage.js";
+import { createStorageService, buildObjectKey } from "../storage/index.js";
 import { CaseError, CASE_FILE_MAX_BYTES } from "./core.js";
 
 export const CASE_FILE_BUCKET = "case-files";
@@ -59,6 +60,17 @@ export async function saveCaseFile(buffer, { poolProvider, caseId, fileName = "j
   validateCaseFile(buffer);
   const name = safeFileName(fileName);
   const base = { file_name: name, mime_type: "application/pdf", size_bytes: buffer.length, page_count: pageCount };
+  const r2 = createStorageService(env, { fetchImpl });
+  if (r2.isConfigured() && r2.config.publicMediaDomain) {
+    try {
+      const objectKey = buildObjectKey("library_case", "application/pdf");
+      await r2.putObject({ objectKey, body: buffer, mimeType: "application/pdf" });
+      const url = r2.resolvePublicUrl(objectKey, "public");
+      if (url) return { ...base, storage: "r2", url, objectKey };
+    } catch (error) {
+      console.error("R2 case file upload failed, falling back:", error.message);
+    }
+  }
   const supabaseUrl = await uploadToSupabase(buffer, { caseId, fetchImpl, env }).catch((error) => {
     console.error("Supabase case file upload failed, falling back to Neon:", error.message);
     return null;
@@ -80,7 +92,7 @@ export async function saveCaseFile(buffer, { poolProvider, caseId, fileName = "j
  */
 export async function readCaseFile({ poolProvider, configured, record }) {
   if (!record?.pdf_storage) return null;
-  if (record.pdf_storage === "supabase" && record.pdf_url) return { redirect: record.pdf_url };
+  if ((record.pdf_storage === "r2" || record.pdf_storage === "supabase") && record.pdf_url) return { redirect: record.pdf_url };
   if (!configured()) return null;
   const { rows } = await poolProvider().query(
     `SELECT data, file_name, size_bytes FROM case_portal_files
