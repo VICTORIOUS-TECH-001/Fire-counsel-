@@ -24,6 +24,10 @@ export const EXPECTED_TABLES = Object.freeze([
   "knowledge_approval_queue", "shared_learning_insights", "learning_audit_log",
   "institution_sources", "premium_admin_actions", "sas_audit_logs", "sas_settings",
   "student_flashcard_decks", "student_flashcards", "site_pages",
+  // 028: the student's own profile photo
+  "student_avatars",
+  // 029: Cloudflare R2 object-storage metadata layer
+  "storage_objects", "storage_object_links"
   // 028: the student's own profile photo, stored with the rest of the profile.
   "student_avatars"
 ]);

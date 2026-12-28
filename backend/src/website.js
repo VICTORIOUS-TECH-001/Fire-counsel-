@@ -101,6 +101,32 @@ const KOKORO_FILES = [
 
 const R2_MEDIA_ORIGIN = "https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev";
 
+function r2PublicOrigins(env) {
+  const origins = [R2_MEDIA_ORIGIN];
+  try {
+    const custom = String(env.R2_PUBLIC_MEDIA_DOMAIN || "").trim();
+    if (custom) {
+      const origin = new URL(custom).origin;
+      if (!origins.includes(origin)) origins.push(origin);
+    }
+  } catch {
+    // Ignore malformed R2_PUBLIC_MEDIA_DOMAIN.
+  }
+  return origins;
+}
+
+function r2ApiOrigin(env) {
+  try {
+    const endpoint = String(env.R2_ENDPOINT || "").trim();
+    if (endpoint) return [new URL(endpoint).origin];
+    const accountId = String(env.R2_ACCOUNT_ID || "").trim();
+    if (accountId) return [`https://${accountId}.r2.cloudflarestorage.com`];
+  } catch {
+    // Ignore malformed endpoint.
+  }
+  return [];
+}
+
 // Strict CSP tailored to the six HTML pages (zero inline scripts or event
 // handlers). Allows the pinned Firebase gstatic SDK, Google Sign-In popup,
 // Firebase Storage images, pdf.js WASM/worker and the homepage R2 video host.
@@ -111,8 +137,8 @@ export const createWebsiteHeaders = (env = process.env) => helmet({
       scriptSrc: ["'self'", "'wasm-unsafe-eval'", "https://www.gstatic.com", "https://apis.google.com"],
       scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com", ...supabaseOrigin(env)],
-      mediaSrc: ["'self'", "blob:", R2_MEDIA_ORIGIN],
+      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com", ...supabaseOrigin(env), ...r2PublicOrigins(env)],
+      mediaSrc: ["'self'", "blob:", ...r2PublicOrigins(env)],
       connectSrc: [
         "'self'",
         "https://www.gstatic.com",
@@ -124,7 +150,8 @@ export const createWebsiteHeaders = (env = process.env) => helmet({
         "https://firestore.googleapis.com",
         "https://api.dictionaryapi.dev", // "Define" in the Library reader
         ...KOKORO_FILES,
-        R2_MEDIA_ORIGIN
+        ...r2PublicOrigins(env),
+        ...r2ApiOrigin(env)
       ],
       frameSrc: ["'self'", "blob:", "https://*.firebaseapp.com", "https://accounts.google.com"],
       workerSrc: ["'self'", "blob:"],

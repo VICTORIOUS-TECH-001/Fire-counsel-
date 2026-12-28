@@ -7,6 +7,7 @@
 // Fallback: the existing Neon site_images table, served as /media/<id>.<ext>
 // (the same path the homepage slide photos use). No database at all -> 503.
 import { randomUUID } from "node:crypto";
+import { createStorageService, buildObjectKey } from "../storage/index.js";
 
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -37,11 +38,22 @@ export async function uploadToSupabaseStorage(buffer, type, { fetchImpl = fetch,
   return `${config.url}/storage/v1/object/public/publication-images/${path}`;
 }
 
-/** Upload a validated image buffer. Returns { url, storage: "supabase"|"neon" }. */
+/** Upload a validated image buffer. Returns { url, storage: "r2"|"supabase"|"neon", objectKey? }. */
 export async function uploadPublicationImage(buffer, { poolProvider, env = process.env, fetchImpl = fetch } = {}) {
   const type = imageTypeFromBuffer(buffer);
   if (!type) { const error = new Error("Upload a JPG, PNG or WEBP photo."); error.status = 415; throw error; }
   if (buffer.length > 8 * 1024 * 1024) { const error = new Error("This photo is larger than 8 MB."); error.status = 413; throw error; }
+  const r2 = createStorageService(env, { fetchImpl });
+  if (r2.isConfigured() && r2.config.publicMediaDomain) {
+    try {
+      const objectKey = buildObjectKey("article_cover", type);
+      await r2.putObject({ objectKey, body: buffer, mimeType: type });
+      const url = r2.resolvePublicUrl(objectKey, "public");
+      if (url) return { url, storage: "r2", objectKey };
+    } catch (error) {
+      console.error("R2 publication image upload failed, falling back:", error.message);
+    }
+  }
   const supabaseUrl = await uploadToSupabaseStorage(buffer, type, { fetchImpl, env }).catch((error) => {
     console.error("Supabase Storage upload failed, falling back to Neon media:", error.message);
     return null;

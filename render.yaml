@@ -49,6 +49,20 @@ services:
         value: https://fmsrwpbvospdmkobvnsw.supabase.co
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Cloudflare R2 Object Storage (primary binary storage).
+      # Set these in the Render dashboard; never commit credentials to Git.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        value: fire-counsel-prod
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_PUBLIC_MEDIA_DOMAIN
+        sync: false
       # Search Console / Bing verification tokens (meta tags only, no secrets).
       - key: GOOGLE_SITE_VERIFICATION
         sync: false

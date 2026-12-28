@@ -63,10 +63,20 @@ export function validateProfileName(value) {
 
 export async function firebaseProfileIdentity(uid) {
   const user = await getFirebaseAuth().getUser(uid);
-  if (user.uid !== uid || user.disabled || !user.email) {
+  const providerWithEmail = Array.isArray(user.providerData) ? user.providerData.find((p) => p?.email) : null;
+  const providerWithName = Array.isArray(user.providerData) ? user.providerData.find((p) => p?.displayName) : null;
+  const providerWithPhoto = Array.isArray(user.providerData) ? user.providerData.find((p) => p?.photoURL) : null;
+  const email = user.email || providerWithEmail?.email || "";
+  if (user.uid !== uid || user.disabled || !email) {
     throw new StudentAccountError(403, "An active Firebase account with an email address is required.", "EMAIL_ACCOUNT_REQUIRED");
   }
-  return { uid: user.uid, email: user.email, name: user.displayName || "", emailVerified: user.emailVerified === true, photoUrl: user.photoURL || null };
+  return {
+    uid: user.uid,
+    email,
+    name: user.displayName || providerWithName?.displayName || "",
+    emailVerified: user.emailVerified === true,
+    photoUrl: user.photoURL || providerWithPhoto?.photoURL || null
+  };
 }
 
 export function safeGooglePhoto(value) {

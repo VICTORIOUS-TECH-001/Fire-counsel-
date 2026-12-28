@@ -41,6 +41,7 @@ import { createUnifiedStudentRouter } from "./routes/unifiedStudent.js";
 import { createStudentWorkspaceRouter } from "./routes/studentWorkspace.js";
 import { createSocialRouter } from "./routes/social.js";
 import { createSitePagesRouter } from "./routes/sitePages.js";
+import { createStorageRouter } from "./routes/storage.js";
 import { describeAdminProviders } from "./services/documents/adminProviders.js";
 import { isStudentProfilesEnabled } from "./services/studentAccounts.js";
 
@@ -434,6 +435,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/profile", createStudentProfileRouter(studentSetup));
   app.use("/api/v1/student", createUnifiedStudentRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/workspace", createStudentWorkspaceRouter({ env, verifyToken, configured: databaseConfigured }));
+  app.use("/api/v1/storage", verifyToken, createStorageRouter({ env, poolProvider: getPool, configured: databaseConfigured }));
   app.use("/api/v1/social", createSocialRouter({ env, verifyToken, adminGate: requireAdmin, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/site-pages", createPublicReadGate({ env }), createSitePagesRouter({ env, verifyToken, adminGate: requireAdmin, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/materials", createStudentMaterialsRouter(studentSetup));
