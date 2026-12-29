@@ -61,20 +61,23 @@ export function validateProfileName(value) {
   return value.trim();
 }
 
-export async function firebaseProfileIdentity(uid) {
+export async function firebaseProfileIdentity(uid, tokenUser = null) {
   const user = await getFirebaseAuth().getUser(uid);
   const providerWithEmail = Array.isArray(user.providerData) ? user.providerData.find((p) => p?.email) : null;
   const providerWithName = Array.isArray(user.providerData) ? user.providerData.find((p) => p?.displayName) : null;
   const providerWithPhoto = Array.isArray(user.providerData) ? user.providerData.find((p) => p?.photoURL) : null;
-  const email = user.email || providerWithEmail?.email || "";
+  const email = user.email || providerWithEmail?.email || tokenUser?.email || "";
+  if (!user.email && email) {
+    console.warn(`[firebaseProfileIdentity] Top-level user.email is empty for uid=${uid}; recovered from providerData/token. Check Firebase Auth -> Settings -> User account linking.`);
+  }
   if (user.uid !== uid || user.disabled || !email) {
     throw new StudentAccountError(403, "An active Firebase account with an email address is required.", "EMAIL_ACCOUNT_REQUIRED");
   }
   return {
     uid: user.uid,
     email,
-    name: user.displayName || providerWithName?.displayName || "",
-    emailVerified: user.emailVerified === true,
+    name: user.displayName || providerWithName?.displayName || tokenUser?.name || "",
+    emailVerified: user.emailVerified === true || tokenUser?.emailVerified === true,
     photoUrl: user.photoURL || providerWithPhoto?.photoURL || null
   };
 }
