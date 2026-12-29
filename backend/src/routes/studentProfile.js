@@ -34,8 +34,8 @@ export function createStudentProfileRouter({
   configured = () => Boolean(process.env.DATABASE_URL),
   enabled = () => isStudentProfilesEnabled()
 } = {}) {
-  async function verifiedIdentity(uid) {
-    const identity = await identityProvider(uid);
+  async function verifiedIdentity(uid, tokenUser = null) {
+    const identity = await identityProvider(uid, tokenUser);
     if (identity?.uid !== uid || typeof identity.email !== "string" || !identity.email || identity.email.length > 254) {
       throw new StudentAccountError(403, "A matching, email-backed Firebase account is required.", "EMAIL_ACCOUNT_REQUIRED");
     }
@@ -53,7 +53,7 @@ export function createStudentProfileRouter({
     try {
       const db = poolProvider();
       const account = await readBoundStudent(db, req.user.uid, installationHash(req));
-      const identity = await verifiedIdentity(req.user.uid);
+      const identity = await verifiedIdentity(req.user.uid, req.user);
       // The registration block is additive; on a schema without the
       // institution tables it degrades to "everything is missing".
       let memberships = [];
@@ -147,7 +147,7 @@ export function createStudentProfileRouter({
       try {
         const name = profileInput(req.body, method === "post");
         const hash = installationHash(req);
-        const identity = await verifiedIdentity(req.user.uid);
+        const identity = await verifiedIdentity(req.user.uid, req.user);
         const result = await writeStudentProfile(poolProvider(), {
           user: req.user, identity, hash, name, address: observedAddress(req), create: method === "post"
         });

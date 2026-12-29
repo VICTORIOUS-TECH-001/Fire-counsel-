@@ -82,6 +82,8 @@ export async function hasGoogleSession(user = firebaseAuth.currentUser) {
 
 export async function signInWithGoogle() {
   const provider = new GoogleAuthProvider();
+  provider.addScope("email");
+  provider.addScope("profile");
   provider.setCustomParameters({ prompt: "select_account" });
   // Popups fail inside a cross-origin preview frame. Redirect stays on this page.
   const framed = typeof window !== "undefined" && window.top && window.top !== window;
@@ -106,6 +108,8 @@ async function reauthenticateAccount(user, password) {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   } else if (user.providerData?.some(provider => provider.providerId === "google.com")) {
     const provider = new GoogleAuthProvider();
+    provider.addScope("email");
+    provider.addScope("profile");
     provider.setCustomParameters({ prompt: "select_account" });
     // Reauthentication must confirm this exact Firebase user, not sign in to a
     // different account. A blocked popup is an error, never a silent transfer.
