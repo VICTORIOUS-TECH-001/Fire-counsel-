@@ -222,3 +222,46 @@ export async function rebuildTopicMastery(db, uid, { topic, courseId = null } = 
   );
   return saved.rows[0] || null;
 }
+
+/**
+ * Rebuilds one skill row from the learner's remaining assessed events for a
+ * topic, mirroring upsertSkill's simple-mean math. Returns null when no
+ * assessed event for that topic carries the skill any more — the caller
+ * then deletes the stale skill_mastery row. Used when exam evidence is
+ * removed (take/history deletion) so scores never keep a deleted exam's
+ * influence.
+ */
+export async function rebuildSkillMastery(db, uid, { topic, courseId = null, skill } = {}) {
+  if (!db || !uid || !topic || !SKILLS.includes(skill)) return null;
+  const events = await db.query(
+    `SELECT skills, course_id, topic FROM learning_events
+      WHERE firebase_uid = $1 AND lower(topic) = lower($2) AND evidence_status = 'assessed'
+        AND percentage IS NOT NULL AND course_id IS NOT DISTINCT FROM $3
+        AND skills ? $4
+      ORDER BY occurred_at ASC, created_at ASC`,
+    [uid, topic, courseId, skill]
+  );
+  const values = [];
+  for (const event of events.rows) {
+    const scores = normalizeSkillScores(event.skills);
+    if (typeof scores[skill] === "number") values.push(scores[skill]);
+  }
+  if (!values.length) return null;
+  const raw = round(values.reduce((sum, v) => sum + v, 0) / values.length, 2);
+  const sampleCount = values.length;
+  const score = masteryScore(raw, sampleCount);
+  const confidence = masteryConfidence(sampleCount);
+  const key = `${courseId || "none"}:${topicKey(topic) || "general"}:${skill}`;
+  const saved = await db.query(
+    `INSERT INTO skill_mastery
+       (firebase_uid, scope_key, course_id, topic, skill, raw_score, score, confidence, sample_count, last_evidence_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
+     ON CONFLICT (firebase_uid, scope_key) DO UPDATE SET
+       course_id = EXCLUDED.course_id, topic = EXCLUDED.topic, skill = EXCLUDED.skill,
+       raw_score = EXCLUDED.raw_score, score = EXCLUDED.score, confidence = EXCLUDED.confidence,
+       sample_count = EXCLUDED.sample_count, last_evidence_at = NOW(), updated_at = NOW()
+     RETURNING *`,
+    [uid, key, courseId, topic, skill, raw, score, confidence, sampleCount]
+  );
+  return saved.rows[0] || null;
+}

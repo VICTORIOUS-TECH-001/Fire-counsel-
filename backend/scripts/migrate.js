@@ -49,7 +49,8 @@ export const APPLY = [
   "028_student_profile_editing.sql",
   "029_social_administration_suite.sql",
   "029_storage_objects.sql",
-  "030_zero_dummy_exams.sql"
+  "030_zero_dummy_exams.sql",
+  "031_purge_stale_exam_derived.sql"
 ];
 
 

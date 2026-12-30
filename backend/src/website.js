@@ -137,7 +137,7 @@ export const createWebsiteHeaders = (env = process.env) => helmet({
       scriptSrc: ["'self'", "'wasm-unsafe-eval'", "https://www.gstatic.com", "https://apis.google.com"],
       scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com", ...r2PublicOrigins(env), ...supabaseOrigin(env)],
+      imgSrc: ["'self'", "data:", "blob:", "https://firebasestorage.googleapis.com", "https://*.googleusercontent.com", ...supabaseOrigin(env), ...r2PublicOrigins(env)],
       mediaSrc: ["'self'", "blob:", ...r2PublicOrigins(env)],
       connectSrc: [
         "'self'",

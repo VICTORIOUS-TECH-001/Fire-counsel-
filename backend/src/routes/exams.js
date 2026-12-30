@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { recordExamResultEvidence } from "../services/learning/events.js";
+import { recordExamResultEvidence, removeExamResultEvidence } from "../services/learning/events.js";
 import { examPhase, scheduleFor, splitExamMinutes, TOTAL_MINUTES } from "../services/intelligence/examPhases.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
@@ -447,6 +447,22 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     } catch (error) { return sendError(res, error); }
   });
 
+  // Full derived-data cleanup for deleted takes: remove each session's exam
+  // learning evidence and rebuild affected mastery. Best-effort — the exam
+  // deletion already committed, so a cleanup failure is logged, never fatal.
+  async function cleanupDeletedTakeEvidence(db, sessions) {
+    const byStudent = new Map();
+    for (const s of sessions || []) {
+      if (!s?.id || !s?.student_uid) continue;
+      if (!byStudent.has(s.student_uid)) byStudent.set(s.student_uid, []);
+      byStudent.get(s.student_uid).push(String(s.id));
+    }
+    for (const [studentUid, sessionIds] of byStudent) {
+      try { await removeExamResultEvidence(db, studentUid, sessionIds); }
+      catch (error) { console.warn("Exam evidence cleanup failed:", error?.code || error?.name || "unknown"); }
+    }
+  }
+
   // Clear the signed-in student's whole Exam Hall history: every examination
   // they own (with all takes on it) and every take they made on examinations
   // set by someone else. Other students' examinations and takes are untouched,
@@ -456,6 +472,11 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     const client = await db.connect();
     try {
       await client.query("BEGIN");
+      const affected = await client.query(
+        `SELECT s.id, s.student_uid FROM exam_sessions s JOIN exams e ON e.id = s.exam_id
+          WHERE s.student_uid = $1 OR e.owner_uid = $1`,
+        [req.user.uid]
+      ).catch(() => ({ rows: [] }));
       const takes = await client.query(
         `DELETE FROM exam_sessions s USING exams e
           WHERE s.exam_id = e.id AND s.student_uid = $1 AND e.owner_uid <> $1`,
@@ -463,6 +484,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       );
       const owned = await client.query("DELETE FROM exams WHERE owner_uid = $1", [req.user.uid]);
       await client.query("COMMIT");
+      await cleanupDeletedTakeEvidence(database(), affected.rows);
       return res.json({
         data: {
           deleted_exams: owned.rowCount || 0,
@@ -485,10 +507,15 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const db = database();
       const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
       if (exam.owner_uid === req.user.uid) {
+        const affected = await db.query(
+          "SELECT id, student_uid FROM exam_sessions WHERE exam_id = $1", [exam.id]
+        ).catch(() => ({ rows: [] }));
         await db.query("DELETE FROM exams WHERE id = $1 AND owner_uid = $2", [exam.id, req.user.uid]);
+        await cleanupDeletedTakeEvidence(db, affected.rows);
         return res.json({ data: { deleted: "exam", exam_id: exam.id } });
       }
       await db.query("DELETE FROM exam_sessions WHERE id = $1 AND student_uid = $2", [exam.session_id, req.user.uid]);
+      await cleanupDeletedTakeEvidence(db, [{ id: exam.session_id, student_uid: req.user.uid }]);
       return res.json({ data: { deleted: "take", exam_id: exam.id, session_id: exam.session_id } });
     } catch (error) { return sendError(res, error); }
   });
