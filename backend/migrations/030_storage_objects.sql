@@ -1,4 +1,4 @@
--- 029_storage_objects.sql
+-- 030_storage_objects.sql
 -- Additive Cloudflare R2 object-storage metadata layer for Fire Counsel.
 -- NEON = APPLICATION DATA AND RELATIONSHIPS.
 -- R2   = ACTUAL FILES AND MEDIA.
@@ -72,8 +72,9 @@ CREATE TABLE IF NOT EXISTS storage_object_links (
 CREATE INDEX IF NOT EXISTS idx_storage_object_links_entity
   ON storage_object_links (entity_type, entity_id, sort_order ASC);
 
--- Record migration if schema_migrations table exists.
-INSERT INTO schema_migrations (version)
-SELECT '029_storage_objects'
+-- Record migration if schema_migrations table exists. The table's primary key
+-- column is `name` (see 000_original_tables.sql); `version` does not exist.
+INSERT INTO schema_migrations (name)
+SELECT '030_storage_objects'
 WHERE to_regclass('schema_migrations') IS NOT NULL
-ON CONFLICT DO NOTHING;
+ON CONFLICT (name) DO NOTHING;
