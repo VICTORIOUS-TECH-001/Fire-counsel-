@@ -183,7 +183,7 @@ export function aiConfig(env = process.env) {
   const writerOrder = ["victorious"];
   return {
     gemini: { configured: Boolean(geminiKey), key: geminiKey, warning: note(gemini, "gemini", geminiKey), models: list(env.GEMINI_MODELS, DEFAULT_GEMINI_MODELS), searchModels: list(env.GEMINI_SEARCH_MODELS, DEFAULT_GEMINI_SEARCH_MODELS) },
-    openrouter: { configured: Boolean(openrouterKey), key: openrouterKey, warning: note(openrouter, "openrouter", openrouterKey), models: list(env.OPENROUTER_MODELS, DEFAULT_OPENROUTER_MODELS), referer: env.RENDER_EXTERNAL_URL || (env.PUBLIC_HOST ? `https://${env.PUBLIC_HOST}` : "https://fire-counsel.onrender.com") },
+    openrouter: { configured: Boolean(openrouterKey), key: openrouterKey, warning: note(openrouter, "openrouter", openrouterKey), models: list(env.OPENROUTER_MODELS, DEFAULT_OPENROUTER_MODELS), referer: env.RENDER_EXTERNAL_URL || (env.PUBLIC_HOST ? `https://${env.PUBLIC_HOST}` : "https://firecounselai.com.ng") },
     groq: { configured: groqUsable, key: groqUsable ? groq.value : "", keyName: groq.name, warning: note(groqKey, "groq", groq.value), models: list(env.GROQ_MODELS, DEFAULT_GROQ_MODELS),
       tokensPerMinute: Math.min(Math.max(Number(env.GROQ_TOKENS_PER_MINUTE) || 8_000, 2_000), 1_000_000) },
     deepseek: { configured: Boolean(deepseekKey.value), key: deepseekKey.value, keyName: deepseekFound.name, warning: null, models: list(env.DEEPSEEK_MODELS, DEFAULT_DEEPSEEK_MODELS) },

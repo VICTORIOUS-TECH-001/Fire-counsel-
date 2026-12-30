@@ -213,7 +213,7 @@ async function sendWithSmtp(env, to, mail) {
     const secured = tls.connect({ socket, servername: host }, () => resolve(secured));
     secured.once("error", reject);
   });
-  const ehlo = `EHLO ${env.SMTP_EHLO_NAME || "fire-counsel.onrender.com"}`;
+  const ehlo = `EHLO ${env.SMTP_EHLO_NAME || "firecounselai.com.ng"}`;
   try {
     attach(socket);
     await expect([220]);
