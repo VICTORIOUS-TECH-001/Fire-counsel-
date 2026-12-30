@@ -360,7 +360,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
                                             status='pending', accepted_uid=NULL, accepted_at=NULL, expires_at=NOW()+interval '90 days', created_by=EXCLUDED.created_by, created_at=NOW()
                                           WHERE exam_invitations.status <> 'accepted'
                                           RETURNING id, invitee_email, expires_at`, [examId, email, digest, ownerUid]);
-        if (saved.rows[0]) invitations.push({ ...saved.rows[0], invite_path: `./examiner.html?invite=${token}` });
+        if (saved.rows[0]) invitations.push({ ...saved.rows[0], invite_path: `./examiner?invite=${token}` });
         else alreadyAccepted.push(email);
       }
       await client.query("COMMIT");

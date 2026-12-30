@@ -35,7 +35,7 @@ export function directReplyFor(routing) {
   }
   if (routing.destination === "EXAM_WAITING_ROOM") {
     return {
-      content: "A scheduled examination opens from its invitation link or from the Examiner. Open the [Examiner](examiner.html) to join the waiting room. The timer starts only when the examination is started.",
+      content: "A scheduled examination opens from its invitation link or from the Examiner. Open the [Examiner](examiner) to join the waiting room. The timer starts only when the examination is started.",
       routing: { ...meta, clarification: false }
     };
   }

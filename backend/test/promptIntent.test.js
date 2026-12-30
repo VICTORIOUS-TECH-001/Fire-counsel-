@@ -139,7 +139,7 @@ test("joining a scheduled exam is a waiting-room pointer, not a new paper", asyn
   const reply = directReplyFor(classifyPrompt("Let me sit for my scheduled exam"));
   assert.ok(reply, "a reply is produced");
   assert.equal(reply.routing.destination, "EXAM_WAITING_ROOM");
-  assert.match(reply.content, /examiner\.html|\(Examiner\)|\[Examiner\]\(examiner\.html\)/);
+  assert.match(reply.content, /examiner(?:\.html)?|\(Examiner\)|\[Examiner\]\(examiner\)/);
   assert.equal(directReplyFor(classifyPrompt("Explain this case")), null, "ordinary questions use the model");
   const clarify = directReplyFor(classifyPrompt("Constitutional law exam"));
   assert.equal(clarify.routing.clarification, true);

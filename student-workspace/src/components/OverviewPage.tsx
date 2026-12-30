@@ -150,8 +150,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const ringCirc = 2 * Math.PI * ringRadius;
   const ringOffset = ringCirc - (overallPct / 100) * ringCirc;
   const baseUrl = FIRE_COUNSEL_URL || '';
-  const createExamHallHref = `${baseUrl}/examiner.html?create=1&from=student`;
-  const examHallHref = `${baseUrl}/examiner.html?from=student`;
+  const createExamHallHref = `${baseUrl}/examiner?create=1&from=student`;
+  const examHallHref = `${baseUrl}/examiner?from=student`;
 
   const flashcardsDue = dashboardStats?.flashcardsDue ?? study.reviewLoad.due;
   const authorDraftsCount = dashboardStats?.authorDrafts ?? 0;
@@ -234,7 +234,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       title: 'Fire Counsel Ai Tutor',
       subtitle: 'Ask Nigerian law questions',
       Icon: Sparkles,
-      href: `${baseUrl}/ai.html`,
+      href: `${baseUrl}/ai`,
     },
     {
       key: 'flashcards',
@@ -386,7 +386,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
           <div className="flex flex-col items-stretch gap-3">
             <a
-              href={`${baseUrl}/ai.html`}
+              href={`${baseUrl}/ai`}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#FFA22B] via-[#FF8C1A] to-[#F97316] px-6 py-3.5 text-base font-bold text-[#171721] transition-shadow shadow-[0_10px_30px_-10px_rgba(255,140,26,0.8)] hover:shadow-[0_14px_38px_-10px_rgba(255,140,26,0.95)]"
             >
               <Sparkles className="w-5 h-5" />
@@ -394,7 +394,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <ArrowUpRight className="w-5 h-5" />
             </a>
             <a
-              href={`${baseUrl}/index.html`}
+              href={`${baseUrl}/`}
               className="self-start inline-flex items-center gap-2 rounded-2xl border border-neutral-200 dark:border-white/10 bg-neutral-100 dark:bg-[#14151A] hover:border-[#FF8C1A]/60 px-5 py-3 text-sm font-bold text-neutral-900 dark:text-white transition-colors"
             >
               <Home className="w-4 h-4 text-[#FF8C1A]" />
@@ -464,7 +464,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </div>
           </div>
           <a
-            href={`${baseUrl}/complete-profile.html?next=student-workspace`}
+            href={`${baseUrl}/complete-profile?next=student-workspace`}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721] transition-colors whitespace-nowrap shrink-0"
           >
             <span>Complete Profile</span>
@@ -479,7 +479,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           { label: 'Study Coach & Memory', desc: `${aiMemoryCount} facts saved in Neon`, icon: Brain, action: () => onNavigate('coach') },
           { label: 'Law Library', desc: 'Cases, statutes & uploads', icon: BookOpen, action: () => onNavigate('library') },
           { label: 'Official Publications', desc: 'Legal articles & notes', icon: Scale, action: () => { window.location.href = `${baseUrl}/publications`; } },
-          { label: 'Built-in Exam Hall', desc: 'Create & sit exams with Victorious AI', icon: FileText, action: () => { window.location.href = `${baseUrl}/examiner.html?create=1&from=student`; } },
+          { label: 'Built-in Exam Hall', desc: 'Create & sit exams with Victorious AI', icon: FileText, action: () => { window.location.href = `${baseUrl}/examiner?create=1&from=student`; } },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -833,7 +833,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
               <a
-                href={`${baseUrl}/complete-profile.html`}
+                href={`${baseUrl}/complete-profile`}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 hover:border-[#FF8C1A]/60 px-3 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-100"
               >
                 <span>Student Profile</span>

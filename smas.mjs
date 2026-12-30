@@ -58,7 +58,7 @@ async function verify(user) {
 async function click(e) {
   const tab = e.target.closest('[data-tab]'); if (tab) { setTab(tab.dataset.tab); return; }
   const target = e.target.closest('[data-action]'); if (!target) return; const { action, id } = target.dataset;
-  if (action === 'signin') { if (authClient) { try { await authClient.signInWithGoogle(); } catch (error) { toast(error.message); } } else window.location.href = '/auth.html?next=smas.html'; return; }
+  if (action === 'signin') { if (authClient) { try { await authClient.signInWithGoogle(); } catch (error) { toast(error.message); } } else window.location.href = '/auth?next=smas'; return; }
   if (action === 'refresh') { await refresh(); return; }
   if (action === 'people') { setTab('people'); return; }
   if (action === 'delete-demos') { if (!window.confirm('Delete ALL demo accounts and their content? Real student accounts will not be affected. This cannot be undone.')) return; try { const d = await api('/demo-people',{method:'DELETE'}); toast(`Deleted ${d.deleted} demo accounts.`); await refresh(); } catch (error) { toast(error.message); } return; }

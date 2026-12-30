@@ -16,7 +16,7 @@
     },
     {
       "label": "Library",
-      "href": "./library.html"
+      "href": "./library"
     },
     {
       "label": "Cases",
@@ -28,7 +28,7 @@
     },
     {
       "label": "Fire Counsel Ai Chat",
-      "href": "./ai.html"
+      "href": "./ai"
     }
   ],
   "hero": {
@@ -65,7 +65,7 @@
         "title": "Fire Counsel Ai",
         "text": "Ask legal study questions, clarify doctrines and draft structured notes.",
         "icon": "\u00a7",
-        "href": "./ai.html",
+        "href": "./ai",
         "tone": "violet"
       },
       {
@@ -73,7 +73,7 @@
         "title": "Legal library",
         "text": "Read PDFs, cases and study materials privately in the Fire Counsel reader.",
         "icon": "\u25a4",
-        "href": "./library.html",
+        "href": "./library",
         "tone": "gold"
       },
       {
@@ -81,7 +81,7 @@
         "title": "AI Examiner",
         "text": "Practise timed law theory examinations with structured marking and feedback.",
         "icon": "\u2727",
-        "href": "./examiner.html",
+        "href": "./examiner",
         "tone": "teal"
       },
       {
@@ -174,7 +174,7 @@
           },
           {
             "label": "Library",
-            "href": "./library.html"
+            "href": "./library"
           },
           {
             "label": "Learning tools",
@@ -195,19 +195,19 @@
         "items": [
           {
             "label": "Fire Counsel Ai",
-            "href": "./ai.html"
+            "href": "./ai"
           },
           {
             "label": "Fire Counsel Social",
-            "href": "/social.html"
+            "href": "/social"
           },
           {
             "label": "Legal library",
-            "href": "./library.html"
+            "href": "./library"
           },
           {
             "label": "AI Examiner",
-            "href": "./examiner.html"
+            "href": "./examiner"
           }
         ]
       },

@@ -13,7 +13,7 @@ test("robots.txt keeps the public site open to search and AI crawlers, keeps dat
     assert.ok(robots.includes(agent), `robots.txt declares ${agent}`);
   }
   assert.match(robots, /Allow: \//);
-  for (const path of ["/api/", "/media/", "/vendor/", "/admin.html", "/auth.html", "/complete-profile.html", "/ai.html", "/examiner.html", "/sas.html"]) {
+  for (const path of ["/api/", "/media/", "/vendor/", "/admin", "/auth", "/complete-profile", "/ai", "/examiner", "/sas"]) {
     assert.ok(robots.includes(`Disallow: ${path}`), `robots.txt disallows ${path}`);
   }
   assert.ok(!robots.includes("/study.html"), "robots.txt no longer references retired study.html");
@@ -26,8 +26,8 @@ test("llms.txt gives AI assistants a clear, factual summary and brand disambigua
   assert.match(llms, /Victorious Tech Institute/);
   assert.match(llms, /Nigerian/);
   assert.match(llms, /independent of wildfire litigation practices and the Foundation for Individual Rights and Expression \(FIRE/i);
-  assert.ok(llms.includes(`${SITE}/about.html`), "llms.txt links to About page");
-  assert.ok(llms.includes(`${SITE}/features.html`), "llms.txt links to Features page");
+  assert.ok(llms.includes(`${SITE}/about`), "llms.txt links to About page");
+  assert.ok(llms.includes(`${SITE}/features`), "llms.txt links to Features page");
   assert.ok(llms.includes(`${SITE}/publications`), "llms.txt links to Publications");
 });
 
@@ -39,7 +39,7 @@ test("sitemap.xml lists only canonical, indexable public pages on the primary ho
   for (const loc of locs) {
     assert.ok(loc.startsWith(`${SITE}/`), `${loc} is on the primary host`);
   }
-  for (const required of [`${SITE}/`, `${SITE}/about.html`, `${SITE}/features.html`, `${SITE}/publications`, `${SITE}/library.html`]) {
+  for (const required of [`${SITE}/`, `${SITE}/about`, `${SITE}/features`, `${SITE}/publications`, `${SITE}/library`]) {
     assert.ok(locs.includes(required), `sitemap lists ${required}`);
   }
   for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
@@ -91,7 +91,7 @@ test("about.html and features.html are ungated, indexable public pages with cano
     ["features.html", /Fire Counsel Ai Features/, /CollectionPage/]
   ]) {
     const html = read(page);
-    assert.ok(html.includes(`<link rel="canonical" href="${SITE}/${page}">`), `${page}: canonical link`);
+    assert.ok(html.includes(`<link rel="canonical" href="${SITE}/${page.replace(/\.html$/, "")}">`), `${page}: canonical link`);
     assert.ok(html.includes(`<meta name="robots" content="index, follow">`), `${page}: indexable`);
     assert.ok(html.includes(`<meta name="author" content="Victorious Tech Institute">`), `${page}: author`);
     assert.match(html, titlePattern, `${page}: descriptive title`);

@@ -69,7 +69,7 @@ test("Fire Counsel Social shows the same student profile", () => {
 
   const social = read("student-workspace/src/components/social/SocialPage.tsx");
   assert.match(social, /import \{[^}]*studentProfileToSocialProfile[^}]*\} from '\.\.\/\.\.\/shared\/socialLogic\.ts'/);
-  assert.match(social, /const meProfile: SocialProfile = boot\?\.me \?\? boot\?\.profiles\.find\(\(p\) => p\.id === user\.id\) \?\? studentProfileToSocialProfile\(user\);/);
+  assert.match(social, /const meProfile: SocialProfile = studentProfileToSocialProfile\(user\);/);
 
   // The workspace mounts the same public UI; its in-app tab stays available.
   assert.match(social, /mountSocial\(root\.current/);

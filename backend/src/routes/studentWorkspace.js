@@ -569,7 +569,7 @@ export function createStudentWorkspaceRouter({
         data: {
           examId,
           hallExamId: examId,
-          hallUrl: `/examiner.html?exam_id=${encodeURIComponent(examId)}&from=student`,
+          hallUrl: `/examiner?exam_id=${encodeURIComponent(examId)}&from=student`,
           created,
           provider: "victorious"
         }

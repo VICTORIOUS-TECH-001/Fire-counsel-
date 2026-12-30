@@ -32,7 +32,7 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
         else if (account.uid === user.id) callback(boot?.me || meProfile);
         else callback({ id: account.uid, displayName: account.displayName, avatarUrl: account.photoURL });
       }),
-      signIn: () => { window.location.href = fireCounselSignInUrl('social.html'); },
+      signIn: () => { window.location.href = fireCounselSignInUrl('social'); },
       savePhoto: saveProfilePhoto,
     });
   }, [user]);

@@ -272,8 +272,8 @@ test("the AI page lists every function and links back from Fire Counsel pages", 
   for (const tab of ["Must-Try", "What's New", "Advanced"]) assert.ok(html.includes(tab), tab);
   assert.match(html, /data-toggle-read="true"/, "read-aloud toggle is offered");
   assert.match(html, /id="fc-exam-timer"/, "mock exams have a countdown");
-  assert.match(html, /auth\.html\?next=ai\.html/);
-  assert.match(read("index.html"), /href="\.\/ai\.html"/);
+  assert.match(html, /auth\?next=ai/);
+  assert.match(read("index.html"), /href="\.\/ai"/);
   // Every chat task offered in the page is accepted by the server.
   const studio = read("backend/src/services/ai/studio.js");
   for (const match of html.matchAll(/data-ai-task="([a-z]+)"/g)) assert.match(studio, new RegExp(`\\b${match[1]}: \\{ label:`), `${match[1]} exists on the server`);

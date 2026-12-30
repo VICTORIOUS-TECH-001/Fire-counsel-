@@ -10,7 +10,7 @@
 // GET /api/v1/profile.
 
 /** The one page an unfinished student is sent to. */
-export const REGISTRATION_PAGE = "./complete-profile.html";
+export const REGISTRATION_PAGE = "./complete-profile";
 
 /** Where a registered student lands after completing the form. */
 export const STUDENT_DASHBOARD_PAGE = "./student-workspace";
@@ -23,7 +23,8 @@ export const STUDENT_DASHBOARD_PAGE = "./student-workspace";
  * app at /student-workspace and applies this rule itself.
  */
 export const REGISTRATION_REQUIRED_PAGES = new Set([
-  "ai.html", "library.html", "examiner.html", "exam-results.html"
+  "ai.html", "library.html", "examiner.html", "exam-results.html",
+  "ai", "library", "examiner", "exam-results"
 ]);
 
 // The pages a `next=` return address may point at. Anything else falls back to
@@ -31,7 +32,8 @@ export const REGISTRATION_REQUIRED_PAGES = new Set([
 // open redirect.
 const RETURN_FILES = new Set([
   "student-workspace", "social.html", "ai.html", "examiner.html",
-  "exam-results.html", "library.html", "sas.html", "index.html"
+  "exam-results.html", "library.html", "sas.html", "index.html",
+  "social", "ai", "examiner", "exam-results", "library", "sas", "index"
 ]);
 
 /**

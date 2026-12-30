@@ -26,14 +26,14 @@ const STATIC_LASTMOD = "2026-12-24";
 
 const PUBLIC_DISALLOWED_PATHS = [
   "/api/",
-  "/admin.html",
-  "/auth.html",
-  "/complete-profile.html",
-  "/ai.html",
-  "/examiner.html",
-  "/exam-results.html",
-  "/sas.html",
-  "/splash-preview.html",
+  "/admin",
+  "/auth",
+  "/complete-profile",
+  "/ai",
+  "/examiner",
+  "/exam-results",
+  "/sas",
+  "/splash-preview",
   "/media/",
   "/vendor/"
 ];
@@ -74,10 +74,10 @@ function buildLlmsText(env) {
       "> Fire Counsel Ai is an AI-powered legal study platform built by Victorious Tech Institute for Nigerian and Commonwealth law students.",
       "",
       `- Official website: ${base}/`,
-      `- About: ${base}/about.html`,
-      `- Features: ${base}/features.html`,
+      `- About: ${base}/about`,
+      `- Features: ${base}/features`,
       `- Publications: ${base}/publications`,
-      `- Library: ${base}/library.html`,
+      `- Library: ${base}/library`,
       ""
     ].join("\n");
   }
@@ -284,11 +284,11 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
         const base = publicBaseUrl(env);
         const staticEntries = [
           { loc: `${base}/`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "1.0" },
-          { loc: `${base}/about.html`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.9" },
-          { loc: `${base}/features.html`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "0.9" },
+          { loc: `${base}/about`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.9" },
+          { loc: `${base}/features`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "0.9" },
           { loc: `${base}/publications`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
           { loc: `${base}/cases`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
-          { loc: `${base}/library.html`, lastmod: "2026-12-23", changefreq: "weekly", priority: "0.8" }
+          { loc: `${base}/library`, lastmod: "2026-12-23", changefreq: "weekly", priority: "0.8" }
         ];
         // One entry per published case page, so a search engine discovers
         // every case without waiting for a link to be crawled.

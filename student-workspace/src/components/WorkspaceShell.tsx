@@ -129,7 +129,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
         <div className="p-3 space-y-2.5 border-t border-neutral-200 dark:border-white/[0.06]">
           <a
-            href={`${baseUrl}/examiner.html?create=1&from=student`}
+            href={`${baseUrl}/examiner?create=1&from=student`}
             className="w-full flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] hover:from-[#FF8C1A] hover:to-[#FF8C1A] text-[#171721] px-3.5 py-2.5 text-left text-xs font-bold transition-colors shadow-[0_4px_16px_rgba(255,140,26,0.3)]"
           >
             <FilePlus2 className="w-4 h-4 shrink-0" />
@@ -138,7 +138,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </a>
 
           <a
-            href={`${baseUrl}/examiner.html?from=student`}
+            href={`${baseUrl}/examiner?from=student`}
             className="w-full flex items-center gap-2.5 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3.5 py-2.5 text-left text-xs font-bold transition-colors"
           >
             <Scale className="w-4 h-4 shrink-0" />
@@ -147,7 +147,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </a>
 
           <a
-            href={`${baseUrl}/ai.html`}
+            href={`${baseUrl}/ai`}
             className="w-full flex items-center gap-2.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-white/[0.03] hover:border-[#FF8C1A]/50 text-neutral-800 dark:text-neutral-200 px-3.5 py-2.5 text-left text-xs font-bold transition-colors"
           >
             <Sparkles className="w-4 h-4 shrink-0 text-[#FF8C1A]" />
@@ -171,10 +171,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </button>
 
           <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-            <a href={`${baseUrl}/index.html`} className="hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] transition-colors">
+            <a href={`${baseUrl}/`} className="hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] transition-colors">
               ← Fire Counsel Home
             </a>
-            <a href={`${baseUrl}/library.html`} className="hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] transition-colors">
+            <a href={`${baseUrl}/library`} className="hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] transition-colors">
               Public Library ↗
             </a>
           </div>
@@ -271,14 +271,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             </nav>
             <div className="p-3 border-t border-neutral-200 dark:border-white/[0.08] space-y-2">
               <a
-                href={`${baseUrl}/examiner.html?create=1&from=student`}
+                href={`${baseUrl}/examiner?create=1&from=student`}
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] text-[#171721] px-3.5 py-2.5 text-xs font-bold"
               >
                 <FilePlus2 className="w-4 h-4" />
                 <span>Create Exam (Exam Hall)</span>
               </a>
               <a
-                href={`${baseUrl}/examiner.html?from=student`}
+                href={`${baseUrl}/examiner?from=student`}
                 className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 text-[#FF8C1A] dark:text-[#FF8C1A] px-3.5 py-2.5 text-xs font-bold"
               >
                 <Scale className="w-4 h-4" />

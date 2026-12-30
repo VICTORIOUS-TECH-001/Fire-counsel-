@@ -18,7 +18,7 @@ function client({ provider = "password", signInProvider = "google.com" } = {}) {
   const auth = { currentUser: user, async authStateReady() { calls.push(["auth-state-ready"]); } };
   const sdk = {
     firebaseApp: {}, getAuth: () => auth,
-    GoogleAuthProvider: class { setCustomParameters(parameters) { calls.push(["google-parameters", parameters.prompt]); } },
+    GoogleAuthProvider: class { setCustomParameters(parameters) { calls.push(["google-parameters", parameters.prompt]); } addScope() {} },
     EmailAuthProvider: { credential(email, password) { return { email, password }; } },
     async reauthenticateWithCredential(account, credential) { calls.push(["reauth-password", account.uid, credential.email, credential.password]); },
     async reauthenticateWithPopup(account) { calls.push(["reauth-google", account.uid]); },

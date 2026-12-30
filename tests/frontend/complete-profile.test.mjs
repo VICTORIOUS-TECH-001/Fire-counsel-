@@ -83,7 +83,7 @@ test("saving is server-confirmed, resumable, guarded against double submit, and 
   assert.match(mjs, /location\.assign\(destination\)/, "success continues to the student dashboard or the page the student came from");
   assert.match(mjs, /safeReturnUrl\(new URLSearchParams\(location\.search\)\.get\("next"\) \|\| STUDENT_DASHBOARD_PAGE/, "the return address is allowlisted");
   assert.match(read("registration-gate.mjs"), /STUDENT_DASHBOARD_PAGE = "\.\/student-workspace"/, "the student dashboard is /student-workspace");
-  assert.match(mjs, /location\.replace\("\.\/auth\.html\?next=complete-profile\.html"\)/, "signed-out visitors return after Google sign-in");
+  assert.match(mjs, /location\.replace\("\.\/auth\?next=complete-profile"\)/, "signed-out visitors return after Google sign-in");
   assert.match(mjs, /runAutosave/, "partial drafts autosave once the backend confirms them");
   assert.match(mjs, /terms_consent/, "the server's missing-field list is honoured");
   assert.match(mjs, /function profileUnavailable/, "an unavailable service has an explicit state");
@@ -103,8 +103,8 @@ test("client validation mirrors the server rules for phone, session, LGA and ins
 test("account and profile entry points link to the complete-profile registration page", () => {
   const auth = read("auth.html");
   const ai = read("ai.html");
-  assert.match(auth, /href="\.\/complete-profile\.html"/, "auth page links to complete-profile");
-  assert.match(ai, /href="\.\/complete-profile\.html"/, "AI studio links to complete-profile");
+  assert.match(auth, /href="\.\/complete-profile"/, "auth page links to complete-profile");
+  assert.match(ai, /href="\.\/complete-profile"/, "AI studio links to complete-profile");
   assert.ok(existsSync(resolve(root, "tests/browser/sas-registration.spec.mjs")), "quick card spec still present");
 });
 
@@ -142,7 +142,7 @@ test("student profiles are enabled for production, migration 001 is in APPLY, an
   for (const file of ["complete-profile.html", "complete-profile-preview.html", "index.html"]) {
     const source = read(file);
     assert.doesNotMatch(source, /href="(?:\.\/index\.html)?#privacy-note"/, `${file} has no retired #privacy-note link`);
-    assert.match(source, /href="\.\/terms\.html"/, `${file} links to terms.html`);
-    assert.match(source, /href="\.\/privacy\.html"/, `${file} links to privacy.html`);
+    assert.match(source, /href="\.\/terms"/, `${file} links to terms.html`);
+    assert.match(source, /href="\.\/privacy"/, `${file} links to privacy.html`);
   }
 });

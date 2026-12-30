@@ -255,14 +255,14 @@ function showReader(record, related = []) {
   $("#reader-title").textContent = record.case_name;
   $("#reader-citation").textContent = citationLine(record);
   $("#reader-chips").innerHTML = [
-    ...(record.topics || []).map((topic) => `<a class="case-chip" href="./cases.html?topic=${encodeURIComponent(topic)}">${esc(topic)}</a>`),
+    ...(record.topics || []).map((topic) => `<a class="case-chip" href="./cases?topic=${encodeURIComponent(topic)}">${esc(topic)}</a>`),
     record.verification_status === "verified" ? '<span class="case-verified">✓ Source checked</span>' : "",
     record.sample ? '<span class="case-chip case-chip-sample">Sample note</span>' : ""
   ].filter(Boolean).join("");
   $("#reader-actions").innerHTML = [
     record.pdf_storage ? `<a class="case-btn case-btn-primary" href="/case-files/${esc(record.slug)}.pdf" target="_blank" rel="noopener">⤓ Read the judgment PDF</a>` : "",
     record.full_judgment_url ? `<a class="case-btn" href="${esc(record.full_judgment_url)}" target="_blank" rel="noopener nofollow">Open the official judgment ↗</a>` : "",
-    `<a class="case-btn" href="./ai.html?mode=case&amp;topic=${encodeURIComponent(record.case_name)}">Ask the AI Case Desk ↗</a>`
+    `<a class="case-btn" href="./ai?mode=case&amp;topic=${encodeURIComponent(record.case_name)}">Ask the AI Case Desk ↗</a>`
   ].filter(Boolean).join("");
   $("#reader-about-list").innerHTML = aboutRows(record);
 
@@ -307,7 +307,7 @@ async function loadReader(slug) {
     $("#case-count").textContent = error.status === 404 ? "That case is not published." : error.message;
     $("#case-list").innerHTML = `<div class="case-empty"><h3>That case is not on the portal</h3>
       <p>The address may be old, or the case has not been published yet.</p>
-      <a href="./cases.html">Search every published case →</a></div>`;
+      <a href="./cases">Search every published case →</a></div>`;
   }
 }
 

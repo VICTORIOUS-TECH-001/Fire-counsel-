@@ -5,24 +5,24 @@ import type { ExamHallRecord, ExamRecord } from '../shared/types.ts';
 /** URL to the already built-in Fire Counsel Examination Hall. */
 export function examHallCreateUrl(): string {
   const base = FIRE_COUNSEL_URL || '';
-  return `${base}/examiner.html?create=1&from=student`;
+  return `${base}/examiner?create=1&from=student`;
 }
 
 export function examHallHomeUrl(): string {
   const base = FIRE_COUNSEL_URL || '';
-  return `${base}/examiner.html?from=student`;
+  return `${base}/examiner?from=student`;
 }
 
 export function examHallExamUrl(hallExamId: string): string {
   const base = FIRE_COUNSEL_URL || '';
-  return `${base}/examiner.html?exam_id=${encodeURIComponent(hallExamId)}&from=student`;
+  return `${base}/examiner?exam_id=${encodeURIComponent(hallExamId)}&from=student`;
 }
 
 export function examHallResultUrl(sessionId?: string | null): string {
   const base = FIRE_COUNSEL_URL || '';
   return sessionId
-    ? `${base}/exam-results.html?attempt=${encodeURIComponent(sessionId)}`
-    : `${base}/exam-results.html`;
+    ? `${base}/exam-results?attempt=${encodeURIComponent(sessionId)}`
+    : `${base}/exam-results`;
 }
 
 /** Open the already built-in Examination Hall's Create Examination view directly. */

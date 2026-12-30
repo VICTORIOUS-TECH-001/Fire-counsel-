@@ -302,7 +302,7 @@ function showSuccess(studentId, already) {
   const dashLink = $("cp-dashboard");
   if (dashLink) {
     dashLink.href = destination;
-    dashLink.textContent = destination.endsWith("/social.html") ? "Open Fire Counsel Social" : "Open My Student Dashboard";
+    dashLink.textContent = (destination.endsWith("/social.html") || destination.endsWith("/social")) ? "Open Fire Counsel Social" : "Open My Student Dashboard";
   }
   setStatus(already ? "Your profile is already complete." : "Registration complete! Opening your student dashboard…", "ok");
   if (!already) setTimeout(() => location.assign(destination), 2000);
@@ -561,7 +561,7 @@ async function boot() {
   });
   if (!user) {
     setStatus("Sign in to continue your registration.");
-    location.replace("./auth.html?next=complete-profile.html");
+    location.replace("./auth?next=complete-profile");
     return;
   }
   $("cp-account").hidden = false;
@@ -626,7 +626,7 @@ function askForInstallation() {
     try {
       if (signInAgain) {
         await authClient.signOut(authClient.firebaseAuth);
-        return location.replace("./auth.html?next=complete-profile.html");
+        return location.replace("./auth?next=complete-profile");
       }
       const response = await authClient.apiRequest(`${API}/profile`, {
         method: "POST",

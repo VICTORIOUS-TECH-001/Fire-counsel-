@@ -10,7 +10,7 @@ import {
 } from "./library-store.mjs";
 import { kokoroMissing, loadKokoro, removeKokoro, voiceCard } from "./library-voice.mjs";
 
-export const readerUrl = (id) => `./library.html?view=reader&doc=${id}`;
+export const readerUrl = (id) => `./library?view=reader&doc=${id}`;
 
 // --- What a document can do --------------------------------------------------------------
 
@@ -278,7 +278,7 @@ export const shelf = {
   show(view) {
     this.view = view;
     this.closeSearch();
-    history.replaceState(null, "", view.section === "all" ? "./library.html" : `./library.html?section=${view.section}`);
+    history.replaceState(null, "", view.section === "all" ? "./library" : `./library?section=${view.section}`);
     this.render();
     scrollTo(0, 0);
   },

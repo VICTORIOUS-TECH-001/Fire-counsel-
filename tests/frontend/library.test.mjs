@@ -369,7 +369,7 @@ test("library is allowlisted, linked from nav data and every footer", () => {
   const offline = read("sw.js");
   for (const file of modules) {
     assert.ok(manifest.files.includes(file), `${file} is in public-files.json`);
-    assert.ok(offline.includes(`"./${file}"`), `${file} opens offline`);
+    assert.ok(offline.includes(file === "library.html" ? '"./library"' : `"./${file}"`), `${file} opens offline`);
   }
   for (const path of offline.match(/\.\/vendor\/[^"]+/g)) {
     assert.ok(path.slice(1) in manifest.vendorFiles || path.startsWith("./vendor/pdfjs/"), `${path} is served`);
@@ -379,18 +379,18 @@ test("library is allowlisted, linked from nav data and every footer", () => {
   assert.equal(manifest.redirects["/reader"], "/library.html?view=reader");
 
   const data = JSON.parse(read("data/site-content.json"));
-  assert.equal(data.navigation.find((item) => item.label === "Library").href, "./library.html");
+  assert.equal(data.navigation.find((item) => item.label === "Library").href, "./library");
   const explore = data.footer.columns.find((column) => column.title === "Explore");
-  assert.ok(explore.items.some((item) => item.label === "Library" && item.href === "./library.html"));
+  assert.ok(explore.items.some((item) => item.label === "Library" && item.href === "./library"));
 
   const site = read("site.js");
   assert.match(site, /function ensureLibraryLink/);
   assert.match(site, /ensureLibraryLink\(ensurePublicationsLink\(homepageLinks\(data\.navigation\)\)\)/);
 
   for (const page of ["index.html", "features.html", "ai.html", "examiner.html", "exam-results.html", "sas.html", "admin.html"]) {
-    assert.match(read(page), /href="\.?\/?library\.html"/, `${page} links to the Library`);
+    assert.match(read(page), /href="\.?\/?library"/, `${page} links to the Library`);
   }
-  assert.match(read("index.html"), /<a href="\.\/library\.html">Library<\/a>/);
+  assert.match(read("index.html"), /<a href="\.\/library">Library<\/a>/);
 });
 
 test("library page is the reader.to destination and has no Admin link", () => {

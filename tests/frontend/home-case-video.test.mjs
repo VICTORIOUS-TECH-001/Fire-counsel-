@@ -149,7 +149,7 @@ test("the video and fixed Open case desk action lead into the public SEO section
   assert.deepEqual(sections, ["home", "learning", "home-ai", "cases", "about-fire-counsel", "faq", "exam-ready"]);
   assert.doesNotMatch(html, /case-copy|case-points|case-disclaimer|article-dialog|article-grid/);
   const section = html.match(/<section[^>]+id="cases"[\s\S]*?<\/section>/)[0];
-  assert.match(section, /<a\b[^>]+id="case-cta"[^>]+href="\.\/ai\.html\?mode=case">Open case desk <span aria-hidden="true">↗<\/span><\/a>/);
+  assert.match(section, /<a\b[^>]+id="case-cta"[^>]+href="\.\/ai\?mode=case">Open case desk <span aria-hidden="true">↗<\/span><\/a>/);
   assert.ok(section.indexOf('id="case-cta"') > section.indexOf("</video>"), "the action follows the video, never overlays it");
   assert.doesNotMatch(section, /data-ai-entry/, "the orbit's fixed chat handler must not discard the case query");
   assert.doesNotMatch(read("site.js"), /cta\.href\s*=|cta\.innerHTML\s*=/, "legacy case JSON cannot restore exam practice over the fixed desk link");

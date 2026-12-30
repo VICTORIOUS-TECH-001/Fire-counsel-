@@ -371,7 +371,7 @@ export function mountSocial(root, options = {}) {
   }
 
   async function share(id) {
-    const url = `${window.location.origin}/social.html?post=${encodeURIComponent(id)}`;
+    const url = `${window.location.origin}/social?post=${encodeURIComponent(id)}`;
     try { if (navigator.share) await navigator.share({ title: 'Fire Counsel Social', url }); else if (navigator.clipboard) { await navigator.clipboard.writeText(url); setToast('Public link copied.'); } else { state.modal = { type: 'share', id }; setToast(url); } } catch (e) { if (e.name !== 'AbortError') setToast(url); }
   }
 

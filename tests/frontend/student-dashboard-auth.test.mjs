@@ -19,7 +19,7 @@ test("student workspace removes separate auth gate and signs in via main Fire Co
 
   // Unauthenticated visitors are routed cleanly to Fire Counsel's single /auth.html Google sign-in.
   assert.match(app, /redirectToMainFireCounselSignIn/);
-  assert.match(fb, /\/auth\.html\?next=/);
+  assert.match(fb, /\/auth\?next=/);
   assert.match(api, /\/api\/v1\/student\/profile/);
 });
 

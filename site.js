@@ -118,12 +118,12 @@
     const isLibrary = item => /^library$/i.test(String(item?.label || "").trim()) || /(?:^|\/)library(?:\.html)?\/?$/.test(String(item?.href || ""));
     if (links.some(isLibrary)) return links;
     const publicationsIndex = links.findIndex(item => /^publications$/i.test(String(item?.label || "").trim()) || /(?:^|\/)publications\/?$/.test(String(item?.href || "")));
-    links.splice(publicationsIndex >= 0 ? publicationsIndex + 1 : links.length, 0, { label: "Library", href: "./library.html" });
+    links.splice(publicationsIndex >= 0 ? publicationsIndex + 1 : links.length, 0, { label: "Library", href: "./library" });
     return links;
   }
   // Public Fire Counsel Social is readable without a workspace login. The
   // Student Workspace mounts the same UI for signed-in students.
-  const FIRE_COUNSEL_SOCIAL_HREF = "/social.html";
+  const FIRE_COUNSEL_SOCIAL_HREF = "/social";
   const isSocialLink = item => /fire counsel social/i.test(String(item?.label || ""))
     || /(?:^|\/)social(?:\.html)?(?:[/?#]|$)/i.test(String(item?.href || ""));
   function ensureSocialLink(items) {
@@ -293,7 +293,7 @@
       .map(column => (String(column.title || "").toLowerCase() === "explore"
         ? { ...column, items: ensureLibraryLink(ensurePublicationsLink(column.items)) } : column));
     if (!columns.some(column => String(column.title || "").toLowerCase() === "explore")) {
-      columns.unshift({ title: "Explore", items: [{ label: "Publications", href: "./publications" }, { label: "Library", href: "./library.html" }] });
+      columns.unshift({ title: "Explore", items: [{ label: "Publications", href: "./publications" }, { label: "Library", href: "./library" }] });
     }
     const socialColumn = columns.find(column => column.items.some(isSocialLink));
     if (socialColumn) {

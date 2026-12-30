@@ -71,11 +71,14 @@ test("website serves public SEO/GEO pages, llms.txt and friendly redirects", asy
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type"), type, path);
   }
-  for (const [from, to] of [["/about", "/about.html"], ["/about/", "/about.html"], ["/features", "/features.html"], ["/features/", "/features.html"], ["/login", "/auth.html"], ["/login/", "/auth.html"], ["/signin", "/auth.html"], ["/sign-in", "/auth.html"], ["/sign-in/", "/auth.html"]]) {
-    const response = await fetch(`${base}${from}`, { redirect: "manual" });
-    assert.equal(response.status, 301, from);
-    assert.equal(response.headers.get("location"), to, from);
+  // Clean addresses serve their page in place (no redirect to .html), and
+  // the .html addresses keep working for old links and bookmarks.
+  for (const path of ["/about", "/about/", "/features", "/features/", "/library", "/library/", "/ai", "/examiner", "/social", "/cases", "/cases/", "/login", "/login/", "/signin", "/sign-in", "/sign-in/", "/about.html", "/library.html", "/ai.html"]) {
+    const response = await fetch(`${base}${path}`, { redirect: "manual" });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type"), /html/, path);
   }
+  assert.equal((await fetch(`${base}/reference`, { redirect: "manual" })).status, 404);
 });
 
 test("public R2 media is allowed only from the configured domain, and an unconfigured deployment allows none", async t => {
@@ -107,7 +110,7 @@ test("a Library reader link opens the document in the reader, and nothing else i
   for (const path of ["/reader/mfx1k2-ab12cd3", "/reader/mfx1k2-ab12cd3/"]) {
     const response = await fetch(`${base}${path}`, { redirect: "manual" });
     assert.equal(response.status, 301, path);
-    assert.equal(response.headers.get("location"), "/library.html?view=reader&doc=mfx1k2-ab12cd3", path);
+    assert.equal(response.headers.get("location"), "/library?view=reader&doc=mfx1k2-ab12cd3", path);
   }
   for (const path of ["/reader/a/b", "/reader/a%26view=x", "/reader/%0d%0aX:1", `/reader/${"a".repeat(81)}`]) {
     assert.equal((await fetch(`${base}${path}`, { redirect: "manual" })).status, 404, path);

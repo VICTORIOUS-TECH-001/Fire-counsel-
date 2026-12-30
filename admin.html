@@ -26,8 +26,8 @@
 </div>
 <script src="./preloader.js"></script>
   <header class="admin-topbar">
-    <a class="admin-brand fc-brand-lockup" href="./index.html"><img class="fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"><span class="fc-brand-copy"><strong>FIRE COUNSEL Ai</strong><small>ADMIN STUDIO</small></span></a>
-    <div class="admin-top-actions"><span class="preview-chip"><i></i> ADMIN STUDIO</span><a class="preview-site" id="preview-site-top" href="./index.html?preview=1" target="fire-counsel-preview">Preview website changes ↗</a></div>
+    <a class="admin-brand fc-brand-lockup" href="./"><img class="fc-brand-emblem" src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"><span class="fc-brand-copy"><strong>FIRE COUNSEL Ai</strong><small>ADMIN STUDIO</small></span></a>
+    <div class="admin-top-actions"><span class="preview-chip"><i></i> ADMIN STUDIO</span><a class="preview-site" id="preview-site-top" href="./?preview=1" target="fire-counsel-preview">Preview website changes ↗</a></div>
   </header>
   <main class="admin-layout">
     <aside class="admin-sidebar" aria-label="Admin studio sections">
@@ -47,16 +47,16 @@
       <button class="admin-tab" type="button" data-panel="publications"><span>✎</span>Publications</button>
       <button class="admin-tab" type="button" data-panel="cases"><span>⚖</span>Cases</button>
       <button class="admin-tab" type="button" data-panel="social"><span>✦</span>Social media</button>
-      <a class="admin-tab" id="smas-suite-link" href="./smas.html"><span>⚑</span>SMAS · Social Administration Suite</a>
-      <a class="admin-tab" id="sas-suite-link" href="./sas.html" hidden><span>⚑</span>Student Administration Suite</a>
-      <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./index.html">← Back to FIRE COUNSEL Ai</a></div>
+      <a class="admin-tab" id="smas-suite-link" href="./smas"><span>⚑</span>SMAS · Social Administration Suite</a>
+      <a class="admin-tab" id="sas-suite-link" href="./sas" hidden><span>⚑</span>Student Administration Suite</a>
+      <div class="sidebar-bottom"><span class="lock-icon">⌑</span><p>Neon editing requires Firebase sign-in and a server-verified admin claim.</p><a href="./">← Back to FIRE COUNSEL Ai</a></div>
     </aside>
     <section class="admin-main">
       <div class="security-warning"><span class="warning-icon">!</span><div><strong>Staging admin studio.</strong><p>Live website changes are published to Firestore; drafts, version archives, uploaded documents, database data, AI settings, prompts and user limits are saved in Neon. These writes require your verified administrator account. Never paste API keys here: they belong in Render&rsquo;s Environment settings.</p></div></div>
 
       <section class="integration-card admin-auth-card" id="admin-auth-status" data-state="checking" aria-labelledby="admin-auth-title">
         <div><span class="eyebrow">FIREBASE · SERVER AUTHORIZATION</span><h2 id="admin-auth-title">Checking administrator setup…</h2><p id="admin-auth-message" role="status" aria-live="polite">Sign in with the administrator account to make changes.</p></div>
-        <div class="integration-actions"><a class="button button-light" id="admin-auth-link" href="./auth.html?next=admin.html">Sign in as administrator</a><button class="button button-primary" id="admin-claim" type="button" hidden>Make this account the administrator</button><button class="button button-light" id="admin-signout" type="button" hidden>Sign out</button></div>
+        <div class="integration-actions"><a class="button button-light" id="admin-auth-link" href="./auth?next=admin">Sign in as administrator</a><button class="button button-primary" id="admin-claim" type="button" hidden>Make this account the administrator</button><button class="button button-light" id="admin-signout" type="button" hidden>Sign out</button></div>
       </section>
 
       <section class="admin-panel is-visible" id="panel-overview" aria-labelledby="admin-title">
@@ -144,7 +144,7 @@
           <div class="fc-reg-detail" id="registrations-detail-fields"></div>
           <p class="fc-status" id="registrations-detail-missing" role="status" aria-live="polite"></p>
         </form>
-        <div class="info-card"><span class="info-mark">i</span><p>Registrations are read-only here. To correct a student's record or reset their registered browser, open them in the <a href="./sas.html">Student Administration Suite</a>, where every change is written to the audit log.</p></div>
+        <div class="info-card"><span class="info-mark">i</span><p>Registrations are read-only here. To correct a student's record or reset their registered browser, open them in the <a href="./sas">Student Administration Suite</a>, where every change is written to the audit log.</p></div>
       </section>
 
       <section class="admin-panel" id="panel-uploads" aria-labelledby="uploads-title" hidden>
@@ -638,7 +638,7 @@
           <div>
             <span class="eyebrow">NEON · FIRE COUNSEL SOCIAL</span>
             <h1 id="social-title">Social media.</h1>
-            <p>Manage the community in <a href="./smas.html"><strong>SMAS — Social Media Administration Suite</strong></a>: public posts and articles, people, announcements, study circles, reports and settings. Demo accounts are clearly marked and can be deleted after testing.</p>
+            <p>Manage the community in <a href="./smas"><strong>SMAS — Social Media Administration Suite</strong></a>: public posts and articles, people, announcements, study circles, reports and settings. Demo accounts are clearly marked and can be deleted after testing.</p>
           </div>
           <span class="panel-status" id="social-panel-status">SIGN IN AS ADMIN</span>
         </div>
@@ -658,8 +658,8 @@
           <div class="social-admin-card">
             <h3>Social Media Administration Suite (SMAS)</h3>
             <p>Manage public posts and articles, accounts, demo students, study circles, announcements, reports and settings. Student articles publish directly to the public; there is no admin approval queue.</p>
-            <a class="button button-primary" href="./smas.html">Open SMAS portal ↗</a>
-            <a class="button button-light" href="/social.html" target="_blank" rel="noopener">Open public social site ↗</a>
+            <a class="button button-primary" href="./smas">Open SMAS portal ↗</a>
+            <a class="button button-light" href="/social" target="_blank" rel="noopener">Open public social site ↗</a>
           </div>
         </section>
 
@@ -749,7 +749,7 @@
         </section>
       </section>
 
-                  <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library.html" target="_blank" rel="noopener">Library ↗</a> · <a href="./smas.html">SMAS ↗</a> · <a href="/social.html" target="_blank" rel="noopener">Fire Counsel Social ↗</a> · <a href="./complete-profile.html">Student Profile</a> · Server-verified admin · Neon content · AI settings</span></footer>
+                  <footer class="admin-footer"><span>FIRE COUNSEL Ai · admin studio</span><span><a href="./publications" target="_blank" rel="noopener">Publications ↗</a> · <a href="./library" target="_blank" rel="noopener">Library ↗</a> · <a href="./smas">SMAS ↗</a> · <a href="/social" target="_blank" rel="noopener">Fire Counsel Social ↗</a> · <a href="./complete-profile">Student Profile</a> · Server-verified admin · Neon content · AI settings</span></footer>
 
     </section>
   </main>
@@ -779,8 +779,8 @@
     <span class="auth-gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
     <h1 id="auth-gate-title">Administration studio locked</h1>
     <p id="auth-gate-message">The administration studio is private. Sign in with Google to continue.</p>
-    <a class="auth-gate-signin" id="auth-gate-signin" href="./auth.html?next=admin.html">Sign in with Google</a>
-    <a class="auth-gate-home" href="./index.html">&larr; Back to the homepage</a>
+    <a class="auth-gate-signin" id="auth-gate-signin" href="./auth?next=admin">Sign in with Google</a>
+    <a class="auth-gate-home" href="./">&larr; Back to the homepage</a>
   </div>
 </div>
 </body>

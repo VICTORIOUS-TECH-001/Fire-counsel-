@@ -173,8 +173,8 @@ test("homepage keeps one branded introduction and fixed Google entry, not a caro
   const text = hero.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   assert.equal(text, "Fire Counsel Ai Ignite your legal intelligence Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success , empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds. Log In Sign Up");
   assert.equal((hero.match(/<a\s/g) || []).length, 2);
-  assert.match(hero, /class="button hero-login" href="\.\/auth\.html\?mode=login"/);
-  assert.match(hero, /class="button hero-signup" href="\.\/auth\.html\?mode=signup"/);
+  assert.match(hero, /class="button hero-login" href="\.\/auth\?mode=login"/);
+  assert.match(hero, /class="button hero-signup" href="\.\/auth\?mode=signup"/);
   // Reference text treatment only: orange Counsel word and promise highlights.
   assert.match(hero, /hero-word hero-word-accent[^>]*>Counsel</);
   assert.equal((hero.match(/class="hero-highlight"/g) || []).length, 3);
