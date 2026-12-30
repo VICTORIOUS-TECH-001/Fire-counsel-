@@ -7,7 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 
 import { createApp } from "../src/app.js";
-import { createShutdownHandler } from "../src/server.js";
+import { createShutdownHandler, migrateOnStartup, shouldAutoMigrate } from "../src/server.js";
 import { validateAttachments } from "../src/services/ai/attachments.js";
 import { planPaperBatches, validatePaperReply } from "../src/services/documents/paperBatches.js";
 import { createAdminSiteRouter, createPublicSiteHandlers } from "../src/routes/siteContent.js";
@@ -45,7 +45,7 @@ test("migrate.js applies 000–006 idempotently, tracks schema_migrations, and d
     assert.equal(second.skipped.length, 0);
 
     const third = await runMigrations({ pool, files: APPLY.slice(7), expectedTables: EXPECTED_TABLES });
-    assert.deepEqual(third.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "009_ai_reliability.sql", "010_library_search_indexes.sql", "011_synchronized_exam_schedule.sql", "012_synchronized_exam_host_start.sql", "013_persistent_exam_marking_jobs.sql", "014_learner_memory_and_wisdom.sql", "015_student_feedback.sql", "016_learning_intelligence.sql", "017_ai_authority_candidates.sql", "018_delete_exam_chats.sql", "019_sas_administration.sql", "020_seed_institutions.sql", "021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "024_student_profile_completion.sql", "025_publication_hashtags_source.sql", "026_unified_student_social_workspace.sql", "027_case_portal.sql", "028_student_profile_editing.sql", "029_social_administration_suite.sql", "030_zero_dummy_exams.sql"]);
+    assert.deepEqual(third.applied, ["007_examiner_hall.sql", "008_exam_upload_review.sql", "009_ai_reliability.sql", "010_library_search_indexes.sql", "011_synchronized_exam_schedule.sql", "012_synchronized_exam_host_start.sql", "013_persistent_exam_marking_jobs.sql", "014_learner_memory_and_wisdom.sql", "015_student_feedback.sql", "016_learning_intelligence.sql", "017_ai_authority_candidates.sql", "018_delete_exam_chats.sql", "019_sas_administration.sql", "020_seed_institutions.sql", "021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "024_student_profile_completion.sql", "025_publication_hashtags_source.sql", "026_unified_student_social_workspace.sql", "027_case_portal.sql", "028_student_profile_editing.sql", "029_social_administration_suite.sql", "029_storage_objects.sql", "030_zero_dummy_exams.sql"]);
     assert.deepEqual(third.missing, []);
 
     const pending = await db.query("SELECT id, status FROM ai_messages WHERE conversation_id = $1 ORDER BY id", [convId]);
@@ -118,6 +118,113 @@ test("recorded exam migrations repair missing base tables in dependency order", 
   } finally {
     await db.close();
   }
+});
+
+test("recorded profile migrations repair a missing unified schema", async () => {
+  const db = new PGlite({ extensions: { vector } });
+  const pool = {
+    async connect() {
+      return {
+        query: (sql, params = []) => params.length
+          ? db.query(sql, params)
+          : db.exec(sql).then(results => results.at(-1) || { rows: [] }),
+        release() {}
+      };
+    }
+  };
+  try {
+    await runMigrations({ pool, expectedTables: [] });
+    await db.query(
+      "INSERT INTO app_users (firebase_uid, email, full_name) VALUES ('u1', 'u1@example.com', 'Hillary')"
+    );
+    // Simulate the failure behind the dashboard's SCHEMA_NOT_READY banner:
+    // schema_migrations still claims every migration ran, while the unified
+    // profile schema itself is absent.
+    await db.exec(`
+      DROP SCHEMA fc_social CASCADE;
+      DROP TABLE student_avatars;
+      DROP TABLE student_account_installations;
+      ALTER TABLE app_users DROP COLUMN preferred_name;
+      ALTER TABLE app_users DROP COLUMN state_of_origin;
+      ALTER TABLE app_users DROP COLUMN fire_counsel_student_id;
+      ALTER TABLE app_users DROP COLUMN headline;
+    `);
+
+    const repairedRun = await runMigrations({ pool, expectedTables: [] });
+    for (const file of [
+      "001_student_profiles.sql", "019_sas_administration.sql", "024_student_profile_completion.sql",
+      "026_unified_student_social_workspace.sql", "028_student_profile_editing.sql"
+    ]) {
+      assert.ok(repairedRun.repaired.includes(file), `${file} should be repaired`);
+    }
+
+    const user = await db.query(
+      "SELECT preferred_name, state_of_origin, fire_counsel_student_id, headline, full_name FROM app_users WHERE firebase_uid = 'u1'"
+    );
+    assert.equal(user.rows[0].full_name, "Hillary", "repair must not lose the existing profile row");
+    assert.equal(user.rows[0].preferred_name, null);
+    await db.query("SELECT faculty, role_label, skills, achievements, privacy FROM fc_social.profiles");
+    for (const relation of ["public.student_account_installations", "public.student_avatars", "fc_social.profiles"]) {
+      const { rows } = await db.query("SELECT to_regclass($1) AS present", [relation]);
+      assert.ok(rows[0].present, `${relation} should exist again`);
+    }
+
+    const second = await runMigrations({ pool, expectedTables: [] });
+    assert.deepEqual(second.applied, [], "a repaired database needs no further migrations");
+  } finally {
+    await db.close();
+  }
+});
+
+test("the server migrates itself on startup except on previews or when disabled", async () => {
+  assert.equal(shouldAutoMigrate({ DATABASE_URL: "postgres://example.test/db" }), true);
+  assert.equal(shouldAutoMigrate({ DATABASE_URL: "postgres://example.test/db", RENDER_GIT_BRANCH: "main" }), true);
+  assert.equal(shouldAutoMigrate({ DATABASE_URL: "postgres://example.test/db", RENDER_GIT_BRANCH: "arena/preview" }), false);
+  assert.equal(shouldAutoMigrate({ DATABASE_URL: "postgres://example.test/db", RENDER_GIT_BRANCH: "arena/preview", FIRE_COUNSEL_AUTO_MIGRATE: "true" }), true);
+  assert.equal(shouldAutoMigrate({ DATABASE_URL: "postgres://example.test/db", FIRE_COUNSEL_AUTO_MIGRATE: "false" }), false);
+  assert.equal(shouldAutoMigrate({}), false);
+
+  const silent = { log() {}, warn() {}, error() {} };
+  let calls = 0;
+  const retried = await migrateOnStartup({
+    env: { DATABASE_URL: "postgres://example.test/db" },
+    poolProvider: () => ({}),
+    migrate: async ({ pool }) => {
+      calls += 1;
+      assert.ok(pool);
+      if (calls === 1) throw Object.assign(new Error("connection refused"), { code: "ECONNREFUSED" });
+      return { applied: ["026_unified_student_social_workspace.sql"], repaired: [], missing: [] };
+    },
+    delays: [0],
+    wait: async () => {},
+    log: silent
+  });
+  assert.equal(calls, 2, "a cold database wake is retried instead of failing the boot");
+  assert.equal(retried.skipped, false);
+  assert.deepEqual(retried.applied, ["026_unified_student_social_workspace.sql"]);
+
+  let failedCalls = 0;
+  const failed = await migrateOnStartup({
+    env: { DATABASE_URL: "postgres://example.test/db" },
+    poolProvider: () => ({}),
+    migrate: async () => { failedCalls += 1; throw new Error("still down"); },
+    delays: [0],
+    wait: async () => {},
+    log: silent
+  });
+  assert.equal(failedCalls, 2);
+  assert.equal(failed.failed, true, "the API still starts if migrations cannot complete");
+
+  let skippedCalls = 0;
+  const skipped = await migrateOnStartup({
+    env: {},
+    migrate: async () => { skippedCalls += 1; },
+    delays: [0],
+    wait: async () => {},
+    log: silent
+  });
+  assert.equal(skippedCalls, 0);
+  assert.equal(skipped.skipped, true);
 });
 
 test("Render migrates before main starts but preview deploys keep the database unchanged", async () => {
