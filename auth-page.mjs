@@ -19,7 +19,7 @@ const authMode = new URLSearchParams(location.search).get("mode");
 const loginMode = authMode === "login";
 const signupMode = authMode === "signup";
 const noAccountNotice = new URLSearchParams(location.search).get("notice") === "no-account";
-const allowedNextFiles = new Set(["admin.html", "smas.html", "smas", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html", "student-workspace", "dashboard", "social.html", "social"]);
+const allowedNextFiles = new Set(["admin.html", "smas.html", "smas", "index.html", "ai.html", "examiner.html", "exam-results.html", "results.html", "sas.html", "library.html", "complete-profile.html", "student-workspace", "dashboard", "social.html", "social", "admin", "index", "ai", "examiner", "exam-results", "results", "sas", "library", "complete-profile"]);
 let authClient;
 const sessionScope = createRequestScope();
 
@@ -30,9 +30,9 @@ function safeNextUrl(value) {
       return new URL("./student-workspace", location.href);
     }
     if (trimmed === "social" || trimmed === "social.html") {
-      return new URL("./social.html", location.href);
+      return new URL("./social", location.href);
     }
-    if (trimmed === "index.html") {
+    if (trimmed === "index.html" || trimmed === "index") {
       return new URL("./student-workspace", location.href);
     }
     const url = new URL(trimmed, location.href);
@@ -46,12 +46,12 @@ function safeNextUrl(value) {
 }
 
 const nextUrl = safeNextUrl(requestedNext);
-const wantsAdmin = nextUrl.pathname.endsWith("/admin.html") || nextUrl.pathname.endsWith("/smas.html") || nextUrl.pathname.endsWith("/smas");
-const wantsAI = nextUrl.pathname.endsWith("/ai.html");
-const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html");
-const wantsResults = nextUrl.pathname.endsWith("/exam-results.html");
+const wantsAdmin = nextUrl.pathname.endsWith("/admin.html") || nextUrl.pathname.endsWith("/admin") || nextUrl.pathname.endsWith("/smas.html") || nextUrl.pathname.endsWith("/smas");
+const wantsAI = nextUrl.pathname.endsWith("/ai.html") || nextUrl.pathname.endsWith("/ai");
+const wantsExaminer = nextUrl.pathname.endsWith("/examiner.html") || nextUrl.pathname.endsWith("/examiner");
+const wantsResults = nextUrl.pathname.endsWith("/exam-results.html") || nextUrl.pathname.endsWith("/exam-results");
 const wantsDashboard = nextUrl.pathname.endsWith("/student-workspace");
-const wantsSocial = nextUrl.pathname.endsWith("/social.html");
+const wantsSocial = nextUrl.pathname.endsWith("/social.html") || nextUrl.pathname.endsWith("/social");
 let continueUrl = nextUrl;
 $("#manage-profile-link").hidden = wantsAdmin || wantsResults;
 if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";

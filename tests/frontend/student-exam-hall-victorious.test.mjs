@@ -60,8 +60,8 @@ test("Student Dashboard routes Create Exam and Open/Take Exam straight into the 
     read("assets/student-workspace/index.html")
   ]);
 
-  assert.match(hallHelper, /\/examiner\.html\?create=1&from=student/);
-  assert.match(hallHelper, /\/examiner\.html\?exam_id=/);
+  assert.match(hallHelper, /\/examiner\?create=1&from=student/);
+  assert.match(hallHelper, /\/examiner\?exam_id=/);
   assert.match(hallHelper, /\/open-hall/);
 
   assert.match(app, /openCreateExamInBuiltInHall/);
@@ -84,7 +84,7 @@ test("Student Dashboard routes Create Exam and Open/Take Exam straight into the 
   assert.match(schedule, /Open in Exam Hall/);
 
   assert.match(results, /Built-in Exam Hall Results · Marked by Victorious AI/);
-  assert.match(results, /\/exam-results\.html/);
+  assert.match(results, /\/exam-results/);
 
   // The Workspace Governance card that used to repeat these links on the
   // profile page was removed; Create Exam / Exam Hall live in the shell.
@@ -94,6 +94,6 @@ test("Student Dashboard routes Create Exam and Open/Take Exam straight into the 
   const jsMatch = builtHtml.match(/\/student-workspace\/bundle\/(index-[A-Za-z0-9_-]+\.js)/);
   assert.ok(jsMatch, "Built bundle script must exist in index.html");
   const builtJs = await read(`assets/student-workspace/bundle/${jsMatch[1]}`);
-  assert.match(builtJs, /examiner\.html\?create=1&from=student/);
+  assert.match(builtJs, /examiner\?create=1&from=student/);
   assert.match(builtJs, /open-hall/);
 });

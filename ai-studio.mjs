@@ -939,7 +939,7 @@ function initStudio() {
   });
 
   $("#fc-share").addEventListener("click", async () => {
-    const data = { title: "Fire Counsel Ai", text: "Study law faster with Fire Counsel Ai", url: new URL("./ai.html", location.href).href };
+    const data = { title: "Fire Counsel Ai", text: "Study law faster with Fire Counsel Ai", url: new URL("./ai", location.href).href };
     try {
       if (navigator.share) await navigator.share(data);
       else { await navigator.clipboard.writeText(data.url); setStatus("Link copied.", "ok"); }

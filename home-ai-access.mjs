@@ -1,7 +1,7 @@
 // Promotional links only. The destination's existing Google/offline UI gate
 // and independent server token/Premium checks remain the access boundaries.
-export const AI_DESTINATION = "./ai.html";
-export const AI_SIGNIN = "./auth.html?next=ai.html";
+export const AI_DESTINATION = "./ai";
+export const AI_SIGNIN = "./auth?next=ai";
 
 export function resolveAIEntry(client, { signal } = {}) {
   return new Promise((resolve, reject) => {

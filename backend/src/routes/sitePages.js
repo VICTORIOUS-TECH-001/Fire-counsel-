@@ -23,25 +23,25 @@ export const DEFAULT_SHARED_FOOTER = Object.freeze({
       title: "Learn",
       items: [
         { label: "Student Workspace", href: "./student-workspace" },
-        { label: "Fire Counsel Ai", href: "./ai.html" },
-        { label: "AI Examiner", href: "./examiner.html" },
-        { label: "Legal Library", href: "./library.html" }
+        { label: "Fire Counsel Ai", href: "./ai" },
+        { label: "AI Examiner", href: "./examiner" },
+        { label: "Legal Library", href: "./library" }
       ]
     },
     {
       title: "Community & Read",
       items: [
-        { label: "Fire Counsel Social", href: "/social.html" },
+        { label: "Fire Counsel Social", href: "/social" },
         { label: "Publications", href: "./publications" },
-        { label: "About", href: "./about.html" },
-        { label: "Features", href: "./features.html" }
+        { label: "About", href: "./about" },
+        { label: "Features", href: "./features" }
       ]
     },
     {
       title: "Account",
       items: [
-        { label: "Student Portal", href: "./auth.html" },
-        { label: "Student Profile", href: "./complete-profile.html" }
+        { label: "Student Portal", href: "./auth" },
+        { label: "Student Profile", href: "./complete-profile" }
       ]
     }
   ],

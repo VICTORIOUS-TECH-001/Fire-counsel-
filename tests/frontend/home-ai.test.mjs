@@ -146,7 +146,7 @@ function auth(user, google = true, synchronous = false) {
 }
 
 test("AI entry waits for the actual Google session, not providerData, local markers or a cached currentUser", async () => {
-  assert.equal(AI_DESTINATION, "./ai.html"); assert.equal(AI_SIGNIN, "./auth.html?next=ai.html");
+  assert.equal(AI_DESTINATION, "./ai"); assert.equal(AI_SIGNIN, "./auth?next=ai");
   for (const synchronous of [true, false]) {
     const client = auth({ uid: "google" }, true, synchronous);
     assert.equal(await resolveAIEntry(client), AI_DESTINATION);

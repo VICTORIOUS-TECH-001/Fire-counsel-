@@ -962,7 +962,7 @@ function openAsk(passage = "") {
   const answer = el("div", { id: "ask-answer", role: "status" });
   const chat = (question, passages) => {
     const about = `${question || "Explain this passage in plain words."}\n\nFrom “${doc.title}”:\n${passages.map((item) => `“${item.text.replace(/\s+/g, " ").trim()}”${item.page ? ` (page ${item.page})` : ""}`).join("\n")}`;
-    return el("a", { class: "lib-btn is-primary", href: `./ai.html?q=${encodeURIComponent(about.slice(0, 3800))}`, html: `${icon("spark")}<span>Ask Fire Counsel Ai</span>` });
+    return el("a", { class: "lib-btn is-primary", href: `./ai?q=${encodeURIComponent(about.slice(0, 3800))}`, html: `${icon("spark")}<span>Ask Fire Counsel Ai</span>` });
   };
   const ask = () => {
     const question = input.value.trim();
@@ -1124,7 +1124,7 @@ function openMore() {
       if (!await askConfirm("Delete this document?", `${doc.title} can be brought back from Recently Deleted in the library.`, "Delete")) return;
       restoring = true;
       await updateDocument(doc.id, { deletedAt: Date.now() });
-      location.href = "./library.html";
+      location.href = "./library";
     } },
   ]);
 }
@@ -1185,7 +1185,7 @@ function message(title, text, ...more) {
   $("#reader-view").classList.add("is-message");
   paper.replaceChildren(el("div", { class: "lib-empty" }, el("p", {}, text), ...more));
 }
-const libraryLink = () => el("a", { class: "lib-btn is-primary", href: "./library.html" }, "Go to the library");
+const libraryLink = () => el("a", { class: "lib-btn is-primary", href: "./library" }, "Go to the library");
 
 export async function openReader(id, { listen = false } = {}) {
   applyLook();

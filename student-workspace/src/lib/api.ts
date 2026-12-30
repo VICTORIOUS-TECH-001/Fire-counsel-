@@ -387,7 +387,7 @@ export function redirectToMainFireCounselSignIn(nextOverride?: string): void {
  */
 export function redirectToCompleteRegistration(nextOverride?: string): void {
   const next = encodeURIComponent(nextOverride || getStudentDashboardNextUrl());
-  window.location.replace(`${FIRE_COUNSEL_URL || ''}/complete-profile.html?next=${next}`);
+  window.location.replace(`${FIRE_COUNSEL_URL || ''}/complete-profile?next=${next}`);
 }
 
 export function getStudentDashboardNextUrl(): string {
@@ -401,5 +401,5 @@ export function getStudentDashboardNextUrl(): string {
 
 export async function signOutOfFireCounsel(): Promise<void> {
   await signOutOfGoogle();
-  window.location.assign(`${FIRE_COUNSEL_URL || ''}/index.html`);
+  window.location.assign(`${FIRE_COUNSEL_URL || ''}/`);
 }

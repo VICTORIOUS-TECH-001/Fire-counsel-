@@ -90,7 +90,7 @@ function boot() {
     if (attempt && /^[0-9a-f-]{36}$/i.test(attempt)) returnPage += `?attempt=${encodeURIComponent(attempt)}`;
     else if (view && /^[a-z]{1,20}$/.test(view)) returnPage += `?view=${encodeURIComponent(view)}`;
   }
-  signin.href = `./auth.html?next=${encodeURIComponent(returnPage)}`;
+  signin.href = `./auth?next=${encodeURIComponent(returnPage.replace(/\.html(?=\?|$)/, ""))}`;
   let revision = 0;
 
   function apply(state) {

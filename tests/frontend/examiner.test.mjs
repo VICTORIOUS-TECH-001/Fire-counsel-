@@ -87,7 +87,7 @@ test("examiner page: wired for voice, auth, branding and server-owned marking", 
   const source = read("examiner.mjs");
   assert.match(html, /type="module" src="\.\/examiner\.mjs"/);
   assert.match(html, /type="module" src="\.\/auth-gate\.mjs"/);
-  assert.match(html, /auth\.html\?next=examiner\.html/);
+  assert.match(html, /auth\?next=examiner/);
   assert.match(html, /fire-counsel-flame\.png/);
   assert.match(html, /fc-brand-lockup/);
   assert.match(html, /id="ex-invitation"/);

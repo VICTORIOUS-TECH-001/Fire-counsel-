@@ -1066,7 +1066,7 @@ function initExaminer() {
     // Preserve only the supported, validated launch handle across Google sign-in.
     // Never put an auth token, exam contents or answer key in the URL.
     const query = new URLSearchParams(location.search);
-    const target = new URL("./examiner.html", location.href);
+    const target = new URL("./examiner", location.href);
     const invite = query.get("invite");
     const messageId = query.get("message_id");
     const examId = query.get("exam_id");
@@ -1077,8 +1077,8 @@ function initExaminer() {
     else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) target.searchParams.set("exam_id", examId);
     else if (create === "1" || create === "true") target.searchParams.set("create", "1");
     if (from === "student") target.searchParams.set("from", "student");
-    const next = `${target.pathname.split("/").filter(Boolean).at(-1) || "examiner.html"}${target.search}`;
-    const signIn = new URL("./auth.html", location.href);
+    const next = `${target.pathname.split("/").filter(Boolean).at(-1) || "examiner"}${target.search}`;
+    const signIn = new URL("./auth", location.href);
     signIn.searchParams.set("next", next);
     location.replace(signIn.href);
   }
@@ -1102,9 +1102,9 @@ function initExaminer() {
   async function switchInvitationAccount(token) {
     const auth = await import("./firebase/auth-client.mjs");
     await auth.signOut(auth.firebaseAuth);
-    const next = new URL("./examiner.html", location.href);
+    const next = new URL("./examiner", location.href);
     if (token && /^[A-Za-z0-9_-]{40,48}$/.test(token)) next.searchParams.set("invite", token);
-    const signIn = new URL("./auth.html", location.href);
+    const signIn = new URL("./auth", location.href);
     signIn.searchParams.set("next", `${next.pathname.split("/").filter(Boolean).at(-1)}${next.search}`);
     location.replace(signIn.href);
   }
@@ -1315,7 +1315,7 @@ function initExaminer() {
     answers = [];
     clearExaminerPacket();
     uploads.forEach(item => item.preview && URL.revokeObjectURL(item.preview));
-    location.href = isFromStudentDashboard() ? "./student-workspace" : "./ai.html";
+    location.href = isFromStudentDashboard() ? "./student-workspace" : "./ai";
   }
 
   function openCreateView() {
@@ -1575,7 +1575,7 @@ function initExaminer() {
       setTopProgress("");
       const topTitle = $("#ex-top-title");
       if (topTitle) topTitle.textContent = "Voice-guided examination hall";
-      history.replaceState(null, "", isFromStudentDashboard() ? "./examiner.html?from=student" : "./examiner.html");
+      history.replaceState(null, "", isFromStudentDashboard() ? "./examiner.html?from=student" : "./examiner");
       show("waiting");
       void loadSavedExamsForHall();
     });

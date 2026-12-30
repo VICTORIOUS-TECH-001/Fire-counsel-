@@ -94,9 +94,9 @@ function brandHeader() {
     <a href="/">Home</a>
     <a class="is-active" href="/cases" aria-current="page">Case Portal</a>
     <a href="/publications">Publications</a>
-    <a href="/library.html">Library</a>
+    <a href="/library">Library</a>
   </nav>
-  <a class="case-signin" href="/auth.html?mode=login">Sign in</a>
+  <a class="case-signin" href="/auth?mode=login">Sign in</a>
 </header>`;
 }
 
@@ -109,7 +109,7 @@ function footer(env) {
     <a href="${site}/">Home</a>
     <a href="${site}/cases">Case Portal</a>
     <a href="${site}/publications">Publications</a>
-    <a href="${site}/about.html">About</a>
+    <a href="${site}/about">About</a>
     <a href="${site}/llms.txt">AI summary (llms.txt)</a>
   </nav>
 </footer>`;
@@ -270,7 +270,7 @@ ${brandHeader()}
         <h2 id="case-results-title">Search Results</h2>
         <p>${escapeHtml(countLine)}</p>
       </div>
-      <a class="case-portal-note" href="/ai.html?mode=case">Need an AI case analysis? Open the Case Desk →</a>
+      <a class="case-portal-note" href="/ai?mode=case">Need an AI case analysis? Open the Case Desk →</a>
     </header>
     ${sample ? '<p class="case-sample">These are sample notes shown while the server is unreachable. Connect the API and publish cases in the Admin Studio to replace them.</p>' : ""}
     <div class="case-list">
@@ -373,7 +373,7 @@ ${brandHeader()}
       <div class="case-actions">
         ${record.pdf_storage && record.slug ? `<a class="case-btn case-btn-primary" href="/case-files/${escapeHtml(record.slug)}.pdf" target="_blank" rel="noopener">⤓ Read the judgment PDF</a>` : ""}
         ${record.full_judgment_url ? `<a class="case-btn" href="${escapeHtml(record.full_judgment_url)}" target="_blank" rel="noopener nofollow">Open the official judgment ↗</a>` : ""}
-        <a class="case-btn" href="/ai.html?mode=case&amp;topic=${encodeURIComponent(record.case_name)}">Ask the AI Case Desk ↗</a>
+        <a class="case-btn" href="/ai?mode=case&amp;topic=${encodeURIComponent(record.case_name)}">Ask the AI Case Desk ↗</a>
       </div>
       <p class="case-free-line">This page is public — you can read it without signing in. Sign-in is only needed for the AI tools.</p>
     </header>
@@ -408,7 +408,7 @@ ${brandHeader()}
   <section class="case-cta">
     <h2>Turn this case into an exam answer</h2>
     <p>The Fire Counsel AI Case Desk builds the master case-research format, checks every source it cites and gives you a PDF. The Case Portal stays free; the AI needs a student account.</p>
-    <div class="case-actions"><a class="case-btn case-btn-primary" href="/ai.html?mode=case">Open Case Desk</a><a class="case-btn" href="/auth.html?mode=signup">Create a free account</a></div>
+    <div class="case-actions"><a class="case-btn case-btn-primary" href="/ai?mode=case">Open Case Desk</a><a class="case-btn" href="/auth?mode=signup">Create a free account</a></div>
   </section>
 </main>
 ${footer(env)}

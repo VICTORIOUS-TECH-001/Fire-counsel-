@@ -1,18 +1,18 @@
-const CACHE_NAME = "fire-counsel-shell-v78";
+const CACHE_NAME = "fire-counsel-shell-v79";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
 const ENGINE_CACHE = "fire-counsel-engines-pdfjs6.5.438-jszip3.10.2-mammoth1.13.0-ort1.31.1-phonemizer1.2.1-tesseract7.0.0";
 const ENGINE_CACHE_PREFIX = "fire-counsel-engines-";
 const APP_SHELL = [
-  "./", "./index.html", "./ai.html", "./examiner.html",
-  "./site.css", "./home-hero.css", "./home-learning.css", "./home-ai.css", "./home-case-video.css", "./home-ending.css", "./public-pages.css", "./about.html", "./features.html", "./home-ending.mjs", "./branding.css", "./site.js", "./home-hero.mjs", "./home-learning-video.mjs", "./home-ai.mjs", "./home-ai-access.mjs", "./homepage-copy.mjs", "./homepage-media.mjs", "./home-case-video.mjs", "./integrations.css", "./auth-gate.css",
+  "./", "./", "./ai", "./examiner",
+  "./site.css", "./home-hero.css", "./home-learning.css", "./home-ai.css", "./home-case-video.css", "./home-ending.css", "./public-pages.css", "./about", "./features", "./home-ending.mjs", "./branding.css", "./site.js", "./home-hero.mjs", "./home-learning-video.mjs", "./home-ai.mjs", "./home-ai-access.mjs", "./homepage-copy.mjs", "./homepage-media.mjs", "./home-case-video.mjs", "./integrations.css", "./auth-gate.css",
   "./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs", "./registration-gate.mjs",
-  "./auth.html", "./auth.css", "./auth-page.mjs", "./complete-profile.html", "./complete-profile.css", "./complete-profile.mjs",
+  "./auth", "./auth.css", "./auth-page.mjs", "./complete-profile", "./complete-profile.css", "./complete-profile.mjs",
   "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./admin-escape.mjs", "./presence.mjs", "./pdf-reader.mjs",
   "./examiner.css", "./examiner.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
   "./preloader.css", "./preloader.js",
-  "./library.html", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs", "./library-pronounce.mjs",
+  "./library", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs", "./library-pronounce.mjs",
   "./data/site-content.json", "./manifest.webmanifest", "./pwa-install.css", "./pwa-install.mjs",
   "./assets/fire-counsel-192.png", "./assets/fire-counsel-512.png", "./assets/fire-counsel-maskable-512.png", "./assets/apple-touch-icon.png",
   "./assets/images/fire-counsel-flame.png", "./assets/images/pexels-law-judge.jpg",

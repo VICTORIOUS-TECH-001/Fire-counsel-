@@ -157,7 +157,7 @@ function openPreview() {
   pendingPreview = content;
   // Same site, so the preview tab can ask this page for the draft. It is not
   // saved anywhere by previewing.
-  const tab = window.open("./index.html?preview=1", "fire-counsel-preview");
+  const tab = window.open("./?preview=1", "fire-counsel-preview");
   if (!tab) { editorStatus("Your browser blocked the preview tab. Allow pop-ups for this site and tap Preview again.", "error"); return; }
   editorStatus("Preview opened in a new tab. Come back here to Publish.", "ok");
 }

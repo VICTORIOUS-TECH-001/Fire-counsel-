@@ -36,13 +36,13 @@
     <span class="auth-gate-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
     <h1 id="auth-gate-title">Examiner locked</h1>
     <p id="auth-gate-message">The Examiner is private. Sign in to open your examination.</p>
-    <a class="auth-gate-signin" id="auth-gate-signin" href="./auth.html?next=examiner.html">Sign in with Google</a>
-    <a class="auth-gate-home" href="./index.html">&larr; Back to the homepage</a>
+    <a class="auth-gate-signin" id="auth-gate-signin" href="./auth?next=examiner">Sign in with Google</a>
+    <a class="auth-gate-home" href="./">&larr; Back to the homepage</a>
   </div>
 </div>
 
 <header class="ex-top">
-  <a class="ex-round" id="ex-back" href="./ai.html" aria-label="Back to Fire Counsel Ai">
+  <a class="ex-round" id="ex-back" href="./ai" aria-label="Back to Fire Counsel Ai">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
   </a>
   <span class="fc-brand-lockup ex-brand">
@@ -74,9 +74,9 @@
       <button id="ex-invite-switch" class="ex-btn ex-btn-go" type="button" hidden>Sign out and use the invited account</button>
       <div class="ex-wait-actions">
         <button id="ex-open-create" class="ex-btn ex-btn-create" type="button">Create examination with Victorious AI</button>
-        <a class="ex-btn ex-btn-go" href="./ai.html">Open Fire Counsel Ai</a>
+        <a class="ex-btn ex-btn-go" href="./ai">Open Fire Counsel Ai</a>
         <a class="ex-btn" href="./student-workspace">Student Dashboard</a>
-        <a class="ex-btn" href="./exam-results.html">Results Centre</a>
+        <a class="ex-btn" href="./exam-results">Results Centre</a>
       </div>
       <section class="ex-saved-section" id="ex-saved-exams-section" hidden aria-labelledby="ex-saved-exams-title">
         <h2 id="ex-saved-exams-title">Your examinations in Exam Hall</h2>
@@ -194,7 +194,7 @@
       <section class="ex-card ex-saved-section" id="ex-create-saved-section" hidden aria-labelledby="ex-create-saved-title">
         <div class="ex-section-head">
           <h2 id="ex-create-saved-title">Or resume an existing examination</h2>
-          <a class="ex-footnote" href="./exam-results.html">Open Results Centre →</a>
+          <a class="ex-footnote" href="./exam-results">Open Results Centre →</a>
         </div>
         <div id="ex-create-saved-list" class="ex-saved-list"></div>
         <button type="button" class="ex-btn ex-btn-danger" data-exam-clear-history>Clear my exam history</button>
@@ -556,7 +556,7 @@
 
 <div class="ex-toast" id="ex-toast" role="status" aria-live="polite"></div>
 
-<footer class="fc-page-footer"><span>FIRE COUNSEL Ai · Ignite your legal intelligence</span><nav aria-label="Footer"><a href="./index.html">Home</a><a href="/social.html">Fire Counsel Social</a><a href="./publications">Publications</a><a href="./library.html">Library</a><a href="./auth.html">Student Portal</a></nav></footer>
+<footer class="fc-page-footer"><span>FIRE COUNSEL Ai · Ignite your legal intelligence</span><nav aria-label="Footer"><a href="./">Home</a><a href="/social">Fire Counsel Social</a><a href="./publications">Publications</a><a href="./library">Library</a><a href="./auth">Student Portal</a></nav></footer>
 
 <script type="module" src="./examiner.mjs"></script>
 <script type="module" src="./pwa-install.mjs"></script>

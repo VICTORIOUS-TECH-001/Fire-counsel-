@@ -165,7 +165,7 @@ export function App() {
   // Redirect legacy /student-workspace/admin-studio straight to Fire Counsel's unified Admin Studio.
   useEffect(() => {
     if (isAdminStudioRoute()) {
-      window.location.replace(`${FIRE_COUNSEL_URL || ''}/admin.html`);
+      window.location.replace(`${FIRE_COUNSEL_URL || ''}/admin`);
     }
   }, []);
 
@@ -291,7 +291,7 @@ export function App() {
           Students sign in once with their Fire Counsel Google account and land straight on their student dashboard.
         </p>
         <a
-          href={isAdminStudioRoute() ? `${FIRE_COUNSEL_URL || ''}/admin.html` : `${FIRE_COUNSEL_URL || ''}/auth.html?next=${encodeURIComponent(getStudentDashboardNextUrl())}`}
+          href={isAdminStudioRoute() ? `${FIRE_COUNSEL_URL || ''}/admin` : `${FIRE_COUNSEL_URL || ''}/auth?next=${encodeURIComponent(getStudentDashboardNextUrl())}`}
           className="mt-2 text-xs font-semibold text-[#FF8C1A] hover:underline"
         >
           Click here if you are not redirected automatically →
@@ -328,7 +328,7 @@ export function App() {
               <span>Retry</span>
             </button>
             <a
-              href={`${FIRE_COUNSEL_URL || ''}/index.html`}
+              href={`${FIRE_COUNSEL_URL || ''}/`}
               className="inline-flex items-center justify-center rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-neutral-200"
             >
               Fire Counsel Home

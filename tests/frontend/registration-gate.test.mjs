@@ -45,11 +45,11 @@ test("the decision to leave is the redirect or the denied browser, nothing else"
 });
 
 test("every private student page is closed to an unfinished registration, administration is not", () => {
-  assert.deepEqual([...REGISTRATION_REQUIRED_PAGES].sort(), ["ai.html", "exam-results.html", "examiner.html", "library.html"]);
+  assert.deepEqual([...REGISTRATION_REQUIRED_PAGES].sort(), ["ai", "ai.html", "exam-results", "exam-results.html", "examiner", "examiner.html", "library", "library.html"]);
   for (const adminPage of ["admin.html", "sas.html"]) {
     assert.ok(!REGISTRATION_REQUIRED_PAGES.has(adminPage), `${adminPage} is an administration page`);
   }
-  assert.equal(REGISTRATION_PAGE, "./complete-profile.html");
+  assert.equal(REGISTRATION_PAGE, "./complete-profile");
   assert.equal(STUDENT_DASHBOARD_PAGE, "./student-workspace");
   // The student dashboard is a separate app and applies the same rule itself.
   const workspace = read("student-workspace/src/App.tsx");
@@ -70,7 +70,7 @@ test("the return address is same-origin and allowlisted, never an open redirect"
 test("the registration page remembers where the student was going", () => {
   assert.equal(registrationUrl("examiner.html?invite=abc", base).searchParams.get("next"), "examiner.html?invite=abc");
   assert.equal(registrationUrl("https://attacker.invalid/steal", base).searchParams.get("next"), "student-workspace");
-  assert.equal(registrationUrl("student-workspace", base).pathname, "/complete-profile.html");
+  assert.equal(registrationUrl("student-workspace", base).pathname, "/complete-profile");
   assert.equal(registrationUrl(null, base).searchParams.get("next"), null);
 });
 

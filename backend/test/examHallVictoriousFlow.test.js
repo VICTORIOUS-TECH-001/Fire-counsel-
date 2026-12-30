@@ -246,7 +246,7 @@ test("Student Workspace exam bridges directly into the built-in Exam Hall via Vi
   assert.equal(openedHall.status, 201);
   assert.equal(openedHall.body.data.provider, "victorious");
   assert.ok(openedHall.body.data.hallExamId);
-  assert.equal(openedHall.body.data.hallUrl, `/examiner.html?exam_id=${openedHall.body.data.hallExamId}&from=student`);
+  assert.equal(openedHall.body.data.hallUrl, `/examiner?exam_id=${openedHall.body.data.hallExamId}&from=student`);
   assert.equal(spy.calls.length, 1, "Victorious AI generated questions when bridging to Exam Hall");
 
   // Opening the resulting built-in Exam Hall exam directly succeeds and contains the generated questions

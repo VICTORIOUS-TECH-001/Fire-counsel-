@@ -47,10 +47,10 @@ function worker({ network = async () => ({ status: 200, type: "basic", clone() {
 test("the complete offline shell exists and includes the mounted student integration assets", async () => {
   const sw = worker();
   await sw.lifecycle("install");
-  for (const file of sw.shell) assert.ok(existsSync(resolve(import.meta.dirname, "../..", file)), `${file} exists`);
-  assert.ok(sw.shell.includes("./ai.html"));
-  assert.ok(sw.shell.includes("./auth.html"));
-  assert.ok(sw.shell.includes("./complete-profile.html"));
+  for (const file of sw.shell) { const disk = file === "./" ? "index.html" : (/\.[a-z0-9]+$/i.test(file) ? file.slice(2) : `${file.slice(2)}.html`); assert.ok(existsSync(resolve(import.meta.dirname, "../..", disk)), `${file} exists`); }
+  assert.ok(sw.shell.includes("./ai"));
+  assert.ok(sw.shell.includes("./auth"));
+  assert.ok(sw.shell.includes("./complete-profile"));
   for (const module of ["./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./integrations.css", "./branding.css", "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./admin-escape.mjs", "./presence.mjs", "./preloader.css", "./preloader.js"]) {
     assert.ok(sw.shell.includes(module));
   }
@@ -69,16 +69,16 @@ test("API, authorization, Firebase config, admin and external requests bypass th
   for (const path of ["/api", "/api/health", "/api/v1/me", "/admin.html", "/firebase/firebase-config.local.mjs", "/backend/.env", "https://other.example/site.js"]) {
     assert.equal(sw.get(path), undefined, path);
   }
-  assert.equal(sw.get("/ai.html", { headers: new Headers({ authorization: "Bearer synthetic-token" }) }), undefined);
-  assert.equal(sw.get("/ai.html", { method: "POST" }), undefined);
-  assert.equal(sw.get("/ai.html", { cache: "no-store" }), undefined);
+  assert.equal(sw.get("/ai", { headers: new Headers({ authorization: "Bearer synthetic-token" }) }), undefined);
+  assert.equal(sw.get("/ai", { method: "POST" }), undefined);
+  assert.equal(sw.get("/ai", { cache: "no-store" }), undefined);
 });
 
 test("offline navigation returns the requested cached page, not the homepage", async () => {
   const sw = worker({ network: async () => { throw new Error("offline"); } });
-  sw.stored.set("/ai.html", "ai-page");
-  sw.stored.set("/index.html", "home-page");
-  assert.equal(await sw.get("/ai.html?from=shortcut", { mode: "navigate" }), "ai-page");
+  sw.stored.set("/ai", "ai-page");
+  sw.stored.set("/", "home-page");
+  assert.equal(await sw.get("/ai?from=shortcut", { mode: "navigate" }), "ai-page");
 });
 
 test("missing offline scripts fail instead of receiving HTML", async () => {
@@ -89,10 +89,10 @@ test("missing offline scripts fail instead of receiving HTML", async () => {
 
 test("online navigation refreshes cached HTML and normalizes query-string cache keys", async () => {
   const sw = worker();
-  sw.stored.set("/ai.html", "old-page");
-  const response = await sw.get("/ai.html?shortcut=1", { mode: "navigate" });
+  sw.stored.set("/ai", "old-page");
+  const response = await sw.get("/ai?shortcut=1", { mode: "navigate" });
   assert.equal(response.status, 200);
-  assert.deepEqual(sw.writes, ["/ai.html"]);
+  assert.deepEqual(sw.writes, ["/ai"]);
 });
 
 test("shell styles revalidate online, still fall back to the cache offline, and never store errors", async () => {
@@ -121,11 +121,11 @@ test("stylesheets revalidate so a redeployed design is never served from cache",
 });
 
 test("the shell cache version is bumped beyond the retired local-study shell", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v78";/);
-  assert.doesNotMatch(source, /fire-counsel-shell-v(?:75|76|77)/);});
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v79";/);
+  assert.doesNotMatch(source, /fire-counsel-shell-v(?:75|76|77|78)/);});
 
 test("the shell carries the registration and student dashboard modules", () => {
-  for (const path of ["./registration-gate.mjs", "./auth-gate.mjs", "./complete-profile.html", "./auth.html"]) {
+  for (const path of ["./registration-gate.mjs", "./auth-gate.mjs", "./complete-profile", "./auth"]) {
     assert.ok(source.includes(`"${path}"`), `${path} is cached for offline use`);
   }
 });

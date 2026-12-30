@@ -70,5 +70,5 @@ export async function signOutOfGoogle(): Promise<void> {
 export function fireCounselSignInUrl(nextPath?: string): string {
   const cleanNext = nextPath && nextPath.trim() ? nextPath.trim() : 'student-workspace';
   const base = FIRE_COUNSEL_URL || '';
-  return `${base}/auth.html?next=${encodeURIComponent(cleanNext)}`;
+  return `${base}/auth?next=${encodeURIComponent(cleanNext)}`;
 }

@@ -77,7 +77,7 @@ So an article can exist in the admin tab yet be invisible publicly when:
    saves through whichever API that origin proxies to; a local preview
    (`npm run dev` + local backend) with a different `DATABASE_URL` writes
    to a different database than `firecounselai.com.ng` reads.
-   Always publish from the live origin: `https://firecounselai.com.ng/admin.html`.
+   Always publish from the live origin: `https://firecounselai.com.ng/admin`.
 3. **Verify what the live service sees:** `GET /api/v1/publications`
    (`total` must be ≥ 1) and `/sitemap.xml` (article URLs appear there);
    on Render, `npm --prefix backend run db:health` prints the total and

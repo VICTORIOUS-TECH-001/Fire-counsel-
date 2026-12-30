@@ -130,9 +130,9 @@ test("changing a slug creates a permanent 301 and drafts stay private", async (t
   assert.equal((await fetch(`${base}/publications/does-not-exist`)).status, 404);
   const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
   assert.match(sitemap, /\/publications\/new-title-here/);
-  assert.match(sitemap, /<loc>https:\/\/example\.test\/about\.html<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/example\.test\/features\.html<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/example\.test\/library\.html<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/example\.test\/about<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/example\.test\/features<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/example\.test\/library<\/loc>/);
   assert.doesNotMatch(sitemap, /secret-draft/);
   const robots = await (await fetch(`${base}/robots.txt`)).text();
   assert.match(robots, /Sitemap: https:\/\/example\.test\/sitemap\.xml/);
@@ -141,7 +141,7 @@ test("changing a slug creates a permanent 301 and drafts stay private", async (t
   assert.doesNotMatch(robots, /Disallow: \/publications/);
   const llms = await (await fetch(`${base}/llms.txt`)).text();
   assert.match(llms, /^# Fire Counsel Ai/m);
-  assert.match(llms, /https:\/\/example\.test\/about\.html/);
+  assert.match(llms, /https:\/\/example\.test\/about/);
 });
 
 test("share recording and delete remove the article everywhere", async (t) => {
@@ -194,8 +194,8 @@ test("the listing names its own address and real files in every tag", async (t) 
   assert.match(html, /name="robots" content="index, follow"/, "non-empty listing is indexable");
   const emptyHtml = renderPublicationsPage({ articles: [], total: 0, env: {} });
   assert.match(emptyHtml, /name="robots" content="noindex, follow"/, "empty listing stays out of Google until articles are published");
-  assert.match(emptyHtml, /href="\/about\.html"/);
-  assert.match(emptyHtml, /href="\/features\.html"/);
+  assert.match(emptyHtml, /href="\/about"/);
+  assert.match(emptyHtml, /href="\/features"/);
   assert.equal(attribute(html, 'og:url" content="([^"]+)"'), "https://example.test/publications");
   assert.equal(attribute(html, 'og:image" content="([^"]+)"'), "https://example.test/assets/images/law-bg-dark.jpg");
   const data = [...html.matchAll(/ld\+json">(.*?)<\/script>/g)].map(([, json]) => JSON.parse(json));

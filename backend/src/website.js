@@ -51,7 +51,7 @@ const READER_LINK = new RegExp(MANIFEST.readerLink);
 
 export function resolveRedirect(urlPath) {
   const reader = READER_LINK.exec(urlPath);
-  return reader ? `/library.html?view=reader&doc=${reader[1]}` : REDIRECTS.get(urlPath) || null;
+  return reader ? `/library?view=reader&doc=${reader[1]}` : REDIRECTS.get(urlPath) || null;
 }
 
 export function resolvePublicFile(urlPath) {
@@ -64,11 +64,14 @@ export function resolvePublicFile(urlPath) {
   if (decoded.includes("\0") || decoded.includes("\\")) return null;
   const trimmed = decoded.replace(/^\/+/, "");
   if (trimmed === "student-workspace" || trimmed === "student-workspace/") return `${STUDENT_WORKSPACE_BUNDLE}/index.html`;
-  const relative = path.posix.normalize(decoded).replace(/^\/+/, "");
+  const relative = path.posix.normalize(decoded).replace(/^\/+/, "").replace(/\/+$/, "");
   if (relative === "" || relative === ".") return "index.html";
   const parts = relative.split("/");
   if (parts.some((part) => part === ".." || part.startsWith("."))) return null;
   if (PUBLIC_FILES.has(relative)) return relative;
+  // Clean page addresses: /library serves library.html in place (no redirect),
+  // while the .html address above keeps working for old links and bookmarks.
+  if (parts.length === 1 && !relative.includes(".") && PUBLIC_FILES.has(`${relative}.html`)) return `${relative}.html`;
   if (parts.length > 1 && parts[0] === "student-workspace") {
     const inner = parts.slice(1).join("/");
     if (!inner || !STUDENT_WORKSPACE_EXTENSIONS.has(path.posix.extname(inner).toLowerCase())) return null;
@@ -171,10 +174,32 @@ export const createWebsiteHeaders = (env = process.env) => helmet({
 
 export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT, websiteHeaders = createWebsiteHeaders() } = {}) {
   return function serveWebsite(req, res, next) {
+    const servePublicFile = (file) => websiteHeaders(req, res, () => {
+      // Always revalidate HTML so a new deploy is picked up; hashed workspace bundle assets are immutable.
+      const immutableBundle = file.startsWith(`${STUDENT_WORKSPACE_BUNDLE}/bundle/`);
+      res.set("Cache-Control", immutableBundle ? "public, max-age=31536000, immutable" : "no-cache");
+      if (file === "sw.js") res.set("Service-Worker-Allowed", "/");
+      if (ISOLATED_FILES.has(file)) isolate(res);
+      res.sendFile(file, { root, dotfiles: "deny" }, (error) => {
+        if (error && !res.headersSent) next();
+      });
+    });
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     if (req.path === "/api" || req.path.startsWith("/api/") || req.path === "/healthz") return next();
     const redirect = resolveRedirect(req.path);
-    if (redirect) return res.redirect(301, redirect);
+    if (redirect) {
+      const [targetPath, targetQuery] = redirect.split("?");
+      const targetFile = targetPath.replace(/^\//, "");
+      // A friendly address for a page file (/library, /login, /about) serves
+      // that page in place, so the address bar keeps the clean URL. Targets
+      // carrying a query (reader deep links) still redirect, to the clean
+      // form; non-page targets redirect unchanged.
+      if (PUBLIC_FILES.has(targetFile)) {
+        if (!targetQuery) return servePublicFile(targetFile);
+        return res.redirect(301, `${targetPath.replace(/\.html$/, "")}?${targetQuery}`);
+      }
+      return res.redirect(301, redirect);
+    }
     const vendor = resolveVendorFile(req.path);
     if (vendor) {
       return websiteHeaders(req, res, () => {
@@ -187,15 +212,6 @@ export function createWebsiteHandler({ root = DEFAULT_WEBSITE_ROOT, websiteHeade
     }
     const file = resolvePublicFile(req.path);
     if (!file) return next();
-    websiteHeaders(req, res, () => {
-      // Always revalidate HTML so a new deploy is picked up; hashed workspace bundle assets are immutable.
-      const immutableBundle = file.startsWith(`${STUDENT_WORKSPACE_BUNDLE}/bundle/`);
-      res.set("Cache-Control", immutableBundle ? "public, max-age=31536000, immutable" : "no-cache");
-      if (file === "sw.js") res.set("Service-Worker-Allowed", "/");
-      if (ISOLATED_FILES.has(file)) isolate(res);
-      res.sendFile(file, { root, dotfiles: "deny" }, (error) => {
-        if (error && !res.headersSent) next();
-      });
-    });
+    return servePublicFile(file);
   };
 }

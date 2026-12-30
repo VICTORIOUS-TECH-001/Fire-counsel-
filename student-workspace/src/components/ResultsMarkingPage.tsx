@@ -140,7 +140,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
           ))}
           {fireCounselResults.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-sm text-neutral-900 dark:text-white">
-              <a href={`${FIRE_COUNSEL_URL}/exam-results.html`} className="min-w-0 hover:underline">
+              <a href={`${FIRE_COUNSEL_URL}/exam-results`} className="min-w-0 hover:underline">
                 {r.title}
                 <span className="block text-xs text-neutral-600 dark:text-neutral-400">
                   {[r.course, r.date && new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
