@@ -127,4 +127,4 @@ Disallow: /splash-preview.html
 Disallow: /media/
 Disallow: /vendor/
 
-Sitemap: https://fire-counsel-2.onrender.com/sitemap.xml
+Sitemap: https://firecounselai.com.ng/sitemap.xml

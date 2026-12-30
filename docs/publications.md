@@ -32,7 +32,7 @@ are all server-backed; the database is the source of truth.
    generated automatically.
 4. Google Search Console: add the property, add the `GOOGLE_SITE_VERIFICATION`
    token in Render (shown as a meta tag), then submit
-   `https://fire-counsel-2.onrender.com/sitemap.xml`. Same for Bing Webmaster
+   `https://firecounselai.com.ng/sitemap.xml`. Same for Bing Webmaster
    Tools with `BING_SITE_VERIFICATION`.
 
 ## Behaviour
@@ -76,8 +76,8 @@ So an article can exist in the admin tab yet be invisible publicly when:
 2. **It was published on a different origin/deployment.** Admin Studio
    saves through whichever API that origin proxies to; a local preview
    (`npm run dev` + local backend) with a different `DATABASE_URL` writes
-   to a different database than `fire-counsel-2.onrender.com` reads.
-   Always publish from the live origin: `https://fire-counsel-2.onrender.com/admin.html`.
+   to a different database than `firecounselai.com.ng` reads.
+   Always publish from the live origin: `https://firecounselai.com.ng/admin.html`.
 3. **Verify what the live service sees:** `GET /api/v1/publications`
    (`total` must be ≥ 1) and `/sitemap.xml` (article URLs appear there);
    on Render, `npm --prefix backend run db:health` prints the total and

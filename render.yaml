@@ -8,11 +8,17 @@ services:
     runtime: node
     plan: free
     region: ohio            # same AWS region as the Neon database (us-east-2)
+    # Owned production domain. Render provisions the TLS certificate and
+    # redirects www to the apex once both records point at this service.
+    domains:
+      - firecounselai.com.ng
+      - www.firecounselai.com.ng
     # Repo root (not backend/) so the public website files are available.
     buildCommand: npm --prefix backend ci --omit=dev
-    # Apply reviewed additive migrations (000–028, including 001_student_profiles.sql,
-    # 024_student_profile_completion.sql, 026_unified_student_social_workspace.sql and
-    # 028_student_profile_editing.sql — the social profile fields and student photos)
+    # Apply reviewed additive migrations (000–030, including 001_student_profiles.sql,
+    # 024_student_profile_completion.sql, 026_unified_student_social_workspace.sql,
+    # 028_student_profile_editing.sql — the social profile fields and student photos —
+    # and 030_storage_objects.sql — the Cloudflare R2 metadata layer)
     # before accepting API traffic on main.
     startCommand: 'set -e; if [ "$RENDER_GIT_BRANCH" = "main" ]; then npm --prefix backend run db:migrate; fi; npm --prefix backend start'
     # Process liveness only: this GET/HEAD route precedes API rate limits.
@@ -40,9 +46,9 @@ services:
       - key: STUDENT_PROFILES_ENABLED
         value: "true"
       # Publications: canonical public origin used in canonical URLs, OG tags
-      # and the sitemap. Defaults to the service URL when unset.
+      # and the sitemap. This is the owned production domain.
       - key: PUBLIC_BASE_URL
-        value: https://fire-counsel-2.onrender.com
+        value: https://firecounselai.com.ng
       # Publications featured images (Supabase Storage, public bucket
       # "publication-images"). Service/secret key is server-side only.
       - key: SUPABASE_URL
@@ -61,8 +67,10 @@ services:
         value: fire-counsel-prod
       - key: R2_ENDPOINT
         sync: false
+      # Public media origin for approved public objects. Bind the R2 bucket to
+      # media.firecounselai.com.ng (Cloudflare CNAME) and set this to match.
       - key: R2_PUBLIC_MEDIA_DOMAIN
-        sync: false
+        value: https://media.firecounselai.com.ng
       # Search Console / Bing verification tokens (meta tags only, no secrets).
       - key: GOOGLE_SITE_VERIFICATION
         sync: false
@@ -74,8 +82,11 @@ services:
         value: "true"
       # Extra allowed origins (the service's own onrender.com URL is added
       # automatically from RENDER_EXTERNAL_URL).
+      # Extra allowed origins (the service's own onrender.com URL is added
+      # automatically from RENDER_EXTERNAL_URL). The production domain and its
+      # www form are always allowed.
       - key: CORS_ORIGINS
-        value: http://localhost:8080
+        value: http://localhost:8080,https://firecounselai.com.ng,https://www.firecounselai.com.ng
       # Paste the full Neon pooled connection string.
       - key: DATABASE_URL
         sync: false

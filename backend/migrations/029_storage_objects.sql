@@ -78,4 +78,4 @@ CREATE INDEX IF NOT EXISTS idx_storage_object_links_entity
 INSERT INTO schema_migrations (name)
 SELECT '029_storage_objects'
 WHERE to_regclass('schema_migrations') IS NOT NULL
-ON CONFLICT DO NOTHING;
+ON CONFLICT (name) DO NOTHING;

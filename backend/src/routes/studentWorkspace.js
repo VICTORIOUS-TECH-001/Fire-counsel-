@@ -202,6 +202,7 @@ export function createStudentWorkspaceRouter({
       uid: req.user.uid,
       email: req.user.email,
       fullName: req.user.name,
+      googlePhoto: req.user.picture,
       role: req.user.admin ? "admin" : "student"
     });
   }

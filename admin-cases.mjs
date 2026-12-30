@@ -156,7 +156,7 @@ function updatePreview() {
   const description = $("#cc-meta-description").value
     || String($("#cc-summary").value || "").replace(/\s+/g, " ").slice(0, 158)
     || `${name}${citation ? ` (${citation})` : ""} — facts, legal issues, decision and ratio decidendi on the Fire Counsel Ai Case Portal.`;
-  $("#case-preview-url").textContent = `fire-counsel-2.onrender.com › cases › ${slug}`;
+  $("#case-preview-url").textContent = `firecounselai.com.ng › cases › ${slug}`;
   $("#case-preview-title").textContent = title;
   $("#case-preview-description").textContent = description;
   const warnings = [];

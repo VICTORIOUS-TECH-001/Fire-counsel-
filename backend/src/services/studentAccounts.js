@@ -1,6 +1,7 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { getFirebaseAuth } from "../config/firebaseAdmin.js";
+import { resolveStudentAvatar } from "./studentIdentity.js";
 import {
   RegistrationError, missingRegistrationFields, validateDepartment, validateFaculty,
   validateGender, validateLearningMode, validateLearningPurpose, validateLevel,
@@ -78,7 +79,7 @@ export async function firebaseProfileIdentity(uid, tokenUser = null) {
     email,
     name: user.displayName || providerWithName?.displayName || tokenUser?.name || "",
     emailVerified: user.emailVerified === true || tokenUser?.emailVerified === true,
-    photoUrl: user.photoURL || providerWithPhoto?.photoURL || null
+    photoUrl: user.photoURL || providerWithPhoto?.photoURL || tokenUser?.picture || null
   };
 }
 
@@ -148,7 +149,11 @@ export function profileResponse(account, identity) {
     full_name: account.full_name,
     email: identity.email,
     email_verified: identity.emailVerified === true,
-    photo_url: safeGooglePhoto(identity.photoUrl),
+    // A photo the student uploaded in Fire Counsel always wins; the Google
+    // account photo is only the fallback. This response used to return the
+    // Google photo alone, so an avatar saved through /api/v1/student/photo was
+    // stored and then never shown on the student profile.
+    photo_url: resolveStudentAvatar({ storedAvatar: account.avatar_url, googlePhoto: identity.photoUrl }),
     installation: {
       policy: INSTALLATION_POLICY, registered: true, bound_at: account.bound_at,
       last_seen_at: account.last_seen_at, observed_ip: account.observed_ip || null,

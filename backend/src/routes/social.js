@@ -166,7 +166,7 @@ export function createSocialRouter({
       const db = poolProvider();
       await ensureSocialDemo(db);
       const role = req.user.admin ? "admin" : "student";
-      const meUser = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const meUser = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role });
       const [settings, profilesRes, postsRes, commentsRes, groupsRes, followsRes, bookmarksRes, convsRes, notifsRes, storiesRes, friendsRes, blocksRes, requestsRes] = await Promise.all([
         readSocialSettings(db),
         db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC LIMIT 200"),
@@ -191,6 +191,13 @@ export function createSocialRouter({
         avatarUrl: meUser.avatarUrl, role, hue: 24, verified: role === "admin",
         followerCount: 0, followingCount: 0, joinedAt: new Date().toISOString()
       };
+      if (me && !me.avatarUrl && meUser.avatarUrl) {
+        // A social row created before the Google-photo fallback was wired may
+        // still have a null avatar; resolve it from the unified identity now.
+        me.avatarUrl = meUser.avatarUrl;
+        const own = mappedProfiles.find((p) => p.id === me.id);
+        if (own) own.avatarUrl = meUser.avatarUrl;
+      }
       if (me && !mappedProfiles.some((p) => p.id === me.id)) mappedProfiles.unshift(me);
       const followsList = followsRes.rows.map((r) => r.data).filter((f) => f && f.followerId && f.followingId);
       const following = new Set(followsList.filter((f) => f.followerId === req.user.uid).map((f) => f.followingId));
@@ -252,7 +259,7 @@ export function createSocialRouter({
       if (!settings.allowStudentPosts && !isAdmin) {
         return res.status(403).json({ error: "Student posting is currently paused by the administrator.", code: "POSTING_DISABLED" });
       }
-      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: isAdmin ? "admin" : "student" });
+      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role: isAdmin ? "admin" : "student" });
       const bodyText = clean(req.body?.body || req.body?.content, 12000);
       const title = clean(req.body?.title, 240);
       const requestedType = clean(req.body?.type, 30);
@@ -390,7 +397,7 @@ export function createSocialRouter({
   router.post("/posts/:id/comments", async (req, res) => {
     try {
       const db = poolProvider();
-      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
+      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role: req.user.admin ? "admin" : "student" });
       const body = clean(req.body?.body, 2000);
       if (!body) return res.status(400).json({ error: "Write a comment.", code: "VALIDATION_ERROR" });
       const cRes = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
@@ -457,7 +464,7 @@ export function createSocialRouter({
       if (!settings.allowCircleCreation && !req.user.admin) {
         return res.status(403).json({ error: "Creating Study Circles is currently paused.", code: "CIRCLE_CREATION_DISABLED" });
       }
-      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
+      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role: req.user.admin ? "admin" : "student" });
       const name = clean(req.body?.name, 160);
       if (!name) return res.status(400).json({ error: "Enter a Study Circle name.", code: "VALIDATION_ERROR" });
       const id = `circle-${randomUUID().slice(0, 10)}`;
@@ -549,7 +556,7 @@ export function createSocialRouter({
       if (!settings.allowDirectMessages && !req.user.admin) return res.status(403).json({ error: 'Direct messages are currently paused.', code: 'MESSAGING_DISABLED' });
       const body = clean(req.body?.body, 3000);
       if (!body) return res.status(400).json({ error: "Type a message.", code: "VALIDATION_ERROR" });
-      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
+      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role: req.user.admin ? "admin" : "student" });
       const msg = { id: `msg-${randomUUID().slice(0, 10)}`, conversationId: req.params.id, senderId: req.user.uid, senderName: me.fullName, body, reactionsByUser: {}, readBy: [req.user.uid], createdAt: new Date().toISOString() };
       await db.query("INSERT INTO fc_social.messages (id, data) VALUES ($1, $2::jsonb)", [msg.id, JSON.stringify(msg)]);
       await db.query("UPDATE fc_social.conversations SET data = jsonb_set(data, '{updatedAt}', to_jsonb(now()::text)), updated_at = now() WHERE id = $1", [req.params.id]);
@@ -573,7 +580,7 @@ export function createSocialRouter({
       const db = poolProvider();
       const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
       const role = req.user.admin ? "admin" : "student";
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role });
 
       const existingRes = await db.query("SELECT * FROM fc_social.profiles WHERE firebase_uid = $1 LIMIT 1", [req.user.uid]);
       const existing = existingRes.rows[0] || {};
@@ -699,6 +706,7 @@ export function createSocialRouter({
           uid: req.user.uid,
           email: req.user.email || current.email,
           fullName: effectiveName,
+          googlePhoto: req.user.picture,
           role,
           nameChosenByUser: true
         });
@@ -724,7 +732,7 @@ export function createSocialRouter({
   router.post("/stories", async (req, res) => {
     try {
       const db = poolProvider();
-      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
+      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role: req.user.admin ? "admin" : "student" });
       const caption = clean(req.body?.caption || req.body?.body, 600);
       if (!caption) return res.status(400).json({ error: "Write a story caption first.", code: "VALIDATION_ERROR" });
       const story = {
@@ -778,7 +786,7 @@ export function createSocialRouter({
   router.post("/posts/:id/repost", async (req, res) => {
     try {
       const db = poolProvider();
-      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role: req.user.admin ? "admin" : "student" });
+      const me = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role: req.user.admin ? "admin" : "student" });
       const { rows } = await db.query("SELECT data FROM fc_social.posts WHERE id = $1", [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: "Post not found.", code: "NOT_FOUND" });
       const orig = rows[0].data;

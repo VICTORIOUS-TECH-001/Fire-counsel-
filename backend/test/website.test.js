@@ -78,6 +78,22 @@ test("website serves public SEO/GEO pages, llms.txt and friendly redirects", asy
   }
 });
 
+test("public R2 media is allowed only from the configured domain, and an unconfigured deployment allows none", async t => {
+  const policy = async env => (await fetch(`${await serve(t, { SERVE_WEBSITE: "true", ...env })}/publications`)).headers.get("content-security-policy");
+  const images = csp => /img-src ([^;]+)/.exec(csp)[1].split(" ");
+  const media = csp => /media-src ([^;]+)/.exec(csp)[1].split(" ");
+  const base = images(await policy({}));
+  assert.ok(!base.includes("https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev"), "no bucket host is hard-coded into the CSP");
+  assert.deepEqual(media(await policy({})), ["'self'", "blob:"]);
+
+  const configured = images(await policy({ R2_PUBLIC_MEDIA_DOMAIN: "https://media.firecounselai.com.ng" }));
+  assert.deepEqual(configured, [...base, "https://media.firecounselai.com.ng"]);
+  assert.deepEqual(media(await policy({ R2_PUBLIC_MEDIA_DOMAIN: "https://media.firecounselai.com.ng" })), ["'self'", "blob:", "https://media.firecounselai.com.ng"]);
+
+  // A malformed value is ignored rather than aborting the response.
+  assert.deepEqual(images(await policy({ R2_PUBLIC_MEDIA_DOMAIN: "not a url" })), base);
+});
+
 test("article photos in this project's Supabase Storage are allowed, and no other host is", async t => {
   const policy = async env => (await fetch(`${await serve(t, { SERVE_WEBSITE: "true", ...env })}/publications`)).headers.get("content-security-policy");
   const images = csp => /img-src ([^;]+)/.exec(csp)[1].split(" ");
