@@ -22,6 +22,7 @@ import {
 } from "../services/ai/victorious.js";
 import { ALLOWED_MEMORY_KEYS, ensureUnifiedUser, upsertLearnerMemoryFact } from "../services/unifiedUsers.js";
 import { ensureHallExamFromWorkspaceExam } from "../services/exams/hallBridge.js";
+import { removeExamResultEvidence } from "../services/learning/events.js";
 
 const clean = (v, max = 4000) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, max);
 const toCleanList = (v, max = 25) => {
@@ -308,6 +309,7 @@ export function createStudentWorkspaceRouter({
     try {
       await ensureUser(req);
       const db = poolProvider();
+      await sweepStaleWorkspaceDrafts(db, req.user.uid).catch(() => 0);
       // Only examinations the student actually started (or scheduled) are
       // history. 'draft' / 'awaiting_approval' rows with no attempt are the
       // wizard's transient working state — the student never sat them, so
@@ -330,6 +332,7 @@ export function createStudentWorkspaceRouter({
     try {
       await ensureUser(req);
       const db = poolProvider();
+      await sweepStaleWorkspaceDrafts(db, req.user.uid).catch(() => 0);
       const title = clean(req.body?.title, 200);
       if (!title) return res.status(400).json({ error: "Enter an examination title.", code: "VALIDATION_ERROR" });
       let subjectId = clean(req.body?.subjectId, 100) || "contract-law";
@@ -573,6 +576,70 @@ export function createStudentWorkspaceRouter({
     } catch (error) { return handleError(res, error, "Could not open this examination in the Exam Hall."); }
   });
 
+  // Abandoned wizard drafts (never attempted) older than this are swept
+  // opportunistically on list/create — owner decision, 28 Dec 2026. A paper
+  // with any attempt is never swept, however old.
+  const WORKSPACE_DRAFT_TTL_DAYS = 7;
+
+  async function sweepStaleWorkspaceDrafts(db, uid) {
+    try {
+      const stale = await db.query(
+        `SELECT e.id FROM student_workspace.exams e
+          WHERE e.owner_id = $1 AND e.status IN ('draft', 'awaiting_approval')
+            AND e.created_at < NOW() - ($2::int * interval '1 day')
+            AND NOT EXISTS (SELECT 1 FROM student_workspace.exam_attempts a WHERE a.exam_id = e.id)`,
+        [uid, WORKSPACE_DRAFT_TTL_DAYS]
+      ).catch(() => ({ rows: [] }));
+      if (!stale.rows.length) return 0;
+      const ids = stale.rows.map((r) => r.id);
+      await deleteLinkedHallExams(db, uid, ids).catch(() => 0);
+      const removed = await db.query(
+        "DELETE FROM student_workspace.exams WHERE id = ANY($1::text[]) AND owner_id = $2",
+        [ids, uid]
+      ).catch(() => ({ rowCount: 0 }));
+      return removed.rowCount || 0;
+    } catch { return 0; }
+  }
+
+  // Workspace submissions store a "latest score" memory fact; once the take
+  // (or its exam/history) is deleted that fact is stale and must go too.
+  async function clearStaleExamFocusMemory(db, uid) {
+    await db.query(
+      "DELETE FROM ai_learner_memory WHERE firebase_uid = $1 AND key = 'exam_focus' AND value LIKE '%(latest score %'",
+      [uid]
+    ).catch(() => {});
+  }
+
+  async function resolveLinkedHallExamIds(db, uid, workspaceRows) {
+    const ids = new Set();
+    for (const row of workspaceRows || []) {
+      const v = row?.frozen_snapshot?.hallExamId;
+      if (/^[0-9a-f-]{36}$/i.test(String(v || ""))) ids.add(String(v));
+    }
+    const wsIds = (workspaceRows || []).map((r) => r?.id).filter(Boolean);
+    if (wsIds.length) {
+      const found = await db.query(
+        `SELECT id FROM exams WHERE owner_uid = $1 AND format_snapshot->>'workspace_exam_id' = ANY($2::text[])`,
+        [uid, wsIds]
+      ).catch(() => ({ rows: [] }));
+      for (const row of found.rows) ids.add(String(row.id));
+    }
+    return [...ids];
+  }
+
+  async function cleanupSessionsEvidence(db, sessions) {
+    const byStudent = new Map();
+    for (const s of sessions || []) {
+      if (!s?.id || !s?.student_uid) continue;
+      if (!byStudent.has(s.student_uid)) byStudent.set(s.student_uid, []);
+      byStudent.get(s.student_uid).push(String(s.id));
+    }
+    for (const [studentUid, sessionIds] of byStudent) {
+      try { await removeExamResultEvidence(db, studentUid, sessionIds); }
+      catch (error) { console.warn("Exam evidence cleanup failed:", error?.code || error?.name || "unknown"); }
+    }
+  }
+
   // Linked Exam Hall copies owned by this student (best-effort: the hall
   // tables may not exist on a partially migrated database). Deleting a
   // workspace examination must not leave its hall twin behind as a dummy.
@@ -601,7 +668,17 @@ export function createStudentWorkspaceRouter({
       await ensureUser(req);
       const db = poolProvider();
       const mine = await db.query("SELECT id, frozen_snapshot FROM student_workspace.exams WHERE owner_id = $1", [req.user.uid]).catch(() => ({ rows: [] }));
-      const hallIds = new Set((mine.rows || []).map((r) => r.frozen_snapshot?.hallExamId).filter((v) => /^[0-9a-f-]{36}$/i.test(String(v || ""))));
+      // Full cleanup: hall sessions (and their exam evidence) on linked
+      // papers go before the papers themselves.
+      const allHallIds = await resolveLinkedHallExamIds(db, req.user.uid, mine.rows || []);
+      if (allHallIds.length) {
+        const sessions = await db.query(
+          "SELECT id, student_uid FROM exam_sessions WHERE exam_id = ANY($1::uuid[])",
+          [allHallIds]
+        ).catch(() => ({ rows: [] }));
+        await cleanupSessionsEvidence(db, sessions.rows);
+      }
+      const hallIds = new Set(allHallIds);
       let deletedHallExams = 0;
       for (const hallId of hallIds) {
         const removed = await db.query("DELETE FROM exams WHERE id = $1 AND owner_uid = $2", [hallId, req.user.uid]).catch(() => ({ rowCount: 0 }));
@@ -609,6 +686,7 @@ export function createStudentWorkspaceRouter({
       }
       deletedHallExams += await deleteLinkedHallExams(db, req.user.uid, (mine.rows || []).map((r) => r.id));
       const removed = await db.query("DELETE FROM student_workspace.exams WHERE owner_id = $1", [req.user.uid]);
+      await clearStaleExamFocusMemory(db, req.user.uid);
       return res.json({ data: { deleted_exams: removed.rowCount || 0, deleted_hall_exams: deletedHallExams } });
     } catch (error) { return handleError(res, error); }
   });
@@ -620,10 +698,19 @@ export function createStudentWorkspaceRouter({
       const { rows } = await db.query("SELECT id, frozen_snapshot FROM student_workspace.exams WHERE id = $1 AND owner_id = $2", [req.params.examId, req.user.uid]);
       if (!rows.length) return res.status(404).json({ error: "Exam not found.", code: "NOT_FOUND" });
       const linkedHallId = rows[0].frozen_snapshot?.hallExamId;
+      const allHallIds = await resolveLinkedHallExamIds(db, req.user.uid, rows);
+      if (allHallIds.length) {
+        const sessions = await db.query(
+          "SELECT id, student_uid FROM exam_sessions WHERE exam_id = ANY($1::uuid[])",
+          [allHallIds]
+        ).catch(() => ({ rows: [] }));
+        await cleanupSessionsEvidence(db, sessions.rows);
+      }
       if (/^[0-9a-f-]{36}$/i.test(String(linkedHallId || ""))) {
         await db.query("DELETE FROM exams WHERE id = $1 AND owner_uid = $2", [linkedHallId, req.user.uid]).catch(() => {});
       }
       await deleteLinkedHallExams(db, req.user.uid, [rows[0].id]);
+      await clearStaleExamFocusMemory(db, req.user.uid);
       await db.query("DELETE FROM student_workspace.exams WHERE id = $1 AND owner_id = $2", [req.params.examId, req.user.uid]);
       return res.status(204).end();
     } catch (error) { return handleError(res, error); }
@@ -694,6 +781,12 @@ export function createStudentWorkspaceRouter({
         [req.params.attemptId, req.user.uid]
       );
       if (!removed.rowCount) return res.status(404).json({ error: "Exam attempt not found.", code: "NOT_FOUND" });
+      // Full cleanup: the "latest score" memory fact and any hall take
+      // evidence for this attempt go with it.
+      try { await clearStaleExamFocusMemory(poolProvider(), req.user.uid); }
+      catch (error) { console.warn("Exam focus cleanup failed:", error?.code || error?.name || "unknown"); }
+      try { await removeExamResultEvidence(poolProvider(), req.user.uid, [req.params.attemptId]); }
+      catch (error) { console.warn("Exam evidence cleanup failed:", error?.code || error?.name || "unknown"); }
       return res.status(204).end();
     } catch (error) { return handleError(res, error); }
   });
