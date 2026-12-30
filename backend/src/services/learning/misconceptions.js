@@ -100,6 +100,50 @@ export async function recordMisconceptionEvidence(tx, uid, evidence = {}) {
   return saved;
 }
 
+/**
+ * Undoes recordMisconceptionEvidence for removed evidence (exam take
+ * deletion): decrements occurrence counts once per removed item and deletes
+ * rows that reach zero. Best-effort by design — counters from other events
+ * (tutor, flashcards) keep the row alive.
+ */
+export async function removeMisconceptionEvidence(tx, uid, items = []) {
+  if (!tx || !uid) return 0;
+  let removed = 0;
+  for (const item of (Array.isArray(items) ? items : []).slice(0, 6)) {
+    if (!item || typeof item !== "object") continue;
+    const description = cleanText(item.description || item.misconception, 2000);
+    if (description.length < 8) continue;
+    const code = codeFor({ ...item, description });
+    const existing = await tx.query(
+      `SELECT id, occurrences FROM misconceptions WHERE owner_uid = $1 AND code = $2 LIMIT 1`, [uid, code]);
+    const row = existing.rows[0];
+    if (!row) continue;
+    const remaining = Number(row.occurrences) - 1;
+    if (remaining <= 0) {
+      await tx.query("DELETE FROM learner_misconceptions WHERE learner_uid = $1 AND misconception_id = $2", [uid, row.id]);
+      await tx.query("DELETE FROM misconceptions WHERE id = $1 AND owner_uid = $2", [row.id, uid]);
+    } else {
+      await tx.query(
+        "UPDATE misconceptions SET occurrences = $3, updated_at = NOW() WHERE id = $1 AND owner_uid = $2",
+        [row.id, uid, remaining]);
+      const learner = await tx.query(
+        "SELECT occurrences FROM learner_misconceptions WHERE learner_uid = $1 AND misconception_id = $2",
+        [uid, row.id]);
+      if (!learner.rows[0] || Number(learner.rows[0].occurrences) <= 1) {
+        await tx.query("DELETE FROM learner_misconceptions WHERE learner_uid = $1 AND misconception_id = $2", [uid, row.id]);
+      } else {
+        await tx.query(
+          `UPDATE learner_misconceptions
+              SET occurrences = occurrences - 1, last_seen = NOW()
+            WHERE learner_uid = $1 AND misconception_id = $2`,
+          [uid, row.id]);
+      }
+    }
+    removed += 1;
+  }
+  return removed;
+}
+
 export function publicMisconception(row) {
   return {
     id: row.id,

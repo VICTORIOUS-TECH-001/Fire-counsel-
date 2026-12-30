@@ -9,6 +9,7 @@ import {
   RefreshCw,
   ArrowRight,
   ChevronLeft,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { FIRE_COUNSEL_URL } from '../lib/fireCounselSite.ts';
@@ -79,6 +80,8 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
   }, [subTab, attemptId, hasPhotos]);
 
   const [regradeError, setRegradeError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingTake, setDeletingTake] = useState(false);
   const markedHallExams = hallExams.filter((h) => h.score != null || h.session_status === 'marked');
   const mainSiteResults = (
     <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-3">
@@ -117,8 +120,21 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
                   {[h.course, h.submitted_at && new Date(h.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
                 </span>
               </a>
-              <span className="font-mono-tabular whitespace-nowrap font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
-                {h.score == null ? 'Being marked' : `${h.score} / ${h.total_marks}`}
+              <span className="flex items-center gap-2.5">
+                <span className="font-mono-tabular whitespace-nowrap font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">
+                  {h.score == null ? 'Being marked' : `${h.score} / ${h.total_marks}`}
+                </span>
+                {h.session_id && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteHallTake(h.session_id as string, h.title)}
+                    title="Delete this take"
+                    aria-label={`Delete my take of ${h.title}`}
+                    className="inline-flex items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 p-1.5 text-red-600 dark:text-red-400"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </span>
             </li>
           ))}
@@ -153,6 +169,33 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
       setRegradeError(err instanceof Error ? err.message : 'Marking did not finish. Try again.');
     } finally {
       setRegrading(false);
+    }
+  }
+
+  async function handleDeleteHallTake(sessionId: string, title: string) {
+    if (!window.confirm(`Delete your take of "${title}"? Your answers and result for it will be removed. This cannot be undone.`)) return;
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/v1/exam-results/${sessionId}`, { method: 'DELETE' });
+      await onRefreshAttempts();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete that take. Please try again.');
+    }
+  }
+
+  async function handleDeleteWorkspaceTake() {
+    if (!activeAttempt) return;
+    if (!window.confirm(`Delete your take of "${activeAttempt.examTitle}"? Your answers and result for it will be removed. This cannot be undone.`)) return;
+    setDeletingTake(true);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/student-workspace/exam-attempts/${activeAttempt.id}`, { method: 'DELETE' });
+      onSelectAttempt(null);
+      await onRefreshAttempts();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete that take. Please try again.');
+    } finally {
+      setDeletingTake(false);
     }
   }
 
@@ -258,8 +301,23 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
             <Download className="w-3.5 h-3.5" />
             <span>Export PDF</span>
           </button>
+          <button
+            type="button"
+            disabled={deletingTake}
+            onClick={() => void handleDeleteWorkspaceTake()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-400 disabled:opacity-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>{deletingTake ? 'Deleting…' : 'Delete this take'}</span>
+          </button>
         </div>
       </div>
+
+      {deleteError && (
+        <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+          {deleteError}
+        </p>
+      )}
 
       {/* Top Summary Card */}
       <div className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 sm:p-6">

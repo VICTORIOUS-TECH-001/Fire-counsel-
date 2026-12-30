@@ -199,7 +199,18 @@ test("Student creates an exam in the built-in Exam Hall with Victorious AI doing
   assert.equal(opened.body.data.exam.id, created.body.data.exam.id);
   assert.equal(opened.body.data.exam.questions.length, 2);
 
-  // Unified Student Dashboard surfaces the Exam Hall exams & Victorious AI status
+  // Unified Student Dashboard counts only examinations actually started (or
+  // scheduled with friends): a freshly created, never-opened paper is not
+  // exam history yet, so the dashboard still reads zero.
+  const beforeStart = await request("/api/v1/student/dashboard");
+  assert.equal(beforeStart.status, 200);
+  assert.equal(beforeStart.body.data.examHallCount, 0);
+  assert.equal(beforeStart.body.data.examHallExams.length, 0);
+
+  await request(`/api/v1/exams/${created.body.data.exam.id}/acknowledge`, { method: "POST", body: {} });
+  const launched = await request(`/api/v1/exams/${created.body.data.exam.id}/launch`, { method: "POST", body: {} });
+  assert.equal(launched.status, 200, JSON.stringify(launched.body));
+
   const dash = await request("/api/v1/student/dashboard");
   assert.equal(dash.status, 200);
   assert.equal(dash.body.data.examHallCount, 1);

@@ -1,6 +1,6 @@
 import express from "express";
 import { getPool } from "../config/database.js";
-import { recordExamResultEvidence } from "../services/learning/events.js";
+import { recordExamResultEvidence, removeExamResultEvidence } from "../services/learning/events.js";
 import { FEEDBACK_HELD_SQL, FEEDBACK_HELD_TEXT, heldResultData } from "../services/exams/feedbackRelease.js";
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
@@ -152,6 +152,31 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
         result_data: held ? heldResultData(row.result_data) : row.result_data || {}, provider: row.provider, model: row.model,
         answers, uploads: uploadsRes.rows
       } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // Delete one submitted take (the student's own session) from the Results
+  // Centre. The session cascades to its selections, answers, uploads,
+  // submission and result. The examination paper itself is kept, so a host
+  // can remove their own take without deleting a shared synchronized paper.
+  router.delete("/:attemptId", async (req, res) => {
+    const db = database(res);
+    if (!db) return;
+    const uid = req.user?.uid;
+    if (!uid) return res.status(401).json({ error: "Not authenticated.", code: "UNAUTHORIZED" });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(req.params.attemptId || ""))) {
+      return res.status(404).json({ error: "Examination result not found.", code: "RESULT_NOT_FOUND" });
+    }
+    try {
+      const removed = await db.query(
+        "DELETE FROM exam_sessions WHERE id = $1::uuid AND student_uid = $2 RETURNING id",
+        [req.params.attemptId, uid]
+      );
+      if (!removed.rowCount) return res.status(404).json({ error: "Examination result not found.", code: "RESULT_NOT_FOUND" });
+      // Full cleanup: the deleted take's learning evidence and mastery go too.
+      try { await removeExamResultEvidence(db, uid, [req.params.attemptId]); }
+      catch (error) { console.warn("Exam evidence cleanup failed:", error?.code || error?.name || "unknown"); }
+      return res.json({ data: { deleted: true, attempt_id: req.params.attemptId } });
     } catch (error) { return sendError(res, error); }
   });
 

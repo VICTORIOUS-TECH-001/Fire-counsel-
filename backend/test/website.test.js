@@ -98,7 +98,7 @@ test("article photos in this project's Supabase Storage are allowed, and no othe
   const policy = async env => (await fetch(`${await serve(t, { SERVE_WEBSITE: "true", ...env })}/publications`)).headers.get("content-security-policy");
   const images = csp => /img-src ([^;]+)/.exec(csp)[1].split(" ");
   const base = images(await policy({}));
-  assert.deepEqual(images(await policy({ SUPABASE_URL: "https://proj.supabase.co/" })), [...base, "https://proj.supabase.co"]);
+  assert.deepEqual(new Set(images(await policy({ SUPABASE_URL: "https://proj.supabase.co/" }))), new Set([...base, "https://proj.supabase.co"]));
   for (const SUPABASE_URL of ["", "not a url", "http://proj.supabase.co", "javascript:alert(1)"]) assert.deepEqual(images(await policy({ SUPABASE_URL })), base, SUPABASE_URL);
 });
 

@@ -131,3 +131,5 @@ body{background-color:var(--fc-background);background-image:radial-gradient(60re
 .fc-page-footer nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
 .fc-page-footer a { color: #e8e6ee; text-decoration: none; }
 .fc-page-footer a:hover { color: #FF8C1A; }
+.btn.danger{border-color:rgba(239,68,68,.5);color:#FCA5A5;background:rgba(239,68,68,.08)}
+.btn.danger:hover{border-color:#EF4444;box-shadow:0 5px 16px rgba(239,68,68,.18)}

@@ -88,7 +88,7 @@ Every object uses a UUID-based key (`<prefix>/<uuid>.<ext>`). The original filen
 
 1. **Phase 1 (Complete):** Repository storage audit (`docs/r2-storage-audit.md`).
 2. **Phase 2 (Complete):** R2 config, central `StorageService` with SigV4 presigning & unit tests (`backend/src/services/storage/`, `backend/test/storageService.test.js`).
-3. **Phase 3 (Schema Ready):** Apply additive migration `backend/migrations/030_storage_objects.sql` via `npm --prefix backend run db:migrate`.
+3. **Phase 3 (Schema Ready):** Apply additive migration `backend/migrations/029_storage_objects.sql` via `npm --prefix backend run db:migrate`.
 4. **Phase 4–6 (Feature Rollout):**
    - Wire student profile avatars/covers and social media posts to `StorageService`.
    - Wire publications/articles and reading-group chat attachments (verifying group membership before issuing signed GET URLs).
@@ -106,7 +106,7 @@ Every object uses a UUID-based key (`<prefix>/<uuid>.<ext>`). The original filen
 
 ## 6. Rollback Procedure
 
-Because `030_storage_objects.sql` is strictly additive and legacy columns (`data`, `file_data`, `pdf_url`, `featured_image_url`) are **not** dropped during migration:
+Because `029_storage_objects.sql` is strictly additive and legacy columns (`data`, `file_data`, `pdf_url`, `featured_image_url`) are **not** dropped during migration:
 
 1. Disable direct-to-R2 writes on the affected feature route.
 2. Fall back to reading legacy `bytea` / Supabase URLs for historical records.

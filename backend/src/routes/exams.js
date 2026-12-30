@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { recordExamResultEvidence } from "../services/learning/events.js";
+import { recordExamResultEvidence, removeExamResultEvidence } from "../services/learning/events.js";
 import { examPhase, scheduleFor, splitExamMinutes, TOTAL_MINUTES } from "../services/intelligence/examPhases.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
@@ -397,7 +397,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     try {
       const db = database();
       const { rows } = await db.query(
-        `SELECT e.id, e.course_name, e.institution, e.title, e.examination_type, e.status,
+        `SELECT e.id, e.owner_uid, e.course_name, e.institution, e.title, e.examination_type, e.status,
                 e.format_snapshot, e.instructions, e.synchronized, e.created_at, e.updated_at,
                 s.id AS session_id, s.status AS session_status, s.started_at, s.deadline_at, s.submitted_at,
                 r.id AS result_id, r.score, r.total_marks AS result_total_marks, r.status AS result_status, r.provider AS result_provider
@@ -432,6 +432,11 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
           duration_minutes: Math.max(1, Math.ceil(durationSeconds / 60)),
           question_count: questionCount,
           workspace_exam_id: format.workspace_exam_id || null,
+          // The host owns the paper (deleting it removes every take); an invited
+          // candidate owns only their take. `started` separates a paper that was
+          // merely created from an exam the student actually began writing.
+          is_host: row.owner_uid === req.user.uid,
+          started: Boolean(row.started_at),
           synchronized: Boolean(row.synchronized),
           created_at: row.created_at,
           submitted_at: row.submitted_at || null,
@@ -439,6 +444,79 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         };
       });
       return res.json({ data: { exams } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // Full derived-data cleanup for deleted takes: remove each session's exam
+  // learning evidence and rebuild affected mastery. Best-effort — the exam
+  // deletion already committed, so a cleanup failure is logged, never fatal.
+  async function cleanupDeletedTakeEvidence(db, sessions) {
+    const byStudent = new Map();
+    for (const s of sessions || []) {
+      if (!s?.id || !s?.student_uid) continue;
+      if (!byStudent.has(s.student_uid)) byStudent.set(s.student_uid, []);
+      byStudent.get(s.student_uid).push(String(s.id));
+    }
+    for (const [studentUid, sessionIds] of byStudent) {
+      try { await removeExamResultEvidence(db, studentUid, sessionIds); }
+      catch (error) { console.warn("Exam evidence cleanup failed:", error?.code || error?.name || "unknown"); }
+    }
+  }
+
+  // Clear the signed-in student's whole Exam Hall history: every examination
+  // they own (with all takes on it) and every take they made on examinations
+  // set by someone else. Other students' examinations and takes are untouched,
+  // except takes on the caller's own papers, which belong to those papers.
+  router.delete("/mine/history", async (req, res) => {
+    const db = database();
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const affected = await client.query(
+        `SELECT s.id, s.student_uid FROM exam_sessions s JOIN exams e ON e.id = s.exam_id
+          WHERE s.student_uid = $1 OR e.owner_uid = $1`,
+        [req.user.uid]
+      ).catch(() => ({ rows: [] }));
+      const takes = await client.query(
+        `DELETE FROM exam_sessions s USING exams e
+          WHERE s.exam_id = e.id AND s.student_uid = $1 AND e.owner_uid <> $1`,
+        [req.user.uid]
+      );
+      const owned = await client.query("DELETE FROM exams WHERE owner_uid = $1", [req.user.uid]);
+      await client.query("COMMIT");
+      await cleanupDeletedTakeEvidence(database(), affected.rows);
+      return res.json({
+        data: {
+          deleted_exams: owned.rowCount || 0,
+          deleted_takes: takes.rowCount || 0
+        }
+      });
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+      return sendError(res, error);
+    } finally { client.release(); }
+  });
+
+  // Delete one examination or one take from the Exam Hall. The host deleting
+  // their own paper removes the paper and every candidate's take with it (the
+  // UI confirms this). An invited candidate deleting the same screen removes
+  // only their own session — answers, uploads, submission and result — while
+  // the paper stays available to the host and everyone else.
+  router.delete("/:examId", async (req, res) => {
+    try {
+      const db = database();
+      const exam = await findOwnedExam(req.params.examId, req.user.uid, db);
+      if (exam.owner_uid === req.user.uid) {
+        const affected = await db.query(
+          "SELECT id, student_uid FROM exam_sessions WHERE exam_id = $1", [exam.id]
+        ).catch(() => ({ rows: [] }));
+        await db.query("DELETE FROM exams WHERE id = $1 AND owner_uid = $2", [exam.id, req.user.uid]);
+        await cleanupDeletedTakeEvidence(db, affected.rows);
+        return res.json({ data: { deleted: "exam", exam_id: exam.id } });
+      }
+      await db.query("DELETE FROM exam_sessions WHERE id = $1 AND student_uid = $2", [exam.session_id, req.user.uid]);
+      await cleanupDeletedTakeEvidence(db, [{ id: exam.session_id, student_uid: req.user.uid }]);
+      return res.json({ data: { deleted: "take", exam_id: exam.id, session_id: exam.session_id } });
     } catch (error) { return sendError(res, error); }
   });
 
