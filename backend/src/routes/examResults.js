@@ -1,6 +1,6 @@
 import express from "express";
 import { getPool } from "../config/database.js";
-import { recordExamResultEvidence } from "../services/learning/events.js";
+import { recordExamResultEvidence, removeExamResultEvidence } from "../services/learning/events.js";
 import { FEEDBACK_HELD_SQL, FEEDBACK_HELD_TEXT, heldResultData } from "../services/exams/feedbackRelease.js";
 
 function httpError(status, code, message) { return Object.assign(new Error(message), { status, code }); }
@@ -173,6 +173,9 @@ export function createExamResultsRouter({ poolProvider = getPool, verifyToken = 
         [req.params.attemptId, uid]
       );
       if (!removed.rowCount) return res.status(404).json({ error: "Examination result not found.", code: "RESULT_NOT_FOUND" });
+      // Full cleanup: the deleted take's learning evidence and mastery go too.
+      try { await removeExamResultEvidence(db, uid, [req.params.attemptId]); }
+      catch (error) { console.warn("Exam evidence cleanup failed:", error?.code || error?.name || "unknown"); }
       return res.json({ data: { deleted: true, attempt_id: req.params.attemptId } });
     } catch (error) { return sendError(res, error); }
   });

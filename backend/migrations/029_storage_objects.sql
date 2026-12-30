@@ -73,7 +73,7 @@ CREATE INDEX IF NOT EXISTS idx_storage_object_links_entity
   ON storage_object_links (entity_type, entity_id, sort_order ASC);
 
 -- Record migration if schema_migrations table exists.
-INSERT INTO schema_migrations (version)
+INSERT INTO schema_migrations (name)
 SELECT '029_storage_objects'
 WHERE to_regclass('schema_migrations') IS NOT NULL
 ON CONFLICT DO NOTHING;
