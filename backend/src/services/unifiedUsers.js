@@ -48,7 +48,7 @@ export function slugifyUsername(input, fallback = "student") {
  * an administrator sets a profile name, that value wins everywhere — dashboard,
  * social, messages, groups — and later Google renames no longer touch it.
  */
-export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", role = "student", nameChosenByUser = false } = {}) {
+export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", googlePhoto = null, role = "student", nameChosenByUser = false } = {}) {
   if (!db || !uid) throw new Error("User uid and database are required.");
   const safeEmail = String(email || `${uid}@fire-counsel.local`).trim().toLowerCase().slice(0, 254);
   const googleName = cleanName(fullName || safeEmail.split("@")[0] || "Student");
@@ -90,7 +90,22 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", ro
         );
         appUser.full_name = googleName;
       } else {
-        await db.query("UPDATE app_users SET last_login_at = now() WHERE firebase_uid = $1", [uid]);
+        // A verified Google/Firebase email change must reach Neon too: this
+        // identity sync runs on every profile, dashboard and social request.
+        // Never overwrite a stored email with the local placeholder fallback.
+        const realEmail = /@/.test(String(email || "")) && !safeEmail.endsWith("@fire-counsel.local");
+        const emailChanged = realEmail && appUser.email && appUser.email.toLowerCase() !== safeEmail;
+        if (emailChanged) {
+          try {
+            await db.query("UPDATE app_users SET email = $1, last_login_at = now(), updated_at = now() WHERE firebase_uid = $2", [safeEmail, uid]);
+            appUser.email = safeEmail;
+          } catch (err) {
+            if (!["23505", "42703"].includes(err?.code)) throw err;
+            await db.query("UPDATE app_users SET last_login_at = now() WHERE firebase_uid = $1", [uid]);
+          }
+        } else {
+          await db.query("UPDATE app_users SET last_login_at = now() WHERE firebase_uid = $1", [uid]);
+        }
       }
     } else {
       const seed = nameChosenByUser ? cleanName(fullName) || googleName : googleName;
@@ -127,7 +142,9 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", ro
     }
     const displayName = resolveStudentName({ appUser, googleName, email: safeEmail });
     const username = appUser?.username || slugifyUsername(displayName || "student");
-    const avatarUrl = resolveStudentAvatar({ storedAvatar: appUser?.avatar_url || null });
+    // Fire Counsel's stored photo wins; a Google photo is only the fallback
+    // until the student uploads one (mirrors the profile response rule).
+    const avatarUrl = resolveStudentAvatar({ storedAvatar: appUser?.avatar_url || null, googlePhoto });
     // The unified student profile is authoritative: a name, photo, headline or
     // institution set in Fire Counsel must reach Fire Counsel Social too.
     await db.query(
@@ -170,7 +187,7 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", ro
     academicLevel: appUser?.academic_level || "",
     headline: appUser?.headline || "",
     bio: appUser?.bio || "",
-    avatarUrl: appUser?.avatar_url || null,
+    avatarUrl: resolveStudentAvatar({ storedAvatar: appUser?.avatar_url || null, googlePhoto }),
     role: safeRole
   };
 }

@@ -9,7 +9,7 @@ import test from "node:test";
 const root = resolve(import.meta.dirname, "../..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 const manifest = JSON.parse(read("public-files.json"));
-const SITE = "https://fire-counsel-2.onrender.com";
+const SITE = "https://firecounselai.com.ng";
 
 test("the portal page is in the public allowlist and /cases resolves to it", () => {
   for (const file of ["cases.html", "cases.css", "cases.mjs", "data/case-samples.json"]) {

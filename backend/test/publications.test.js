@@ -204,7 +204,7 @@ test("the listing names its own address and real files in every tag", async (t) 
   const missing = await (await fetch(`${base}/publications/no-such-article`)).text();
   assert.equal(attribute(missing, 'rel="canonical" href="([^"]+)"'), "https://example.test/publications");
   // Without PUBLIC_BASE_URL the address must not come from the machine's own settings.
-  assert.equal(attribute(renderPublicationsPage({ articles: [], total: 0, env: {} }), 'rel="canonical" href="([^"]+)"'), "https://fire-counsel-2.onrender.com/publications");
+  assert.equal(attribute(renderPublicationsPage({ articles: [], total: 0, env: {} }), 'rel="canonical" href="([^"]+)"'), "https://firecounselai.com.ng/publications");
 });
 
 test("every category shows a card photo that exists in the site", () => {

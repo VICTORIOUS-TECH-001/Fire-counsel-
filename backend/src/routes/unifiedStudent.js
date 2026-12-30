@@ -174,7 +174,7 @@ export function createUnifiedStudentRouter({
     try {
       const db = poolProvider();
       const role = req.user.admin ? "admin" : "student";
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role });
       const bundle = await readUnifiedUserBundle(db, req.user.uid);
       return res.json({
         data: {
@@ -197,7 +197,7 @@ export function createUnifiedStudentRouter({
       const db = poolProvider();
       const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
       const role = req.user.admin ? "admin" : "student";
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role });
 
       const { rows } = await db.query(
         `SELECT id, full_name, preferred_name, username, headline, bio, academic_level, interests, faculty, department
@@ -291,6 +291,7 @@ export function createUnifiedStudentRouter({
           uid: req.user.uid,
           email: req.user.email || current.email,
           fullName: nameChanged ? displayName : (req.user.name || current.fullName),
+          googlePhoto: req.user.picture,
           role,
           nameChosenByUser: nameChanged
         });
@@ -316,6 +317,25 @@ export function createUnifiedStudentRouter({
   });
 
   /**
+   * Explicitly re-sync the verified Firebase identity (email, name, Google photo)
+   * into Neon. Used after the student verifies a new email address or refreshes
+   * their Google account, so the dashboard, social profile and AI memory all
+   * immediately reflect the same account.
+   */
+  router.post("/refresh-account", async (req, res) => {
+    try {
+      const db = poolProvider();
+      const role = req.user.admin ? "admin" : "student";
+      const current = await ensureUnifiedUser(db, {
+        uid: req.user.uid, email: req.user.email, fullName: req.user.name,
+        googlePhoto: req.user.picture, role
+      });
+      const bundle = await readUnifiedUserBundle(db, req.user.uid);
+      return res.json({ data: withUnifiedUser(bundle, current, role) });
+    } catch (error) { return handleError(res, error, "Could not refresh your account details."); }
+  });
+
+  /**
    * The student's photo, sent as the JPEG bytes the browser already cropped, and
    * stored in Neon with the rest of the profile. Served back from
    * /media/avatar/<id>.jpg on this same origin.
@@ -327,8 +347,19 @@ export function createUnifiedStudentRouter({
       if (!buffer.length) return res.status(400).json({ error: "Choose a photo to upload.", code: "VALIDATION_ERROR" });
       const saved = await saveStudentAvatar(db, { uid: req.user.uid, buffer });
       await db.query("UPDATE app_users SET avatar_url = $1, updated_at = now() WHERE firebase_uid = $2", [saved.url, req.user.uid]);
+      // Keep the social row's photo in step in the same request. Relying on the
+      // identity sync alone left Fire Counsel Social showing initials after an
+      // upload whenever that sync was skipped or ran before this commit.
+      try {
+        await db.query(
+          "UPDATE fc_social.profiles SET avatar_url = $1, updated_at = now() WHERE firebase_uid = $2",
+          [saved.url, req.user.uid]
+        );
+      } catch (err) {
+        if (!["42P01", "3F000"].includes(err?.code)) throw err;
+      }
       const role = req.user.admin ? "admin" : "student";
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role });
       const bundle = await readUnifiedUserBundle(db, req.user.uid);
       return res.status(201).json({ data: { url: saved.url, ...withUnifiedUser(bundle, current, role) } });
     } catch (error) { return handleError(res, error, "Could not save your photo."); }
@@ -338,7 +369,7 @@ export function createUnifiedStudentRouter({
     try {
       const db = poolProvider();
       const role = req.user.admin ? "admin" : "student";
-      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, role });
+      const current = await ensureUnifiedUser(db, { uid: req.user.uid, email: req.user.email, fullName: req.user.name, googlePhoto: req.user.picture, role });
       const bundle = await readUnifiedUserBundle(db, req.user.uid);
       const safeList = async (sql, params) => {
         try { return (await db.query(sql, params)).rows; } catch { return []; }

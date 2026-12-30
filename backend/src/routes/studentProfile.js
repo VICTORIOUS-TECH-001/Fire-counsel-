@@ -41,6 +41,19 @@ export function createStudentProfileRouter({
     }
     return identity;
   }
+  // avatar_url was added later than the base app_users schema; older/fixture
+  // schemas simply fall back to the Google photo instead of failing the read.
+  // readBoundStudent deliberately does not select it (shared by legacy routes).
+  async function attachStoredAvatar(db, uid, account) {
+    if (!account) return account;
+    try {
+      const avatar = await db.query("SELECT avatar_url FROM app_users WHERE firebase_uid = $1", [uid]);
+      if (avatar.rows[0]) account.avatar_url = avatar.rows[0].avatar_url;
+    } catch (error) {
+      if (!["42P01", "42703"].includes(error?.code)) throw error;
+    }
+    return account;
+  }
   const router = express.Router();
   router.use(verifyToken);
   router.use((_req, res, next) => {
@@ -54,6 +67,7 @@ export function createStudentProfileRouter({
       const db = poolProvider();
       const account = await readBoundStudent(db, req.user.uid, installationHash(req));
       const identity = await verifiedIdentity(req.user.uid);
+      await attachStoredAvatar(db, req.user.uid, account);
       // The registration block is additive; on a schema without the
       // institution tables it degrades to "everything is missing".
       let memberships = [];
@@ -152,6 +166,11 @@ export function createStudentProfileRouter({
           user: req.user, identity, hash, name, address: observedAddress(req), create: method === "post"
         });
         await pushUnifiedIdentity(req, identity, name);
+        // writeStudentProfile's account comes from readBoundStudent, which does
+        // not select avatar_url — fetch the stored photo (after the unified
+        // sync above may have adopted the Google photo) so an uploaded avatar
+        // is not replaced by the Google fallback in this very response.
+        await attachStoredAvatar(poolProvider(), req.user.uid, result.account);
         res.status(result.created ? 201 : 200).json({ data: profileResponse(result.account, identity) });
       } catch (error) { studentAccountError(res, error); }
     });
@@ -167,19 +186,23 @@ export function createStudentProfileRouter({
     const db = poolProvider();
     try {
       const googlePhoto = safeGooglePhoto(identity.photoUrl);
+      await ensureUnifiedUser(db, {
+        uid: req.user.uid,
+        email: identity.email,
+        fullName: name || identity.name || "",
+        googlePhoto,
+        role: req.user.admin ? "admin" : "student",
+        nameChosenByUser: Boolean(name)
+      });
+      // Persist the Google photo as the stored avatar only while the student
+      // has none of their own. Runs after ensureUnifiedUser so a first-time
+      // registration (row created by the sync above) is covered too.
       if (googlePhoto) {
         await db.query(
           "UPDATE app_users SET avatar_url = COALESCE(NULLIF(avatar_url, ''), $2) WHERE firebase_uid = $1",
           [req.user.uid, googlePhoto]
         );
       }
-      await ensureUnifiedUser(db, {
-        uid: req.user.uid,
-        email: identity.email,
-        fullName: name || identity.name || "",
-        role: req.user.admin ? "admin" : "student",
-        nameChosenByUser: Boolean(name)
-      });
     } catch (error) {
       if (!["42P01", "42703", "3F000"].includes(error?.code)) {
         console.error("Unified identity sync after profile edit failed:", error?.code || error?.message);

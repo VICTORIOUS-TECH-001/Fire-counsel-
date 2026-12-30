@@ -53,7 +53,7 @@ Apply a restrictive CORS policy in the Cloudflare R2 bucket settings for the act
 [
   {
     "AllowedOrigins": [
-      "https://fire-counsel-2.onrender.com",
+      "https://firecounselai.com.ng",
       "http://localhost:8080",
       "http://127.0.0.1:8080"
     ],

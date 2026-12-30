@@ -17,7 +17,9 @@ export const SocialPage: React.FC<{ user: UserProfile }> = ({ user }) => {
   useEffect(() => {
     if (!root.current) return;
     let boot: SocialBootstrap | null = null;
-    const meProfile: SocialProfile = boot?.me ?? boot?.profiles.find((p) => p.id === user.id) ?? studentProfileToSocialProfile(user);
+    // The first paint uses the current workspace profile; once /bootstrap
+    // resolves, `boot.me` is authoritative for identity updates below.
+    const meProfile: SocialProfile = studentProfileToSocialProfile(user);
     return mountSocial(root.current, {
       user: meProfile,
       api: async (path: string, init: RequestInit = {}) => {

@@ -67,6 +67,7 @@ test("trusts the admin claim only from a Firebase-verified decoded token", async
     uid: "test-admin",
     email: "admin@example.invalid",
     name: null,
+    picture: null,
     emailVerified: true,
     authTime: null,
     admin: true

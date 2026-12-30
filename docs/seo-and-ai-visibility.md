@@ -15,9 +15,9 @@ This guide explains why **Fire Counsel Ai** can appear low on searches for `fire
    - Previously, the homepage only had ~150 words of marketing copy, with no clear definition of what Fire Counsel Ai is, who built it (Victorious Tech Institute), who it serves (Nigerian and Commonwealth law students), or how it differs from a law firm or `fire.org`.
    - Almost every inner tool page (`ai.html`, `examiner.html`) is private (`noindex, nofollow`), `library.html` showed only "Library locked", and `/publications` had zero published articles ("No published articles yet"). Google AI has nothing concrete to quote or cite when a site has only one thin page.
 
-3. **Free staging subdomain (`fire-counsel-2.onrender.com`) + Render Free sleep**
-   - A free `onrender.com` subdomain with `-2` looks temporary and carries low domain authority compared to an owned domain (`firecounsel.ng`, `firecounselai.com`, `firecounsel.com.ng`).
-   - **Render Free sleeps after 15 minutes of inactivity** and can take 30–60+ seconds to wake up. When Googlebot or AI crawlers hit a sleeping free server, requests slow down or time out, hurting crawl frequency and rankings.
+3. **Owned domain now live (`firecounselai.com.ng`) + Render Free sleep**
+   - The site is served from the owned domain **`https://firecounselai.com.ng`** (with `www` redirected to it), which carries far more domain authority than the old `onrender.com` staging subdomain. Canonical URLs, Open Graph tags, the sitemap and `robots.txt` all use this origin, and `PUBLIC_BASE_URL` is set to it in `render.yaml`.
+   - **Render Free still sleeps after 15 minutes of inactivity** and can take 30–60+ seconds to wake up. When Googlebot or AI crawlers hit a sleeping free server, requests slow down or time out, hurting crawl frequency and rankings. The custom domain does not change this; a paid instance is the fix when the traffic justifies it.
 
 4. **Lack of independent web mentions (off-page entity authority)**
    - Google AI Overviews and AI Mode cite products that appear consistently across **multiple independent, trustworthy websites** (not just one Render URL). Right now, almost no third-party websites mention "Fire Counsel Ai".

@@ -180,7 +180,7 @@ function updatePreview() {
   const title = $("#pub-title").value || "Untitled article";
   const slug = $("#pub-slug").value || slugify(title);
   const description = $("#pub-meta-description").value || $("#pub-excerpt").value || "Legal study article from Fire Counsel AI.";
-  $("#preview-url").textContent = `fire-counsel-2.onrender.com/publications/${slug}`;
+  $("#preview-url").textContent = `firecounselai.com.ng/publications/${slug}`;
   $("#preview-url").href = `/publications/${slug}`;
   $("#preview-title").textContent = $("#pub-seo-title").value || `${title} | Fire Counsel AI Publications`;
   $("#preview-description").textContent = description;

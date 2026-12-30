@@ -7,7 +7,7 @@ export const PUBLICATION_CATEGORIES = [
   "Family", "Land", "Civil Procedure", "Human Rights", "General"
 ];
 export const PUBLICATION_STATUSES = ["draft", "published", "archived"];
-export const DEFAULT_BASE_URL = "https://fire-counsel-2.onrender.com";
+export const DEFAULT_BASE_URL = "https://firecounselai.com.ng";
 export const FALLBACK_IMAGE_URL = "/assets/images/law-bg-dark.jpg";
 
 export function publicBaseUrl(env = process.env) {

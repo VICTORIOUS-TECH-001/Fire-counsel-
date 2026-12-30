@@ -27,6 +27,7 @@ import {
   type StudentProfilePatch,
 } from '../lib/api.ts';
 import { changeWorkspacePassword } from '../lib/passwordChange.ts';
+import { requestEmailChange, syncAccountDetails } from '../lib/accountEmail.ts';
 import { checkPhotoFile, saveProfilePhoto } from '../lib/profilePhoto.ts';
 import defaultAvatar from '../assets/images/avatar_student_hillary.jpg';
 import type { UserProfile } from '../shared/types.ts';
@@ -161,6 +162,120 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function ChangeEmailDialog({ currentEmail, onClose, onSynced }: {
+  currentEmail: string;
+  onClose: () => void;
+  onSynced: (user: UserProfile) => void;
+}) {
+  const [newEmail, setNewEmail] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await requestEmailChange(newEmail, currentPassword);
+      setSentTo(newEmail.trim().toLowerCase());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not request an email change.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSync() {
+    setError(null);
+    setBusy(true);
+    try {
+      onSynced(await syncAccountDetails());
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh your account details.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Change your account email"
+    >
+      <div className="w-full max-w-sm rounded-2xl border border-[#FF8C1A]/40 bg-white dark:bg-[#14151A] p-6 space-y-4 shadow-2xl">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">Change Account Email</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+            aria-label="Close email dialog"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+          Current email: <span className="font-semibold">{currentEmail}</span>. We will confirm the new address before changing it.
+        </p>
+        {sentTo ? (
+          <>
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              Verification email sent to {sentTo}. Open the link in that email, then sync your account here.
+            </p>
+            <button
+              type="button"
+              onClick={handleSync}
+              disabled={busy}
+              className="w-full rounded-xl bg-[#FF8C1A] px-4 py-2.5 text-sm font-bold text-[#171721] disabled:opacity-60"
+            >
+              {busy ? 'Syncing...' : 'I verified — sync my account'}
+            </button>
+          </>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <input
+              type="email"
+              required
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="New email address"
+              autoComplete="email"
+              className={plainInputClass}
+            />
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Current password (password accounts only)"
+              autoComplete="current-password"
+              className={plainInputClass}
+            />
+            {error && (
+              <p className="text-xs text-red-500 font-medium flex items-start gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-xl bg-[#FF8C1A] px-4 py-2.5 text-sm font-bold text-[#171721] disabled:opacity-60"
+            >
+              {busy ? 'Confirming...' : 'Send verification email'}
+            </button>
+          </form>
+        )}
+        {sentTo && error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
 export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated }) => {
 
   const [fullName, setFullName] = useState(user.fullName);
@@ -180,6 +295,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated 
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [pwOpen, setPwOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -241,6 +358,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated 
       setPhotoMsg(describeSaveError(err, 'Could not upload your photo.'));
     } finally {
       setPhotoBusy(false);
+    }
+  }
+
+  async function handleSyncAccount() {
+    setSyncing(true);
+    setSavedMsg(null);
+    setSavedError(false);
+    try {
+      const updated = await syncAccountDetails();
+      onUserUpdated(updated);
+      setSavedMsg('Account details synced with Google.');
+    } catch (err) {
+      setSavedError(true);
+      setSavedMsg(describeSaveError(err, 'Could not refresh your account details.'));
+    } finally {
+      setSyncing(false);
     }
   }
 
@@ -580,14 +713,32 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated 
               <div className="text-xs text-neutral-500 dark:text-neutral-400">Keep your account safe</div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setPwOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#FF8C1A] px-4 py-2.5 text-sm font-bold text-[#FF8C1A] hover:bg-[#FF8C1A] hover:text-[#171721] transition-colors"
-          >
-            <LockKeyhole className="w-4 h-4" />
-            Change Password
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEmailOpen(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 dark:border-white/15 px-4 py-2.5 text-sm font-semibold text-neutral-800 dark:text-neutral-200 hover:border-[#FF8C1A] hover:text-[#FF8C1A] transition-colors"
+            >
+              <User className="w-4 h-4" />
+              Change Email
+            </button>
+            <button
+              type="button"
+              onClick={handleSyncAccount}
+              disabled={syncing}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 dark:border-white/15 px-4 py-2.5 text-sm font-semibold text-neutral-800 dark:text-neutral-200 hover:border-[#FF8C1A] hover:text-[#FF8C1A] disabled:opacity-60 transition-colors"
+            >
+              {syncing ? 'Syncing...' : 'Sync Google details'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPwOpen(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#FF8C1A] px-4 py-2.5 text-sm font-bold text-[#FF8C1A] hover:bg-[#FF8C1A] hover:text-[#171721] transition-colors"
+            >
+              <LockKeyhole className="w-4 h-4" />
+              Change Password
+            </button>
+          </div>
         </div>
 
         <div className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -623,6 +774,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ user, onUserUpdated 
       </form>
 
       {pwOpen && <ChangePasswordDialog onClose={() => setPwOpen(false)} />}
+      {emailOpen && (
+        <ChangeEmailDialog
+          currentEmail={user.email}
+          onClose={() => setEmailOpen(false)}
+          onSynced={(updated) => {
+            onUserUpdated(updated);
+            setSavedMsg('Account email updated.');
+          }}
+        />
+      )}
     </div>
   );
 };

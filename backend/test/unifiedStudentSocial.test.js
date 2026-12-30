@@ -62,16 +62,18 @@ after(async () => { await db?.close(); });
 async function startHarness(t) {
   const app = express();
   app.use(express.json({ limit: "2mb" }));
+  app.use(express.raw({ type: "image/*", limit: "4mb" }));
   const users = {
-    "student-1": { uid: "student-1", email: "ada@law.example", name: "Ada Nwosu", admin: false },
-    "student-2": { uid: "student-2", email: "tunde@law.example", name: "Tunde Bello", admin: false },
+    "student-1": { uid: "student-1", email: "ada@law.example", name: "Ada Nwosu", picture: "https://lh3.googleusercontent.com/a/ada-google", admin: false },
+    "student-2": { uid: "student-2", email: "tunde@law.example", name: "Tunde Bello", picture: "https://lh3.googleusercontent.com/a/tunde-google", admin: false },
     "complete-1": { uid: "complete-1", email: "complete@law.example", name: "Complete Student", admin: false },
+    "photo-1": { uid: "photo-1", email: "photo@law.example", name: "Photo Student", picture: "https://lh3.googleusercontent.com/a/photo-google", admin: false },
     "admin-1": { uid: "admin-1", email: "admin@firecounsel.example", name: "Fire Admin", admin: true }
   };
   const verifyToken = (req, res, next) => {
     const key = req.get("Authorization")?.replace("Bearer ", "");
     if (!users[key]) return res.status(401).json({ error: "Unauthorized" });
-    req.user = users[key];
+    req.user = { ...users[key], ...(req.get("X-Test-Email") ? { email: req.get("X-Test-Email") } : {}) };
     next();
   };
   const env = { DATABASE_URL: "postgres://mock", AI_API_KEY: "victorious-single-render-key", AI_BASE_URL: "https://new-engine.victorioustechaistudio.workers.dev/v1", AI_DEFAULT_MODEL: "auto", AI_LEARNER_MEMORY: "true" };
@@ -88,14 +90,16 @@ async function startHarness(t) {
   await once(server, "listening");
   t.after(() => new Promise((resolve) => server.close(resolve)));
 
-  return async (path, { method = "GET", user = "student-1", body } = {}) => {
+  return async (path, { method = "GET", user = "student-1", body, raw, email } = {}) => {
     const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
       method,
       headers: {
         ...(user ? { Authorization: `Bearer ${user}` } : {}),
+        ...(email ? { "X-Test-Email": email } : {}),
+        ...(raw !== undefined ? { "Content-Type": "image/jpeg" } : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {})
       },
-      body: body === undefined ? undefined : JSON.stringify(body)
+      body: raw !== undefined ? raw : (body === undefined ? undefined : JSON.stringify(body))
     });
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null };
@@ -581,4 +585,42 @@ test("SMAS sees all accounts, student articles publish publicly, drafts stay pri
   assert.equal(again.body.data.demoMode, false);
   assert.equal(again.body.data.settings.feedMode, 'clean_real_only');
   assert.equal(again.body.data.profiles.some((p) => p.isDemo), false);
+});
+
+test("Account photo and email changes reach the dashboard, Social and Neon together", async (t) => {
+  const call = await startHarness(t);
+  const as = (path, opts = {}) => call(path, { user: "photo-1", ...opts });
+  // A student who has never uploaded a photo still sees their Google photo
+  // everywhere — profile response, unified bundle and Social bootstrap.
+  const profile = await as("/api/v1/student/profile");
+  assert.equal(profile.body.data.user.avatarUrl, "https://lh3.googleusercontent.com/a/photo-google");
+  const boot = await as("/api/v1/social/bootstrap");
+  assert.equal(boot.body.data.me.avatarUrl, "https://lh3.googleusercontent.com/a/photo-google");
+
+  // An uploaded avatar is authoritative on both tables and wins over Google.
+  const uploaded = await as("/api/v1/student/photo", {
+    method: "POST",
+    raw: Buffer.from([
+      0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01,
+      0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9
+    ])
+  });
+  assert.ok([200, 201].includes(uploaded.status));
+  const url = uploaded.body.data.avatarUrl || uploaded.body.data.url || uploaded.body.data.user?.avatarUrl;
+  assert.match(String(url), /^\/media\/avatar\/[a-f0-9-]+\.jpg$/);
+  const afterUpload = await as("/api/v1/social/bootstrap");
+  assert.equal(afterUpload.body.data.me.avatarUrl, url);
+  const stored = await pool.query("SELECT avatar_url FROM fc_social.profiles WHERE firebase_uid = 'photo-1'");
+  assert.equal(stored.rows[0].avatar_url, url);
+  const refreshedProfile = await as("/api/v1/student/profile");
+  assert.equal(refreshedProfile.body.data.user.avatarUrl, url);
+
+  // An email change confirmed in Firebase is mirrored into Neon on the next
+  // identity sync (the explicit refresh-account route does that too).
+  const sync = await as("/api/v1/student/refresh-account", { method: "POST", email: "ada.new@law.example" });
+  assert.equal(sync.status, 200);
+  assert.equal(sync.body.data.user.email, "ada.new@law.example");
+  const row = await pool.query("SELECT email, avatar_url FROM app_users WHERE firebase_uid = 'photo-1'");
+  assert.equal(row.rows[0].email, "ada.new@law.example");
+  assert.equal(row.rows[0].avatar_url, url);
 });

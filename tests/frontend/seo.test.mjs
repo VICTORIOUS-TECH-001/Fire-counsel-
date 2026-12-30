@@ -5,7 +5,7 @@ import test from "node:test";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = path => readFileSync(resolve(root, path), "utf8");
-const SITE = "https://fire-counsel-2.onrender.com";
+const SITE = "https://firecounselai.com.ng";
 
 test("robots.txt keeps the public site open to search and AI crawlers, keeps data areas out, and points at the sitemap", () => {
   const robots = read("robots.txt");

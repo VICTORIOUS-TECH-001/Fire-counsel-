@@ -99,16 +99,17 @@ const KOKORO_FILES = [
   "https://*.hf.co"
 ];
 
-const R2_MEDIA_ORIGIN = "https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev";
-
+/**
+ * Origins the browser may load public R2 media from. Only an explicitly
+ * configured public domain is allowed: a bucket host is never guessed or
+ * hard-coded, so an unconfigured deployment cannot leak a CSP entry (or load
+ * media) from a bucket this deployment does not own.
+ */
 function r2PublicOrigins(env) {
-  const origins = [R2_MEDIA_ORIGIN];
+  const origins = [];
   try {
     const custom = String(env.R2_PUBLIC_MEDIA_DOMAIN || "").trim();
-    if (custom) {
-      const origin = new URL(custom).origin;
-      if (!origins.includes(origin)) origins.push(origin);
-    }
+    if (custom) origins.push(new URL(custom).origin);
   } catch {
     // Ignore malformed R2_PUBLIC_MEDIA_DOMAIN.
   }
