@@ -11,9 +11,22 @@ export const DEFAULT_BASE_URL = "https://firecounselai.com.ng";
 export const FALLBACK_IMAGE_URL = "/assets/images/law-bg-dark.jpg";
 
 export function publicBaseUrl(env = process.env) {
-  const raw = String(env.PUBLIC_BASE_URL || env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
-  if (raw) {
-    try { return new URL(raw).origin; } catch { /* fall through */ }
+  const explicit = String(env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (explicit) {
+    try { return new URL(explicit).origin; } catch { /* fall through */ }
+  }
+  // Render always sets RENDER_EXTERNAL_URL to the *.onrender.com service URL.
+  // Canonical, sitemap, robots and llms.txt URLs must never point at that
+  // staging host once a custom domain exists (the live sitemap did exactly
+  // that when PUBLIC_BASE_URL was unset on the dashboard), so an onrender
+  // fallback is ignored in favour of the production domain. A non-onrender
+  // RENDER_EXTERNAL_URL (custom preview domain) is still honoured.
+  const rendered = String(env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
+  if (rendered) {
+    try {
+      const url = new URL(rendered);
+      if (!url.hostname.endsWith(".onrender.com")) return url.origin;
+    } catch { /* fall through */ }
   }
   return DEFAULT_BASE_URL;
 }
