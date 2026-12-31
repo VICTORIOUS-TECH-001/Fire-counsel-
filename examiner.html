@@ -14,6 +14,7 @@
 <link href="./integrations.css" rel="stylesheet">
 <link rel="stylesheet" href="./auth-gate.css">
 <link href="./examiner.css" rel="stylesheet">
+<link href="./examiner-home.css" rel="stylesheet">
 <link rel="stylesheet" href="./pwa-install.css">
 <link rel="stylesheet" href="./branding.css">
 </head>
@@ -41,48 +42,177 @@
   </div>
 </div>
 
-<header class="ex-top">
-  <a class="ex-round" id="ex-back" href="./ai" aria-label="Back to Fire Counsel Ai">
+<header class="ex-top ex-home-top">
+  <button class="ex-round ex-home-menu-btn" id="ex-home-menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="ex-home-drawer">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <a class="ex-round" id="ex-back" href="./ai" aria-label="Back to Fire Counsel Ai" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
   </a>
   <span class="fc-brand-lockup ex-brand">
     <span class="fc-brand-emblem ex-brand-emblem"><img src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
-    <span class="fc-brand-copy ex-brand-copy"><strong>FIRE COUNSEL Ai</strong><small>Examiner</small></span>
+    <span class="fc-brand-copy ex-brand-copy"><strong>FIRE COUNSEL <span class="ex-brand-ai">Ai</span></strong><small>Examiner</small></span>
   </span>
   <span class="ex-top-title" id="ex-top-title">Voice-guided examination hall</span>
   <div class="ex-top-meta">
     <button class="ex-btn ex-top-create" id="ex-top-create" type="button" hidden>+ Create Exam</button>
     <span class="ex-top-progress" id="ex-top-progress" hidden></span>
-    <div class="ex-voice-controls">
+  </div>
+  <button class="ex-round ex-home-bell-btn" id="ex-home-bell" type="button" aria-label="Exam invitations" aria-expanded="false" aria-controls="ex-home-bell-panel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22Zm7.5-6.2v.7H4.5v-.7l1.6-1.6v-4.6a6.4 6.4 0 0 1 4.3-6.1V2a1.7 1.7 0 0 1 3.4 0v1.8a6.4 6.4 0 0 1 2.5 2.5Z"/></svg>
+    <span class="ex-home-bell-badge" id="ex-home-bell-badge" hidden>0</span>
+  </button>
+  <a class="ex-home-avatar" id="ex-home-avatar" href="./student-workspace" aria-label="My student dashboard"><span id="ex-home-avatar-initial" aria-hidden="true">FC</span></a>
+
+  <div class="ex-home-bell-panel" id="ex-home-bell-panel" hidden role="dialog" aria-label="Exam invitations">
+    <div class="ex-home-bell-head">
+      <strong>Exam invitations</strong>
+      <button type="button" class="ex-home-bell-close" id="ex-home-bell-close" aria-label="Close invitations">&times;</button>
+    </div>
+    <div id="ex-home-invitations" class="ex-home-invitations">
+      <p class="ex-home-bell-empty">Sign in to see invitations sent to your account.</p>
+    </div>
+    <button type="button" class="ex-home-push-enable" id="ex-home-push-enable">Enable phone notifications for invites</button>
+    <p class="ex-home-bell-note" id="ex-home-push-status" role="status" aria-live="polite"></p>
+  </div>
+</header>
+
+<div class="ex-home-drawer" id="ex-home-drawer" hidden>
+  <div class="ex-home-drawer-card" role="dialog" aria-label="Examiner menu">
+    <div class="ex-home-drawer-head">
+      <span class="fc-brand-lockup ex-brand">
+        <span class="fc-brand-emblem ex-brand-emblem"><img src="./assets/images/fire-counsel-flame.png" alt="" width="72" height="72"></span>
+        <span class="fc-brand-copy ex-brand-copy"><strong>FIRE COUNSEL <span class="ex-brand-ai">Ai</span></strong><small>Examiner</small></span>
+      </span>
+      <button type="button" class="ex-home-bell-close" id="ex-home-menu-close" aria-label="Close menu">&times;</button>
+    </div>
+    <nav class="ex-home-drawer-nav" aria-label="Examiner">
+      <a href="./examiner">Home — create an exam</a>
+      <a href="./library">Library</a>
+      <a href="./exam-results">View results</a>
+      <a href="./student-workspace">Student dashboard</a>
+      <a href="./ai">Fire Counsel Ai studio</a>
+    </nav>
+    <div class="ex-voice-controls ex-home-voice">
       <button class="ex-round ex-voice-btn" id="ex-voice-toggle" type="button" aria-label="Mute voice prompts" title="Mute voice prompts">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
       </button>
       <button class="ex-chip" id="ex-voice-open" type="button" aria-haspopup="dialog" aria-controls="ex-voice-sheet" aria-label="Voice settings and engine"><span id="ex-voice-engine-label">Device voice</span></button>
     </div>
   </div>
-</header>
+</div>
 
 <main class="ex-main" id="ex-main">
 
   <!-- waiting: no server-owned exam has been selected in this hall -->
   <section class="ex-view" id="ex-waiting" hidden>
-    <div class="ex-wait-card">
-      <img class="ex-wait-logo" src="./assets/images/fire-counsel-flame.png" alt="" width="84" height="100">
-      <h1>Examination Hall</h1>
-      <p id="ex-waiting-note">Create a new law examination right here with <b>Victorious AI</b>, reopen one of your saved papers below, or ask <b>Fire Counsel Ai</b> to set an explicit exam and choose <b>Open Examiner setup</b> on its <b>EXAM READY</b> card. The hall loads the saved course, questions, marks and instructions; the official timer starts only after you confirm and the server launches the session.</p>
-      <p id="ex-waiting-account" class="ex-footnote" hidden></p>
-      <button id="ex-invite-switch" class="ex-btn ex-btn-go" type="button" hidden>Sign out and use the invited account</button>
-      <div class="ex-wait-actions">
-        <button id="ex-open-create" class="ex-btn ex-btn-create" type="button">Create examination with Victorious AI</button>
-        <a class="ex-btn ex-btn-go" href="./ai">Open Fire Counsel Ai</a>
-        <a class="ex-btn" href="./student-workspace">Student Dashboard</a>
-        <a class="ex-btn" href="./exam-results">Results Centre</a>
+    <div class="ex-home">
+      <div class="ex-home-hero">
+        <h1>Create your exam with <span>AI</span></h1>
+        <p id="ex-waiting-note">Upload questions, practise past questions, or let AI set one for you.</p>
+        <p id="ex-waiting-account" class="ex-footnote" hidden></p>
+        <button id="ex-invite-switch" class="ex-btn ex-btn-go" type="button" hidden>Sign out and use the invited account</button>
+        <button id="ex-home-start" class="ex-home-cta ex-btn-go" type="button">Start exam <span aria-hidden="true">→</span></button>
       </div>
-      <section class="ex-saved-section" id="ex-saved-exams-section" hidden aria-labelledby="ex-saved-exams-title">
-        <h2 id="ex-saved-exams-title">Your examinations in Exam Hall</h2>
-        <div id="ex-saved-exams-list" class="ex-saved-list"></div>
-        <button type="button" class="ex-btn ex-btn-danger" data-exam-clear-history>Clear my exam history</button>
+
+      <div class="ex-home-sources" role="group" aria-label="Where the questions come from">
+        <button type="button" class="ex-home-source-card" id="ex-home-card-upload" data-ex-source-mode="upload" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><strong>Upload</strong><small>PDF / images</small>
+        </button>
+        <button type="button" class="ex-home-source-card" id="ex-home-card-past" data-ex-source-mode="past" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M10 3v18M14 3l4 1-4.5 17-4-1z"/></svg><strong>Past Questions</strong><small>Previous exams</small>
+        </button>
+        <button type="button" class="ex-home-source-card" id="ex-home-card-hybrid" data-ex-source-mode="hybrid" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z"/></svg><strong>Hybrid · Pro</strong><small>Combine both</small>
+        </button>
+      </div>
+      <p class="ex-home-source-note" id="ex-home-source-note" role="status" aria-live="polite">AI-only is on — type a course and topic below, or tap Upload / Past Questions to set questions from your own file.</p>
+      <div class="ex-home-files" id="ex-home-files" hidden>
+        <ul id="ex-home-file-list" class="ex-home-file-list"></ul>
+        <button type="button" class="ex-home-files-clear" id="ex-home-files-clear">Remove uploaded files</button>
+      </div>
+      <input type="file" id="ex-home-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,application/pdf,image/jpeg,image/png,image/webp,text/plain" multiple hidden>
+
+      <form id="ex-home-quick-form" class="ex-home-quick">
+        <h2>Quick setup</h2>
+        <div class="ex-home-quick-grid">
+          <div class="ex-home-field">
+            <label for="ex-home-course">Course</label>
+            <input id="ex-home-course" type="text" list="ex-home-course-list" maxlength="160" autocomplete="off" placeholder="Type your course name">
+            <datalist id="ex-home-course-list"></datalist>
+          </div>
+          <div class="ex-home-field">
+            <label for="ex-home-topic">Topic</label>
+            <input id="ex-home-topic" type="text" maxlength="300" autocomplete="off" placeholder="e.g. Fundamental Rights">
+          </div>
+          <div class="ex-home-field">
+            <label for="ex-home-type">Exam type</label>
+            <select id="ex-home-type">
+              <option value="mcq" selected>Objective (MCQ)</option>
+              <option value="essay">Theory (Essay &amp; Problem)</option>
+              <option value="problem">Problem Questions</option>
+              <option value="mixed">Mixed (Theory + MCQ)</option>
+            </select>
+          </div>
+          <div class="ex-home-field">
+            <label for="ex-home-duration">Duration</label>
+            <select id="ex-home-duration">
+              <option value="30">30 Minutes</option>
+              <option value="60">1 Hour</option>
+              <option value="120" selected>2 Hours</option>
+              <option value="180">3 Hours</option>
+            </select>
+          </div>
+          <div class="ex-home-field">
+            <label for="ex-home-count">Total questions</label>
+            <select id="ex-home-count">
+              <option value="5">5 Questions</option>
+              <option value="10" selected>10 Questions</option>
+              <option value="15">15 Questions</option>
+            </select>
+          </div>
+        </div>
+        <p class="ex-home-quick-status" id="ex-home-quick-status" role="status" aria-live="polite" hidden></p>
+        <button class="ex-home-generate" id="ex-home-generate" type="submit">Generate exam <span aria-hidden="true">→</span></button>
+        <button id="ex-open-create" class="ex-home-full-link" type="button">Open full setup — uploads, marking scheme &amp; more options →</button>
+      </form>
+
+      <div class="ex-home-grid2">
+        <button type="button" class="ex-home-mini-card" id="ex-home-card-scheme" aria-expanded="false" aria-controls="ex-home-scheme-panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></svg><span><strong>Marking Scheme</strong><small>AI marking of scripts</small></span>
+        </button>
+        <a class="ex-home-mini-card" href="./exam-results">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M11 20V7M17 20v-9M21 20H3"/></svg><span><strong>View Results</strong><small>Detailed reports</small></span>
+        </a>
+        <button type="button" class="ex-home-mini-card" id="ex-home-card-myexams">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M10 3v18M14 3l4 1-4.5 17-4-1z"/></svg><span><strong>My Exams</strong><small>Exams and resources</small></span>
+        </button>
+        <a class="ex-home-mini-card" href="./student-workspace">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6Z"/><path d="m9.5 12 2 2 3.5-3.5"/></svg><span><strong>Insights</strong><small>Find learning gaps</small></span>
+        </a>
+      </div>
+
+      <section class="ex-home-scheme-panel" id="ex-home-scheme-panel" hidden aria-labelledby="ex-home-scheme-title">
+        <h2 id="ex-home-scheme-title">Marking Scheme</h2>
+        <p>Upload a PDF or photo of your marking scheme, or paste it below. Victorious AI builds the rubrics from it, and your scripts are marked against it.</p>
+        <div class="ex-home-scheme-actions">
+          <button type="button" class="ex-btn" id="ex-home-scheme-upload">Upload marking scheme file</button>
+          <input type="file" id="ex-home-scheme-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,application/pdf,image/jpeg,image/png,image/webp,text/plain" hidden>
+        </div>
+        <label for="ex-create-marking-scheme-home">Marking scheme text</label>
+        <textarea id="ex-create-marking-scheme-home" rows="4" maxlength="6000" placeholder="Paste your marking scheme here — e.g. Q1: definition (4 marks), requirements (6 marks), case law (5 marks)…"></textarea>
+        <p class="ex-home-scheme-status" id="ex-home-scheme-status" role="status" aria-live="polite"></p>
       </section>
+
+      <section class="ex-home-saved-card" id="ex-saved-exams-section" hidden aria-labelledby="ex-saved-exams-title">
+        <div class="ex-home-saved-head">
+          <h2 id="ex-saved-exams-title">Exam history</h2>
+          <a href="./exam-results">See all →</a>
+        </div>
+        <div id="ex-saved-exams-list" class="ex-saved-list"></div>
+        <button type="button" class="ex-btn ex-btn-danger ex-home-clear" data-exam-clear-history>Clear my exam history</button>
+      </section>
+      <p class="ex-home-history-empty" id="ex-home-history-empty">No exam history yet. Generate your first exam above and it will appear here.</p>
     </div>
   </section>
 
@@ -151,6 +281,28 @@
         <div class="ex-create-field">
           <label for="ex-create-notes">Study Notes / Custom Syllabus Scope (Optional)</label>
           <textarea id="ex-create-notes" rows="3" maxlength="4000" placeholder="Paste lecturer notes, key doctrines or syllabus emphasis for Victorious AI…"></textarea>
+        </div>
+
+        <input type="hidden" id="ex-create-source-mode" value="ai">
+
+        <div class="ex-create-field" id="ex-create-source-wrap" hidden>
+          <label for="ex-create-source-text">Uploaded Source Material (read from your PDF / photos)</label>
+          <textarea id="ex-create-source-text" rows="5" maxlength="12000" placeholder="Upload a PDF or photos of your notes or past paper and the text read from them appears here for Victorious AI to set questions from. Correct anything OCR misread before generating."></textarea>
+          <p class="ex-footnote" id="ex-create-source-status" role="status" aria-live="polite"></p>
+          <div class="ex-create-actions">
+            <button type="button" class="ex-btn" id="ex-create-source-upload">Upload PDF / images</button>
+            <input type="file" id="ex-create-source-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,application/pdf,image/jpeg,image/png,image/webp,text/plain" multiple hidden>
+          </div>
+        </div>
+
+        <div class="ex-create-field">
+          <label for="ex-create-marking-scheme">Marking Scheme (Optional)</label>
+          <textarea id="ex-create-marking-scheme" rows="3" maxlength="6000" placeholder="Upload or paste your marking scheme. AI rubrics follow it and scripts are marked against it first."></textarea>
+          <p class="ex-footnote" id="ex-create-scheme-status" role="status" aria-live="polite"></p>
+          <div class="ex-create-actions">
+            <button type="button" class="ex-btn" id="ex-create-scheme-upload">Upload marking scheme file</button>
+            <input type="file" id="ex-create-scheme-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,application/pdf,image/jpeg,image/png,image/webp,text/plain" hidden>
+          </div>
         </div>
 
         <div class="ex-create-grid ex-create-grid-4">
@@ -519,6 +671,21 @@
   </section>
 
 </main>
+<nav class="ex-home-bottom" aria-label="Examiner">
+  <a href="./examiner" class="is-active" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9h13v-9"/><path d="M9.5 19v-5h5v5"/></svg><span>Home</span>
+  </a>
+  <a href="./library">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg><span>Library</span>
+  </a>
+  <a href="./examiner#ex-home-quick-form" id="ex-home-nav-exam">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Exam</span>
+  </a>
+  <a href="./student-workspace">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M11 20V7M17 20v-9M21 20H3"/></svg><span>Dashboard</span>
+  </a>
+</nav>
+
 
 <!-- confirm submit -->
 <div class="ex-modal-bg" id="ex-confirm" hidden>
@@ -559,6 +726,7 @@
 <footer class="fc-page-footer"><span>FIRE COUNSEL Ai · Ignite your legal intelligence</span><nav aria-label="Footer"><a href="./">Home</a><a href="/social">Fire Counsel Social</a><a href="./publications">Publications</a><a href="./library">Library</a><a href="./auth">Student Portal</a></nav></footer>
 
 <script type="module" src="./examiner.mjs"></script>
+<script type="module" src="./examiner-home.mjs"></script>
 <script type="module" src="./pwa-install.mjs"></script>
 </body>
 </html>

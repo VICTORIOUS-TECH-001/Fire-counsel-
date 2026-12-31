@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v79";
+const CACHE_NAME = "fire-counsel-shell-v80";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
@@ -10,7 +10,8 @@ const APP_SHELL = [
   "./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs", "./registration-gate.mjs",
   "./auth", "./auth.css", "./auth-page.mjs", "./complete-profile", "./complete-profile.css", "./complete-profile.mjs",
   "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./admin-escape.mjs", "./presence.mjs", "./pdf-reader.mjs",
-  "./examiner.css", "./examiner.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
+  "./examiner.css", "./examiner-home.css", "./examiner.mjs", "./examiner-home.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
+  "./assets/images/examiner-globe.jpg",
   "./preloader.css", "./preloader.js",
   "./library", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs", "./library-pronounce.mjs",
   "./data/site-content.json", "./manifest.webmanifest", "./pwa-install.css", "./pwa-install.mjs",
@@ -79,4 +80,37 @@ self.addEventListener("fetch", event => {
       throw error;
     }
   })());
+});
+
+// Exam-invitation push: the server sends a small JSON payload when a host
+// invites this student (services/exams/pushNotify.js). Show it as a phone
+// notification and open the Examiner when tapped.
+self.addEventListener("push", event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
+  const title = payload.title || "Exam invitation waiting";
+  const options = {
+    body: payload.body || "You have been invited to sit an examination. Open Fire Counsel Ai Examiner to accept.",
+    icon: payload.icon || "./assets/fire-counsel-192.png",
+    badge: payload.badge || "./assets/fire-counsel-192.png",
+    tag: payload.tag || "exam-invitation",
+    data: { url: payload.url || "./examiner" }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "./examiner", self.location.href).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          if ("navigate" in client) client.navigate(target).catch(() => {});
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
 });

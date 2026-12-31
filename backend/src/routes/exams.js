@@ -18,6 +18,8 @@ import { createDraftFromAiMessage } from "../services/exams/draftFromMessage.js"
 import { createHallExamRecord, ensureHallExamFromWorkspaceExam, resolveStudentInstitution } from "../services/exams/hallBridge.js";
 import { FEEDBACK_HELD_SQL, FEEDBACK_HELD_TEXT, heldResultData } from "../services/exams/feedbackRelease.js";
 import { adjudicateExamMark, createMarkingToken, examOutcome, markObjectiveAnswers, marksRecordInstruction } from "../services/exams/scoring.js";
+import { extractExamSource } from "../services/exams/sourceExtract.js";
+import { deletePushSubscription, notifyExamInvitation, pushConfigured, storePushSubscription, vapidPublicKey } from "../services/exams/pushNotify.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ID_RE = /^\d{1,18}$/;
@@ -160,7 +162,7 @@ async function inTransaction(db, work) {
   } finally { client.release(); }
 }
 
-export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, fetchImpl = (...args) => globalThis.fetch(...args), clock = () => new Date(), scheduleMarking = null, parseBody = (_req, _res, next) => next() } = {}) {
+export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, fetchImpl = (...args) => globalThis.fetch(...args), clock = () => new Date(), scheduleMarking = null, parseBody = (_req, _res, next) => next(), sourceExtractor = extractExamSource, invitationNotifier = notifyExamInvitation } = {}) {
   const router = express.Router();
   const markingJobs = new Set();
   const markingQueue = [];
@@ -380,9 +382,14 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     try {
       if (!UUID_RE.test(req.params.examId)) throw httpError(404, "EXAM_NOT_FOUND", "Examination not found.");
       const db = database();
-      const exam = await db.query("SELECT id FROM exams WHERE id=$1 AND owner_uid=$2 AND expires_at>NOW()", [req.params.examId, req.user.uid]);
+      const exam = await db.query("SELECT id, title FROM exams WHERE id=$1 AND owner_uid=$2 AND expires_at>NOW()", [req.params.examId, req.user.uid]);
       if (!exam.rowCount) throw httpError(404, "EXAM_NOT_FOUND", "Only the examination owner can invite candidates.");
       const { invitations, alreadyAccepted } = await issueInvitations(db, req.params.examId, req.user.uid, emails);
+      // Best-effort phone push: invited students who enabled notifications get
+      // a browser push on their device. Never delays or fails the invites.
+      void Promise.resolve()
+        .then(() => invitationNotifier({ db, env, emails: invitations.map((item) => item.invitee_email), examId: req.params.examId, title: exam.rows[0].title }))
+        .catch(() => {});
       if (!invitations.length) {
         throw httpError(409, "INVITATION_ALREADY_ACCEPTED", alreadyAccepted.length === 1
           ? `${alreadyAccepted[0]} has already accepted this examination invitation.`
@@ -521,6 +528,120 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
   });
 
   // Create a new examination directly in the built-in Examination Hall powered by Victorious AI.
+  // Read one uploaded source file (PDF/photo/Word/text) for exam creation:
+  // PyMuPDF + Tesseract -> pdf.js text -> vision model -> OCR.space, in that
+  // order (services/exams/sourceExtract.js). The returned text is what the
+  // student then sends back as sourceText so Victorious AI sets questions
+  // from the student's own material exactly as extracted.
+  router.post("/extract-source", async (req, res) => {
+    if (req.user.emailVerified === false) return res.status(403).json({ error: "Verify your email before uploading exam source material.", code: "EMAIL_NOT_VERIFIED" });
+    try {
+      const mimeType = String(req.body?.mime_type || req.body?.mimeType || "").toLowerCase();
+      const name = String(req.body?.file_name || req.body?.fileName || "source").replace(/[\u0000-\u001f\u007f/\\]/g, "_").slice(0, 200);
+      const encoded = typeof req.body?.data === "string" ? req.body.data.replace(/^data:[^,]*,/, "").replace(/\s+/g, "") : "";
+      if (!encoded || encoded.length % 4) throw httpError(400, "SOURCE_INVALID", "Choose a PDF, Word document or photo file to upload.");
+      let validated;
+      try { validated = validateAttachments([{ name, mimeType, data: encoded }])[0]; }
+      catch (error) { throw httpError(error.status || 400, error.code || "SOURCE_INVALID", error.message); }
+      const buffer = Buffer.from(validated.data, "base64");
+      if (!buffer.length || buffer.length > MAX_FILE_BYTES) throw httpError(413, "SOURCE_TOO_LARGE", "Each source file must be valid and no larger than 10 MB.");
+      const extracted = await sourceExtractor({ buffer, mimeType, name }, { env, fetchImpl });
+      return res.json({ data: extracted });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // The signed-in student's pending invitations, for the Examiner bell.
+  // Matches the verified account email assigned by the host; accepting from
+  // here uses accept-by-id, which re-checks that same email server-side.
+  router.get("/invitations/mine", async (req, res) => {
+    try {
+      if (!req.user.email) return res.status(403).json({ error: "Sign in with Google to see your exam invitations.", code: "EMAIL_NOT_VERIFIED" });
+      const db = database();
+      const { rows } = await db.query(
+        `SELECT i.id, i.exam_id, i.created_at, i.expires_at, e.title, e.course_name, e.examination_type
+           FROM exam_invitations i JOIN exams e ON e.id = i.exam_id
+          WHERE lower(i.invitee_email) = $1 AND i.status = 'pending'
+            AND i.expires_at > NOW() AND e.expires_at > NOW()
+          ORDER BY i.created_at DESC LIMIT 20`,
+        [String(req.user.email).toLowerCase()]
+      );
+      const invitations = rows.map((row) => ({
+        id: row.id,
+        exam_id: row.exam_id,
+        title: row.title,
+        course: row.course_name,
+        examination_type: row.examination_type,
+        created_at: row.created_at,
+        expires_at: row.expires_at
+      }));
+      return res.json({ data: { invitations } });
+    } catch (error) { return sendError(res, error); }
+  });
+
+  // Accept a pending invitation from the bell panel (signed-in invitee only).
+  router.post("/invitations/accept-by-id", async (req, res) => {
+    if (!req.user.emailVerified || !req.user.email) return res.status(403).json({ error: "Verify your email before accepting an examination invitation.", code: "EMAIL_NOT_VERIFIED" });
+    const invitationId = String(req.body?.invitation_id || req.body?.invitationId || "").trim();
+    if (!UUID_RE.test(invitationId)) return res.status(400).json({ error: "This invitation link is invalid.", code: "INVITATION_INVALID" });
+    const db = database();
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query(`SELECT i.id, i.exam_id, i.invitee_email, i.status, i.accepted_uid, i.expires_at, e.expires_at AS exam_expires_at
+                                          FROM exam_invitations i JOIN exams e ON e.id=i.exam_id
+                                         WHERE i.id=$1 FOR UPDATE OF i`, [invitationId]);
+      const invite = found.rows[0];
+      if (!invite) throw httpError(404, "INVITATION_NOT_FOUND", "This invitation is not valid. Ask the examiner to send a new link.");
+      if (invite.invitee_email.toLowerCase() !== String(req.user.email).toLowerCase()) {
+        throw httpError(403, "INVITATION_EMAIL_MISMATCH", `This invitation was sent to ${maskEmail(invite.invitee_email)}. Sign in with that account to open it.`);
+      }
+      if (new Date(invite.expires_at) <= clock() || new Date(invite.exam_expires_at) <= clock()) {
+        throw httpError(410, "INVITATION_EXPIRED", "This invitation has expired. Ask the examiner to send a new link.");
+      }
+      if (invite.status === "accepted" && invite.accepted_uid !== req.user.uid) throw httpError(409, "INVITATION_ALREADY_USED", "This single-use invitation has already been accepted.");
+      if (invite.status !== "pending" && !(invite.status === "accepted" && invite.accepted_uid === req.user.uid)) throw httpError(409, "INVITATION_NOT_AVAILABLE", "This invitation is no longer available.");
+      await client.query("INSERT INTO exam_sessions (exam_id, student_uid) VALUES ($1,$2) ON CONFLICT (exam_id, student_uid) DO NOTHING", [invite.exam_id, req.user.uid]);
+      await client.query("UPDATE exam_invitations SET status='accepted', accepted_uid=$2, accepted_at=COALESCE(accepted_at,NOW()) WHERE id=$1", [invite.id, req.user.uid]);
+      if (invite.status === "pending") {
+        await client.query("INSERT INTO exam_events (exam_id, session_id, student_uid, event_type) SELECT $1,id,$2,'invitation_accepted' FROM exam_sessions WHERE exam_id=$1 AND student_uid=$2", [invite.exam_id, req.user.uid]);
+      }
+      await client.query("COMMIT");
+      return res.json({ data: { exam_id: invite.exam_id, accepted: true } });
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch { /* preserve original */ }
+      return sendError(res, error);
+    } finally { client.release(); }
+  });
+
+  // Phone notifications for invitations: public key for subscribe(), and
+  // subscription storage. Without VAPID env the key endpoint says so; the
+  // in-app bell + browser Notification API still work.
+  router.get("/push/public-key", async (_req, res) => {
+    return res.json({ data: { configured: pushConfigured(env), publicKey: vapidPublicKey(env) } });
+  });
+
+  router.post("/push/subscriptions", async (req, res) => {
+    try {
+      const db = database();
+      const stored = await storePushSubscription(db, req.user.uid, req.body?.subscription || {});
+      return res.status(201).json({ data: stored });
+    } catch (error) {
+      if (error?.code === "42P01") return res.status(503).json({ error: "Phone notifications are not ready on this server yet. Run the latest Neon database migrations (including 032_exam_push_subscriptions.sql).", code: "PUSH_SCHEMA_NOT_READY" });
+      return sendError(res, error);
+    }
+  });
+
+  router.delete("/push/subscriptions", async (req, res) => {
+    try {
+      const db = database();
+      const removed = await deletePushSubscription(db, req.user.uid, req.body?.endpoint || "");
+      return res.json({ data: removed });
+    } catch (error) {
+      if (error?.code === "42P01") return res.status(503).json({ error: "Phone notifications are not ready on this server yet.", code: "PUSH_SCHEMA_NOT_READY" });
+      return sendError(res, error);
+    }
+  });
+
   router.post("/create-with-ai", async (req, res) => {
     if (req.user.emailVerified === false) return res.status(403).json({ error: "Verify your email before creating an examination.", code: "EMAIL_NOT_VERIFIED" });
     try {
@@ -543,6 +664,16 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const topics = toList(req.body?.topics);
       const authorities = toList(req.body?.authorities);
       const studyNotes = String(req.body?.studyNotes || req.body?.notes || "").trim().slice(0, 6000);
+      // Material extracted from the student's own upload (POST /extract-source:
+      // PyMuPDF/OCR text). "past" = a previous exam paper, "upload" = notes or
+      // handout, "hybrid" = uploaded material combined with the typed topic.
+      const sourceModeRaw = String(req.body?.sourceMode || "").trim().toLowerCase();
+      const sourceMode = ["upload", "past", "hybrid"].includes(sourceModeRaw) ? sourceModeRaw : "ai";
+      const sourceText = String(req.body?.sourceText || "").trim().slice(0, 12_000);
+      // The student's own marking scheme, when they upload/paste one. It
+      // steers the generated rubrics AND is stored at the top of every
+      // question's marking guide, so server marking follows it word for word.
+      const markingScheme = String(req.body?.markingScheme || req.body?.marking_scheme || "").trim().slice(0, 6000);
       const questionCount = Math.min(15, Math.max(1, Math.floor(Number(req.body?.questionCount) || 5)));
       const rawType = String(req.body?.questionType || "essay").trim().toLowerCase();
       const questionType = ["essay", "problem", "mcq", "mixed"].includes(rawType) ? rawType : "essay";
@@ -554,7 +685,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       const difficulty = String(req.body?.difficulty || "intermediate").trim().slice(0, 40);
       const academicLevel = String(req.body?.academicLevel || "200 Level").trim().slice(0, 60);
 
-      if (!topics.length && !authorities.length && studyNotes.length < 5 && !rawTitle) {
+      if (!topics.length && !authorities.length && studyNotes.length < 5 && sourceText.length < 5 && !rawTitle) {
         return res.status(400).json({
           error: "Enter a course or topic (or paste syllabus notes) so Victorious AI can build your examination.",
           code: "VALIDATION_ERROR"
@@ -577,6 +708,21 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         topics,
         authorities,
         customNotes: studyNotes,
+        // The student's uploaded material, chunked into the generator's
+        // authorised-source slots so questions are set from it exactly.
+        sources: sourceText ? Array.from(
+          { length: Math.ceil(sourceText.length / 2000) },
+          (_chunk, index) => ({
+            id: `uploaded-source-${index + 1}`,
+            sourceType: sourceMode === "past" ? "past question paper" : "uploaded study material",
+            title: sourceMode === "past"
+              ? `${courseName} — student's past question paper`
+              : `${courseName} — student's uploaded material`,
+            citation: sourceMode === "past" ? "Base the new questions closely on this past paper's scope and style" : "Uploaded by the student for this examination",
+            contentFull: sourceText.slice(index * 2000, index * 2000 + 2000)
+          })
+        ).slice(0, 6) : [],
+        customRubricText: markingScheme,
         fetchImpl
       });
 
@@ -590,6 +736,9 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
           options: isMcq ? q.options : [],
           answer_key: isMcq && Number.isInteger(q.answerIndex) ? { answer: q.answerIndex, explanation: String(q.explanation || "").slice(0, 1500) } : null,
           marking_guide: [
+            // The student's own marking scheme leads, so automatic marking
+            // follows it before the generated rubric details.
+            markingScheme ? `Student marking scheme (follow this first when marking):\n${markingScheme.slice(0, 2500)}` : "",
             q.rubric?.modelAnswerOutline ? `Model Answer Outline:\n${q.rubric.modelAnswerOutline}` : "",
             Array.isArray(q.rubric?.criteria) && q.rubric.criteria.length
               ? `Marking Rubric:\n${q.rubric.criteria.map((c) => `- ${c.criterion} (${c.maxMarks} marks)${c.expectedPoints?.length ? `: ${c.expectedPoints.join("; ")}` : ""}`).join("\n")}`
@@ -612,6 +761,10 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
         created_by_provider: "victorious",
         topics,
         authorities,
+        source_mode: sourceText ? sourceMode : "ai",
+        has_source_material: Boolean(sourceText),
+        has_marking_scheme: Boolean(markingScheme),
+        marking_scheme_excerpt: markingScheme ? markingScheme.slice(0, 2000) : null,
         instructions: effectiveInstructions
       };
       const allMcq = hallQuestions.every((q) => q.question_type === "mcq");
