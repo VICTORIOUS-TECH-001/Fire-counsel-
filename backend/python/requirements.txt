@@ -1,0 +1,10 @@
+# Examiner source extraction (backend/python/exam_extract.py)
+# Install on the server that runs the Node backend:
+#   pip install -r backend/python/requirements.txt
+# Tesseract OCR for scanned pages/photos additionally needs the system
+# binary, e.g. Debian/Ubuntu:  apt-get install tesseract-ocr
+# When any of this is missing the Node service falls back automatically
+# (pdf.js text layer -> configured vision model -> OCR.space).
+PyMuPDF>=1.24
+Pillow>=10
+pytesseract>=0.3

@@ -1333,14 +1333,21 @@ function initExaminer() {
     const fromSuffix = isFromStudentDashboard() ? "&from=student" : "";
     return exams.map(item => {
       const status = String(item.session_status || item.status || "ready").replaceAll("_", " ");
-      const scoreLabel = item.score != null ? ` · Score ${item.score} / ${item.total_marks}` : "";
       const when = item.created_at ? new Date(item.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
       const href = `./examiner.html?exam_id=${encodeURIComponent(item.id)}${fromSuffix}`;
       const actionLabel = ["in_progress", "selecting"].includes(status) ? "Resume in Exam Hall" : ["marked", "submitted", "marking"].includes(status) ? "View in Exam Hall" : "Open in Exam Hall";
+      // History rows read like the home card: course, "Objective · 10 questions",
+      // and the score (8/10) in orange at the right.
+      const heading = item.course || item.title || "Examination";
+      const typeLabel = item.examination_type || "Theory";
+      const count = Number(item.question_count) || 0;
+      const subline = `${typeLabel}${count ? ` · ${count} questions` : ` · ${item.duration_minutes || 60} mins`}${when ? ` · ${when}` : ""}`;
+      const score = item.score != null ? `${Math.round(Number(item.score))}/${Math.round(Number(item.total_marks) || 100)}` : "";
       return `<article class="ex-saved-item">
         <div class="ex-saved-meta">
-          <strong>${escapeHTML(item.title || "Examination")}</strong>
-          <small>${escapeHTML(item.course || "General law examination")} · ${escapeHTML(String(item.duration_minutes || 60))} mins${when ? ` · ${escapeHTML(when)}` : ""}${escapeHTML(scoreLabel)}</small>
+          <strong>${escapeHTML(heading)}</strong>
+          <small>${escapeHTML(subline)}</small>
+          ${score ? `<span class="ex-history-score">${escapeHTML(score)}</span>` : ""}
           <span class="ex-saved-pill">${escapeHTML(status)}</span>
         </div>
         <a class="ex-btn ex-btn-go" href="${escapeHTML(href)}">${escapeHTML(actionLabel)} →</a>
@@ -1422,6 +1429,11 @@ function initExaminer() {
     const topics = String($("#ex-create-topics")?.value || "").trim();
     const authorities = String($("#ex-create-authorities")?.value || "").trim();
     const studyNotes = String($("#ex-create-notes")?.value || "").trim();
+    // Text read from the student's uploaded PDF/photos (PyMuPDF/OCR), the
+    // source mode chosen on the home cards, and their own marking scheme.
+    const sourceText = String($("#ex-create-source-text")?.value || "").trim();
+    const markingScheme = String($("#ex-create-marking-scheme")?.value || "").trim();
+    const sourceMode = String($("#ex-create-source-mode")?.value || "ai").trim().toLowerCase();
     const questionCount = Math.min(15, Math.max(1, Math.floor(Number($("#ex-create-count")?.value) || 5)));
     const questionType = String($("#ex-create-type")?.value || "essay");
     const durationMinutes = Math.min(180, Math.max(2, Math.round(Number($("#ex-create-duration")?.value) || 60)));
@@ -1429,7 +1441,7 @@ function initExaminer() {
     const instructions = String($("#ex-create-instructions")?.value || "").trim();
     const synchronized = String($("#ex-create-mode")?.value || "individual") === "hosted";
 
-    if (!chosenCourse && !title && !topics && studyNotes.length < 5) {
+    if (!chosenCourse && !title && !topics && studyNotes.length < 5 && sourceText.length < 5) {
       if (statusNode) {
         statusNode.hidden = false;
         statusNode.dataset.kind = "error";
@@ -1451,6 +1463,9 @@ function initExaminer() {
         topics,
         authorities,
         studyNotes,
+        sourceText,
+        markingScheme,
+        sourceMode: ["upload", "past", "hybrid"].includes(sourceMode) ? sourceMode : "ai",
         questionCount,
         questionType,
         durationMinutes,
