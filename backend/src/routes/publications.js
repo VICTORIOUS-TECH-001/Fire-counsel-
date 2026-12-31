@@ -38,25 +38,21 @@ const PUBLIC_DISALLOWED_PATHS = [
   "/vendor/"
 ];
 
-const ALLOWED_AI_AND_SEARCH_BOTS = [
-  "Googlebot",
-  "Google-Extended",
-  "OAI-SearchBot",
-  "ChatGPT-User",
-  "PerplexityBot",
-  "ClaudeBot",
-  "Bingbot",
-  "Applebot",
-  "*"
-];
-
+// One catch-all group on purpose. A crawler follows the single group whose
+// token matches it most specifically and ignores the rest, and Google's
+// live-test crawler ("Google Inspection Tool") is not "Googlebot" — per-bot
+// groups left room for a matcher mismatch to report "blocked by robots.txt"
+// even though every group allowed /. A lone `User-agent: *` group applies
+// identically to Googlebot, the inspection tool and every AI crawler.
 function buildRobotsText(env) {
-  const body = ["Allow: /", ...PUBLIC_DISALLOWED_PATHS.map((p) => `Disallow: ${p}`)].join("\n");
   return [
     "# FIRE COUNSEL Ai — search and AI crawler policy.",
     "# Public marketing, informational pages, Library and Publications are open",
     "# to search engines and AI assistants. Private dashboards and APIs stay out.",
-    ...ALLOWED_AI_AND_SEARCH_BOTS.flatMap((bot) => [`User-agent: ${bot}`, body, ""]),
+    "User-agent: *",
+    "Allow: /",
+    ...PUBLIC_DISALLOWED_PATHS.map((p) => `Disallow: ${p}`),
+    "",
     `Sitemap: ${publicBaseUrl(env)}/sitemap.xml`,
     ""
   ].join("\n");

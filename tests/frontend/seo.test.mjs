@@ -9,9 +9,11 @@ const SITE = "https://firecounselai.com.ng";
 
 test("robots.txt keeps the public site open to search and AI crawlers, keeps data areas out, and points at the sitemap", () => {
   const robots = read("robots.txt");
-  for (const agent of ["User-agent: *", "User-agent: Googlebot", "User-agent: Google-Extended", "User-agent: OAI-SearchBot", "User-agent: PerplexityBot", "User-agent: ClaudeBot"]) {
-    assert.ok(robots.includes(agent), `robots.txt declares ${agent}`);
-  }
+  // A single catch-all group: crawlers (incl. Google's Inspection Tool and
+  // AI bots) follow only their most specific group, so per-bot groups risk
+  // a matcher mismatch reporting "blocked by robots.txt" wrongly.
+  assert.equal((robots.match(/User-agent:/g) || []).length, 1, "robots.txt has exactly one User-agent group");
+  assert.ok(robots.includes("User-agent: *"), "robots.txt declares the catch-all group");
   assert.match(robots, /Allow: \//);
   for (const path of ["/api/", "/media/", "/vendor/", "/admin", "/auth", "/complete-profile", "/ai", "/examiner", "/sas"]) {
     assert.ok(robots.includes(`Disallow: ${path}`), `robots.txt disallows ${path}`);
