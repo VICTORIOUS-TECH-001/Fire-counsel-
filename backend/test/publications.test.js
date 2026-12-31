@@ -144,8 +144,8 @@ test("changing a slug creates a permanent 301 and drafts stay private", async (t
   assert.doesNotMatch(sitemap, /secret-draft/);
   const robots = await (await fetch(`${base}/robots.txt`)).text();
   assert.match(robots, /Sitemap: https:\/\/example\.test\/sitemap\.xml/);
-  assert.match(robots, /User-agent: Google-Extended/);
-  assert.match(robots, /User-agent: OAI-SearchBot/);
+  assert.match(robots, /User-agent: \*/);
+  assert.equal((robots.match(/User-agent:/g) || []).length, 1, "single catch-all group for every crawler");
   assert.doesNotMatch(robots, /Disallow: \/publications/);
   const llms = await (await fetch(`${base}/llms.txt`)).text();
   assert.match(llms, /^# Fire Counsel Ai/m);
