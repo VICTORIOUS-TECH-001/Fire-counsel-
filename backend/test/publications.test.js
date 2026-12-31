@@ -9,7 +9,7 @@ import { cardImage, renderPublicationsPage } from "../src/services/publications/
 import { resolvePublicFile } from "../src/website.js";
 import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { PUBLICATION_CATEGORIES, slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags } from "../src/services/publications/core.js";
+import { PUBLICATION_CATEGORIES, slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags, publicBaseUrl, DEFAULT_BASE_URL } from "../src/services/publications/core.js";
 import { uploadToSupabaseStorage, supabaseStorageConfig } from "../src/services/publications/storage.js";
 import { publicationAssist } from "../src/services/publications/aiAssist.js";
 
@@ -107,6 +107,14 @@ test("admin creates an article with a unique slug and the public API serves it",
   assert.equal(publicArticle.status, 200);
   const list = await (await fetch(`${base}/api/v1/publications`)).json();
   assert.equal(list.data.total, 2); // the seeded sample article is a draft
+});
+
+test("publicBaseUrl never falls back to the onrender staging host", () => {
+  assert.equal(publicBaseUrl({}), DEFAULT_BASE_URL);
+  assert.equal(publicBaseUrl({ RENDER_EXTERNAL_URL: "https://fire-counsel-2.onrender.com/" }), DEFAULT_BASE_URL);
+  assert.equal(publicBaseUrl({ RENDER_EXTERNAL_URL: "https://preview.example.com/" }), "https://preview.example.com");
+  assert.equal(publicBaseUrl({ PUBLIC_BASE_URL: "https://example.test/", RENDER_EXTERNAL_URL: "https://fire-counsel-2.onrender.com" }), "https://example.test");
+  assert.equal(publicBaseUrl({}).startsWith("https://firecounselai.com.ng"), true);
 });
 
 test("changing a slug creates a permanent 301 and drafts stay private", async (t) => {
