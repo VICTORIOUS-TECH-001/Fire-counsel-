@@ -11,8 +11,89 @@ import { CaseViewerModal } from './components/CaseViewerModal';
 import { OfflineLibrary } from './components/OfflineLibrary';
 import { getAvailableCases, slugifyCase, syncPublishedCases } from './lib/caseStore';
 import { fetchPublishedCaseBySlug } from './lib/publishedCases';
+import {
+  applyCaseSeo,
+  caseDeepLink,
+  caseDeepLinkPath,
+  clearCaseSeo,
+  portalBasePath,
+  slugFromLocation,
+} from './lib/caseLinks';
 
 type FilterTab = 'All' | CaseSubject | 'Saved';
+
+/** Words a student typed, stripped of punctuation so "[1932]" finds the year. */
+function searchTokens(query: string): string[] {
+  return query
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function searchHaystack(item: LegalCase): string {
+  return [
+    item.title,
+    item.shortTitle,
+    item.citation,
+    item.court,
+    item.subject,
+    item.jurisdiction,
+    item.judges,
+    item.headlinePrinciple,
+    item.summaryHook,
+    item.ratio,
+    String(item.year),
+    ...item.facts,
+    ...item.issues,
+    ...item.held,
+    item.application.examFocus,
+    ...item.application.examSteps,
+    ...item.examKeywords,
+    ...item.statutes,
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
+// Heavier fields win: a party name or a citation outranks a stray keyword that
+// happens to sit in the full judgment text.
+const SEARCH_FIELDS: Array<{ weight: number; values: (item: LegalCase) => string[] }> = [
+  { weight: 18, values: (item) => [item.title, item.shortTitle] },
+  { weight: 14, values: (item) => [item.citation] },
+  { weight: 8, values: (item) => item.examKeywords },
+  { weight: 5, values: (item) => [item.subject, item.court, item.jurisdiction, item.judges, String(item.year)] },
+  { weight: 3, values: (item) => [item.headlinePrinciple, item.summaryHook, item.application.examFocus] },
+  { weight: 1, values: (item) => [item.ratio, ...item.facts, ...item.issues, ...item.held, ...item.application.examSteps, ...item.statutes] },
+];
+
+/**
+ * Relevance for one case. The portal sorts the results with it, so the case a
+ * student searched for rises to the top of the feed instead of staying
+ * wherever the published list happened to place it.
+ */
+function searchRelevance(item: LegalCase, tokens: string[]): number {
+  if (!tokens.length) return 0;
+  const query = tokens.join(' ');
+  let score = 0;
+  for (const field of SEARCH_FIELDS) {
+    const haystack = field.values(item).join(' ').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!haystack) continue;
+    if (haystack === query) score += field.weight * 5;
+    else if (haystack.startsWith(query)) score += field.weight * 3;
+    else if (haystack.includes(query)) score += field.weight * 2;
+    for (const token of tokens) {
+      if (haystack === token) score += field.weight * 4;
+      else if (haystack.split(/[^a-z0-9]+/).includes(token)) score += field.weight * 2;
+      else if (haystack.includes(token)) score += field.weight;
+    }
+  }
+  // A case whose own title carries every word the student typed is the case
+  // they meant, even when a longer judgment mentions those words more often.
+  const title = `${item.title} ${item.shortTitle} ${item.citation}`.toLowerCase();
+  if (tokens.every((token) => title.includes(token))) score += 40;
+  return score;
+}
 
 const STORAGE_KEYS = {
   saved: 'fc_case_portal_saved',
@@ -70,6 +151,8 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState('Checking for published case updates…');
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
+  const pushedCaseRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const requestedSlugRef = useRef<string | null>(null);
 
@@ -120,12 +203,11 @@ export default function App() {
     };
   }, []);
 
-  // Open a shared case link directly from the same offline library.
+  // Open a shared case link (/cases/<slug>) straight from the same offline
+  // library, then fetch it from the published API when it is not cached yet.
   useEffect(() => {
-    const match = window.location.pathname.match(/^\/cases\/([^/]+)\/?$/);
-    if (!match || !cases.length) return;
-    let slug = match[1];
-    try { slug = decodeURIComponent(slug); } catch { /* keep the raw slug */ }
+    const slug = slugFromLocation(window.location.pathname);
+    if (!slug || !cases.length) return;
     const matchByTitle = cases.find((item) => slugifyCase(item.title) === slug);
     const found = cases.find((item) => item.id === slug) || matchByTitle;
     if (found) {
@@ -145,6 +227,39 @@ export default function App() {
         requestedSlugRef.current = null;
       });
   }, [cases]);
+
+  // The back button closes a case instead of leaving the portal.
+  useEffect(() => {
+    const onPopState = () => {
+      pushedCaseRef.current = false;
+      const slug = slugFromLocation(window.location.pathname);
+      if (!slug) {
+        setSelectedCaseId(null);
+        return;
+      }
+      const found =
+        cases.find((item) => item.id === slug) ||
+        cases.find((item) => slugifyCase(item.title) === slug);
+      setSelectedCaseId(found ? found.id : null);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [cases]);
+
+  // The best match now sits at the top of the feed, so bring the results into
+  // view once the student stops typing (never while a case is open).
+  useEffect(() => {
+    if (!searchQuery.trim() || selectedCaseId) return;
+    const timer = window.setTimeout(() => {
+      const target = resultsRef.current;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      if (rect.top < 0 || rect.top > window.innerHeight - 96) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, selectedCaseId]);
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify([...savedIds]));
@@ -257,8 +372,8 @@ export default function App() {
   };
 
   const filteredCases = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return cases.filter((item) => {
+    const tokens = searchTokens(searchQuery);
+    const matched = cases.filter((item) => {
       if (activeFilter === 'Saved' && !savedIds.has(item.id)) return false;
       if (
         activeFilter !== 'All' &&
@@ -268,38 +383,34 @@ export default function App() {
         return false;
       }
 
-      if (!query) return true;
+      if (!tokens.length) return true;
 
-      const haystack = [
-        item.title,
-        item.citation,
-        item.court,
-        item.subject,
-        item.jurisdiction,
-        item.judges,
-        item.headlinePrinciple,
-        item.summaryHook,
-        item.ratio,
-        String(item.year),
-        ...item.facts,
-        ...item.issues,
-        ...item.held,
-        item.application.examFocus,
-        ...item.application.examSteps,
-        ...item.examKeywords,
-        ...item.statutes,
-      ]
-        .join(' ')
-        .toLowerCase();
-
-      return haystack.includes(query);
+      // Every word the student typed has to appear somewhere, so a second
+      // word narrows the list instead of widening it.
+      const haystack = searchHaystack(item);
+      return tokens.every((token) => haystack.includes(token));
     });
+
+    if (!tokens.length) return matched;
+
+    // Best match first: the case the student searched for leads the feed.
+    return matched
+      .map((item) => ({ item, score: searchRelevance(item, tokens) }))
+      .sort((a, b) => b.score - a.score)
+      .map((entry) => entry.item);
   }, [searchQuery, activeFilter, savedIds, cases]);
 
   const selectedCase = useMemo(
     () => cases.find((c) => c.id === selectedCaseId) ?? null,
     [selectedCaseId, cases]
   );
+
+  // Keep <head> pointed at the open case: title, description, canonical link,
+  // Open Graph, Twitter card and Article JSON-LD all describe that one case.
+  useEffect(() => {
+    if (selectedCase) applyCaseSeo(selectedCase);
+    else clearCaseSeo();
+  }, [selectedCase]);
 
   const getCommentsForCase = (caseId: string): CaseComment[] => {
     const base = cases.find((c) => c.id === caseId)?.comments ?? [];
@@ -308,9 +419,50 @@ export default function App() {
   };
 
   const focusSearch = () => {
-    setSelectedCaseId(null);
+    if (selectedCaseId) closeCase();
     searchInputRef.current?.focus();
     searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  // Opening a case gives it its own address: /cases/<slug>. That address is
+  // the deep link Google indexes and the link the share sheet copies.
+  const openCase = (caseId: string) => {
+    const path = caseDeepLinkPath(caseId);
+    if (window.location.pathname !== path) {
+      window.history.pushState({ fireCounselCase: caseId }, '', path);
+      pushedCaseRef.current = true;
+    }
+    setSelectedCaseId(caseId);
+  };
+
+  const closeCase = () => {
+    setSelectedCaseId(null);
+    if (pushedCaseRef.current) {
+      pushedCaseRef.current = false;
+      window.history.back();
+      return;
+    }
+    // Arrived on a shared link: return the address to the library list.
+    if (slugFromLocation(window.location.pathname)) {
+      window.history.replaceState({}, '', portalBasePath());
+    }
+  };
+
+  // Share the case, not a copy of its text: the same /cases/<slug> address
+  // that Google and every social preview use.
+  const handleShareCase = async (item: LegalCase) => {
+    const url = caseDeepLink(item.id);
+    const title = `${item.title}${item.citation ? ` (${item.citation})` : ''} — Fire Counsel Ai`;
+    const text = item.headlinePrinciple || item.summaryHook || item.title;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text, url });
+        return;
+      } catch {
+        return;
+      }
+    }
+    handleCopyText('Case link copied — share it anywhere', url);
   };
 
   return (
@@ -322,6 +474,7 @@ export default function App() {
             href="#top"
             onClick={(e) => {
               e.preventDefault();
+              if (selectedCaseId) closeCase();
               setActiveFilter('All');
               setSearchQuery('');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -413,17 +566,24 @@ export default function App() {
 
         <OfflineLibrary syncStatus={syncStatus} />
 
-        {/* Spotlight Square Case Strip (tap any square tile to open the case directly) */}
+        {/* Spotlight Square Case Strip (tap any square tile to open the case
+            directly). It steps aside while a search runs so the best match is
+            the first case on screen. */}
+        {!searchQuery.trim() && (
         <section aria-label="Quick access cases" className="mt-6">
           <div className="flex items-start gap-3.5 overflow-x-auto no-scrollbar pb-2">
             {cases.map((item) => {
               const saved = savedIds.has(item.id);
               return (
-                <button
+                <a
                   key={item.id}
-                  type="button"
-                  onClick={() => setSelectedCaseId(item.id)}
-                  className="group flex w-[132px] sm:w-[154px] shrink-0 flex-col items-start text-left focus-visible:outline-none"
+                  href={caseDeepLinkPath(item.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openCase(item.id);
+                  }}
+                  aria-label={`Open ${item.title}`}
+                  className="group flex w-[132px] sm:w-[154px] shrink-0 flex-col items-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#050505] rounded-xl"
                 >
                   <span
                     className={`block w-full rounded-xl p-[2px] transition-transform duration-200 group-hover:scale-[1.02] ${
@@ -451,14 +611,19 @@ export default function App() {
                   <span className="mt-2.5 w-full px-0.5 text-[12.5px] font-semibold leading-snug text-[#F5F5F5] line-clamp-2 group-hover:text-[#FFB02E] transition-colors">
                     {item.shortTitle}
                   </span>
-                </button>
+                </a>
               );
             })}
           </div>
         </section>
+        )}
 
         {/* Interactive Filter Tabs & Result Count */}
-        <section className="mt-6 flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-white/[0.08]">
+        <section
+          ref={resultsRef}
+          aria-label="Search results"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-white/[0.08] scroll-mt-24"
+        >
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full">
             {SUBJECT_FILTERS.map((subject) => {
               const isActive = activeFilter === subject;
@@ -509,19 +674,10 @@ export default function App() {
                 comments={getCommentsForCase(legalCase.id)}
                 isSaved={savedIds.has(legalCase.id)}
                 isLiked={likedIds.has(legalCase.id)}
-                onOpen={(id) => setSelectedCaseId(id)}
+                onOpen={openCase}
                 onToggleSave={handleToggleSave}
                 onToggleLike={handleToggleLike}
-                onShare={(item) => {
-                  const shareText = `${item.title} ${item.citation} — ${item.headlinePrinciple}`;
-                  if (navigator.share) {
-                    navigator
-                      .share({ title: item.title, text: shareText })
-                      .catch(() => {});
-                  } else {
-                    handleCopyText('Case citation copied to share', shareText);
-                  }
-                }}
+                onShare={handleShareCase}
               />
             ))}
           </section>
@@ -561,12 +717,13 @@ export default function App() {
           isSaved={savedIds.has(selectedCase.id)}
           isLiked={likedIds.has(selectedCase.id)}
           likedCommentIds={likedCommentIds}
-          onClose={() => setSelectedCaseId(null)}
+          onClose={closeCase}
           onToggleSave={handleToggleSave}
           onToggleLike={handleToggleLike}
           onToggleCommentLike={handleToggleCommentLike}
           onAddComment={handleAddComment}
           onCopyText={handleCopyText}
+          onShare={handleShareCase}
         />
       )}
 

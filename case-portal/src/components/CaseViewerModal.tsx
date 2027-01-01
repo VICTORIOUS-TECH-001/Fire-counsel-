@@ -24,6 +24,7 @@ interface CaseViewerModalProps {
   onToggleCommentLike: (commentId: string) => void;
   onAddComment: (caseId: string, text: string) => void;
   onCopyText: (label: string, text: string) => void;
+  onShare: (legalCase: LegalCase) => void;
 }
 
 export function CaseViewerModal({
@@ -38,6 +39,7 @@ export function CaseViewerModal({
   onToggleCommentLike,
   onAddComment,
   onCopyText,
+  onShare,
 }: CaseViewerModalProps) {
   const [draftNote, setDraftNote] = useState('');
   const [activeTab, setActiveTab] = useState<'brief' | 'application'>('brief');
@@ -228,8 +230,8 @@ export function CaseViewerModal({
 
               <button
                 type="button"
-                onClick={handleCopyCitation}
-                aria-label="Share citation"
+                onClick={() => onShare(legalCase)}
+                aria-label={`Share ${legalCase.title}`}
                 className="flex flex-col items-center justify-center min-w-[42px] py-1 text-[10px] text-[#D4D4D8] hover:text-white tabular-nums"
               >
                 <Share2 className="h-5 w-5" aria-hidden="true" />
@@ -684,8 +686,8 @@ export function CaseViewerModal({
 
             <button
               type="button"
-              onClick={handleCopyCitation}
-              aria-label="Copy citation"
+              onClick={() => onShare(legalCase)}
+              aria-label={`Share ${legalCase.title}`}
               className="flex flex-col items-center justify-center min-w-[40px] text-[10px] text-[#D4D4D8] tabular-nums"
             >
               <Share2 className="h-5 w-5" aria-hidden="true" />
