@@ -1,6 +1,6 @@
 /* Offline shell for the Fire Counsel Case Portal. Text cases live in IndexedDB. */
-const SHELL_CACHE = 'fire-counsel-case-portal-shell-v3';
-const RUNTIME_CACHE = 'fire-counsel-case-portal-runtime-v3';
+const SHELL_CACHE = 'fire-counsel-case-portal-shell-v4';
+const RUNTIME_CACHE = 'fire-counsel-case-portal-runtime-v4';
 const scope = self.registration.scope;
 const scopePath = new URL(scope).pathname;
 const shellUrl = (file) => new URL(file, scope).href;

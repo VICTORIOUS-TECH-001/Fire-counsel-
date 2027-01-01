@@ -149,7 +149,7 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const resultsRef = useRef<HTMLElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const pushedCaseRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const requestedSlugRef = useRef<string | null>(null);
@@ -545,6 +545,48 @@ export default function App() {
           </div>
         </section>
 
+        {/* Interactive Filter Tabs & Result Count */}
+        <section
+          aria-label="Filter cases by subject"
+          className="mt-5 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]"
+        >
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full">
+            {SUBJECT_FILTERS.map((subject) => {
+              const isActive = activeFilter === subject;
+              return (
+                <button
+                  key={subject}
+                  type="button"
+                  onClick={() => setActiveFilter(subject)}
+                  className={`shrink-0 rounded-full px-4 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-all min-h-[38px] ${
+                    isActive
+                      ? 'fc-btn-gradient'
+                      : 'bg-[#121215] text-[#C4C4CC] border border-white/[0.08] hover:border-white/20 hover:text-white'
+                  }`}
+                >
+                  {subject}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setActiveFilter('Saved')}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-all min-h-[38px] tabular-nums ${
+                activeFilter === 'Saved'
+                  ? 'fc-btn-gradient'
+                  : 'bg-[#121215] text-[#C4C4CC] border border-white/[0.08] hover:border-white/20 hover:text-white'
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+              Saved ({savedIds.size})
+            </button>
+          </div>
+
+          <p className="text-[12.5px] text-[#A1A1AA] tabular-nums whitespace-nowrap">
+            {filteredCases.length} {filteredCases.length === 1 ? 'case' : 'cases'} shown
+          </p>
+        </section>
+
         {/* Spotlight Square Case Strip (tap any square tile to open the case
             directly). It steps aside while a search runs so the best match is
             the first case on screen. */}
@@ -597,50 +639,8 @@ export default function App() {
         </section>
         )}
 
-        {/* Interactive Filter Tabs & Result Count */}
-        <section
-          ref={resultsRef}
-          aria-label="Search results"
-          className="mt-6 flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-white/[0.08] scroll-mt-24"
-        >
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full">
-            {SUBJECT_FILTERS.map((subject) => {
-              const isActive = activeFilter === subject;
-              return (
-                <button
-                  key={subject}
-                  type="button"
-                  onClick={() => setActiveFilter(subject)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-all min-h-[38px] ${
-                    isActive
-                      ? 'fc-btn-gradient'
-                      : 'bg-[#121215] text-[#C4C4CC] border border-white/[0.08] hover:border-white/20 hover:text-white'
-                  }`}
-                >
-                  {subject}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setActiveFilter('Saved')}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-all min-h-[38px] tabular-nums ${
-                activeFilter === 'Saved'
-                  ? 'fc-btn-gradient'
-                  : 'bg-[#121215] text-[#C4C4CC] border border-white/[0.08] hover:border-white/20 hover:text-white'
-              }`}
-            >
-              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-              Saved ({savedIds.size})
-            </button>
-          </div>
-
-          <p className="text-[12.5px] text-[#A1A1AA] tabular-nums whitespace-nowrap">
-            {filteredCases.length} {filteredCases.length === 1 ? 'case' : 'cases'} shown
-          </p>
-        </section>
-
         {/* Social Media Case Feed Grid */}
+        <div ref={resultsRef} className="scroll-mt-24">
         {filteredCases.length > 0 ? (
           <section
             aria-label="Case feed"
@@ -661,7 +661,7 @@ export default function App() {
             ))}
           </section>
         ) : (
-          <section className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-white/[0.08] bg-[#101012] px-6 py-16 text-center">
+          <section className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-white/[0.08] bg-[#101012] px-6 py-16 text-center">
             <Search className="h-9 w-9 text-[#FF8A00]/70 mb-3" aria-hidden="true" />
             <h2 className="text-[18px] font-semibold text-white">
               {activeFilter === 'Saved'
@@ -686,6 +686,7 @@ export default function App() {
             </button>
           </section>
         )}
+        </div>
       </main>
 
       {/* Immersive Case Detail Viewer (on card or story click) */}
