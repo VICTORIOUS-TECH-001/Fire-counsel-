@@ -9,8 +9,8 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 // The Admin Studio Social "Edit post" modal was removed: it opened blank
 // (empty Title/Body with the Text/Published defaults) for posts whose stored
 // record had no title/body fields, and saving from that state would have
-// overwritten the post with empty text. These checks keep the whole feature —
-// markup, button, handlers, styles and its backend endpoint — from returning.
+// overwritten the post with empty text. These checks keep the whole feature.
+// markup, button, handlers, styles and its backend endpoint, from returning.
 test("Admin Studio has no Edit-post modal or per-post Edit button", () => {
   const html = read("admin.html");
   for (const token of [

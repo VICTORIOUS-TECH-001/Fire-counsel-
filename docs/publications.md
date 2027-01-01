@@ -19,7 +19,7 @@ are all server-backed; the database is the source of truth.
   `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) are set in Render;
   the public bucket URL is stored on the article. Without those, uploads
   fall back to the existing Neon `/media/<id>` store. The service key is
-  server-side only — never put it in browser code.
+  server-side only, never put it in browser code.
 
 ## Going live
 
@@ -39,7 +39,7 @@ are all server-backed; the database is the source of truth.
 
 - The listing shows 24 articles a page, with links to older ones. The JSON API
   takes the same `page` parameter (12 a page).
-- The seeded "Sample Article — Delete Me" is a draft (migration 023). It is only
+- The seeded "Sample Article - Delete Me" is a draft (migration 023). It is only
   in the admin tab, never on the public site.
 - Slugs are auto-generated from titles; duplicates get `-2`, `-3`, … Changing
   a slug records a permanent **301** from the old URL.
@@ -59,11 +59,11 @@ are all server-backed; the database is the source of truth.
   admin editor, with Google + social previews and missing-field warnings.
   SEO title/description auto-generate from the title/excerpt when blank.
 
-## "Published but not appearing on /publications" — check these first
+## "Published but not appearing on /publications", check these first
 
 The public listing and article pages only ever read rows whose
 `status = 'published'` from the database behind `DATABASE_URL` (Neon in
-production). They never read the Supabase `publications` table — that table
+production). They never read the Supabase `publications` table, that table
 is only a dormant mirror, and Supabase is used for featured-image storage.
 So an article can exist in the admin tab yet be invisible publicly when:
 
@@ -84,4 +84,4 @@ So an article can exist in the admin tab yet be invisible publicly when:
    published counts in the same database the service uses. If the admin
    analytics line says "1 published" but the public API says `total: 0`,
    the admin page and the public page are talking to different databases
-   (case 2) — not a rendering bug.
+   (case 2), not a rendering bug.

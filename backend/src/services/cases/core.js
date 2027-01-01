@@ -146,7 +146,7 @@ export function prepareCaseInput(input = {}, { existing = null } = {}) {
 export function caseSeoTitle(record) {
   if (record?.seo_title) return record.seo_title;
   const citation = record?.citation ? ` ${record.citation}` : "";
-  return `${record?.case_name || "Case"}${citation} — Case Summary, Facts and Ratio | Fire Counsel Ai`;
+  return `${record?.case_name || "Case"}${citation} - Case Summary, Facts and Ratio | Fire Counsel Ai`;
 }
 
 /** The meta description: the administrator's, else the headnote, else the decision. */
@@ -155,7 +155,7 @@ export function caseMetaDescription(record) {
   const source = record?.summary || record?.decision || record?.ratio_decidendi || record?.material_facts || "";
   const clean = String(source).replace(/[#>*_`]/g, " ").replace(/\s+/g, " ").trim();
   if (clean) return truncateText(clean, 158);
-  return `${record?.case_name || "This case"}${record?.citation ? ` (${record.citation})` : ""} — facts, legal issues, decision and ratio decidendi on the Fire Counsel Ai Case Portal.`;
+  return `${record?.case_name || "This case"}${record?.citation ? ` (${record.citation})` : ""}, facts, legal issues, decision and ratio decidendi on the Fire Counsel Ai Case Portal.`;
 }
 
 /** Cards and the AI both use this short form. */

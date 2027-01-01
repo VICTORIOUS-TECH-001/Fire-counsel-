@@ -142,7 +142,7 @@ $("#upload-form")?.addEventListener("submit", async (event) => {
     const one = new URLSearchParams(params);
     one.set("name", file.name);
     if (title && purpose !== "material_version") one.set("title", files.length > 1 ? `${title} (${index + 1})` : title);
-    setText("#upload-status", `Uploading ${file.name} (${size(file.size)})${files.length > 1 ? ` — ${index + 1} of ${files.length}` : ""}…`);
+    setText("#upload-status", `Uploading ${file.name} (${size(file.size)})${files.length > 1 ? `, ${index + 1} of ${files.length}` : ""}…`);
     try {
       await api(`/api/v1/admin/documents?${one}`, { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
       if (!verified || mySession !== session) return;
@@ -156,7 +156,7 @@ $("#upload-form")?.addEventListener("submit", async (event) => {
   if (!verified || mySession !== session) return;
   button.disabled = !verified;
   if (done.length) { $("#upload-files").value = ""; $("#upload-title").value = ""; }
-  setText("#upload-status", [done.length ? `${done.length} file${done.length === 1 ? "" : "s"} uploaded — reading now. You can leave this page; it continues on the server.` : "", ...problems].filter(Boolean).join(" · "), problems.length ? "error" : "ok");
+  setText("#upload-status", [done.length ? `${done.length} file${done.length === 1 ? "" : "s"} uploaded, reading now. You can leave this page; it continues on the server.` : "", ...problems].filter(Boolean).join(" · "), problems.length ? "error" : "ok");
   await refresh();
 });
 
@@ -167,7 +167,7 @@ function resultSummary(row) {
   if (row.status === "saved") {
     if (r.source_only) return `Source text saved as a searchable material · no past-question entries were created. Review Connections & setup, then retry the paper import when an admin model is healthy.`;
     if (row.purpose === "case") return `Case: <b>${escapeHTML(r.case_name || "")}</b>${r.filled ? ` (filled ${r.filled.length} empty field${r.filled.length === 1 ? "" : "s"})` : ""}`;
-    if (row.purpose === "past_questions") return `${r.questions || 0} question${r.questions === 1 ? "" : "s"} added (marked “pending” — check them in Database data → Past questions)`;
+    if (row.purpose === "past_questions") return `${r.questions || 0} question${r.questions === 1 ? "" : "s"} added (marked “pending”, check them in Database data → Past questions)`;
     return `Material: <b>${escapeHTML(r.title || "")}</b> · version ${escapeHTML(r.version_number)} · ${escapeHTML(r.chunks)} searchable part${r.chunks === 1 ? "" : "s"}`;
   }
   if (row.status === "failed") return `<span class="fc-upload-error">${escapeHTML(row.error_message || "Failed")}</span>`;

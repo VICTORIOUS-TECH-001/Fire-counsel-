@@ -103,7 +103,7 @@ export function createStudentProfileRouter({
     res.json({ data: { states: NIGERIA_STATES, levels: ACADEMIC_LEVELS } });
   });
 
-  // The searchable institution directory for students — active listings only,
+  // The searchable institution directory for students, active listings only,
   // with no private administration fields. The search runs server-side.
   router.get("/institutions", async (req, res) => {
     try {
@@ -167,7 +167,7 @@ export function createStudentProfileRouter({
         });
         await pushUnifiedIdentity(req, identity, name);
         // writeStudentProfile's account comes from readBoundStudent, which does
-        // not select avatar_url — fetch the stored photo (after the unified
+        // not select avatar_url, fetch the stored photo (after the unified
         // sync above may have adopted the Google photo) so an uploaded avatar
         // is not replaced by the Google fallback in this very response.
         await attachStoredAvatar(poolProvider(), req.user.uid, result.account);

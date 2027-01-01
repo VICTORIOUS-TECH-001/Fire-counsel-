@@ -104,9 +104,10 @@ test("the case portal serves its canonical React entry with the case's head meta
   assert.match(html, /<title>Donoghue v Stevenson[^<]*<\/title>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/firecounselai\.com\.ng\/cases\/donoghue-v-stevenson-1932-ac-562">/);
   assert.match(html, /"@type":"Article"/);
-  // The old standalone server-rendered case page is retired by design (see
-  // services/cases/portalPage.js): the portal's React shell is canonical and
-  // the case's head metadata is written into it before it leaves the server.
+  assert.match(html, /citation_title" content="Donoghue v Stevenson/);
+  // One React portal page is canonical now (see services/cases/portalPage.js):
+  // the case opens from its URL, its head carries the case data, and the
+  // sections render in the browser.
   assert.match(html, /<div id="root"><\/div>/);
 });
 
@@ -214,7 +215,7 @@ test("student workspace is served from its built bundle while source and package
     const response = await fetch(`${base}${path}`);
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type"), /text\/html/, path);
-    assert.match(await response.text(), /Fire Counsel Ai — Student Dashboard/, path);
+    assert.match(await response.text(), /Fire Counsel Ai - Student Dashboard/, path);
   }
   const asset = await fetch(`${base}/student-workspace/src/assets/images/fire-counsel-justice-bg.png`);
   assert.equal(asset.status, 200);

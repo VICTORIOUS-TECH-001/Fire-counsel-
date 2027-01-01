@@ -307,7 +307,7 @@ export async function markExamAnswerWithVictorious({
   const system = [
     "You are the Fire Counsel Legal Examination Evaluator powered by Victorious Tech AI.",
     "Grade the student's legal answer strictly and fairly against the frozen marking rubric and question.",
-    "Do NOT reward fabricated or hallucinated case names or statutory sections—list any unverified citations in flaggedCitations and set reviewRequired=true if questionable.",
+    "Do NOT reward fabricated or hallucinated case names or statutory sections, list any unverified citations in flaggedCitations and set reviewRequired=true if questionable.",
     "Return ONLY valid JSON with keys: awardedMarks (number <= maxMarks), confidence (0..1), reviewRequired (boolean), criteriaScores (array of { criterion, awarded, maxMarks, comment }), strengths (string[]), missingPoints (string[]), errors (string[]), explanation (string), suggestedModelAnswer (string), citedAuthorities (string[]), flaggedCitations (string[]).",
     memory ? `STUDENT LEARNING CONTEXT:\n${memory}` : ""
   ].filter(Boolean).join("\n\n");
@@ -575,7 +575,7 @@ export async function transcribeRenderedPdfPagesWithVictorious({
   }
   const model = cfg.victorious.models[0] || "auto";
   const attachments = items.map((p, idx) => ({
-    name: `${cleanText(filename, 80)} — page ${p.page || idx + 1}`,
+    name: `${cleanText(filename, 80)}, page ${p.page || idx + 1}`,
     mimeType: /^image\/(jpeg|jpg|png|webp)$/i.test(String(p.mimeType || "")) ? String(p.mimeType).toLowerCase().replace("image/jpg", "image/jpeg") : "image/jpeg",
     data: String(p.data || "").replace(/^data:[^,]*,/, "").trim()
   })).filter((a) => Boolean(a.data));
@@ -607,8 +607,8 @@ export async function transcribeRenderedPdfPagesWithVictorious({
 
 const GROUP_AI_ACTION_GUIDANCE = Object.freeze({
   explain_passage: "Explain the referenced passage, case, or statutory provision clearly in plain legal English, breaking down the rule, ratio/meaning, and practical exam significance.",
-  discussion_questions: "Generate 4–5 thoughtful, socratic legal discussion questions tailored to this reading group's shared materials and recent chat so members can debate legal principles and test arguments.",
-  revision_quiz: "Create a concise 4–5 question revision quiz (mix of short problem scenario and legal principle questions with model answer keys at the end) based on the group's shared materials and topic.",
+  discussion_questions: "Generate 4-5 thoughtful, socratic legal discussion questions tailored to this reading group's shared materials and recent chat so members can debate legal principles and test arguments.",
+  revision_quiz: "Create a concise 4-5 question revision quiz (mix of short problem scenario and legal principle questions with model answer keys at the end) based on the group's shared materials and topic.",
   summarise_discussion: "Summarise the reading group's recent discussion and shared materials clearly into key legal points raised, areas of agreement, open legal questions to resolve, and recommended next revision step.",
   general: "Help members break down cases, statutes, and discussion points accurately. Rely on the shared materials provided and never fabricate unverified case citations."
 });
@@ -678,7 +678,7 @@ export async function runSocialAiWithVictorious({
   const cleanBody = cleanText(text, 6000);
   const cleanTopic = cleanText(topic || text, 500);
   if (!cleanBody && !cleanTopic) {
-    return { action: act, text: "Tell the AI what to work on — a draft to refine, or a topic for ideas.", items: [], changes: [], mode: "local", provider: "local" };
+    return { action: act, text: "Tell the AI what to work on, a draft to refine, or a topic for ideas.", items: [], changes: [], mode: "local", provider: "local" };
   }
   if (isVictoriousConfigured(env)) {
     try {
@@ -743,7 +743,7 @@ function localSocialAiFallback(action, text, topic) {
     case "explain":
       return { action, text: `${topic} is best mastered by identifying the governing rule, checking the primary statute and leading Nigerian case, and applying the principle step by step to concrete facts. Always verify exact section numbers in your approved materials.`, items: [], changes: [], mode: "local", provider: "local" };
     case "reply":
-      return { action, text: "Strong analysis — testing that point against a leading Nigerian authority and a short IRAC example would make it even clearer. Happy to discuss further in a Study Circle.", items: [], changes: [], mode: "local", provider: "local" };
+      return { action, text: "Strong analysis, testing that point against a leading Nigerian authority and a short IRAC example would make it even clearer. Happy to discuss further in a Study Circle.", items: [], changes: [], mode: "local", provider: "local" };
     default:
       return { action, text: target ? `${target}\n\nKey takeaway: verify the leading statutory provision and one judicial authority, then apply clearly using IRAC.` : "Share a legal topic or draft to get started.", items: [], changes: [], mode: "local", provider: "local" };
   }
@@ -751,7 +751,7 @@ function localSocialAiFallback(action, text, topic) {
 
 /**
  * Admin Studio AI writing assistant (site pages, publications, library notes, social announcements).
- * Uses the SAME Render Victorious AI key — no separate admin key required.
+ * Uses the SAME Render Victorious AI key, no separate admin key required.
  */
 export async function runAdminAuthorWithVictorious({
   env = process.env,

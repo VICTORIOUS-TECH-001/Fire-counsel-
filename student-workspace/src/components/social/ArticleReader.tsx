@@ -184,7 +184,7 @@ export const ArticleReader: React.FC<Props> = ({ post, author, meId, me, comment
             <div className="flex gap-3 mt-4">
               <Avatar profile={me} size={38} />
               <div className="flex-1">
-                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="Respond with substance — a counter-argument, an authority, a worked example…" className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm focus:outline-none focus:border-[#FF8C1A] resize-y" />
+                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="Respond with substance, a counter-argument, an authority, a worked example…" className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] px-3 py-2.5 text-sm focus:outline-none focus:border-[#FF8C1A] resize-y" />
                 <div className="flex gap-2 mt-2">
                   <button type="button" disabled={!draft.trim() || polishing} onClick={() => void polish()} className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/40 text-violet-600 dark:text-violet-300 px-3 min-h-[36px] text-xs font-bold disabled:opacity-40">
                     <Sparkles className="w-3.5 h-3.5" /> {polishing ? 'Polishing…' : 'AI polish'}

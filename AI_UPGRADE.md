@@ -1,4 +1,4 @@
-# Fire Counsel Ai — intelligence upgrade (review + what is now built)
+# Fire Counsel Ai, intelligence upgrade (review + what is now built)
 
 This document answers three things: what the repository already does well, what
 was improved in this branch so the tutor feels intelligent, personal and
@@ -29,7 +29,7 @@ This branch adds an **additive** learning-intelligence layer on top of the exist
 
 - `services/intelligence/promptIntent.js` + `orchestrator.js`: deterministic,
   server-side routing (exam vs. practice vs. explanation) with no model call.
-- `services/ai/prompts.js`: accuracy rules that outrank everything — no invented
+- `services/ai/prompts.js`: accuracy rules that outrank everything, no invented
   citations, sources only from supplied URLs, web text treated as untrusted
   evidence.
 - `services/ai/linkCheck.js`, `evidence.js`: URL checking and a citation audit.
@@ -45,7 +45,7 @@ This branch adds an **additive** learning-intelligence layer on top of the exist
 | Remember the student | Conversations persisted, but nothing durable about the *learner* (name, level, weak topics) ever reached the prompt |
 | Ask when unclear | Clarification existed only for exam requests; vague chat ("help me", "explain this") got a guess or a long answer |
 | Talk simply, use "you" | Prompt was accurate but formal; no tone contract, no personalisation |
-| Interactive follow-up | One answer and stop — no suggested next steps |
+| Interactive follow-up | One answer and stop, no suggested next steps |
 | Learn from students / store wisdom | Nothing stored, nothing reusable |
 | Fast retrieval + advanced filters | One search endpoint, no filters, no ranking fusion, no cross-source console, no type-ahead |
 | Search engine | Keyword SQL per source, no weighted ranking, no snippets, no pagination |
@@ -80,7 +80,7 @@ This branch adds an **additive** learning-intelligence layer on top of the exist
 
 - Durable facts under a **strict allow-list**: preferred name, level,
   jurisdiction, school, focus course, exam date, learning style, a topic they
-  find hard, and a goal. Extraction is deterministic — nothing is inferred that
+  find hard, and a goal. Extraction is deterministic, nothing is inferred that
   the student did not type, and no sensitive categories exist.
 - Facts are injected as short **background** ("never list these back") so answers
   stay natural.
@@ -99,7 +99,7 @@ This branch adds an **additive** learning-intelligence layer on top of the exist
 - **Private by default.** A note is only visible to another student after an
   administrator sets `visibility='shared'` and `review_status='approved'`.
 - Relevant notes are retrieved by full-text rank plus a "times it helped"
-  counter, and inserted into the chat prompt as untrusted study notes — the
+  counter, and inserted into the chat prompt as untrusted study notes, the
   model is told to correct them if they conflict with verified law.
 - This is deliberate "learning from student data" **without training on private
   conversations**: only explicit saves are stored, and nothing leaves the
@@ -117,7 +117,7 @@ sections, 4. verified past questions, 5. saved wisdom.
 - **Filters:** `type` (materials, cases, statutes, past_questions, wisdom),
   `course_id`, `university_id`, `material_type`, `year_from`, `year_to`,
   `jurisdiction`, `court`, `sort=relevance|newest`, `page`, `per_page`, `facets`.
-- **Snippets** are plain text plus a highlight offset — rendered with
+- **Snippets** are plain text plus a highlight offset, rendered with
   `textContent`, never HTML, so no source can inject markup.
 - **Access rules stay in SQL** (the same `materialAccessSql` used elsewhere):
   unapproved, private, unpublished and unenrolled material never appears.
@@ -143,7 +143,7 @@ sections, 4. verified past questions, 5. saved wisdom.
 
 - **Take exam** turns the current conversation into a timed paper. The sheet
   offers the default 120 minutes (100 writing + 20 upload), 60, 90, or a custom
-  15–180 minutes, and pre-fills the topic from the student's last message. The
+  15-180 minutes, and pre-fills the topic from the student's last message. The
   request still goes through the protected exam planner and Question Setter; the
   chosen total is stored in the immutable format snapshot.
 - **One clock for invited friends.** Host start now derives the writing/upload
@@ -152,7 +152,7 @@ sections, 4. verified past questions, 5. saved wisdom.
   drives every participant, so an invitation cannot give a friend a different
   timer. `examPhase` accepts the same total for every phase check.
 - **Feedback to the administrator.** After a marked result the Results Centre
-  asks for a 1–5 rating and an optional comment. It is stored in
+  asks for a 1-5 rating and an optional comment. It is stored in
   `student_feedback` (one row per student per examination; general notes are
   repeatable), and the new Admin →
   Student feedback inbox lists it with a private status/note. Students never see
@@ -167,7 +167,7 @@ sections, 4. verified past questions, 5. saved wisdom.
 
 ## 3. What you need to do (no new npm package is required)
 
-1. **Run the migrations** — `014_learner_memory_and_wisdom.sql` and
+1. **Run the migrations** - `014_learner_memory_and_wisdom.sql` and
    `015_student_feedback.sql` are already in `backend/scripts/migrate.js`:
    ```bash
    cd backend && npm run db:migrate
@@ -175,12 +175,12 @@ sections, 4. verified past questions, 5. saved wisdom.
    Or run the GitHub "neon-migrate" workflow. Until it runs, the app still works:
    memory reads/writes fail silently, saved notes return 503 with a clear
    message, and the feedback inbox reports that storage is not configured.
-2. **Student search gate** — `/api/v1/search` (like materials and verified-source
+2. **Student search gate** - `/api/v1/search` (like materials and verified-source
    search) requires `STUDENT_PROFILES_ENABLED=true` and the browser-installation
    header. That is already how the library behaves, so no extra setup if the
    study pages work today.
 3. **Optional environment variables**
-   - `AI_LEARNER_MEMORY=false` — disable durable memory (clarifications, search
+   - `AI_LEARNER_MEMORY=false`, disable durable memory (clarifications, search
      and saved notes keep working).
    - Existing `AI_CHAT_RESEARCH_TIMEOUT_MS`, `AI_CHAT_WRITER_TIMEOUT_MS`,
      `AI_MAX_CONCURRENT_JOBS`, `AI_MAX_QUEUED_JOBS` are unchanged.
@@ -202,8 +202,8 @@ sections, 4. verified past questions, 5. saved wisdom.
   long-running agent service, a checkpointer store, and streaming orchestration.
   That is new infrastructure (service, health checks, memory store, latency
   budget) on a Render plan that already runs a queue and a database.
-- The intelligence gaps you asked about — memory, clarification, tone, wisdom,
-  retrieval, filters — are **solved by data and prompt design**, not by a graph
+- The intelligence gaps you asked about, memory, clarification, tone, wisdom,
+  retrieval, filters, are **solved by data and prompt design**, not by a graph
   runtime. That is what this branch implements.
 
 **When LangGraph would be worth it:** if you later want multi-step, tool-using
@@ -211,7 +211,7 @@ agents that plan, retry and branch across many retrievals per answer (for
 example an autonomous "citator" that checks every case in a 40-page submission
 against several databases, with human approval gates). At that point, budget:
 a separate Python service, LangGraph + a checkpointer (Postgres), an embeddings
-provider, and someone to own it. It still would not fix hallucinations —
+provider, and someone to own it. It still would not fix hallucinations.
 verified-only retrieval and citation checks do that, and Fire Counsel Ai already
 has them.
 
@@ -235,7 +235,7 @@ this upgrade.
 
 ---
 
-## 5. Learning from student data — what is stored, and what is not
+## 5. Learning from student data, what is stored, and what is not
 
 **Stored**
 
@@ -262,19 +262,19 @@ this upgrade.
 
 ## 6. Suggested next steps (ranked by impact for a "No. 1" research platform)
 
-1. **Admin screen for reviewing shared wisdom** — the table and rules exist; an
+1. **Admin screen for reviewing shared wisdom**, the table and rules exist; an
    approval list in the Admin Studio closes the loop (≈1 day).
-2. **Study analytics from outcomes** — aggregate exam results per topic
+2. **Study analytics from outcomes**, aggregate exam results per topic
    (`exam_results`, `exam_answers`) into "your weakest topics", then feed the
    top two into the learner brief. This is real personalisation from data the
    platform already owns (≈2 days).
-3. **Spaced repetition from saved wisdom** — schedule flashcards for notes with a
+3. **Spaced repetition from saved wisdom**, schedule flashcards for notes with a
    low `times_used` or a recent wrong answer (≈2 days).
-4. **Citator view** — show later treatment of a case from `legal_cases` fields
+4. **Citator view**, show later treatment of a case from `legal_cases` fields
    already present, with "verified" labels (≈3 days).
-5. **Semantic search (pgvector)** — only after measuring recall complaints
-   (≈2–3 days plus embedding cost).
-6. **Multi-step agent orchestration (LangGraph)** — only if a concrete workflow
+5. **Semantic search (pgvector)**, only after measuring recall complaints
+   (≈2-3 days plus embedding cost).
+6. **Multi-step agent orchestration (LangGraph)**, only if a concrete workflow
    needs branching tools; otherwise extend `orchestrator.js`.
 
 **Metrics to watch:** clarification → answered follow-through rate, follow-up chip
@@ -316,19 +316,19 @@ The new tests use PGlite, so they run with no database and no API keys.
 
 **Changed**
 
-- `backend/src/routes/ai.js` — learner context, clarification replies, memory and
+- `backend/src/routes/ai.js`, learner context, clarification replies, memory and
   wisdom endpoints, suggestion metadata, `/me` first name.
-- `backend/src/services/ai/studio.js` — learner brief + saved wisdom in prompts.
-- `backend/src/services/ai/prompts.js` — tone contract + learner block.
-- `backend/src/app.js` — mounts `/api/v1/search`.
-- `backend/scripts/migrate.js` — applies migration 014.
-- `installation.mjs` — installation header for `/api/v1/search`.
-- `ai.html`, `study.html`, `research-search.mjs`, `integrations.css` — advanced
+- `backend/src/services/ai/studio.js`, learner brief + saved wisdom in prompts.
+- `backend/src/services/ai/prompts.js`, tone contract + learner block.
+- `backend/src/app.js`, mounts `/api/v1/search`.
+- `backend/scripts/migrate.js`, applies migration 014.
+- `installation.mjs`, installation header for `/api/v1/search`.
+- `ai.html`, `study.html`, `research-search.mjs`, `integrations.css`, advanced
   filters, suggestions, safe snippet rendering.
-- `ai-studio.mjs`, `ai.html`, `ai-page.css` — personalised greeting, follow-up
+- `ai-studio.mjs`, `ai.html`, `ai-page.css`, personalised greeting, follow-up
   chips, Take exam time chooser.
-- `exam-results.{html,mjs,css}` — post-exam feedback to the administrator.
-- `admin.html`, `admin.css` — Student feedback inbox.
+- `exam-results.{html,mjs,css}`, post-exam feedback to the administrator.
+- `admin.html`, `admin.css` - Student feedback inbox.
 - `backend/src/services/{examFormat.js,exams/draftFromMessage.js,intelligence/examPhases.js}`,
-  `backend/src/routes/exams.js` — the chosen exam time, server-owned synchronized
+  `backend/src/routes/exams.js`, the chosen exam time, server-owned synchronized
   schedule and five-to-one writing/upload split.

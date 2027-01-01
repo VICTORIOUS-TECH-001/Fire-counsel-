@@ -1,6 +1,6 @@
 // Assembles the small, relevant context placed in a tutor prompt. Retrieval is
 // deliberately bounded: a few weak topics, active misconceptions, due reviews
-// and the last session — never the student's entire history.
+// and the last session, never the student's entire history.
 import { loadLearnerProfile } from "../intelligence/learnerMemory.js";
 import { looksLikeInstruction } from "../intelligence/wisdom.js";
 import { listMastery, listSkillMastery } from "./mastery.js";
@@ -137,7 +137,7 @@ export function awarenessBrief(context) {
   if (student.current_topic) lines.push(`- Current topic: ${student.current_topic}`);
   if (student.learning_level) lines.push(`- Learning level: ${student.learning_level}`);
   const mastery = Object.entries(context.mastery || {}).slice(0, 6);
-  if (mastery.length) lines.push(`- Mastery estimates (0–100, evidence-adjusted): ${mastery.map(([topic, score]) => `${topic} ${score}`).join("; ")}`);
+  if (mastery.length) lines.push(`- Mastery estimates (0-100, evidence-adjusted): ${mastery.map(([topic, score]) => `${topic} ${score}`).join("; ")}`);
   if (context.skill_mastery?.length) lines.push(`- Skill estimates: ${context.skill_mastery.slice(0, 5).map(item => `${item.skill} ${item.score}`).join("; ")}`);
   if (context.known_weaknesses?.length) lines.push(`- Known weaknesses: ${context.known_weaknesses.slice(0, 5).join("; ")}`);
   if (context.active_misconceptions?.length) {

@@ -1,6 +1,6 @@
-/* FIRE COUNSEL Ai page preloader — the black & orange law-library splash from the
+/* FIRE COUNSEL Ai page preloader, the black & orange law-library splash from the
    owner's 22 December 2026 design: the flame-in-hexagon brand mark over the dark
-   law backdrop, the orange serif FIRE COUNSEL Ai wordmark, the — AI — rule line,
+   law backdrop, the orange serif FIRE COUNSEL Ai wordmark, the - AI, rule line,
    the letter-spaced tagline, a dark pill bar with a live orange fill and the
    two-tone status line. Self-contained (fc-pre-* names) so it never clashes with
    page styles. Every size is an em of the splash's own scale (font-size on the
@@ -43,7 +43,7 @@
 .fc-pre-mark{position:relative;display:block;width:5.98em;height:7.13em;object-fit:contain;object-position:center;
   filter:drop-shadow(0 0 1.1em rgba(255,140,26,.55))}
 
-/* FIRE COUNSEL Ai — orange serif wordmark */
+/* FIRE COUNSEL Ai, orange serif wordmark */
 .fc-pre-name{
   position:relative;z-index:1;max-width:100%;margin:0;
   font:700 3.5em/1.06 Georgia,"Times New Roman",serif;letter-spacing:.006em;
@@ -58,7 +58,7 @@
   }
 }
 
-/* — AI — rule line */
+/* - AI, rule line */
 .fc-pre-ai{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:1.6em;
   width:29.4em;max-width:88vw;margin:.42em 0 0}
 .fc-pre-ai i{flex:1;min-width:0;height:.19em;border-radius:.1em}

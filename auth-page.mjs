@@ -151,8 +151,8 @@ async function verifyServerAccess(user) {
     if (!isCurrent()) return null;
     const decision = registrationDecision({ admin: administrator, status: response.status, body });
     // Google sign-in is never registration. Every student whose registration is
-    // unfinished — missing profile or unfinished fields, whatever they signed in
-    // for, the Examiner and the Results Centre included — goes straight on to
+    // unfinished, missing profile or unfinished fields, whatever they signed in
+    // for, the Examiner and the Results Centre included, goes straight on to
     // the registration form, and comes back to the page they asked for once it
     // is saved.
     if (decision === "redirect") {
@@ -160,8 +160,8 @@ async function verifyServerAccess(user) {
       // Log In with a Google account that has no student record yet says so,
       // and then continues to the same registration form as everyone else.
       setMessage(loginMode && body.code === "PROFILE_NOT_CREATED"
-        ? `No FIRE COUNSEL Ai account was found for ${userLabel}. Create one now by completing your student registration — no course or payment is needed.`
-        : `Signed in as ${userLabel}. Complete your student registration to continue — it takes a minute and no course or payment is needed.`, "ok");
+        ? `No FIRE COUNSEL Ai account was found for ${userLabel}. Create one now by completing your student registration, no course or payment is needed.`
+        : `Signed in as ${userLabel}. Complete your student registration to continue, it takes a minute and no course or payment is needed.`, "ok");
       return { label: "Complete my registration", url: destination, verified: true, redirect: true };
     }
     if (decision === "mismatch") {

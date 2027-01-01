@@ -37,7 +37,7 @@ export function markObjectiveAnswers(answers = []) {
  */
 export function marksRecordInstruction(token, questions) {
   const example = JSON.stringify({ marks: questions.map(item => ({ question: Number(item.number), awarded: 0 })) });
-  return `MARKS RECORD — begin your reply with one line in exactly this form, then write the report below it:\nMARKS-${token} ${example}\nGive one entry for every question listed (${questions.map(item => `Question ${item.number}: 0 to ${item.marks}`).join("; ")}) with the mark you actually awarded. Half marks are allowed. Fire Counsel Ai adds the marks up, so they must match your report.`;
+  return `MARKS RECORD, begin your reply with one line in exactly this form, then write the report below it:\nMARKS-${token} ${example}\nGive one entry for every question listed (${questions.map(item => `Question ${item.number}: 0 to ${item.marks}`).join("; ")}) with the mark you actually awarded. Half marks are allowed. Fire Counsel Ai adds the marks up, so they must match your report.`;
 }
 
 function parseMarks(json, questions) {
@@ -101,7 +101,7 @@ function objectiveReport(answers, objective) {
   return answers.filter(item => byNumber.has(Number(item.number))).map(item => {
     const mark = byNumber.get(Number(item.number));
     return [
-      `### Question ${item.number} — ${mark.awarded} / ${mark.max}`,
+      `### Question ${item.number}, ${mark.awarded} / ${mark.max}`,
       `- **Your answer:** ${optionText(item, item.selected_option)}${mark.correct ? " (correct)" : ""}`,
       mark.correct ? "" : `- **Correct answer:** ${optionText(item, item.answer_key.answer)}`,
       item.answer_key.explanation ? `- **Why:** ${item.answer_key.explanation}` : ""
@@ -132,7 +132,7 @@ export function examOutcome({ answers, content = null, token = null, hasUploads 
   });
   if (!objective.length) return { ...marked, total };
   const score = isNumber(marked.score) ? round(marked.score + objectiveScore) : null;
-  const objectiveSection = `### Objective questions — ${objectiveScore} / ${objectiveMax}\n\nMarked from the saved answer key.\n\n${objectiveReport(answers, objective)}`;
+  const objectiveSection = `### Objective questions, ${objectiveScore} / ${objectiveMax}\n\nMarked from the saved answer key.\n\n${objectiveReport(answers, objective)}`;
   return {
     ...marked, score, total, questionMarks: [...objective, ...marked.questionMarks].sort((a, b) => a.number - b.number),
     report: `**${score == null ? WITHHELD : `Score: ${score} / ${total}`}**\n\n${objectiveSection}\n\n### Written questions\n\n${marked.report.replace(SCORE_LINE, (line, value, outOf) => Number(outOf) === writtenTotal ? `Written questions: ${value} / ${writtenTotal}` : line)}`

@@ -1,4 +1,4 @@
--- 024_student_profile_completion.sql — the full student registration block.
+-- 024_student_profile_completion.sql: the full student registration block.
 -- REVIEW against the actual Neon schema and run only on disposable staging
 -- first. backend/scripts/migrate.js applies this file (including Render's main
 -- start command). Additive only: new nullable columns on app_users, a widened
@@ -30,7 +30,7 @@ ALTER TABLE app_users ADD COLUMN IF NOT EXISTS preferred_learning_mode varchar(3
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS terms_consent_at timestamptz;
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS fire_counsel_student_id varchar(30);
 
--- The level list gains Postgraduate (spec: 100–600, Postgraduate, Other).
+-- The level list gains Postgraduate (spec: 100-600, Postgraduate, Other).
 ALTER TABLE app_users DROP CONSTRAINT IF EXISTS app_users_academic_level_check;
 ALTER TABLE app_users ADD CONSTRAINT app_users_academic_level_check
   CHECK (academic_level IS NULL OR academic_level IN

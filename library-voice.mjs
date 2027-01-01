@@ -1,4 +1,4 @@
-// Fire Counsel Library — reads a document aloud, sentence by sentence.
+// Fire Counsel Library, reads a document aloud, sentence by sentence.
 // Kokoro voices are made on this device by library-voice-worker.mjs; the
 // device's own voice needs no download and is the fallback.
 import { DEFAULT_VOICE_ID, joinWavs, KOKORO_BYTES, KOKORO_CACHE, KOKORO_FILES, missingBytes, requiredFiles, wavBytes } from "./library-kokoro.mjs";
@@ -167,7 +167,7 @@ async function saveSpeech(key, blob) {
 // was queued: Listen prepares several sentences ahead, and on a phone the ones
 // still waiting their turn were called dead the moment they were asked for.
 // Kokoro was then restarted with one core and every sentence in the line thrown
-// away — including the one the reader was waiting on, which is why a slow phone
+// away, including the one the reader was waiting on, which is why a slow phone
 // showed "Making the next sentence…" and then stopped. A queued sentence now
 // only has the long clock that notices a worker which never takes it at all.
 //
@@ -212,7 +212,7 @@ function cancelWaiting() {
     const job = kokoro.jobs.get(id);
     clearTimeout(job?.timer);
     kokoro.jobs.delete(id);
-    // Waiting without an answer would hang whoever asked — the player has
+    // Waiting without an answer would hang whoever asked, the player has
     // left those sentences, and an audio file being made learns to stop.
     job?.reject(Object.assign(new Error("No longer needed"), { name: "Cancelled" }));
   }
@@ -221,7 +221,7 @@ function cancelWaiting() {
 
 let restarting = null;
 /**
- * Starts the engine again after it went quiet — with one processor core,
+ * Starts the engine again after it went quiet, with one processor core,
  * because a phone's threads are what wedge. Callers share one restart.
  */
 function restartKokoro() {
@@ -267,7 +267,7 @@ export async function sentenceWav(text, voice, speed, { alive, onjob } = {}) {
 
 /**
  * The whole `units` document as one MP3 file, sentence by sentence, with the
- * same voice that is heard in the reader — text never leaves the device.
+ * same voice that is heard in the reader, text never leaves the device.
  * `onprogress` runs with (done, total) while the sentences are made and
  * `onencode` with 0..1 while they become the file; `signal` stops it.
  */
@@ -302,8 +302,8 @@ export function voiceCard(onget, more = () => []) {
       const engine = kokoro.ep === "webgpu" ? " The graphics chip makes each sentence faster." : "";
       const text = {
         missing: `Natural Kokoro voices, made on your device. This takes ${size} MB once: the voice you choose comes with the engine, and any other voice follows when you pick it, about half a megabyte each. Everything stays in this browser and works offline. Use Wi-Fi if your data is limited.`,
-        ready: missing ? "This browser did not keep every voice file, perhaps because its storage is full. They work until you close this page." : `Works offline — nothing more to download, and no more data used.${engine}`,
-        kept: `Works offline — nothing more to download, and no more data used.${engine}`,
+        ready: missing ? "This browser did not keep every voice file, perhaps because its storage is full. They work until you close this page." : `Works offline, nothing more to download, and no more data used.${engine}`,
+        kept: `Works offline, nothing more to download, and no more data used.${engine}`,
       }[phase] || "";
       box.dataset.phase = phase;
       box.replaceChildren(
@@ -559,7 +559,7 @@ export class Narrator {
   /**
    * Sentences are scheduled one after another, so the queue is silent while the
    * next one is still being made. A phone can put a silent AudioContext to
-   * sleep in that gap, and the sound that was waiting on it then never starts —
+   * sleep in that gap, and the sound that was waiting on it then never starts.
    * the reading stops with the next sentence still "being made". A silent loop
    * keeps the clock running for as long as someone is listening, and costs
    * nothing anyone can hear.
@@ -576,7 +576,7 @@ export class Narrator {
     this.keeper = { source, run };
   }
 
-  /** Stops the silent loop — of one reading only, when `run` is given. */
+  /** Stops the silent loop, of one reading only, when `run` is given. */
   #sleep(run) {
     if (!this.keeper) return;
     if (run !== undefined && this.keeper.run !== run) return; // another reading owns it now
@@ -585,7 +585,7 @@ export class Narrator {
   }
 
   /**
-   * The end of a sound — or a little after it, if the phone never says it
+   * The end of a sound, or a little after it, if the phone never says it
    * ended. A clip that never ends must never hold the queue, and so the whole
    * reading, for ever.
    */
@@ -628,8 +628,8 @@ export class Narrator {
 
   /**
    * Reads with one AudioContext. Each sentence's sound is scheduled to begin
-   * the instant the one before it ends — no gap, and no new playback session
-   * per sentence — while the next clips are being made and decoded in the
+   * the instant the one before it ends, no gap, and no new playback session
+   * per sentence, while the next clips are being made and decoded in the
    * background, always a few sentences ahead. A paragraph boundary or a
    * heading opens a short breath (`lead`) before the sound that follows it.
    * A sentence that cannot be made after a retry is never silently dropped:
@@ -720,7 +720,7 @@ export class Narrator {
       this.audio.onerror = () => { clearTimeout(timer); this.audio.onpause = null; reject(new Error("The sound could not be played")); };
       // A phone can pause the sound for a moment (a call, a headset, another
       // app) without the player being paused; carry on, so that is not where
-      // the reading stops. At a clip's natural end `ended` is true — resuming
+      // the reading stops. At a clip's natural end `ended` is true, resuming
       // there would play the same sentence twice.
       this.audio.onpause = () => { if (current() && this.audio.paused && !this.audio.ended) this.audio.play().catch(() => {}); };
     });

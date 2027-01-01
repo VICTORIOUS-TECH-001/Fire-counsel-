@@ -26,7 +26,7 @@ export async function adminHttpError(name, response) {
   } else if (name === "gemini" && status === 403 && /project.{0,40}(?:denied access|restricted|suspended)|SERVICE_DISABLED/i.test(`${reason} ${detail}`)) {
     code = "ADMIN_PROJECT_RESTRICTED"; http = 503; hint = "The admin project is restricted or its API is disabled. Check project access, verification and billing status.";
   } else if ([401, 403].includes(status)) {
-    code = "ADMIN_PROVIDER_AUTH"; http = 503; hint = "The admin credential or permissions were rejected. Check the private admin setting, project access and API permissions—not the student key.";
+    code = "ADMIN_PROVIDER_AUTH"; http = 503; hint = "The admin credential or permissions were rejected. Check the private admin setting, project access and API permissions, not the student key.";
   } else if ([404, 410].includes(status)) {
     code = "ADMIN_MODEL_UNAVAILABLE"; http = 503; hint = "This configured admin model is missing, retired or unavailable to the admin account. Test another configured model.";
   } else if (name === "cloudflare" && internal === 3040) {

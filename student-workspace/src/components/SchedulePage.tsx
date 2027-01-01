@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Calendar, Clock, Play, Trash2 } from 'lucide-react';
 import { useWorkspaceConfig } from '../lib/workspaceConfig.tsx';
 import { apiFetch } from '../lib/api.ts';
-import { examHallCreateUrl, examHallExamUrl } from '../lib/examHall.ts';
+import { examHallExamUrl, examHallHomeUrl } from '../lib/examHall.ts';
 import type { ExamHallRecord, ExamRecord, StudyTask } from '../shared/types.ts';
 
 interface SchedulePageProps {
@@ -54,10 +54,10 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ exams, hallExams = [
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href={examHallCreateUrl()}
+            href={examHallHomeUrl()}
             className="self-start sm:self-auto rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-semibold text-[#171721]"
           >
-            Create Exam in Exam Hall
+            Create Exam with AI
           </a>
           <button
             type="button"
@@ -74,10 +74,10 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ exams, hallExams = [
           <Calendar className="w-8 h-8 text-neutral-400 mx-auto mb-3" />
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-3">No upcoming examinations scheduled.</p>
           <a
-            href={examHallCreateUrl()}
+            href={examHallHomeUrl()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]"
           >
-            <span>Create Examination in Exam Hall</span>
+            <span>Create Exam with AI</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </a>
         </div>

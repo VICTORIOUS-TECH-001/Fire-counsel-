@@ -306,7 +306,7 @@ export const ExamPlayerPage: React.FC<ExamPlayerPageProps> = ({ exam, onExit, on
       <div className="max-w-lg mx-auto rounded-2xl border border-red-500/30 bg-white dark:bg-[#14151A] p-8 text-center space-y-4">
         <ShieldAlert className="w-10 h-10 text-amber-500 mx-auto" />
         <h2 className="font-display text-xl font-semibold text-neutral-900 dark:text-white">
-          Submission Saved — Marking Needs Retry
+          Submission Saved - Marking Needs Retry
         </h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           Your answers are safely preserved in the database. {errorMsg}

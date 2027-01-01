@@ -1,7 +1,7 @@
 // Admin Studio → Student registrations. Every registration a student completes
 // at /complete-profile is stored in Neon on their own account row; this router
 // gives the administrator one place to read them back. Administrator access is
-// the server-verified Firebase admin claim — never a browser flag — and the
+// the server-verified Firebase admin claim, never a browser flag, and the
 // route is read-only: a student's own record is edited through the Student
 // Administration Suite, where every change is audited.
 import express from "express";

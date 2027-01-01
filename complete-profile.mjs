@@ -338,7 +338,7 @@ async function submitRegistration(event) {
         const message = body.error || "Your registration could not be saved. Please try again.";
         $("cp-submit-error").textContent = message;
         $("cp-submit-error").hidden = false;
-        setStatus("Save failed — you are not registered yet.", "error");
+        setStatus("Save failed, you are not registered yet.", "error");
       }
       return;
     }
@@ -351,9 +351,9 @@ async function submitRegistration(event) {
       for (const name of missing) fieldError(name === "terms_consent" ? "consent" : name, MESSAGES.required);
     }
   } catch {
-    $("cp-submit-error").textContent = "Could not reach the Fire Counsel service. Your entries are kept on this device — try again in a moment.";
+    $("cp-submit-error").textContent = "Could not reach the Fire Counsel service. Your entries are kept on this device, try again in a moment.";
     $("cp-submit-error").hidden = false;
-    setStatus("Save failed — you are not registered yet.", "error");
+    setStatus("Save failed, you are not registered yet.", "error");
   } finally {
     submitting = false;
     $("cp-submit").disabled = false;
@@ -448,14 +448,14 @@ async function searchInstitutions(query) {
     if (!query) { pick.hidden = true; return; }
     if (!results.length) {
       pick.hidden = true;
-      note.textContent = "No match yet — type the official name below to request adding it.";
+      note.textContent = "No match yet, type the official name below to request adding it.";
       $("cp-institution-request-wrap").hidden = false;
       return;
     }
     for (const item of results) {
       const option = document.createElement("option");
       option.value = String(item.id);
-      option.textContent = `${item.name}${item.state ? ` — ${item.state}` : ""}`;
+      option.textContent = `${item.name}${item.state ? `, ${item.state}` : ""}`;
       option.dataset.name = item.name;
       pick.append(option);
     }
@@ -463,7 +463,7 @@ async function searchInstitutions(query) {
     note.textContent = "Pick your institution from the suggestions.";
   } catch {
     pick.hidden = true;
-    note.textContent = "Institution search is unavailable right now — you can request your institution by name below.";
+    note.textContent = "Institution search is unavailable right now, you can request your institution by name below.";
     if (query) $("cp-institution-request-wrap").hidden = false;
   }
 }

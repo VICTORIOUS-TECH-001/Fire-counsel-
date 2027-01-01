@@ -133,7 +133,7 @@ test("the student profile overrides Google, and Google stands in when nothing wa
   assert.equal(fromGoogle.user.fullName, "Google Owner Name");
   assert.equal(fromGoogle.user.avatarUrl, "https://lh3.googleusercontent.com/a/ACg8ocTestPhoto");
 
-  // Without either, the account email identifies the owner — never a demo name.
+  // Without either, the account email identifies the owner, never a demo name.
   const anonymous = loadClient(async () => new Response(JSON.stringify({ data: {
     uid: "s3", profile: { email: "ada.nwosu@example.invalid" }, registration: { completed: false }
   } }), { status: 200, headers: { "Content-Type": "application/json" } }), null);

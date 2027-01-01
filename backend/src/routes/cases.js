@@ -1,4 +1,4 @@
-// /api/v1/public/cases — the public Case Portal API, the administrator's
+// /api/v1/public/cases, the public Case Portal API, the administrator's
 // Cases management API (/api/v1/admin/cases) and the public case addresses
 // (/cases/:slug serves the React portal, /case-files/:slug.pdf and its
 // /cases/files alias serve the judgment).
@@ -134,7 +134,7 @@ export function createAdminCasesRouter({
   });
 
   // Load the bundled landmark set into this panel as drafts. The administrator
-  // reviews each case, adds or replaces its judgment PDF, then publishes it —
+  // reviews each case, adds or replaces its judgment PDF, then publishes it.
   // publishing is what writes the public record and moves the file to R2/Neon.
   // Idempotent: a case already in the database is skipped, never duplicated.
   router.post("/import-starter", async (req, res) => {

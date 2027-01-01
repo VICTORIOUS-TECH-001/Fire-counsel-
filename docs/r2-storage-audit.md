@@ -1,4 +1,4 @@
-# Fire Counsel — Storage Audit Report (Phase 1)
+# Fire Counsel - Storage Audit Report (Phase 1)
 
 **Date:** 2026-12-26  
 **Target Architecture:** Cloudflare R2 (primary object storage) + Neon PostgreSQL (relational metadata & relationships)  
@@ -12,11 +12,11 @@ Contrary to the common assumption that all files live in Firebase Storage, inspe
 
 Instead, Fire Counsel currently stores binary files across **three locations**:
 
-1. **Neon PostgreSQL (`bytea` columns)** — primary fallback & active store for uploaded documents, site images, exam answer scripts, reading group chat files, and case PDFs (capped at `FILE_STORAGE_LIMIT_MB=350`).
-2. **Supabase Storage** — optional primary store when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured:
+1. **Neon PostgreSQL (`bytea` columns)**, primary fallback & active store for uploaded documents, site images, exam answer scripts, reading group chat files, and case PDFs (capped at `FILE_STORAGE_LIMIT_MB=350`).
+2. **Supabase Storage**, optional primary store when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured:
    - Public bucket: `publication-images` (article featured images)
    - Public bucket: `case-files` (Case Portal judgment PDFs)
-3. **Cloudflare R2 (already partially present)** — public development endpoint `https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev` used solely for the homepage case-library preview video (`hipage%20(1).mp4`), configured in `backend/src/website.js` and `homepage-media.mjs`.
+3. **Cloudflare R2 (already partially present)**, public development endpoint `https://pub-8f421f9b11d64c18bb8a952d99a77e62.r2.dev` used solely for the homepage case-library preview video (`hipage%20(1).mp4`), configured in `backend/src/website.js` and `homepage-media.mjs`.
 
 `firebase/storage.rules` and `firebase/tests/security.rules.test.mjs` exist in the repo as maintained deployment inputs for `site/slides/{fileName}`, and Firebase Authentication remains the sole identity provider.
 

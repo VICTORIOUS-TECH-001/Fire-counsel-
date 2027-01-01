@@ -1,4 +1,4 @@
-/* FIRE COUNSEL Ai — full-screen assistant page (ai.html).
+/* FIRE COUNSEL Ai, full-screen assistant page (ai.html).
    Layout copies the "Ella" assistant: dark home with a greeting, a big
    "unlock full power" card, quick-start chips, and a pill composer; a light
    "Unlock power" sheet lists every function. */
@@ -397,7 +397,7 @@ body[data-theme="light"] .fc-drawer-card{background:#f3f3f8}
 .fc-mock-score{margin:0;color:#5fd3a5;font-weight:700;font-size:13px}
 body[data-theme="light"] .fc-mock-score{color:#157459}
 .fc-mock-card details summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:650}
-/* Exam-ready card: the chat only announces the paper — questions, marks,
+/* Exam-ready card: the chat only announces the paper, questions, marks,
    instructions, timer and marking all live in the Examiner exam hall. */
 .fc-exam-card{display:grid;gap:10px;padding-bottom:0;overflow:hidden}
 .fc-exam-card h3{margin:0;font-size:19px}

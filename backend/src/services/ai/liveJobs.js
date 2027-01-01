@@ -6,7 +6,7 @@
 // the student can then send the question again at once, and the use is returned.
 const HEARTBEAT_MS = 20_000;
 export const INTERRUPTED_AFTER_SECONDS = 120;
-export const INTERRUPTED_TEXT = "This request was interrupted (the server restarted). Please send it again — it was not counted.";
+export const INTERRUPTED_TEXT = "This request was interrupted (the server restarted). Please send it again, it was not counted.";
 
 async function returnUses(db, rows) {
   const ids = rows.map(row => row.usage_id).filter(id => /^\d{1,18}$/.test(String(id ?? "")));

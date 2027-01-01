@@ -16,7 +16,7 @@
     "material_facts": "Mrs Donoghue's friend bought a bottle of ginger beer for her in a café in Paisley. The bottle was opaque, so the contents could not be seen. After drinking part of it, Mrs Donoghue poured out the rest and a decomposed snail came out. She fell ill and sued the manufacturer in negligence. She had bought nothing herself, so there was no contract between them.",
     "legal_issues": "Does a manufacturer owe a duty of care to the ultimate consumer of its product when there is no contract between them?",
     "decision": "The House of Lords held that the manufacturer owed a duty of care to the ultimate consumer. Mrs Donoghue could sue in negligence even without a contract.",
-    "ratio_decidendi": "The neighbour principle: you must take reasonable care to avoid acts or omissions which you can reasonably foresee would be likely to injure your neighbour — persons so closely and directly affected by your act that you ought reasonably to have them in contemplation.",
+    "ratio_decidendi": "The neighbour principle: you must take reasonable care to avoid acts or omissions which you can reasonably foresee would be likely to injure your neighbour, persons so closely and directly affected by your act that you ought reasonably to have them in contemplation.",
     "obiter_dicta": "Lord Atkin's statement of the neighbour principle became the foundation of the modern law of negligence in the common-law world.",
     "sample": true
   },
@@ -77,7 +77,7 @@
     "material_facts": "Mr Ridge was chief constable of Brighton. After a criminal trial in which he was acquitted, the watch committee dismissed him without notice of the grounds and without hearing him. He challenged the dismissal.",
     "legal_issues": "Does a public body exercising a statutory power to dismiss an office-holder have to observe the rules of natural justice? What is the effect of a decision taken in breach of them?",
     "decision": "The House of Lords held that the committee had to act fairly and give Mr Ridge a hearing. The dismissal was void.",
-    "ratio_decidendi": "Where a statute confers a power to decide that affects a person's rights or office, the decision-maker must observe natural justice — notice of the case and a fair opportunity to be heard — unless the statute clearly excludes it.",
+    "ratio_decidendi": "Where a statute confers a power to decide that affects a person's rights or office, the decision-maker must observe natural justice, notice of the case and a fair opportunity to be heard, unless the statute clearly excludes it.",
     "sample": true
   }
 ]

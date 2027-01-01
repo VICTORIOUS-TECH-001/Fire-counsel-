@@ -1,4 +1,4 @@
--- 022_seed_sample_publication.sql — one simple, deletable sample article so
+-- 022_seed_sample_publication.sql: one simple, deletable sample article so
 -- the public Publications portal has something to show on first deploy.
 -- Idempotent: ON CONFLICT DO NOTHING never overwrites an article the admin
 -- has since edited. Delete it from the admin panel (Publications tab) once

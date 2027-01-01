@@ -1,9 +1,9 @@
 // Turns one judgment PDF into one published (or draft) Case Portal case.
 //
-// This is the same pipeline Admin Studio uses for its PDF upload — sniff the
+// This is the same pipeline Admin Studio uses for its PDF upload, sniff the
 // real file type, read the text layer with pdf.js, store the bytes (R2, then
 // Supabase, then Neon), record the file metadata and save the extracted text so
-// Google and the AI can read the judgment — but callable from the command line
+// Google and the AI can read the judgment, but callable from the command line
 // with a file path, so a whole batch of judgments can be imported without
 // clicking through the form.
 import { caseSlug, prepareCaseInput } from "./core.js";

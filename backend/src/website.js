@@ -19,7 +19,7 @@ const STUDENT_WORKSPACE_BUNDLE = MANIFEST.studentWorkspaceBundle || "assets/stud
 const STUDENT_WORKSPACE_EXTENSIONS = new Set(MANIFEST.studentWorkspaceExtensions || [".html", ".js", ".mjs", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2"]);
 
 // pdf.js (the PDF reader) is served from the backend's own pdfjs-dist package
-// at /vendor/pdfjs/… — only these folders and file types.
+// at /vendor/pdfjs/…, only these folders and file types.
 const MODULES_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "node_modules");
 const PDFJS_FILES = new Map(Object.entries(MANIFEST.pdfjsFiles).map(([dir, pattern]) => [dir, new RegExp(pattern)]));
 

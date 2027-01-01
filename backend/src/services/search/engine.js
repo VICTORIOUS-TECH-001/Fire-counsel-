@@ -498,7 +498,7 @@ export async function suggest(db, uid, { q = "", limit = 8 } = {}) {
     ...materials.map((row) => row.title),
     ...cases.map((row) => row.case_name),
     ...questions.map((row) => row.title),
-    ...courses.map((row) => [row.course_code, row.title].filter(Boolean).join(" — "))
+    ...courses.map((row) => [row.course_code, row.title].filter(Boolean).join(" - "))
   ].map((value) => String(value || "").trim()).filter(Boolean);
   return [...new Set(values)].slice(0, Math.min(Math.max(Number(limit) || 8, 1), 12));
 }

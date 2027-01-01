@@ -14,7 +14,7 @@ function rubricToMarkingGuide(rubric) {
   if (criteria.length) {
     lines.push("Marking Rubric Criteria:");
     for (const c of criteria) {
-      const pts = Array.isArray(c.expectedPoints) && c.expectedPoints.length ? ` — ${c.expectedPoints.map((p) => clean(p, 240)).join("; ")}` : "";
+      const pts = Array.isArray(c.expectedPoints) && c.expectedPoints.length ? `, ${c.expectedPoints.map((p) => clean(p, 240)).join("; ")}` : "";
       lines.push(`- ${clean(c.criterion || "Legal Analysis", 200)} (${Number(c.maxMarks) || 0} marks)${pts}`);
     }
   }

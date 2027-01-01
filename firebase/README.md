@@ -14,7 +14,7 @@ verification emails, reauthenticated security changes for existing linked accoun
 changes. Email registration/sign-in/reset helpers and the corresponding auth UI are removed. It supplies Firebase ID-token headers and a persisted installation
 marker for protected student same-origin `/api/...` calls. `auth.html` is
 the shared sign-in page; the admin page requests `/api/v1/admin/me` and treats
-the backend response—not a browser claim—as authoritative. Its one-time admin
+the backend response, not a browser claim, as authoritative. Its one-time admin
 button calls a server endpoint restricted to verified `ADMIN_EMAILS`; the browser
 cannot choose its own claim. Homepage publishing (including slides, restores and
 workspace changes) calls the Google/admin-protected **POST `/api/v1/admin/site/firebase`**.
@@ -47,7 +47,7 @@ just to turn the provider on.
 3. Under **Authentication → Settings → Authorized domains**, add only the exact
    hostname used to open the website. `localhost` and `fire-counsel.firebaseapp.com`
    are the usual defaults. For any other preview or deployed host, copy that
-   hostname only — no `https://`, port or path. Do not add wildcards.
+   hostname only, no `https://`, port or path. Do not add wildcards.
 4. In **Google Cloud Console → APIs & Services → OAuth consent screen**, if the
    app is in **Testing**, add every Google account that should sign in as a test
    user (or publish the app). Otherwise Google refuses the account even though

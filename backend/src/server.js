@@ -54,8 +54,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * Whether this process should apply the reviewed Neon migrations before it
  * starts accepting traffic. Deploying the code must be enough to fix a
- * database that is behind it — nobody should need a laptop and a shell just
- * to run the migration once — but preview deployments still must not mutate
+ * database that is behind it, nobody should need a laptop and a shell just
+ * to run the migration once, but preview deployments still must not mutate
  * the shared production database, and an operator can always opt out with
  * FIRE_COUNSEL_AUTO_MIGRATE=false (or force it on with =true).
  */

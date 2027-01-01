@@ -291,7 +291,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
       {showComments && (
         <div className="border-t border-neutral-100 dark:border-white/[0.06] px-4 sm:px-5 py-4 space-y-4 bg-neutral-50/60 dark:bg-white/[0.02]">
           {postComments.length === 0 ? (
-            <p className="text-sm text-neutral-400">No comments yet — be the first thoughtful voice here.</p>
+            <p className="text-sm text-neutral-400">No comments yet, be the first thoughtful voice here.</p>
           ) : (
             postComments.map((cm) => (
               <CommentRow key={cm.id} comment={cm} depth={0} {...{ profileOf, meId, actions }} onReply={(id) => { setReplyTo(id); }} all={postComments} />
@@ -310,7 +310,7 @@ export const PostCard: React.FC<Props> = ({ post, author, meId, comments, bookma
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   rows={2}
-                  placeholder={replyTo ? 'Write a reply…' : 'Add your voice — cite an authority if you can…'}
+                  placeholder={replyTo ? 'Write a reply…' : 'Add your voice, cite an authority if you can…'}
                   className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#14151b] px-3 py-2 text-sm focus:outline-none focus:border-[#FF8C1A] resize-y"
                 />
                 <div className="flex items-center gap-2 mt-1.5">

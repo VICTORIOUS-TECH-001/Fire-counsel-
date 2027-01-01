@@ -1,4 +1,4 @@
-// The PDF importer: one judgment PDF in, one Case Portal case out — with the
+// The PDF importer: one judgment PDF in, one Case Portal case out, with the
 // text layer stored, the bytes kept for offline reading, and the published
 // address ready for /cases/<slug>. Runs on PGlite (in-process PostgreSQL).
 import assert from "node:assert/strict";

@@ -59,8 +59,8 @@ test("index.html carries strong SEO tags, brand disambiguation, structured data 
   assert.ok(html.includes(`<meta name="twitter:card" content="summary_large_image">`), "twitter card");
   assert.ok(html.includes(`<meta name="google-site-verification" content="8dNP0LSOve9jkbBq5GEAJjQC7475fgqn6Y0K5FQn-jg">`),
     "the Google Search Console verification tag stays in place");
-  assert.match(html, /<title>Fire Counsel Ai — AI Legal Study Companion for Law Students<\/title>/, "descriptive brand-first title");
-  const description = "Fire Counsel Ai is an AI legal study platform built by Victorious Tech Institute for Nigerian law students — case analysis, exam-ready notes, mock exams and a legal library.";
+  assert.match(html, /<title>Fire Counsel Ai - AI Legal Study Companion for Law Students<\/title>/, "descriptive brand-first title");
+  const description = "Fire Counsel Ai is an AI legal study platform built by Victorious Tech Institute for Nigerian law students, case analysis, exam-ready notes, mock exams and a legal library.";
   assert.ok(html.includes(`<meta name="description" content="${description}">`), "descriptive meta description");
   assert.ok(html.includes(`<meta property="og:description" content="${description}">`), "og description matches the snippet");
   assert.ok(html.includes(`<meta name="twitter:description" content="${description}">`), "twitter description matches the snippet");

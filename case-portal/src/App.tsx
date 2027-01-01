@@ -445,7 +445,7 @@ export default function App() {
   // that Google and every social preview use.
   const handleShareCase = async (item: LegalCase) => {
     const url = caseDeepLink(item.id);
-    const title = `${item.title}${item.citation ? ` (${item.citation})` : ''} — Fire Counsel Ai`;
+    const title = `${item.title}${item.citation ? ` (${item.citation})` : ''} - Fire Counsel Ai`;
     const text = item.headlinePrinciple || item.summaryHook || item.title;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -455,12 +455,12 @@ export default function App() {
         return;
       }
     }
-    handleCopyText('Case link copied — share it anywhere', url);
+    handleCopyText('Case link copied, share it anywhere', url);
   };
 
   return (
     <div className="min-h-screen bg-[#050505] text-[#F5F5F5]">
-      {/* Sticky Top Bar (3-zone contract: wordmark — concise nav links — 1 primary action) */}
+      {/* Sticky Top Bar (3-zone contract: wordmark, concise nav links, 1 primary action) */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#080809]/92 backdrop-blur-md">
         <div className="mx-auto flex h-[64px] max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           <a

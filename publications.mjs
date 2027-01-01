@@ -40,7 +40,7 @@
       const title = document.querySelector("h1")?.textContent || "Fire Counsel AI article";
       if (navigator.share) {
         try {
-          await navigator.share({ title, text: `${title} — Fire Counsel AI`, url });
+          await navigator.share({ title, text: `${title} - Fire Counsel AI`, url });
           record(button.dataset.slug, "native");
           return;
         } catch { /* user cancelled or unavailable: show the panel */ }

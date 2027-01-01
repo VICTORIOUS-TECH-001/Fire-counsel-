@@ -27,7 +27,7 @@ export async function formatPaperForMessage(db, row) {
                                      FROM courses c LEFT JOIN universities u ON u.id = c.university_id WHERE c.id = $1 LIMIT 1`, [courseId]);
     const value = course.rows[0];
     if (value) {
-      courseName = [value.course_code, value.title].filter(Boolean).join(" — ") || courseName;
+      courseName = [value.course_code, value.title].filter(Boolean).join(" - ") || courseName;
       institution = value.institution || "";
     }
   }

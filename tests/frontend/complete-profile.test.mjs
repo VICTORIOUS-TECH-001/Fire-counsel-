@@ -79,7 +79,7 @@ test("saving is server-confirmed, resumable, guarded against double submit, and 
   assert.match(mjs, /if \(submitting\) return;/, "double-submit guard");
   assert.match(mjs, /payload\.terms_accepted = true/, "consent is sent with the save");
   assert.match(mjs, /if \(data\.completed\)/, "success only after the server confirms completion");
-  assert.match(mjs, /Save failed — you are not registered yet\./, "failure states never claim completion");
+  assert.match(mjs, /Save failed, you are not registered yet\./, "failure states never claim completion");
   assert.match(mjs, /location\.assign\(destination\)/, "success continues to the student dashboard or the page the student came from");
   assert.match(mjs, /safeReturnUrl\(new URLSearchParams\(location\.search\)\.get\("next"\) \|\| STUDENT_DASHBOARD_PAGE/, "the return address is allowlisted");
   assert.match(read("registration-gate.mjs"), /STUDENT_DASHBOARD_PAGE = "\.\/student-workspace"/, "the student dashboard is /student-workspace");

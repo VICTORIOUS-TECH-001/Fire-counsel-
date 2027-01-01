@@ -3,8 +3,8 @@
 //
 // The bytes the browser already cropped go to Fire Counsel's own API and are
 // stored with the rest of the profile in Neon, then served from this origin at
-// /media/avatar/<id>.jpg. That removes the old chain — dynamic import of the
-// Storage SDK, a third-party upload host, then a second save — which failed on
+// /media/avatar/<id>.jpg. That removes the old chain, dynamic import of the
+// Storage SDK, a third-party upload host, then a second save, which failed on
 // a phone connection with nothing but "Failed to fetch" to show for it.
 import { FIREBASE_STORAGE_BUCKET, currentFirebaseUser } from './firebase.ts';
 import { ApiError, describeSaveError, updateStudentProfile, uploadStudentPhoto } from './api.ts';
@@ -59,7 +59,7 @@ async function uploadToFirebaseStorage(blob: Blob): Promise<string> {
 
 /**
  * Saves a chosen photo and returns the updated student profile.
- * Throws a message the student can act on — never a bare "Failed to fetch".
+ * Throws a message the student can act on, never a bare "Failed to fetch".
  */
 export async function saveProfilePhoto(file: File): Promise<UserProfile> {
   const problem = checkPhotoFile(file);

@@ -42,14 +42,14 @@ This is not a claim that the live Victorious deployment, live Neon schema, or ha
 
 1. **Live Victorious verification is still required.** Deploy `@napi-rs/canvas`, configure the Victorious secret privately, and use the protected Admin AI diagnostics to verify the active key/model. Confirm that the selected `auto` route accepts image inputs and returns a useful response. If it rejects vision input, the system intentionally sends the result to manual review.
 2. **Handwriting accuracy requires real evaluation.** Test with owner-supplied, consented sample scripts covering clear and difficult handwriting. Compare every transcription and mark with a human marker. Do not advertise guaranteed handwriting recognition or fully automated authoritative grading.
-3. **Database readiness is environment-dependent.** Apply the reviewed Neon migrations (including `007`–`013`, especially upload review and persistent marking jobs) using `npm --prefix backend run db:migrate` before production use. This review used PGlite fixtures; no live Neon connection or migration was performed.
+3. **Database readiness is environment-dependent.** Apply the reviewed Neon migrations (including `007`-`013`, especially upload review and persistent marking jobs) using `npm --prefix backend run db:migrate` before production use. This review used PGlite fixtures; no live Neon connection or migration was performed.
 4. **Identity and Firebase setup remain required.** The deployed Firebase Admin service account and verified student identities must be configured. Admin-granted Premium access remains required for the main AI chat, but exam marking no longer checks a student's Premium/pause/chat-limit status. Course/library publication settings still affect available legal-study evidence. A local test cannot validate those live services.
 5. **Coverage is bounded.** At most six visual images/pages are sent per marking request. PDFs above the render limit, missing pages, image-cap overflow and unclear writing require human review; the original submission is preserved.
 6. **Scoring granularity:** the result currently saves a validated total and overall examiner report. It does not persist independently validated marks/comments per question, so the UI correctly does not fabricate those breakdowns.
 
 ## Verification
 
-- `npm test`: **passed** — syntax checks, frontend unit tests, protected preview/proxy tests, backend tests (**393 passed**) and Firebase local compatibility tests (**13 passed**).
+- `npm test`: **passed**, syntax checks, frontend unit tests, protected preview/proxy tests, backend tests (**393 passed**) and Firebase local compatibility tests (**13 passed**).
 - Focused AI quota, exam-route and PDF-render tests: **71 passed**, including sequential PostgreSQL client queries, scanned-PDF marking persistence, marking despite student AI-chat restrictions, and explicit retry after writer cooldown.
 - Focused browser tests for mock exam launch, invitation/selection/upload/submission lifecycle: **passed**.
 - PDF reader, homepage keyboard-focus and profile mobile-layout browser tests that failed during the resource-heavy full browser run each **passed when rerun individually**. The initial full browser run had 3 intermittent failures out of 174; no confirmed exam-flow regression was found.

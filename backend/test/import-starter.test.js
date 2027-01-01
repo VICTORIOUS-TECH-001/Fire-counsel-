@@ -4,7 +4,7 @@
 // review, and stay invisible to the public until an administrator publishes
 // one. Publishing is a plain PUT of the saved record with portal_status set, so
 // this file also proves the review-then-publish path end to end.
-// Runs on PGlite (in-process PostgreSQL) — no Neon, no network.
+// Runs on PGlite (in-process PostgreSQL), no Neon, no network.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { once } from "node:events";

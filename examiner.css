@@ -1,7 +1,7 @@
 /* FIRE COUNSEL Ai EXAMINER (examiner.html)
    Two-screen examination experience:
-     1. Examination Hall — details, instructions, full paper, participants, start.
-     2. Writing Workspace — current question, answer editor, uploads, submit.
+     1. Examination Hall, details, instructions, full paper, participants, start.
+     2. Writing Workspace, current question, answer editor, uploads, submit.
    Presentation only: every ID, handler, timer, route and server-owned state
    keeps working exactly as before. Scoped to body.fc-examiner. */
 
@@ -805,7 +805,7 @@ body.fc-examiner .ex-brand-copy small {
 }
 .ex-edit-card summary::-webkit-details-marker { display: none; }
 .ex-edit-card summary::after { content: "+"; float: right; color: var(--faint); }
-.ex-edit-card[open] summary::after { content: "−"; }
+.ex-edit-card[open] summary::after { content: "-"; }
 .ex-edit-card .ex-invite-form { padding: 0 13px 13px; }
 .ex-edit-card .ex-invite-form textarea {
   width: 100%; padding: 10px 11px; resize: vertical;

@@ -1,4 +1,4 @@
-// FIRE COUNSEL Ai EXAMINER — packet handoff, page wiring and safety regressions.
+// FIRE COUNSEL Ai EXAMINER, packet handoff, page wiring and safety regressions.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -25,7 +25,7 @@ const validPaper = {
   id: "msg-1",
   createdAt: 10,
   course: "Contract Law",
-  title: "Contract Law — Theory Examination",
+  title: "Contract Law - Theory Examination",
   minutes: 120,
   totalMarks: 40,
   instructions: "Answer all questions. Cite Nigerian authorities.",
@@ -171,7 +171,7 @@ test("auth routes accept the Examiner as a sign-in destination and preserve secu
 
 // -----------------------------------------------------------------------
 // Free-chat papers: the AI writes the paper straight into the reply, but
-// the chat must show only an exam-ready card — so the markdown is parsed
+// the chat must show only an exam-ready card, so the markdown is parsed
 // back into a paper for the Examiner.
 
 const chatPaper = `# FIRE COUNSEL Ai EXAM MOCK
@@ -180,7 +180,7 @@ UNIVERSITY OF NIGERIA (UNN)
 
 FACULTY OF LAW
 
-**LAW 271 – CONSTITUTIONAL LAW**
+**LAW 271 - CONSTITUTIONAL LAW**
 
 First Semester, 2025/2026 Session
 
@@ -240,7 +240,7 @@ test("structured mock replies and MCQ options parse too", () => {
 });
 
 test("course-style Question Setter papers can be parsed for automatic Exam Hall handoff", () => {
-  const paper = `# LAW 271 — CONSTITUTIONAL LAW\n\nTime allowed: 2 hours\nTotal marks: 60\n\nInstructions: Answer any three questions.\n\n1. Discuss the separation of powers. (20 marks)\n\n2. Explain the amendment procedure under the Constitution. (20 marks)\n\n### Suggested answer guides\n\n1. Cover the constitutional framework and leading cases.`;
+  const paper = `# LAW 271 - CONSTITUTIONAL LAW\n\nTime allowed: 2 hours\nTotal marks: 60\n\nInstructions: Answer any three questions.\n\n1. Discuss the separation of powers. (20 marks)\n\n2. Explain the amendment procedure under the Constitution. (20 marks)\n\n### Suggested answer guides\n\n1. Cover the constitutional framework and leading cases.`;
   const quiz = parseExamMarkdown(paper);
   assert.ok(quiz, "the question setter's exam format is recognised");
   assert.equal(quiz.course, "LAW 271");

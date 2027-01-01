@@ -1,4 +1,4 @@
-/* Fire Counsel AI Publications — public portal, mobile-app design (black & orange). */
+/* Fire Counsel AI Publications, public portal, mobile-app design (black & orange). */
 .pub-body { margin: 0; background: #0a0a0a; color: #f5f1ea; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.55; }
 .pub-main { max-width: 520px; margin: 0 auto; padding: 1rem 1rem calc(5.5rem + env(safe-area-inset-bottom)); }
 

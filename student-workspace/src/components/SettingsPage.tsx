@@ -233,7 +233,7 @@ function ChangeEmailDialog({ currentEmail, onClose, onSynced }: {
               disabled={busy}
               className="w-full rounded-xl bg-[#FF8C1A] px-4 py-2.5 text-sm font-bold text-[#171721] disabled:opacity-60"
             >
-              {busy ? 'Syncing...' : 'I verified — sync my account'}
+              {busy ? 'Syncing...' : 'I verified, sync my account'}
             </button>
           </>
         ) : (

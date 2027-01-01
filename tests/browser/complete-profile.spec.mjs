@@ -27,7 +27,7 @@ async function registerBrowser(page) {
 async function fillForm(page) {
   await page.locator("#cp-phone").fill("0803 123 4567");
   await page.locator("#cp-institution").fill("delta test");
-  await page.locator("#cp-institution-pick").selectOption({ label: "Delta Test University — Delta" });
+  await page.locator("#cp-institution-pick").selectOption({ label: "Delta Test University, Delta" });
   await page.locator("#cp-faculty").fill("Law");
   await page.locator("#cp-department").fill("Private Law");
   await page.locator("#cp-programme").fill("LL.B");
@@ -129,7 +129,7 @@ test("a refused value is explained beside its field, and a refused registration 
   await api.pool.query("INSERT INTO sas_settings (key, value) VALUES ('registration_open', 'false') ON CONFLICT (key) DO UPDATE SET value = 'false'");
   await page.locator("#cp-submit").click();
   await expect(page.locator("#cp-submit-error")).toContainText("registration is currently paused");
-  await expect(status(page)).toHaveText("Save failed — you are not registered yet.");
+  await expect(status(page)).toHaveText("Save failed, you are not registered yet.");
   expect((await stored()).profile_completed).toBe(false);
 });
 

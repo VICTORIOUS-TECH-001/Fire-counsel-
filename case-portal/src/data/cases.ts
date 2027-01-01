@@ -106,11 +106,11 @@ export const SAMPLE_CASES: LegalCase[] = [
       'Whether tort liability for negligence can arise independently of any contractual relationship between the claimant and the defendant.',
     ],
     held: [
-      'By a 3–2 majority, the House of Lords allowed the appeal and held that a manufacturer owes a direct duty of care to the ultimate consumer where products are intended to reach the consumer in the same form without reasonable possibility of intermediate examination.',
+      'By a 3-2 majority, the House of Lords allowed the appeal and held that a manufacturer owes a direct duty of care to the ultimate consumer where products are intended to reach the consumer in the same form without reasonable possibility of intermediate examination.',
       'The absence of privity of contract did not bar an action in tort where careless manufacture caused foreseeable physical injury.',
     ],
     ratio:
-      'You must take reasonable care to avoid acts or omissions which you can reasonably foresee would be likely to injure your neighbour — persons so closely and directly affected by your act that you ought reasonably to have them in contemplation when directing your mind to the acts or omissions called in question.',
+      'You must take reasonable care to avoid acts or omissions which you can reasonably foresee would be likely to injure your neighbour, persons so closely and directly affected by your act that you ought reasonably to have them in contemplation when directing your mind to the acts or omissions called in question.',
     statutes: ['Common Law Doctrine of Negligence', 'Doctrine of Privity of Contract (distinguished)'],
     examKeywords: ['neighbour principle', 'duty of care', 'negligence', 'opaque bottle', 'privity', 'Lord Atkin', 'consumer', 'tort'],
     views: 14200,
@@ -307,7 +307,7 @@ export const SAMPLE_CASES: LegalCase[] = [
     headlinePrinciple: 'Unilateral Offers Made to the Whole World',
     summaryHook: 'A £100 reward promise backed by a £1,000 bank deposit turned an advert into a binding contract.',
     facts: [
-      'During the 1891–1892 influenza epidemic, the Carbolic Smoke Ball Company advertised a £100 reward to anyone who contracted influenza after using their smoke ball three times daily for two weeks according to printed directions. To demonstrate sincerity, the advert stated that £1,000 had been deposited with the Alliance Bank.',
+      'During the 1891-1892 influenza epidemic, the Carbolic Smoke Ball Company advertised a £100 reward to anyone who contracted influenza after using their smoke ball three times daily for two weeks according to printed directions. To demonstrate sincerity, the advert stated that £1,000 had been deposited with the Alliance Bank.',
       'Relying on the advertisement, Mrs. Louisa Elizabeth Carlill purchased a smoke ball, used it strictly as directed from November 1891 to January 1892, and subsequently caught the flu.',
       'When she claimed the £100 reward, the company refused to pay, contending that the advert was merely a sales puff, too vague to form a contract, made to no specific person, and lacked communicated acceptance or consideration.',
     ],
@@ -346,7 +346,7 @@ export const SAMPLE_CASES: LegalCase[] = [
       ],
       examSteps: [
         'Look for concrete proof of intention to be bound (like depositing money, fixed conditions, or objective guarantee terms).',
-        'Explain that communication of acceptance is waived in unilateral offers—performing the act itself is acceptance and consideration.',
+        'Explain that communication of acceptance is waived in unilateral offers, performing the act itself is acceptance and consideration.',
         'Note that once performance begins, revocation rules tighten (Errington v Errington).',
       ],
       distinguishWith:
@@ -403,9 +403,9 @@ export const SAMPLE_CASES: LegalCase[] = [
     image: caseImage('case_dudley_ocean_1798733451951.jpg'),
     imageAlt: 'Lone weathered wooden rowboat adrift on dark turbulent ocean waves beneath storm clouds at twilight',
     headlinePrinciple: 'Necessity Is Never a Defence to Murder',
-    summaryHook: 'Shipwrecked sailors adrift at sea killed a cabin boy to survive — the court drew an absolute moral line.',
+    summaryHook: 'Shipwrecked sailors adrift at sea killed a cabin boy to survive, the court drew an absolute moral line.',
     facts: [
-      'Following the wreck of the yacht Mignonette in the South Atlantic in July 1884, four crew members—Thomas Dudley, Edwin Stephens, Edmund Brooks, and 17-year-old cabin boy Richard Parker—escaped in an open lifeboat with almost no food or fresh water.',
+      'Following the wreck of the yacht Mignonette in the South Atlantic in July 1884, four crew members - Thomas Dudley, Edwin Stephens, Edmund Brooks, and 17-year-old cabin boy Richard Parker, escaped in an open lifeboat with almost no food or fresh water.',
       'After eighteen days adrift, Parker fell gravely ill from drinking seawater. Dudley and Stephens proposed drawing lots to sacrifice one person to save the others; Brooks refused. On the twentieth day, Dudley killed Parker with a penknife, and the remaining three survived on his flesh and blood until rescued four days later.',
       'Upon returning to England, Dudley and Stephens were indicted for murder. A jury returned a special verdict finding the facts true and leaving it to the court to decide whether the killing constituted murder.',
     ],
@@ -444,7 +444,7 @@ export const SAMPLE_CASES: LegalCase[] = [
       examSteps: [
         'Distinguish clearly between self-defence (against an unlawful aggressor) and necessity (harming an innocent victim).',
         'State the bright-line rule from Lord Coleridge CJ: necessity is never a general defence to murder.',
-        'Discuss mitigation or executive clemency separately from criminal guilt—conviction still stands even when sentence is reduced.',
+        'Discuss mitigation or executive clemency separately from criminal guilt, conviction still stands even when sentence is reduced.',
       ],
       distinguishWith:
         'Compare with the rare, strictly confined medical exception in Re A (Conjoined Twins) [2001] Fam 147, where surgery preserved the only life capable of surviving.',
@@ -515,7 +515,7 @@ export const SAMPLE_CASES: LegalCase[] = [
       'Consequently, any mortgage or alienation executed without the Governor’s prior consent is rendered null and void by virtue of section 26 of the Act.',
     ],
     ratio:
-      'Every holder of a statutory right of occupancy — whether actually granted or deemed granted under section 34(2) of the Land Use Act — must obtain the prior consent of the Governor before alienating any interest by assignment, mortgage, or sublease; failure renders the transaction null and void under section 26.',
+      'Every holder of a statutory right of occupancy, whether actually granted or deemed granted under section 34(2) of the Land Use Act, must obtain the prior consent of the Governor before alienating any interest by assignment, mortgage, or sublease; failure renders the transaction null and void under section 26.',
     statutes: [
       'Section 22, Land Use Act 1978 (Cap L5 LFN 2004)',
       'Section 26 & Section 34(2), Land Use Act 1978',
@@ -625,12 +625,12 @@ export const SAMPLE_CASES: LegalCase[] = [
     accentColor: '#FF8A00',
     application: {
       examFocus:
-        'Always deployed in Contract Law remedies questions asking how much money a claimant can recover after a breach—especially lost profits, missed deadlines, or ruined business events.',
+        'Always deployed in Contract Law remedies questions asking how much money a claimant can recover after a breach, especially lost profits, missed deadlines, or ruined business events.',
       realLife: [
         {
           title: 'Delayed logistics & courier shipments',
           description:
-            'If a courier delays a standard parcel, they normally pay ordinary replacement or delay costs—not a hidden million-naira contract bonus—unless you clearly informed them of that special risk before shipping.',
+            'If a courier delays a standard parcel, they normally pay ordinary replacement or delay costs, not a hidden million-naira contract bonus, unless you clearly informed them of that special risk before shipping.',
         },
         {
           title: 'Software vendors & vendor SLA contracts',

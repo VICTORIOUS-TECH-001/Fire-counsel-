@@ -1,6 +1,6 @@
 // One page for the whole public Case Portal.
 //
-// `/cases/<slug>` now returns the React portal itself — the same shell, the
+// `/cases/<slug>` now returns the React portal itself, the same shell, the
 // same design and the same reader a student sees at `/cases/`. The case's
 // title, description, canonical link, Open Graph/Twitter tags, Scholar
 // citation tags and Article + Breadcrumb JSON-LD are written into <head>

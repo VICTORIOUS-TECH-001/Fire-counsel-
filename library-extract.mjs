@@ -1,4 +1,4 @@
-// Fire Counsel Library — opens files and reads the text in them, on the device.
+// Fire Counsel Library, opens files and reads the text in them, on the device.
 // Engines (PDF, ZIP, Word, text recognition) load only when a file needs them.
 import {
   compact, decodeText, epubPackage, escapeHtml, pageParagraphs,
@@ -165,7 +165,7 @@ export async function makeThumb(blob, format) {
 
 /**
  * The first page of a document's own words, for the shelf tile: what a phone's
- * downloads list shows for a text file — a white page with the beginning of
+ * downloads list shows for a text file, a white page with the beginning of
  * the text, so the shelf shows the book itself and not only a file icon.
  */
 export async function makeTextThumb(text) {

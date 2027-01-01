@@ -1,5 +1,5 @@
 // The voice conversation: the page loads, the Discuss button opens the panel
-// and the microphone gate engages — all with speech APIs faked so the test
+// and the microphone gate engages, all with speech APIs faked so the test
 // never touches a real microphone or speaker.
 import { test, expect, stubAuth, student } from "./fixtures.mjs";
 import { startChatApi } from "./real-api.mjs";
