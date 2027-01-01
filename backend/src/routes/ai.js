@@ -48,6 +48,12 @@ import { logAiIncident } from "../services/ai/incidents.js";
 import { findCachedAnswer, isCacheableQuestion, saveCachedAnswer } from "../services/ai/answerCache.js";
 import { createLiveJobs } from "../services/ai/liveJobs.js";
 
+// Non-critical writes (memory, usage, progress) must not fail the request, but a
+// dropped write should leave a trace for operators instead of disappearing.
+const warnFailure = (label) => (error) => {
+  console.warn(`[AI] ${label} failed:`, error?.code || error?.name || "error");
+};
+
 const DEFAULT_FORMAT = { case: "pdf", notes: "docx", questions: "docx", chat: "pdf" };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -598,7 +604,7 @@ export function createAiRouter({
             routing: { intent: plan?.intent || "UNKNOWN", destination: "AI_CHAT", clarification: true, reason: clarity.reason }
           })])).rows[0];
         if (learnerMemoryEnabled) {
-          await saveLearnerMemories(db, req.user.uid, extractMemories(text, { courses: routingCourseList })).catch(() => {});
+          await saveLearnerMemories(db, req.user.uid, extractMemories(text, { courses: routingCourseList })).catch(warnFailure("learner memory save"));
         }
         await db.query("UPDATE ai_conversations SET updated_at = NOW() WHERE id = $1", [conversation.id]);
         return res.status(200).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(reply)], routing: { clarification: true }, request_id: requestId } });
@@ -627,7 +633,7 @@ export function createAiRouter({
       // delay or fail an answer, and the student can delete it any time.
       const memoryCandidates = mode === "chat" && learnerMemoryEnabled ? extractMemories(text, { courses: routingCourseList }) : [];
       if (memoryCandidates.length) {
-        saveLearnerMemories(db, req.user.uid, memoryCandidates).catch(() => {});
+        saveLearnerMemories(db, req.user.uid, memoryCandidates).catch(warnFailure("learner memory save"));
         // The answer for THIS message should already use what the student just
         // told us, without waiting for another read.
         if (learnerProfile) {
@@ -690,7 +696,7 @@ export function createAiRouter({
           if (key === lastStage) return;
           lastStage = key;
           db.query("UPDATE ai_messages SET meta = COALESCE(meta, '{}'::jsonb) || $2::jsonb, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, JSON.stringify({ stage: target, stage_detail: String(detail).slice(0, 160), stage_at: new Date().toISOString() })]).catch(() => {});
+            [pending.id, JSON.stringify({ stage: target, stage_detail: String(detail).slice(0, 160), stage_at: new Date().toISOString() })]).catch(warnFailure("progress update"));
         };
         // Word-by-word answers: the text written so far is saved periodically
         // while the job is pending, so the page can show it growing without WAL churn.
@@ -704,7 +710,7 @@ export function createAiRouter({
           partialSaved = partialText;
           partialAt = Date.now();
           db.query("UPDATE ai_messages SET content = $2, meta = COALESCE(meta, '{}'::jsonb) || $3::jsonb, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, partialText, JSON.stringify({ stage: "writing", streaming: Boolean(partialText) })]).catch(() => {});
+            [pending.id, partialText, JSON.stringify({ stage: "writing", streaming: Boolean(partialText) })]).catch(warnFailure("partial update"));
         };
         const onPartial = (textSoFar) => {
           if (settled) return;
@@ -720,8 +726,8 @@ export function createAiRouter({
           controller.abort();
           const failureCode = code || error?.code || "AI_FAILED";
           await db.query("UPDATE ai_messages SET status = 'failed', content = $2, meta = $3::jsonb, updated_at = NOW() WHERE id = $1 AND status = 'pending'",
-            [pending.id, message, JSON.stringify({ code: failureCode, request_id: requestId || undefined })]).catch(() => {});
-          await finishUsage(db, jobUsage, "failed").catch(() => {});
+            [pending.id, message, JSON.stringify({ code: failureCode, request_id: requestId || undefined })]).catch(warnFailure("failure status update"));
+          await finishUsage(db, jobUsage, "failed").catch(warnFailure("usage finish"));
           await logAiIncident(db, {
             error: error || Object.assign(new Error(message), { code: failureCode }),
             code: failureCode, stage, mode, requestId, uid: req.user.uid, env,
@@ -788,7 +794,7 @@ export function createAiRouter({
               resultMeta.exam_draft_error = String(draftError?.code || "EXAM_CREATE_FAILED");
               content = known ? draftError.message : "The examination could not be saved as a draft. Please try again.";
               await logAiIncident(db, { error: draftError, code: resultMeta.exam_draft_error, stage: "saving", mode, requestId, uid: req.user.uid, env,
-                detail: { draft: true, conversation_id: String(conversation.id) } }).catch(() => {});
+                detail: { draft: true, conversation_id: String(conversation.id) } }).catch(warnFailure("draft event"));
             }
           }
           await db.query(
@@ -801,7 +807,7 @@ export function createAiRouter({
               text: content,
               messageId: pending.id,
               conversationId: conversation.id
-            }).catch(() => {});
+            }).catch(warnFailure("activity write"));
           }
           // Continuous conversational memory: the exchange is stored as
           // unassessed evidence and summarised into its learning session. It
@@ -816,7 +822,7 @@ export function createAiRouter({
               answer: content,
               messageId: pending.id,
               evidence: { task: options.task || null, exam_hall: false }
-            }).catch(() => {});
+            }).catch(warnFailure("activity write"));
           }
           // Asking the student to choose a course is not counted as a use.
           await finishUsage(db, jobUsage, result.needsCourse ? "failed" : "completed", { provider: result.provider, model: result.model });
@@ -841,11 +847,11 @@ export function createAiRouter({
       }, () => {
         // The job has left the queue and is now running: clear the position hint.
         db.query("UPDATE ai_messages SET meta = COALESCE(meta, '{}'::jsonb) || $2::jsonb WHERE id = $1 AND status = 'pending'",
-          [pending.id, JSON.stringify({ queued: false, started: true })]).catch(() => {});
+          [pending.id, JSON.stringify({ queued: false, started: true })]).catch(warnFailure("queue status update"));
       });
       if (!accepted) {
         liveJobs.remove(pending.id);
-        await db.query("UPDATE ai_messages SET status = 'failed', content = 'Fire Counsel Ai is full right now. Please try again in a moment.', updated_at = NOW() WHERE id = $1", [pending.id]).catch(() => {});
+        await db.query("UPDATE ai_messages SET status = 'failed', content = 'Fire Counsel Ai is full right now. Please try again in a moment.', updated_at = NOW() WHERE id = $1", [pending.id]).catch(warnFailure("queue failure update"));
         throw new AiError(503, "Fire Counsel Ai is handling many requests right now. Please try again in a moment.", "AI_QUEUE_FULL");
       }
       usageId = null;
@@ -854,7 +860,7 @@ export function createAiRouter({
       res.status(202).json({ data: { conversation, messages: [messageRow(userMessage), messageRow(pending)], request_id: requestId, queue_position: queueAhead } });
     } catch (error) {
       if (lockedConversationId) activeConversations.delete(lockedConversationId);
-      if (usageId) await finishUsage(db, usageId, "failed").catch(() => {});
+      if (usageId) await finishUsage(db, usageId, "failed").catch(warnFailure("usage finish"));
       // Administrative trail: which layer failed, with the request id that ties
       // the student's screenshot to the server log and alert email.
       if (!["VALIDATION_ERROR", "NOT_FOUND", "BUSY", "EMAIL_NOT_VERIFIED"].includes(String(error?.code || ""))) {

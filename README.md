@@ -10,7 +10,7 @@
 
 ## Run the app safely
 
-Requirements: Node.js **22.22.1+**, npm, and Python 3. Install each package's locked dependencies:
+Requirements: Node.js **22.22.3+**, npm, and Python 3. Install each package's locked dependencies:
 
 ```bash
 npm ci
@@ -82,7 +82,7 @@ npm --prefix backend audit
 npm --prefix firebase audit
 ```
 
-The Firebase development toolchain requires Node.js 22.22.1+ and still has known moderate `glob`/`minimatch`/archiver advisories; see [STATUS.md](STATUS.md). Do not force an untested dependency downgrade or override just to hide audit warnings.
+The Firebase development toolchain requires Node.js 22.22.3+ and still has known moderate `glob`/`minimatch`/archiver advisories; see [STATUS.md](STATUS.md). Do not force an untested dependency downgrade or override just to hide audit warnings.
 
 ## What is implemented
 

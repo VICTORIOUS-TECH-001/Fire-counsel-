@@ -5,7 +5,7 @@ Welcome! This guide helps you set up the project, understand the architecture, a
 ## 🚀 Quick Start
 
 ### Prerequisites
-- **Node.js 22.22.1+** (check `package.json` engines)
+- **Node.js 22.22.3+** (see `.nvmrc`; 22.22.1 cannot load the API's ESM-only `jose` dependency)
 - **Python 3.12+** (for dev server and tests)
 - **Firebase CLI** (for Firestore rules testing)
 - **Neon PostgreSQL** (for database migrations)
