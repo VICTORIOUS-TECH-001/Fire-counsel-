@@ -84,11 +84,11 @@ test("AI section uses the exact owner copy, reference labels and gated AI links 
   await expect(page.locator("#home-ai-closing")).toHaveText(copy.closing);
   await expect(page.locator(".home-ai-chip")).toHaveText(copy.chips);
   await expect(page.locator("#home-ai [data-ai-entry]")).toHaveCount(8);
-  for (const link of await page.locator("#home-ai [data-ai-entry]").all()) await expect(link).toHaveAttribute("href", "./ai.html");
+  for (const link of await page.locator("#home-ai [data-ai-entry]").all()) await expect(link).toHaveAttribute("href", "./ai");
   await expect(page.locator("#learning + #home-ai + #cases")).toHaveCount(1);
   await expect(page.locator("#home h1")).toHaveText("Fire Counsel Ai");
   await expect(page.locator("#home a")).toHaveCount(2);
-  await expect(page.locator("#home a").first()).toHaveAttribute("href", "./auth.html?mode=login");
+  await expect(page.locator("#home a").first()).toHaveAttribute("href", "./auth?mode=login");
   await expect(page.getByRole("tab")).toHaveCount(4);
   await expect(page.locator("#brand-image")).toHaveAttribute("src", bundled.brand.markImage);
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
@@ -217,7 +217,7 @@ test("signed-out AI button uses Google-only sign-in and safely continues to ai.h
   await home(page, { user: null });
   await page.route("**/api/v1/profile", route => json(route, { data: { full_name: student.displayName, email: student.email, installation: { registered: true } } }));
   await page.locator(".home-ai-open").click();
-  await expect(page).toHaveURL(/\/auth\.html\?next=ai\.html$/);
+  await expect(page).toHaveURL(/\/auth\?next=ai$/);
   await expect(page.locator("#google-signin-button")).toBeVisible();
   await expect(page.locator("input[type=password]")).toHaveCount(0);
   await page.locator("#google-signin-button").click();
@@ -226,7 +226,7 @@ test("signed-out AI button uses Google-only sign-in and safely continues to ai.h
   // Model Firebase persistence at the SDK boundary on the next document.
   await stubAuth(page, { user: student });
   await page.locator("#continue-button").click();
-  await expect(page).toHaveURL(/\/ai\.html$/);
+  await expect(page).toHaveURL(/\/ai$/);
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
   expect(aiRequests).toEqual([], "opening the AI app does not send prompts or make a provider request");
 });
@@ -235,7 +235,7 @@ for (const label of copy.chips) {
   test(`the orbit label ${label} checks authentication before opening AI`, async ({ page }) => {
     await home(page, { user: null });
     await page.getByRole("link", { name: `Open Fire Counsel Ai: ${label}`, exact: true }).click();
-    await expect(page).toHaveURL(/\/auth\.html\?next=ai\.html$/);
+    await expect(page).toHaveURL(/\/auth\?next=ai$/);
     await expect(page.locator("#google-signin-button")).toBeVisible();
   });
 }
@@ -243,7 +243,7 @@ for (const label of copy.chips) {
 test("a verified Google user opens the existing AI page directly from the central flame", async ({ page }) => {
   await home(page, { user: student });
   await page.locator(".home-ai-core-link").click();
-  await expect(page).toHaveURL(/\/ai\.html$/);
+  await expect(page).toHaveURL(/\/ai$/);
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
 });
 
@@ -251,7 +251,7 @@ test("a password session with Google linked and a past offline marker still has 
   await home(page, { user: { ...student, signInProvider: "password" } });
   await page.evaluate(() => localStorage.setItem("fire-counsel-auth-gate-v2", "synthetic-student"));
   await page.locator(".home-ai-open").click();
-  await expect(page).toHaveURL(/\/auth\.html\?next=ai\.html$/);
+  await expect(page).toHaveURL(/\/auth\?next=ai$/);
   await expect(page.locator("#auth-message")).toContainText("did not sign in with Google");
   await expect(page.locator("#continue-button")).toBeHidden();
 });
@@ -272,7 +272,7 @@ test("sign-out during a pending Google check cannot send a late result to AI or 
     window.__auth.setUser(null);
     window.__auth.pendingChecks.forEach(resolve => resolve(true));
   });
-  await expect(page).toHaveURL(/\/auth\.html\?next=ai\.html$/);
+  await expect(page).toHaveURL(/\/auth\?next=ai$/);
   await expect(page.locator("#continue-button")).toBeHidden();
 });
 
@@ -282,9 +282,9 @@ for (const remembered of [false, true]) {
     if (remembered) await page.evaluate(() => localStorage.setItem("fire-counsel-auth-gate-v2", "synthetic-student"));
     await page.route("**/firebase/auth-client.mjs", route => route.abort("blockedbyclient"));
     await page.locator(".home-ai-open").click();
-    await expect(page).toHaveURL(/\/ai\.html$/);
+    await expect(page).toHaveURL(/\/ai$/);
     await expect(page.locator("body")).toHaveAttribute("data-auth-gate", remembered ? "unlocked" : "locked");
-    if (!remembered) await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth.html?next=ai.html");
+    if (!remembered) await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth?next=ai");
   });
 }
 
@@ -304,7 +304,7 @@ test("a stalled auth SDK import has a bounded check and falls back to the still-
     await expect(page.locator("#home-ai")).toHaveAttribute("aria-busy", "true");
     // Advance the actual 8-second network budget, not a test sleep/retry.
     await page.clock.fastForward(8001);
-    await expect(page).toHaveURL(/\/ai\.html$/);
+    await expect(page).toHaveURL(/\/ai$/);
     await page.bringToFront();
     await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
   } finally { release(); }
@@ -338,7 +338,7 @@ test("keyboard focus freezes the orbit, shows its focus ring and activates Googl
   await expect(page.locator(".home-ai-orbit")).toHaveCSS("animation-play-state", "paused");
   await expect(chip).toHaveCSS("animation-play-state", "paused");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/auth\.html\?next=ai\.html$/);
+  await expect(page).toHaveURL(/\/auth\?next=ai$/);
 });
 
 test("a legacy five-label publish keeps custom copy and adds Cases without rewriting stored content", async ({ page }) => {
@@ -347,7 +347,7 @@ test("a legacy five-label publish keeps custom copy and adds Cases without rewri
   await home(page, { content: legacy });
   await expect(page.locator(".home-ai-chip")).toHaveText([...legacy.aiSpotlight.chips, "Cases"]);
   await expect(page.locator("#home-ai button")).toHaveCount(0);
-  await expect(page.locator(".home-ai-chip").last()).toHaveAttribute("href", "./ai.html");
+  await expect(page.locator(".home-ai-chip").last()).toHaveAttribute("href", "./ai");
   expect(await page.evaluate(() => window.__firestore.document.aiSpotlight.chips)).toEqual(legacy.aiSpotlight.chips);
   expect(await page.evaluate(() => window.__firestore.writes)).toEqual([]);
 });
@@ -367,7 +367,7 @@ test("static markup and old published documents retain the AI section and protec
   await expect(page.locator("#home-ai [data-ai-entry]")).toHaveCount(8);
   await expect(page.locator(".home-ai-flame svg")).toBeVisible();
   await page.locator(".home-ai-open").click();
-  await expect(page).toHaveURL(/\/ai\.html$/);
+  await expect(page).toHaveURL(/\/ai$/);
   await page.waitForLoadState("domcontentloaded");
   await page.bringToFront();
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
@@ -403,7 +403,7 @@ test("long AI edits are safe text and cannot change destinations or overlap at r
     for (const { pills } of await sampleFullOrbit(page, 1000)) expectPillsFit(pills, width);
     await expectNoHorizontalOverflow(page);
   }
-  for (const link of await page.locator("#home-ai [data-ai-entry]").all()) await expect(link).toHaveAttribute("href", "./ai.html");
+  for (const link of await page.locator("#home-ai [data-ai-entry]").all()) await expect(link).toHaveAttribute("href", "./ai");
   expect(await page.evaluate(() => window.__firestore.writes)).toEqual([]);
 });
 
@@ -412,7 +412,7 @@ test.describe("touch AI entry", () => {
   test("a tap on an orbit label opens AI for a Google-authenticated student", async ({ page }) => {
     await home(page, { user: student });
     await page.getByRole("link", { name: "Open Fire Counsel Ai: Cases", exact: true }).tap();
-    await expect(page).toHaveURL(/\/ai\.html$/);
+    await expect(page).toHaveURL(/\/ai$/);
     await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
   });
 });

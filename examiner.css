@@ -52,6 +52,11 @@ a { color: inherit; }
 .ex-muted { color: var(--muted); }
 
 /* ------------------------------------------------------------------ top bar */
+/* The page toggles visibility with the hidden attribute, and author display
+   rules (e.g. .ex-top-progress { display: inline-flex }) would otherwise
+   override it. */
+.fc-examiner [hidden] { display: none !important; }
+
 .ex-top {
   position: sticky; top: 0; z-index: 40;
   display: flex; align-items: center; gap: 12px;
@@ -966,6 +971,9 @@ body.fc-examiner .fc-pre-status em { color: var(--orange); }
 @media (max-width: 429px) {
   body.fc-examiner { --top-h: 76px; }
   .ex-top { padding-left: 11px; padding-right: 11px; gap: 8px; }
+  /* The header carries too much for phones (menu, brand, create, clock pill,
+     bell, avatar): the drawer has the same Create Exam link. */
+  .ex-top-create { display: none; }
   .ex-round { width: 38px; height: 38px; border-radius: 11px; }
   body.fc-examiner .ex-brand-emblem { width: 32px; height: 38px; }
   body.fc-examiner .ex-brand-copy strong { font-size: 11.5px; letter-spacing: .1em; }

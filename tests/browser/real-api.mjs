@@ -78,8 +78,11 @@ async function serve(routes) {
       return page.route(pattern, handler);
     },
     async close() {
-      // A page may still be loading something when its test ends.
-      for (const page of pages) await page.unrouteAll({ behavior: "wait" });
+      // A page may still be loading something when its test ends — or may
+      // already be closed, as when a test opens a second page itself.
+      for (const page of pages) {
+        try { await page.unrouteAll({ behavior: "wait" }); } catch { /* the test already closed this page */ }
+      }
       await new Promise(resolve => server.close(resolve));
     }
   };

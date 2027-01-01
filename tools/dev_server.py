@@ -105,8 +105,20 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
         reader = None if case_portal or legacy_case_entry else READER_LINK.match(url_path)
         case_query = urlsplit(self.path).query
         canonical_case_url = f"/cases/?{case_query}" if case_query else "/cases/"
+        # A plain 301 to the canonical page must keep the query string; the
+        # reader hint and redirects that carry their own query are complete on
+        # their own and win.
+        plain = REDIRECTS.get(url_path)
+        merged = None
+        if plain:
+            if case_query and "?" not in plain:
+                merged = f"{plain}?{case_query}"
+            elif case_query:
+                merged = f"{plain}&{case_query}"
+            else:
+                merged = plain
         redirect = canonical_case_url if legacy_case_entry else (None if case_portal else (
-            f"/library.html?view=reader&doc={reader.group(1)}" if reader else REDIRECTS.get(url_path)
+            f"/library.html?view=reader&doc={reader.group(1)}" if reader else merged
         ))
         if redirect:
             self.send_response(301)
@@ -115,13 +127,22 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return BytesIO(b"")
         if url_path == "/exam-results":
+            target = "/exam-results/dashboard" + (f"?{case_query}" if case_query else "")
             self.send_response(301)
-            self.send_header("Location", "/exam-results/dashboard")
+            self.send_header("Location", target)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return BytesIO(b"")
         # The replacement Case Portal is one static SPA shell. Keep clean case
         # links in the address bar and let the offline React app select the case.
+        # Clean page addresses are served in place, mirroring the production
+        # Express server (backend/src/website.js): /ai serves ai.html at the
+        # clean address, and the .html file itself keeps working.
+        if re.fullmatch(r"/[a-z0-9][a-z0-9-]*", url_path):
+            candidate = f"{url_path.lstrip('/')}.html"
+            if candidate in PUBLIC_FILES:
+                self.path = f"/{candidate}"
+                url_path = self.path
         if case_portal:
             self.path = "/cases/index.html"
         if re.fullmatch(r"/exam-results/(?:dashboard|[0-9a-fA-F-]{36})", url_path):

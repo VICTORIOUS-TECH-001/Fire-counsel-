@@ -180,7 +180,7 @@ test('SMAS does not expose management data to signed-out or non-admin users', as
 
 test('SMAS is linked from Admin Studio, is server-protected and lets admins remove demo accounts', async ({ page }) => {
   const html = await (await page.request.get('/admin.html')).text();
-  expect(html).toContain('id="smas-suite-link" href="./smas.html"');
+  expect(html).toContain('id="smas-suite-link" href="./smas"');
   await stubAuth(page, { user: admin });
   let deleted = false;
   await page.route('**/api/v1/**', async (route) => {

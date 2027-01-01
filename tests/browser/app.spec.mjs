@@ -14,7 +14,7 @@ test("public homepage renders its single hero, case desk action and mobile navig
   await expect(page.locator("#hero-slides, #hero-count, #slide-next")).toHaveCount(0);
   await expect(page.locator("#learning-cards > *")).toHaveCount(4);
   await expect(page.locator("#case-cta")).toHaveText("Open case desk ↗");
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
   await expect(page.locator("#articles, #resources, #privacy-note")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#nav-toggle").click();
@@ -30,7 +30,7 @@ test("retired local-study page returns 404 while private pages stay gated when s
   await stubAuth(page, { user: null });
   await page.goto("/ai.html");
   await expect(page.locator("#auth-gate")).toBeVisible();
-  await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth.html?next=ai.html");
+  await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth?next=ai");
   await expect(page.locator("#ai-workspace")).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
