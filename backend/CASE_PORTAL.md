@@ -53,6 +53,37 @@ Seeded records are published but carry `verification_status = 'unverified'`.
 Verify each citation and holding in Admin Studio before students rely on it, and
 replace the seed file with your own when you have a curated list.
 
+### Importing a judgment PDF
+
+`backend/scripts/import-case.js` turns one judgment PDF into one case, using the
+same pipeline as Admin Studio's upload (pdf.js text layer → stored bytes →
+`full_text`), so a batch of judgments can be imported from files instead of the
+form.
+
+```sh
+npm --prefix backend run db:import-case -- ./judgment.pdf \
+  --name "NBCI v Integrated Gas Nigeria Ltd & Anor" \
+  --citation "[2005] 14 NWLR (Pt 945) 484" \
+  --court "Supreme Court of Nigeria" --year 2005 --subject Contract \
+  --topics "waiver, pleadings" --keywords "waiver, breach" \
+  --publish
+```
+
+- `--name` is required: the public address (`/cases/<slug>`) is derived from it
+  and the citation year. `--citation`, `--court`, `--jurisdiction`, `--year`,
+  `--subject`, `--topics`, `--keywords`, `--summary`, `--slug` and `--file-name`
+  are optional.
+- The import is a **draft** by default. Add `--publish`, or publish it later in
+  Admin Studio. `--update` replaces the judgment and details of a case that is
+  already in the database; without it the importer refuses to overwrite.
+- The PDF must be a real PDF (checked from its bytes, not its name), unlocked,
+  and within the API's 20 MB / 900-page limits. A scanned PDF with no text layer
+  is still attached, and the run reports `scanned pages` so the text can be
+  pasted in Admin Studio.
+- With R2 or Supabase configured the bytes go there; otherwise they are stored
+  in `case_portal_files` and served from `/case-files/<slug>.pdf`, which the
+  portal caches for offline reading.
+
 ## Publishing and offline synchronization
 
 **Admin Studio → Database cases** provides the authenticated form for creating,
@@ -98,6 +129,9 @@ detail implementation (`backend/src/services/cases/render.js` and
 
 - `backend/test/cases.test.js` — migration, validation, API, full-text sync,
   both PDF routes and the `/cases/<slug>` portal page (PGlite, no network).
+- `backend/test/import-case.test.js` — a judgment PDF becomes a published case
+  with its text layer stored, the bytes kept, drafts staying private, `--update`
+  replacing in place and non-PDFs being refused (PGlite, no network).
 - `backend/test/seed-cases.test.js` — the starter set seeds once, derives clean
   addresses, never duplicates a case, refreshes on `--update`, writes nothing on
   `--dry-run` and stays unpublished with `--draft` (PGlite, no network).

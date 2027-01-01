@@ -15,7 +15,8 @@
     "db:tables": "node scripts/list-tables.js",
     "db:health": "node scripts/db-health.js",
     "db:migrate": "node scripts/migrate.js",
-    "db:seed-cases": "node scripts/seed-cases.js"
+    "db:seed-cases": "node scripts/seed-cases.js",
+    "db:import-case": "node scripts/import-case.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",
