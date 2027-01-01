@@ -15,7 +15,7 @@ test("robots.txt keeps the public site open to search and AI crawlers, keeps dat
   assert.equal((robots.match(/User-agent:/g) || []).length, 1, "robots.txt has exactly one User-agent group");
   assert.ok(robots.includes("User-agent: *"), "robots.txt declares the catch-all group");
   assert.match(robots, /Allow: \//);
-  for (const path of ["/api/", "/media/", "/vendor/", "/admin", "/auth", "/complete-profile", "/ai", "/examiner", "/sas"]) {
+  for (const path of ["/api/", "/media/", "/vendor/", "/admin", "/auth", "/login", "/signin", "/sign-in", "/complete-profile", "/ai", "/examiner", "/exam-results", "/sas", "/smas", "/splash-preview", "/student-workspace", "/dashboard"]) {
     assert.ok(robots.includes(`Disallow: ${path}`), `robots.txt disallows ${path}`);
   }
   assert.ok(!robots.includes("/study.html"), "robots.txt no longer references retired study.html");
@@ -30,7 +30,10 @@ test("llms.txt gives AI assistants a clear, factual summary and brand disambigua
   assert.match(llms, /independent of wildfire litigation practices and the Foundation for Individual Rights and Expression \(FIRE/i);
   assert.ok(llms.includes(`${SITE}/about`), "llms.txt links to About page");
   assert.ok(llms.includes(`${SITE}/features`), "llms.txt links to Features page");
-  assert.ok(llms.includes(`${SITE}/publications`), "llms.txt links to Publications");
+  assert.ok(llms.includes(`${SITE}/publications/`), "llms.txt links to the canonical Publications portal");
+  for (const path of ["/social", "/privacy", "/terms"]) {
+    assert.ok(llms.includes(`${SITE}${path}`), `llms.txt links to ${path}`);
+  }
 });
 
 test("sitemap.xml lists only canonical, indexable public pages on the primary host", () => {
@@ -41,11 +44,14 @@ test("sitemap.xml lists only canonical, indexable public pages on the primary ho
   for (const loc of locs) {
     assert.ok(loc.startsWith(`${SITE}/`), `${loc} is on the primary host`);
   }
-  for (const required of [`${SITE}/`, `${SITE}/about`, `${SITE}/features`, `${SITE}/publications`, `${SITE}/library`]) {
+  for (const required of [`${SITE}/`, `${SITE}/about`, `${SITE}/features`, `${SITE}/publications/`, `${SITE}/cases/`, `${SITE}/library`, `${SITE}/social`, `${SITE}/privacy`, `${SITE}/terms`]) {
     assert.ok(locs.includes(required), `sitemap lists ${required}`);
   }
-  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
+  for (const page of ["admin.html", "sas.html", "smas.html", "auth.html", "complete-profile.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
     assert.ok(!locs.some(loc => loc.includes(page)), `sitemap never lists ${page}`);
+  }
+  for (const path of ["/admin", "/auth", "/complete-profile", "/ai", "/examiner", "/exam-results", "/sas", "/smas", "/splash-preview", "/student-workspace", "/dashboard"]) {
+    assert.ok(!locs.some(loc => new URL(loc).pathname.startsWith(path)), `sitemap never lists ${path}`);
   }
 });
 
@@ -106,8 +112,26 @@ test("about.html and features.html are ungated, indexable public pages with cano
   }
 });
 
+test("public informational pages share canonical custom-domain social metadata", () => {
+  for (const [page, path] of [
+    ["index.html", "/"], ["about.html", "/about"], ["features.html", "/features"],
+    ["library.html", "/library"], ["privacy.html", "/privacy"], ["terms.html", "/terms"],
+    ["social.html", "/social"], ["cases.html", "/cases/"]
+  ]) {
+    const html = read(page);
+    assert.ok(html.includes(`<link rel="canonical" href="${SITE}${path}">`), `${page}: canonical`);
+    assert.ok(html.includes(`<meta property="og:url" content="${SITE}${path}">`), `${page}: og:url`);
+    assert.ok(html.includes('<meta property="og:type" content="website">'), `${page}: og:type`);
+    assert.ok(html.includes('<meta property="og:title"'), `${page}: og:title`);
+    assert.ok(html.includes('<meta property="og:description"'), `${page}: og:description`);
+    assert.match(html, /<meta property="og:image" content="https:\/\/firecounselai\.com\.ng\//, `${page}: og:image`);
+    assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image">'), `${page}: twitter card`);
+    assert.match(html, /<meta name="twitter:image" content="https:\/\/firecounselai\.com\.ng\//, `${page}: twitter:image`);
+  }
+});
+
 test("app screens stay out of search results with noindex meta tags", () => {
-  for (const page of ["admin.html", "sas.html", "auth.html", "complete-profile.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html"]) {
+  for (const page of ["admin.html", "sas.html", "smas.html", "auth.html", "complete-profile.html", "ai.html", "examiner.html", "exam-results.html", "splash-preview.html", "student-workspace/index.html", "student-workspace/preview-profile.html", "assets/student-workspace/index.html"]) {
     assert.match(read(page), /<meta[^>]+name="robots"[^>]+content="noindex,nofollow"|<meta[^>]+content="noindex,nofollow"[^>]+name="robots"/,
       `${page} carries noindex,nofollow`);
   }

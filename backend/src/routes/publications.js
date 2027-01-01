@@ -28,12 +28,18 @@ const PUBLIC_DISALLOWED_PATHS = [
   "/api/",
   "/admin",
   "/auth",
+  "/login",
+  "/signin",
+  "/sign-in",
   "/complete-profile",
   "/ai",
   "/examiner",
   "/exam-results",
   "/sas",
+  "/smas",
   "/splash-preview",
+  "/student-workspace",
+  "/dashboard",
   "/media/",
   "/vendor/"
 ];
@@ -72,7 +78,7 @@ function buildLlmsText(env) {
       `- Official website: ${base}/`,
       `- About: ${base}/about`,
       `- Features: ${base}/features`,
-      `- Publications: ${base}/publications`,
+      `- Publications: ${base}/publications/`,
       `- Library: ${base}/library`,
       ""
     ].join("\n");
@@ -272,9 +278,12 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
           { loc: `${base}/`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "1.0" },
           { loc: `${base}/about`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.9" },
           { loc: `${base}/features`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "0.9" },
-          { loc: `${base}/publications`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
+          { loc: `${base}/publications/`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
           { loc: `${base}/cases/`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
-          { loc: `${base}/library`, lastmod: "2026-12-23", changefreq: "weekly", priority: "0.8" }
+          { loc: `${base}/library`, lastmod: "2026-12-23", changefreq: "weekly", priority: "0.8" },
+          { loc: `${base}/social`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.7" },
+          { loc: `${base}/privacy`, lastmod: STATIC_LASTMOD, changefreq: "yearly", priority: "0.3" },
+          { loc: `${base}/terms`, lastmod: STATIC_LASTMOD, changefreq: "yearly", priority: "0.3" }
         ];
         // One entry per published case page, so a search engine discovers
         // every case without waiting for a link to be crawled.

@@ -29,3 +29,8 @@
 /cases/     /cases/index.html  200
 /cases.html /cases/  301
 /cases/*    /cases/index.html  200
+/publications/library /publications/ 301
+/publications /publications/ 301
+/publications.html /publications/ 301
+/publications/ /publications/index.html 200
+/publications/* /publications/index.html 200

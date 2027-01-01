@@ -189,8 +189,17 @@ export async function recordView({ poolProvider, configured, slug }) {
     "UPDATE legal_cases SET views = COALESCE(views, 0) + 1 WHERE slug = $1 AND portal_status = 'published'", [slug]);
 }
 
+export function sampleSitemapCases(samples = SAMPLE_CASES) {
+  // The bundled samples are readable in the unconfigured preview too, but a
+  // sample explicitly marked noindex must stay out of the sitemap just as it
+  // does in Neon. Missing slugs cannot form a canonical case URL.
+  return samples
+    .filter((item) => item.slug && item.indexable !== false)
+    .map((item) => ({ slug: item.slug, updated_at: null, published_at: null }));
+}
+
 export async function sitemapCases({ poolProvider, configured }) {
-  if (!configured()) return SAMPLE_CASES.map((item) => ({ slug: item.slug, updated_at: null, published_at: null }));
+  if (!configured()) return sampleSitemapCases();
   const { rows } = await poolProvider().query(
     `SELECT slug, updated_at, published_at FROM legal_cases
       WHERE portal_status = 'published' AND slug IS NOT NULL AND indexable

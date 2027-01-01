@@ -227,8 +227,8 @@ export function breadcrumbJsonLd(crumb, env = process.env) {
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: `${publicBaseUrl(env)}/` },
-      { "@type": "ListItem", position: 2, name: "Publications", item: `${publicBaseUrl(env)}/publications` },
-      ...(crumb.category ? [{ "@type": "ListItem", position: 3, name: crumb.category, item: `${publicBaseUrl(env)}/publications?category=${encodeURIComponent(crumb.category)}` }] : []),
+      { "@type": "ListItem", position: 2, name: "Publications", item: `${publicBaseUrl(env)}/publications/` },
+      ...(crumb.category ? [{ "@type": "ListItem", position: 3, name: crumb.category, item: `${publicBaseUrl(env)}/publications/?category=${encodeURIComponent(crumb.category)}` }] : []),
       ...(crumb.title ? [{ "@type": "ListItem", position: crumb.category ? 4 : 3, name: crumb.title, item: canonicalUrl(crumb.slug, env) }] : [])
     ]
   }).replace(/</g, "\\u003c");
