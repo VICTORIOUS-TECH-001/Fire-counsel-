@@ -1,23 +1,17 @@
-import { SAMPLE_CASES, type LegalCase } from '../data/cases';
+import { type LegalCase } from '../data/cases';
 import { fetchPublishedCases } from './publishedCases';
-
-export const CASE_PACK_FORMAT = 'fire-counsel-case-pack';
-export const CASE_PACK_VERSION = 1;
 
 const DB_NAME = 'fire-counsel-case-portal';
 const DB_VERSION = 1;
-const CASES_STORE = 'cases';
 const META_STORE = 'meta';
-const LOCAL_CASES_KEY = 'fc_case_portal_offline_cases_v1';
 const LOCAL_SNAPSHOT_KEY = 'fc_case_portal_offline_library_v1';
 const IMAGE_CACHE = 'fire-counsel-case-images-v1';
 const PDF_CACHE = 'fire-counsel-case-pdfs-v1';
 
-export type CaseSource = 'bundled' | 'published' | 'admin' | 'imported';
-
+/** Only records published through Admin Studio are visible to students. */
 export interface StoredCase extends LegalCase {
-  source: CaseSource;
-  published: boolean;
+  source: 'published';
+  published: true;
   updatedAt: string;
 }
 
@@ -25,13 +19,6 @@ export interface LibrarySnapshot {
   key: 'current';
   cases: StoredCase[];
   downloadedAt: string;
-}
-
-export interface CasePack {
-  format: typeof CASE_PACK_FORMAT;
-  version: number;
-  exportedAt: string;
-  cases: StoredCase[];
 }
 
 export interface DownloadResult {
@@ -50,8 +37,7 @@ export function placeholderImage(): string {
   return isDeployedCasesPath() ? '/cases/case-placeholder.svg' : '/case-placeholder.svg';
 }
 
-/** A complete, harmless starting point for the offline admin form. */
-export function blankCase(): LegalCase {
+function emptyCase(): LegalCase {
   return {
     id: '',
     title: '',
@@ -80,7 +66,7 @@ export function blankCase(): LegalCase {
     likes: 0,
     saves: 0,
     shares: 0,
-    trendingLabel: 'Admin case',
+    trendingLabel: 'Published case',
     accentColor: '#FF8A00',
     application: {
       examFocus: '',
@@ -133,9 +119,8 @@ function imageValue(value: unknown): string {
   const fallback = placeholderImage();
   const image = text(value).trim() || fallback;
   if (image === '/case-placeholder.svg' || image === '/cases/case-placeholder.svg') return fallback;
-  // Drive data and older case packs use root-relative source paths. The
-  // production bundle copies those files below /cases, so normalize them here
-  // as well as in the Vite output rewrite.
+  // The production bundle keeps the bundled artwork below /cases. This is
+  // artwork only; it never makes a bundled case record visible to students.
   if (isDeployedCasesPath() && image.startsWith('/src/assets/')) return `/cases${image}`;
   if (image.startsWith('/') || /^https?:\/\//i.test(image) || /^data:image\/(?:jpeg|png|webp);base64,/i.test(image)) {
     return image;
@@ -161,24 +146,24 @@ function normaliseComments(value: unknown): LegalCase['comments'] {
   }).filter((comment) => comment.text);
 }
 
-/** Normalise imported data instead of trusting arbitrary JSON in the browser. */
-export function normaliseCase(value: unknown, source: CaseSource = 'imported'): StoredCase {
+/** Normalise one public API record without trusting browser-authored data. */
+export function normaliseCase(value: unknown): StoredCase {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('Each case in a case pack must be an object.');
+    throw new Error('Each published case must be an object.');
   }
   const raw = value as Partial<LegalCase> & {
-    source?: CaseSource;
-    published?: boolean;
-    updatedAt?: string;
+    source?: unknown;
+    published?: unknown;
+    updatedAt?: unknown;
     obiter_dicta?: unknown;
     full_text?: unknown;
   };
-  const base = blankCase();
+  const base = emptyCase();
   const title = text(raw.title || raw.shortTitle).trim();
-  if (!title) throw new Error('Every case needs a case title.');
+  if (!title) throw new Error('Every published case needs a case title.');
   const application = raw.application && typeof raw.application === 'object' ? raw.application : base.application;
   const id = slugifyCase(text(raw.id) || title);
-  const normalised: StoredCase = {
+  return {
     ...base,
     ...raw,
     id,
@@ -215,7 +200,7 @@ export function normaliseCase(value: unknown, source: CaseSource = 'imported'): 
     likes: numberValue(raw.likes),
     saves: numberValue(raw.saves),
     shares: numberValue(raw.shares),
-    trendingLabel: text(raw.trendingLabel) || 'Admin case',
+    trendingLabel: text(raw.trendingLabel) || 'Published case',
     accentColor: text(raw.accentColor) || '#FF8A00',
     application: {
       examFocus: text(application.examFocus),
@@ -229,15 +214,10 @@ export function normaliseCase(value: unknown, source: CaseSource = 'imported'): 
       distinguishWith: text(application.distinguishWith),
     },
     comments: normaliseComments(raw.comments),
-    source,
-    published: raw.published !== false,
+    source: 'published',
+    published: true,
     updatedAt: text(raw.updatedAt) || new Date().toISOString(),
   };
-  return normalised;
-}
-
-function bundledCases(): StoredCase[] {
-  return SAMPLE_CASES.map((item) => normaliseCase(item, 'bundled'));
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -246,9 +226,8 @@ function openDatabase(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
-      if (!database.objectStoreNames.contains(CASES_STORE)) {
-        database.createObjectStore(CASES_STORE, { keyPath: 'id' });
-      }
+      // The old cases object store is deliberately unused. Existing local
+      // authoring records are ignored; only the published meta snapshot remains.
       if (!database.objectStoreNames.contains(META_STORE)) {
         database.createObjectStore(META_STORE, { keyPath: 'key' });
       }
@@ -273,38 +252,11 @@ async function idbRequest<T>(storeName: string, mode: IDBTransactionMode, operat
   });
 }
 
-async function idbPutCases(cases: StoredCase[]): Promise<void> {
-  const database = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction(CASES_STORE, 'readwrite');
-    const store = transaction.objectStore(CASES_STORE);
-    // This is a replace operation, not an append: deleting the final case
-    // must remove its IndexedDB row too, rather than leaving it resurrected
-    // ahead of the localStorage fallback on the next read.
-    store.clear();
-    cases.forEach((item) => store.put(item));
-    transaction.oncomplete = () => {
-      database.close();
-      resolve();
-    };
-    transaction.onerror = () => {
-      database.close();
-      reject(transaction.error || new Error('Could not save the offline cases.'));
-    };
-    transaction.onabort = () => {
-      database.close();
-      reject(transaction.error || new Error('The offline case save was stopped.'));
-    };
-  });
-}
-
-async function idbPutMeta(value: LibrarySnapshot | null): Promise<void> {
+async function idbPutMeta(value: LibrarySnapshot): Promise<void> {
   const database = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(META_STORE, 'readwrite');
-    const store = transaction.objectStore(META_STORE);
-    if (value) store.put(value);
-    else store.delete('current');
+    transaction.objectStore(META_STORE).put(value);
     transaction.oncomplete = () => {
       database.close();
       resolve();
@@ -312,6 +264,10 @@ async function idbPutMeta(value: LibrarySnapshot | null): Promise<void> {
     transaction.onerror = () => {
       database.close();
       reject(transaction.error || new Error('Could not save the offline library state.'));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error('The offline library save was stopped.'));
     };
   });
 }
@@ -334,119 +290,71 @@ function writeLocal(key: string, value: unknown): void {
   }
 }
 
-async function readCustomCases(): Promise<StoredCase[]> {
-  try {
-    const rows = await idbRequest<StoredCase[]>(CASES_STORE, 'readonly', (store) => store.getAll() as IDBRequest<StoredCase[]>);
-    // An empty IndexedDB result is authoritative: it represents a deleted
-    // final case. Only an IndexedDB error should use the localStorage mirror.
-    if (Array.isArray(rows)) return rows.map((item) => normaliseCase(item, item.source || 'admin'));
-  } catch {
-    // Fall through to localStorage on browsers without IndexedDB.
+/** Read only published records, including when upgrading an older snapshot. */
+function publishedSnapshot(value: unknown): LibrarySnapshot | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as { cases?: unknown; downloadedAt?: unknown };
+  if (!Array.isArray(candidate.cases)) return null;
+  const cases: StoredCase[] = [];
+  for (const item of candidate.cases) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as { source?: unknown; published?: unknown; sample?: unknown; portal_status?: string | null };
+    if (record.source !== 'published' || record.published === false || record.sample === true
+      || (record.portal_status && record.portal_status !== 'published')) continue;
+    try {
+      cases.push(normaliseCase(item));
+    } catch {
+      // A malformed legacy row must not make the whole offline library fail.
+    }
   }
-  const local = readLocal<StoredCase[]>(LOCAL_CASES_KEY, []);
-  return Array.isArray(local) ? local.map((item) => normaliseCase(item, item.source || 'admin')) : [];
+  return {
+    key: 'current',
+    cases,
+    downloadedAt: typeof candidate.downloadedAt === 'string' ? candidate.downloadedAt : new Date(0).toISOString(),
+  };
 }
 
-async function writeCustomCases(cases: StoredCase[]): Promise<void> {
-  try {
-    await idbPutCases(cases);
-  } catch {
-    // The localStorage mirror below still gives offline authoring a fallback.
-  }
-  writeLocal(LOCAL_CASES_KEY, cases);
+function snapshotTimestamp(snapshot: LibrarySnapshot | null): number {
+  const timestamp = snapshot ? Date.parse(snapshot.downloadedAt) : Number.NaN;
+  return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
 async function readSnapshot(): Promise<LibrarySnapshot | null> {
+  let indexed: LibrarySnapshot | null = null;
   try {
-    const snapshot = await idbRequest<LibrarySnapshot | undefined>(META_STORE, 'readonly', (store) => store.get('current') as IDBRequest<LibrarySnapshot | undefined>);
-    if (snapshot && Array.isArray(snapshot.cases)) return snapshot;
+    const stored = await idbRequest<unknown>(META_STORE, 'readonly', (store) => store.get('current') as IDBRequest<unknown>);
+    indexed = publishedSnapshot(stored);
   } catch {
-    // Use the local fallback below.
+    // Use the localStorage fallback below.
   }
-  const local = readLocal<LibrarySnapshot | null>(LOCAL_SNAPSHOT_KEY, null);
-  return local && Array.isArray(local.cases) ? local : null;
+  const local = publishedSnapshot(readLocal<unknown>(LOCAL_SNAPSHOT_KEY, null));
+  // Each backend can be the only successful write during a previous sync.
+  // Choose the newest valid snapshot rather than letting an older IndexedDB
+  // row hide a newer localStorage snapshot (or vice versa).
+  if (indexed && local) return snapshotTimestamp(local) > snapshotTimestamp(indexed) ? local : indexed;
+  return indexed || local;
 }
 
-async function writeSnapshot(snapshot: LibrarySnapshot | null): Promise<void> {
+async function writeSnapshot(snapshot: LibrarySnapshot): Promise<LibrarySnapshot> {
+  const published = publishedSnapshot(snapshot);
+  if (!published) throw new Error('The offline library snapshot is invalid.');
   try {
-    await idbPutMeta(snapshot);
+    await idbPutMeta(published);
   } catch {
-    // localStorage is the fallback for this small metadata record.
+    // localStorage is the fallback for browsers without IndexedDB.
   }
-  writeLocal(LOCAL_SNAPSHOT_KEY, snapshot);
+  writeLocal(LOCAL_SNAPSHOT_KEY, published);
+  return published;
 }
 
-/** Keep downloaded published/bundled records when local authoring changes. */
-async function updateSnapshotAfterLocalChange(): Promise<void> {
+/** Cases visible in the portal: the last published snapshot only. */
+export async function getAvailableCases(): Promise<StoredCase[]> {
   const snapshot = await readSnapshot();
-  if (!snapshot) return;
-  const custom = await readCustomCases();
-  const retained = snapshot.cases.filter((item) => item.source === 'bundled' || item.source === 'published');
-  await writeSnapshot({ ...snapshot, cases: [...retained, ...custom] });
-}
-
-function mergeAvailableCases(
-  saved: StoredCase[],
-  published: StoredCase[],
-  custom: StoredCase[],
-): StoredCase[] {
-  const byId = new Map<string, StoredCase>();
-  // A downloaded snapshot can contain published records. The caller supplies
-  // either fresh API records or the saved ones as the offline fallback.
-  saved.filter((item) => item.source !== 'published')
-    .forEach((item) => byId.set(item.id, normaliseCase(item, item.source)));
-  published.forEach((item) => byId.set(item.id, normaliseCase(item, 'published')));
-  // Locally authored and imported cases always win over server records.
-  custom.forEach((item) => byId.set(item.id, item));
-  return [...byId.values()];
-}
-
-/** Cases visible in the portal, including published and offline case data. */
-export async function getAvailableCases({ refreshPublished = false }: { refreshPublished?: boolean } = {}): Promise<StoredCase[]> {
-  const [custom, snapshot] = await Promise.all([readCustomCases(), readSnapshot()]);
-  const saved = snapshot?.cases || bundledCases();
-  let published = saved.filter((item) => item.source === 'published');
-  if (refreshPublished && typeof navigator !== 'undefined' && navigator.onLine) {
-    try {
-      published = (await fetchPublishedCases()).map((item) => normaliseCase(item, 'published'));
-    } catch {
-      // The bundled cases and any downloaded snapshot remain searchable.
-    }
-  }
-  return mergeAvailableCases(saved, published, custom);
-}
-
-export async function getCustomCases(): Promise<StoredCase[]> {
-  return readCustomCases();
+  return snapshot?.cases || [];
 }
 
 export async function getLibrarySnapshot(): Promise<LibrarySnapshot | null> {
   return readSnapshot();
-}
-
-/** Save an admin case locally. This function never performs a network request. */
-export async function saveLocalCase(input: LegalCase, existingId?: string): Promise<StoredCase> {
-  const custom = await readCustomCases();
-  const id = existingId || input.id || slugifyCase(input.title);
-  let uniqueId = id;
-  if (!existingId && custom.some((item) => item.id === id)) {
-    let suffix = 2;
-    while (custom.some((item) => item.id === `${id}-${suffix}`)) suffix += 1;
-    uniqueId = `${id}-${suffix}`;
-  }
-  const record = normaliseCase({ ...input, id: uniqueId }, 'admin');
-  record.published = true;
-  record.updatedAt = new Date().toISOString();
-  const next = [...custom.filter((item) => item.id !== uniqueId), record];
-  await writeCustomCases(next);
-  await updateSnapshotAfterLocalChange();
-  return record;
-}
-
-export async function deleteLocalCase(id: string): Promise<void> {
-  const custom = await readCustomCases();
-  await writeCustomCases(custom.filter((item) => item.id !== id));
-  await updateSnapshotAfterLocalChange();
 }
 
 async function cacheCaseImages(cases: StoredCase[]): Promise<number> {
@@ -458,18 +366,16 @@ async function cacheCaseImages(cases: StoredCase[]): Promise<number> {
     return 0;
   }
   let cached = 0;
-  for (const item of cases.slice(0, 40)) {
+  for (const item of cases) {
     if (!item.image || item.image.startsWith('data:')) {
       cached += 1;
       continue;
     }
     try {
       const url = new URL(item.image, window.location.href).href;
-      if (await cache.match(url)) {
-        cached += 1;
-        continue;
-      }
-      const response = await fetch(url, { mode: 'cors' });
+      // Revalidate on every automatic sync so a replaced image at the same
+      // URL is not hidden by the previous offline copy.
+      const response = await fetch(url, { mode: 'cors', cache: 'no-store' });
       if (!response.ok) continue;
       await cache.put(url, response.clone());
       cached += 1;
@@ -480,7 +386,7 @@ async function cacheCaseImages(cases: StoredCase[]): Promise<number> {
   return cached;
 }
 
-/** Cache judgment PDFs in the portal's own Cache Storage namespace. */
+/** Cache judgment PDFs automatically during the entry/reload sync. */
 async function cacheCasePdfs(cases: StoredCase[]): Promise<number> {
   if (typeof caches === 'undefined' || typeof fetch === 'undefined' || typeof window === 'undefined') return 0;
   let cache: Cache;
@@ -494,90 +400,36 @@ async function cacheCasePdfs(cases: StoredCase[]): Promise<number> {
     if (!item.pdfUrl) continue;
     try {
       const url = new URL(item.pdfUrl, window.location.href);
-      // The original /case-files route remains public, but the portal alias is
-      // inside this worker's scope and is the copy used for offline reading.
       if (url.origin !== window.location.origin || !url.pathname.startsWith('/cases/files/')) continue;
       const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) continue;
       await cache.put(url, response.clone());
       cached += 1;
     } catch {
-      // A missing or cross-origin judgment must not prevent the text sync.
+      // A missing PDF must not prevent the text library from updating.
     }
   }
   return cached;
 }
 
 /**
- * Download the current published set and merge it into this device's snapshot.
- * A successful response is authoritative, including removals and edits. If the
- * request fails, the previous snapshot is left untouched for offline use.
+ * Replace the offline snapshot with the current Admin Studio published set.
+ * A failed request is allowed to propagate so the previous snapshot is retained.
  */
 export async function syncPublishedCases({ cacheFiles = true }: { cacheFiles?: boolean } = {}): Promise<DownloadResult> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     throw new Error('You are offline. Reconnect to update the published case library.');
   }
-  const [custom, snapshot] = await Promise.all([readCustomCases(), readSnapshot()]);
-  // Do not catch this request here: callers must not mistake a failed refresh
-  // for a successful download or overwrite a good offline snapshot with stale data.
-  const published = (await fetchPublishedCases()).map((item) => normaliseCase(item, 'published'));
-  const saved = snapshot?.cases || bundledCases();
-  const cases = mergeAvailableCases(saved, published, custom);
-  const nextSnapshot: LibrarySnapshot = {
+  const records = await fetchPublishedCases();
+  const cases = records.map((item) => normaliseCase(item));
+  const snapshot = await writeSnapshot({
     key: 'current',
     cases,
     downloadedAt: new Date().toISOString(),
-  };
-  await writeSnapshot(nextSnapshot);
-  // Keep locally authored/imported records in their own store as well as in the
-  // complete snapshot, so later local edits do not discard downloaded cases.
-  await writeCustomCases(cases.filter((item) => item.source !== 'bundled' && item.source !== 'published'));
-  const imagesCached = await cacheCaseImages(cases);
-  const pdfFilesCached = cacheFiles ? await cacheCasePdfs(cases) : 0;
-  return { snapshot: nextSnapshot, imagesCached, pdfFilesCached };
-}
-
-/** Download the complete searchable library, images and available PDFs. */
-export async function downloadLibraryForOfflineUse(): Promise<DownloadResult> {
-  return syncPublishedCases();
-}
-
-export function makeCasePack(cases: StoredCase[]): CasePack {
-  return {
-    format: CASE_PACK_FORMAT,
-    version: CASE_PACK_VERSION,
-    exportedAt: new Date().toISOString(),
-    cases: cases.map((item) => normaliseCase(item, item.source === 'bundled' ? 'imported' : item.source)),
-  };
-}
-
-export async function importCasePack(contents: string): Promise<StoredCase[]> {
-  if (contents.length > 10_000_000) {
-    throw new Error('Case packs must be 10 MB or smaller.');
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(contents);
-  } catch {
-    throw new Error('That file is not valid JSON.');
-  }
-  const pack = parsed as Partial<CasePack>;
-  if (pack?.format !== CASE_PACK_FORMAT || !Array.isArray(pack.cases)) {
-    throw new Error('Choose a Fire Counsel case pack (.json) exported from Case Studio.');
-  }
-  if (pack.version !== CASE_PACK_VERSION) {
-    throw new Error(`This case pack version (${String(pack.version)}) is not supported.`);
-  }
-  const imported = pack.cases.map((item) => normaliseCase(item, 'imported'));
-  if (!imported.length) throw new Error('This case pack does not contain any cases.');
-  const custom = await readCustomCases();
-  const byId = new Map(custom.map((item) => [item.id, item]));
-  imported.forEach((item) => {
-    byId.set(item.id, { ...item, source: 'imported', published: true, updatedAt: new Date().toISOString() });
   });
-  await writeCustomCases([...byId.values()]);
-  await updateSnapshotAfterLocalChange();
-  return imported;
+  const imagesCached = await cacheCaseImages(snapshot.cases);
+  const pdfFilesCached = cacheFiles ? await cacheCasePdfs(snapshot.cases) : 0;
+  return { snapshot, imagesCached, pdfFilesCached };
 }
 
 /** Register the app shell worker; the worker is optional on older browsers. */
@@ -587,9 +439,6 @@ export async function registerCasePortalWorker(): Promise<boolean> {
   const workerUrl = deployedCasesPath ? '/cases/sw.js' : '/sw.js';
   const scope = deployedCasesPath ? '/cases/' : '/';
   try {
-    // Registration resolves when the worker is registered; it need not wait for
-    // a browser-specific `ready` promise (which can remain pending across
-    // reloads when another installer registered the same scoped worker).
     const registration = await navigator.serviceWorker.register(workerUrl, { scope });
     return Boolean(registration);
   } catch {

@@ -1,4 +1,16 @@
-import { SAMPLE_CASES, type CaseSubject, type LegalCase } from '../data/cases';
+import { type CaseSubject, type LegalCase } from '../data/cases';
+
+// These are artwork assets only. Published case records never come from the
+// bundled SAMPLE_CASES array, so removing that fallback cannot change the
+// reader's visual design.
+const PUBLISHED_CASE_IMAGES = [
+  'case_donoghue_bottle_1798733452186.jpg',
+  'case_abacha_courthouse_1798733453190.jpg',
+  'case_carlill_scales_1798733452352.jpg',
+  'case_dudley_ocean_1798733451951.jpg',
+  'case_ajilo_deeds_1798733454212.jpg',
+  'case_hadley_mill_1798733452961.jpg',
+];
 
 export interface PublishedCaseRecord {
   id?: string | number;
@@ -26,6 +38,8 @@ export interface PublishedCaseRecord {
   file_path?: string | null;
   offline_pdf_url?: string | null;
   full_judgment_url?: string | null;
+  portal_status?: string | null;
+  sample?: boolean;
 }
 
 interface PublishedCasePage {
@@ -79,6 +93,19 @@ function pdfUrlFor(record: PublishedCaseRecord): string | undefined {
   return undefined;
 }
 
+function isPublishedRecord(record: PublishedCaseRecord): boolean {
+  return !record.sample && (!record.portal_status || record.portal_status === 'published');
+}
+
+function assertPublishedRecords(records: PublishedCaseRecord[]): void {
+  if (records.some((record) => record.sample)) {
+    throw new Error('The published case API is using its sample fallback.');
+  }
+  if (records.some((record) => !isPublishedRecord(record))) {
+    throw new Error('The published case API returned an unpublished record.');
+  }
+}
+
 /** Convert the existing public case API into the portal's reader model. */
 export function publishedCaseToLegalCase(record: PublishedCaseRecord): LegalCase {
   const title = String(record.case_name || 'Untitled case');
@@ -92,7 +119,8 @@ export function publishedCaseToLegalCase(record: PublishedCaseRecord): LegalCase
   const ratio = String(record.ratio_decidendi || record.decision || record.summary || '');
   const summary = String(record.summary || record.decision || facts[0] || '');
   const topics = [...(record.topics || []), ...(record.keywords || [])].filter(Boolean);
-  const image = SAMPLE_CASES[[...slug].reduce((sum, character) => sum + character.charCodeAt(0), 0) % SAMPLE_CASES.length].image;
+  const imageIndex = [...slug].reduce((sum, character) => sum + character.charCodeAt(0), 0) % PUBLISHED_CASE_IMAGES.length;
+  const image = `${import.meta.env.BASE_URL}src/assets/images/${PUBLISHED_CASE_IMAGES[imageIndex]}`;
 
   return {
     id: slug,
@@ -164,8 +192,9 @@ async function requestJson(path: string, signal?: AbortSignal): Promise<unknown>
 /** Fetch published records when online; callers retain their offline fallback. */
 export async function fetchPublishedCases(signal?: AbortSignal): Promise<LegalCase[]> {
   const first = pageData(await requestJson(`/api/v1/public/cases?limit=${PAGE_SIZE}&page=1&include_full_text=1`, signal));
-  if (first.sample) throw new Error('The published case API is using its sample fallback.');
   if (!Array.isArray(first.cases)) throw new Error('The published case response is invalid.');
+  if (first.sample) throw new Error('The published case API is using its sample fallback.');
+  assertPublishedRecords(first.cases);
   const records = [...first.cases];
   const total = Number(first.total);
   const pages = Number.isFinite(total) && total > records.length
@@ -174,6 +203,8 @@ export async function fetchPublishedCases(signal?: AbortSignal): Promise<LegalCa
   for (let page = 2; page <= pages; page += 1) {
     const next = pageData(await requestJson(`/api/v1/public/cases?limit=${PAGE_SIZE}&page=${page}&include_full_text=1`, signal));
     if (!Array.isArray(next.cases)) throw new Error('The published case response is invalid.');
+    if (next.sample) throw new Error('The published case API is using its sample fallback.');
+    assertPublishedRecords(next.cases);
     records.push(...next.cases);
   }
   return records.map(publishedCaseToLegalCase);
@@ -184,5 +215,8 @@ export async function fetchPublishedCaseBySlug(slug: string, signal?: AbortSigna
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
   const payload = await requestJson(`/api/v1/public/cases/${encodeURIComponent(slug)}`, signal) as PublishedCaseDetail;
   const record = payload?.data?.case || payload.case;
-  return record ? publishedCaseToLegalCase(record) : null;
+  // The unconfigured development API can return a clearly marked sample
+  // detail. It is not an Admin Studio publication and must not bypass the
+  // student portal's published-only rule.
+  return record && isPublishedRecord(record) ? publishedCaseToLegalCase(record) : null;
 }

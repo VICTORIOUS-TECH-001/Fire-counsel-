@@ -37,6 +37,8 @@ test("the replacement portal and its static offline bundle are publicly allowlis
 test("the legacy alias keeps absolute portal asset URLs", () => {
   const html = read("cases.html");
   assert.ok(html.includes('content="0; url=/cases/"'));
+  assert.doesNotMatch(html, /Case Studio|case pack/i);
+  assert.match(html, /published Fire Counsel legal cases/i);
   for (const url of [
     "/cases/manifest.webmanifest",
     "/cases/apple-touch-icon.png",
@@ -69,9 +71,8 @@ test("the React shell loads the Drive portal and its installable offline worker"
   assert.ok(worker.includes("index.html"));
   const store = read("case-portal/src/lib/caseStore.ts");
   assert.match(store, /indexedDB\.open/);
-  assert.match(store, /saveLocalCase/);
-  assert.match(store, /downloadLibraryForOfflineUse/);
-  assert.match(store, /importCasePack/);
+  assert.doesNotMatch(store, /saveLocalCase|downloadLibraryForOfflineUse|importCasePack/, "student authoring and case-pack APIs are removed");
+  assert.doesNotMatch(store, /SAMPLE_CASES|bundledCases|mergeAvailableCases/, "bundled or imported records are not merged into student snapshots");
   assert.match(store, /fetchPublishedCases/, "published API records join the offline loader");
   assert.match(store, /syncPublishedCases/, "opening or reconnecting refreshes the saved offline set");
   assert.match(store, /cacheCasePdfs/, "judgment PDFs are cached for offline reading");
@@ -84,6 +85,18 @@ test("the React shell loads the Drive portal and its installable offline worker"
   assert.match(publishedAdapter, /pdfUrl/);
   assert.ok(existsSync(resolve(root, "case-portal/src/components/CaseCard.tsx")));
   assert.ok(existsSync(resolve(root, "case-portal/src/components/CaseViewerModal.tsx")));
+  assert.ok(!existsSync(resolve(root, "case-portal/src/components/CaseStudio.tsx")), "the student Case Studio is removed");
+});
+
+test("students see only published cases and automatic offline status, not authoring controls", () => {
+  const app = read("case-portal/src/App.tsx");
+  const panel = read("case-portal/src/components/OfflineLibrary.tsx");
+  assert.doesNotMatch(app, /CaseStudio|Case Studio|studioOpen|SAMPLE_CASES/);
+  assert.doesNotMatch(panel, /Update offline library|Download for offline|Import case pack|Export case pack|Case Studio/);
+  assert.match(panel, /automatically/i);
+  assert.match(app, /syncPublishedCases\(\)/);
+  assert.match(app, /addEventListener\('online'/);
+  assert.match(app, /addEventListener\('pageshow'/);
 });
 
 test("the generated bundle keeps the Drive case images inside the cases path", () => {

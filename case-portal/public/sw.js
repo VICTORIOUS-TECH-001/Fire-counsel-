@@ -55,7 +55,8 @@ function isPortalRequest(url) {
 }
 
 function shouldRevalidate(request, url) {
-  return request.mode === 'navigate'
+  return request.cache === 'no-store'
+    || request.mode === 'navigate'
     || url.pathname.endsWith('.html')
     || url.pathname.endsWith('.js')
     || url.pathname.endsWith('.css')

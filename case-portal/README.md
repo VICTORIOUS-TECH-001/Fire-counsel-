@@ -1,6 +1,6 @@
 # Fire Counsel Case Portal
 
-A React + Vite case library scoped to `/cases/`. It supports browsing and searching bundled and administrator-published cases, offline case authoring in the browser, automatically synchronized offline libraries, and JSON case-pack transfer between devices.
+A React + Vite, read-only case library scoped to `/cases/`. Students can browse and search cases published through Admin Studio, with automatically synchronized offline snapshots, images, and available judgment PDFs. Case creation, editing, publishing, and file preparation remain in Admin Studio.
 
 ## Development
 
@@ -13,10 +13,10 @@ The development server listens on `0.0.0.0:3000` by default. Use `npm run build:
 
 ## Publishing and offline use
 
-- **Admin Studio → Database cases** writes published cases through the Firebase-verified `/api/v1/admin/cases` API. Local Case Studio saves never pretend to publish to that shared database.
-- Opening or reloading `/cases/`, and reconnecting after going offline, refreshes the published case snapshot. New, edited and removed published records are reconciled on the next device; the last good snapshot remains available if the request fails.
+- **Admin Studio → Database cases** is the only place for creating, editing, uploading judgment PDFs, and publishing cases. It writes through the Firebase-verified `/api/v1/admin/cases` API.
+- The student portal has no Case Studio, case-pack import, or manual offline-update control. Opening or reloading `/cases/`, and reconnecting after going offline, automatically refreshes the published case snapshot.
+- A successful sync replaces the snapshot with the current published set, including edits and removals. The last good published snapshot remains available if the request fails; bundled samples and old local/imported records are not shown as student cases.
 - The sync retains full judgment text, obiter dicta and available PDF/image files for offline reading. PDFs use `/cases/files/<slug>.pdf`, an alias of the existing public `/case-files/<slug>.pdf` route, so the portal worker can serve them offline.
-- **Case Studio** creates or edits local cases in IndexedDB with a localStorage fallback. **Download library** explicitly refreshes the complete offline set. **Export case pack** downloads a versioned JSON file; **Import case pack** validates and imports that format in another browser context.
 - The service worker caches the application shell under `/cases/`; it does not replace the site-root worker. `/cases` and `/cases.html` redirect to the canonical `/cases/` address so the worker controls entry and reloads.
 
 ## Deployment

@@ -1,7 +1,7 @@
 {
   "name": "Fire Counsel Case Portal",
   "short_name": "Case Portal",
-  "description": "Search Fire Counsel legal cases offline, including cases created in the offline Case Studio.",
+  "description": "Search published Fire Counsel legal cases offline with automatic Admin Studio updates.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
