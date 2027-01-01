@@ -116,18 +116,33 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(headers["Location"], "/exam-results/dashboard")
 
     def test_public_case_pages_keep_their_clean_address_in_the_preview(self):
-        status, _headers, body = self.request("/cases/donoghue-v-stevenson-1932")
-        self.assertEqual(status, 200)
-        self.assertIn(b"cases.mjs", body)
-        # The module reads the slug from location.pathname, exactly as in
-        # production, so the address bar is not rewritten to cases.html.
-        self.assertIn(b"<h1>Case <span>Search</span></h1>", body)
-        status, headers, _body = self.request("/cases")
+        for path in ["/cases/donoghue-v-stevenson-1932", "/cases/donoghue-v-stevenson-1932/"]:
+            with self.subTest(path=path):
+                status, _headers, body = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertIn(b"/cases/assets/case-portal.js", body)
+                self.assertIn(b'<div id="root"></div>', body)
+        # The React app reads the slug from location.pathname and opens the
+        # matching case from its offline library without rewriting the URL.
+        self.assertNotIn(b"cases.mjs", body)
+        for path in ["/cases", "/cases.html"]:
+            with self.subTest(path=path):
+                status, headers, _body = self.request(path)
+                self.assertEqual(status, 301)
+                self.assertEqual(headers["Location"], "/cases/")
+        status, headers, _body = self.request("/cases?q=snail")
         self.assertEqual(status, 301)
-        self.assertEqual(headers["Location"], "/cases.html")
-        status, _headers, body = self.request("/cases.html")
+        self.assertEqual(headers["Location"], "/cases/?q=snail")
+        status, _headers, body = self.request("/cases/")
         self.assertEqual(status, 200)
-        self.assertIn(b"Free to read", body)
+        self.assertIn(b"/cases/assets/case-portal.js", body)
+
+    def test_case_pdf_routes_use_the_same_origin_api_proxy(self):
+        for path in ["/case-files/storer.pdf", "/cases/files/storer.pdf"]:
+            with self.subTest(path=path):
+                status, _headers, body = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["path"], path)
 
     def test_backend_git_tools_rules_test_files_and_package_metadata_are_private(self):
         for server in [self.main, self.admin]:

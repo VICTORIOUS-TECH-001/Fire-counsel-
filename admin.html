@@ -45,7 +45,7 @@
       <button class="admin-tab" type="button" data-panel="authorities"><span>⚖</span>Authority review</button>
       <button class="admin-tab" type="button" data-panel="plans"><span>◷</span>Users &amp; AI limits</button>
       <button class="admin-tab" type="button" data-panel="publications"><span>✎</span>Publications</button>
-      <button class="admin-tab" type="button" data-panel="cases"><span>⚖</span>Cases</button>
+      <button class="admin-tab" type="button" data-panel="cases"><span>⚖</span>Database cases</button>
       <button class="admin-tab" type="button" data-panel="social"><span>✦</span>Social media</button>
       <a class="admin-tab" id="smas-suite-link" href="./smas"><span>⚑</span>SMAS · Social Administration Suite</a>
       <a class="admin-tab" id="sas-suite-link" href="./sas" hidden><span>⚑</span>Student Administration Suite</a>
@@ -565,7 +565,7 @@
 
 
       <section class="admin-panel" id="panel-cases" aria-labelledby="cases-title" hidden>
-        <div class="admin-heading"><div><span class="eyebrow">PUBLIC · NO SIGN-IN TO READ</span><h1 id="cases-title">Cases.</h1><p>Post a case with its details and its judgment PDF. A published case gets a permanent public page (<code>/cases/&lt;slug&gt;</code>) that Google can index, appears in the sitemap, and is searchable by the Fire Counsel AI along with the rest of the database. Readers never sign in for a case; the AI tools keep their own sign-in.</p></div><span class="panel-status" id="cases-panel-status">SIGN IN AS ADMIN</span></div>
+        <div class="admin-heading"><div><span class="eyebrow">DATABASE · FIRE COUNSEL CASE PORTAL</span><h1 id="cases-title">Cases.</h1><p>Post a case with its details and its judgment PDF. A published case is stored in the shared case database, gets a permanent public page (<code>/cases/&lt;slug&gt;</code>), and is downloaded into each student&rsquo;s offline library when they open or reload the portal. Readers never sign in for a case; the AI tools keep their own sign-in.</p></div><span class="panel-status" id="cases-panel-status">SIGN IN AS ADMIN</span></div>
         <div class="fc-row">
           <button class="button button-primary" id="case-new" type="button" disabled>＋ Post a case</button>
           <label class="sr-only" for="case-search">Search cases</label>
@@ -574,6 +574,7 @@
             <option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
           </select>
           <button class="button button-light" id="case-refresh" type="button" disabled>Refresh</button>
+          <a class="button button-light" href="./cases/">Open student case portal</a>
           <span class="fc-status" id="cases-summary" role="status" aria-live="polite">Sign in as an administrator to manage cases.</span>
         </div>
         <div class="fc-users-wrap"><table class="fc-users"><thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Court</th><th scope="col">Year</th><th scope="col">PDF</th><th scope="col">Views</th><th scope="col">Actions</th></tr></thead><tbody id="case-rows"><tr><td colspan="7">No cases loaded.</td></tr></tbody></table></div>

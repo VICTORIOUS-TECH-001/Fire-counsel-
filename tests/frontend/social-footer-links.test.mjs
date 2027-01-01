@@ -37,6 +37,7 @@ test("every navigational site footer includes Fire Counsel Social", () => {
     "examiner.html",
     "exam-results.html",
     "cases.html",
+    "cases/index.html",
     "complete-profile.html",
     "complete-profile-preview.html",
     "admin.html",

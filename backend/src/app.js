@@ -125,13 +125,31 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.get("/publications", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications.html", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.article);
-  // Public Case Portal: the search page, one page per case and the judgment
-  // PDF. All three are open to visitors and crawlers — no sign-in.
+  // The replacement Case Portal listing is a static, installable React app.
+  // Keep the established server-rendered detail pages on the API host so case
+  // titles, metadata, full text and JSON-LD remain available to search engines
+  // and AI readers. Static hosting can still use its React clean-URL fallback.
+  // Both PDF addresses remain public; /cases/files is inside the portal worker
+  // scope so students can cache a judgment while using the original URL too.
   const casePages = createCasePageHandlers({ configured: databaseConfigured, env });
-  app.get("/cases", websiteHeaders, publicMediaLimiter, casePages.listing);
-  app.get("/cases.html", websiteHeaders, publicMediaLimiter, casePages.listing);
-  app.get("/cases/:slug", websiteHeaders, publicMediaLimiter, casePages.detail);
   app.get("/case-files/:file", websiteHeaders, publicMediaLimiter, casePages.file);
+  app.get("/cases/files/:file", websiteHeaders, publicMediaLimiter, casePages.file);
+  const serveCasePortal = (req, res, next) => {
+    res.sendFile("cases/index.html", { root: REPO_ROOT }, (error) => {
+      if (error && !res.headersSent) next(error);
+    });
+  };
+  const canonicalCasePortal = (req, res) => {
+    const queryAt = req.originalUrl.indexOf("?");
+    const query = queryAt >= 0 ? req.originalUrl.slice(queryAt) : "";
+    res.redirect(301, `/cases/${query}`);
+  };
+  // Express otherwise treats `/cases` as matching `/cases/` too, which would
+  // redirect the canonical URL to itself. Keep the entry and alias distinct.
+  app.get(/^\/cases$/, websiteHeaders, publicMediaLimiter, canonicalCasePortal);
+  app.get(/^\/cases\.html$/, websiteHeaders, publicMediaLimiter, canonicalCasePortal);
+  app.get(/^\/cases\/$/, websiteHeaders, publicMediaLimiter, serveCasePortal);
+  app.get("/cases/:slug", websiteHeaders, publicMediaLimiter, casePages.detail);
   // Optional: serve the allowlisted public website from the same origin so its
   // same-origin /api/ calls reach this server (e.g. one Render web service).
   if (serveWebsite) app.use(createWebsiteHandler({ root: env.WEBSITE_ROOT || undefined, websiteHeaders }));

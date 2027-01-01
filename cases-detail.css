@@ -1,7 +1,6 @@
-/* Fire Counsel Ai — public Case Portal.
-   One stylesheet for the server-rendered pages (/cases, /cases/<slug>) and the
-   static portal (cases.html), so a crawler and a visitor see the same design.
-   Dark chrome, orange brand, and a light "paper" article for long reading. */
+/* Fire Counsel Ai — server-rendered Case Portal pages.
+   Used by the retained Express detail pages and the legacy listing fallback;
+   the interactive React portal has its own bundled stylesheet. */
 
 :root {
   --case-ink: #0b0b0d;

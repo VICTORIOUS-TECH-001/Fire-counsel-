@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#050505" />
+    <link rel="manifest" href="/cases/manifest.webmanifest" />
+    <link rel="icon" href="/cases/icons/fire-counsel-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/cases/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/cases/pwa-install.css" />
+    <title>Fire Counsel Case Portal</title>
+    <meta name="description" content="A dark, social-media-style legal case portal where law students search landmark cases, browse visual case cards, read full briefs, and share study notes." />
+    <meta property="og:title" content="Fire Counsel Case Portal" />
+    <meta property="og:description" content="Search landmark cases, browse visual legal briefs, and discuss ratios with fellow law students." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="/cases/assets/case-portal.js"></script>
+    <link rel="stylesheet" crossorigin href="/cases/assets/index.css">
+  </head>
+  <body class="bg-[#050505] text-[#F5F5F5] antialiased selection:bg-[#FF8A00]/30 selection:text-white">
+    <div id="root"></div>
+    <footer class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pb-8 text-[13px] text-[#A1A1AA] sm:px-6 lg:px-8" aria-label="Footer">
+      <span>Fire Counsel Case Portal · Free to read · Offline ready</span>
+      <nav class="flex flex-wrap gap-4" aria-label="Footer navigation">
+        <a class="hover:text-[#FFB02E]" href="/social">Fire Counsel Social</a>
+        <a class="hover:text-[#FFB02E]" href="/cases/">Case search</a>
+      </nav>
+    </footer>
+    <script type="module" src="/cases/pwa-install.mjs"></script>
+  </body>
+</html>

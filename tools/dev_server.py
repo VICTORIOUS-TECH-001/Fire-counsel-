@@ -49,7 +49,15 @@ PROXIED_HEADERS = ("Content-Type", "Content-Disposition", "Retry-After")
 
 
 def _is_proxied_read(url_path):
-    return url_path.startswith("/api/") or url_path.startswith("/media/") or url_path in ("/healthz", "/sitemap.xml", "/robots.txt", "/llms.txt") or url_path == "/publications" or url_path.startswith("/publications/")
+    return (
+        url_path.startswith("/api/")
+        or url_path.startswith("/media/")
+        or url_path.startswith("/case-files/")
+        or url_path.startswith("/cases/files/")
+        or url_path in ("/healthz", "/sitemap.xml", "/robots.txt", "/llms.txt")
+        or url_path == "/publications"
+        or url_path.startswith("/publications/")
+    )
 
 
 def pdfjs_file(url_path):
@@ -90,8 +98,16 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         url_path = urlsplit(self.path).path
-        reader = READER_LINK.match(url_path)
-        redirect = f"/library.html?view=reader&doc={reader.group(1)}" if reader else REDIRECTS.get(url_path)
+        case_portal = url_path == "/cases/" or re.fullmatch(
+            r"/cases/[a-z0-9]+(?:-[a-z0-9]+)*/?", url_path
+        )
+        legacy_case_entry = url_path in ("/cases", "/cases.html")
+        reader = None if case_portal or legacy_case_entry else READER_LINK.match(url_path)
+        case_query = urlsplit(self.path).query
+        canonical_case_url = f"/cases/?{case_query}" if case_query else "/cases/"
+        redirect = canonical_case_url if legacy_case_entry else (None if case_portal else (
+            f"/library.html?view=reader&doc={reader.group(1)}" if reader else REDIRECTS.get(url_path)
+        ))
         if redirect:
             self.send_response(301)
             self.send_header("Location", redirect)
@@ -104,11 +120,10 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return BytesIO(b"")
-        # A public case page keeps its clean address (/cases/<slug>) so the
-        # module can read the slug from location.pathname, exactly as the
-        # server-rendered page does in production.
-        if re.fullmatch(r"/cases/[a-z0-9]+(?:-[a-z0-9]+)*", url_path):
-            self.path = "/cases.html"
+        # The replacement Case Portal is one static SPA shell. Keep clean case
+        # links in the address bar and let the offline React app select the case.
+        if case_portal:
+            self.path = "/cases/index.html"
         if re.fullmatch(r"/exam-results/(?:dashboard|[0-9a-fA-F-]{36})", url_path):
             # Preserve the browser URL (so the module can read the attempt ID),
             # but serve the single Results Centre shell through the public allowlist.

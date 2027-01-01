@@ -1,6 +1,6 @@
 // /api/v1/public/cases — the public Case Portal API, the administrator's
 // Cases management API (/api/v1/admin/cases) and the server-rendered public
-// pages (/cases, /cases/:slug, /case-files/:slug.pdf).
+// pages (/cases/:slug, /case-files/:slug.pdf and its /cases/files alias).
 //
 // Public reading never requires a token: a visitor who arrives from Google can
 // read a case immediately, while the AI tools around it still require a
@@ -16,7 +16,7 @@ import {
   saveFileMetadata, saveExtractedText, publicCase
 } from "../services/cases/repository.js";
 import { parseCaseFilters, CaseError, caseCanonical, publicBaseUrl } from "../services/cases/core.js";
-import { renderCasesPage, renderCasePage, renderCaseNotFound } from "../services/cases/render.js";
+import { renderCasePage, renderCaseNotFound } from "../services/cases/render.js";
 import { saveCaseFile, readCaseFile, validateCaseFile } from "../services/cases/storage.js";
 import { readPdfText } from "../services/documents/extract.js";
 
@@ -222,31 +222,7 @@ export function createAdminCasesRouter({
 
 // ---- server-rendered public pages ----------------------------------------
 export function createCasePageHandlers({ poolProvider = getPool, configured = () => Boolean(process.env.DATABASE_URL), env = process.env } = {}) {
-  const requestFor = (req) => parseCaseFilters(req.query || {});
-
   return {
-    async listing(req, res) {
-      let filters;
-      try {
-        filters = requestFor(req);
-      } catch (error) {
-        // An invalid year or page must not hide the portal: show it unfiltered.
-        filters = parseCaseFilters({});
-        res.status(200);
-        void error;
-      }
-      try {
-        const result = await listPublished({ poolProvider, configured, filters });
-        res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-        res.type("text/html").send(renderCasesPage({
-          cases: result.cases, total: result.total, filters, facets: result.facets,
-          page: result.page, limit: result.limit, sample: result.sample, env
-        }));
-      } catch (error) {
-        return pageError(res, error, env);
-      }
-    },
-
     async detail(req, res) {
       const slug = String(req.params.slug || "");
       if (!SLUG_RE.test(slug) || slug.length > 130) return res.status(404).type("text/html").send(renderCaseNotFound(env));
@@ -271,7 +247,10 @@ export function createCasePageHandlers({ poolProvider = getPool, configured = ()
         if (!record) return res.status(404).json({ error: "File not found.", code: "NOT_FOUND" });
         const file = await readCaseFile({ poolProvider, configured, record });
         if (!file) return res.status(404).json({ error: "No PDF is attached to this case yet.", code: "FILE_NOT_FOUND" });
-        res.set("Cache-Control", "public, max-age=3600");
+        // The slug is permanent but its bytes can be replaced. Revalidate online
+        // so students receive a revised judgment; the worker retains the last
+        // good cached copy if that revalidation fails offline.
+        res.set("Cache-Control", "no-cache");
         if (file.redirect) return res.redirect(302, file.redirect);
         res.set({
           "Content-Type": "application/pdf",
