@@ -13,7 +13,7 @@ import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { createCasesRouter, createAdminCasesRouter } from "../src/routes/cases.js";
 import {
-  bundledStarterCases, importStarterCases, shouldImportStarterCases, importStarterCasesOnStartup
+  bundledStarterCases, shouldImportStarterCases, importStarterCasesOnStartup
 } from "../src/services/cases/starterImport.js";
 
 const migration = readFileSync(new URL("../migrations/027_case_portal.sql", import.meta.url), "utf8");

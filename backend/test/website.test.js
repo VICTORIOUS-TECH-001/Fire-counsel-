@@ -86,7 +86,7 @@ test("website serves public SEO/GEO pages, llms.txt and friendly redirects", asy
   assert.equal((await fetch(`${base}/reference`, { redirect: "manual" })).status, 404);
 });
 
-test("the case portal keeps a canonical React entry and server-rendered case details", async t => {
+test("the case portal serves its canonical React entry with the case's head metadata", async t => {
   const base = await serve(t, { SERVE_WEBSITE: "true" });
   const alias = await fetch(`${base}/cases`, { redirect: "manual" });
   assert.equal(alias.status, 301);
@@ -101,8 +101,13 @@ test("the case portal keeps a canonical React entry and server-rendered case det
   assert.equal(detail.status, 200);
   const html = await detail.text();
   assert.match(html, /Donoghue v Stevenson/);
-  assert.match(html, /Material facts/);
-  assert.doesNotMatch(html, /<div id="root"><\/div>/);
+  assert.match(html, /<title>Donoghue v Stevenson[^<]*<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/firecounselai\.com\.ng\/cases\/donoghue-v-stevenson-1932-ac-562">/);
+  assert.match(html, /"@type":"Article"/);
+  // The old standalone server-rendered case page is retired by design (see
+  // services/cases/portalPage.js): the portal's React shell is canonical and
+  // the case's head metadata is written into it before it leaves the server.
+  assert.match(html, /<div id="root"><\/div>/);
 });
 
 test("public R2 media is allowed only from the configured domain, and an unconfigured deployment allows none", async t => {
