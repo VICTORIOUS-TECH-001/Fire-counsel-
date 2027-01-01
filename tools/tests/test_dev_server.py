@@ -150,6 +150,29 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"/cases/assets/case-portal.js", body)
 
+    def test_public_publication_pages_keep_their_clean_address_in_the_preview(self):
+        for path in ["/publications/sample-article-delete-me", "/publications/sample-article-delete-me/"]:
+            with self.subTest(path=path):
+                status, _headers, body = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertIn(b"/publications/assets/publications.js", body)
+                self.assertIn(b'<div id="root"></div>', body)
+        # The retired Saved Library view keeps an honest home.
+        status, headers, _body = self.request("/publications/library")
+        self.assertEqual(status, 301)
+        self.assertEqual(headers["Location"], "/publications/")
+        for path in ["/publications", "/publications.html"]:
+            with self.subTest(path=path):
+                status, headers, _body = self.request(path)
+                self.assertEqual(status, 301)
+                self.assertEqual(headers["Location"], "/publications/")
+        status, headers, _body = self.request("/publications?tag=arbitration")
+        self.assertEqual(status, 301)
+        self.assertEqual(headers["Location"], "/publications/?tag=arbitration")
+        status, _headers, body = self.request("/publications/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"/publications/assets/publications.js", body)
+
     def test_case_pdf_routes_use_the_same_origin_api_proxy(self):
         for path in ["/case-files/storer.pdf", "/cases/files/storer.pdf"]:
             with self.subTest(path=path):

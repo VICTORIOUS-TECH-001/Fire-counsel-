@@ -55,8 +55,6 @@ def _is_proxied_read(url_path):
         or url_path.startswith("/case-files/")
         or url_path.startswith("/cases/files/")
         or url_path in ("/healthz", "/sitemap.xml", "/robots.txt", "/llms.txt")
-        or url_path == "/publications"
-        or url_path.startswith("/publications/")
     )
 
 
@@ -101,6 +99,9 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
         case_portal = url_path == "/cases/" or re.fullmatch(
             r"/cases/[a-z0-9]+(?:-[a-z0-9]+)*/?", url_path
         )
+        publication_clean = url_path == "/publications/" or re.fullmatch(
+            r"/publications/[a-z0-9]+(?:-[a-z0-9]+)*/?", url_path
+        )
         legacy_case_entry = url_path in ("/cases", "/cases.html")
         reader = None if case_portal or legacy_case_entry else READER_LINK.match(url_path)
         case_query = urlsplit(self.path).query
@@ -117,9 +118,12 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
                 merged = f"{plain}&{case_query}"
             else:
                 merged = plain
-        redirect = canonical_case_url if legacy_case_entry else (None if case_portal else (
+        redirect = canonical_case_url if legacy_case_entry else (None if case_portal or publication_clean else (
             f"/library.html?view=reader&doc={reader.group(1)}" if reader else merged
         ))
+        # The retired Saved Library view keeps an honest home.
+        if url_path == "/publications/library":
+            redirect = "/publications/"
         if redirect:
             self.send_response(301)
             self.send_header("Location", redirect)
@@ -145,6 +149,8 @@ class FireCounselDevHandler(SimpleHTTPRequestHandler):
                 url_path = self.path
         if case_portal:
             self.path = "/cases/index.html"
+        if publication_clean:
+            self.path = "/publications/index.html"
         if re.fullmatch(r"/exam-results/(?:dashboard|[0-9a-fA-F-]{36})", url_path):
             # Preserve the browser URL (so the module can read the attempt ID),
             # but serve the single Results Centre shell through the public allowlist.
