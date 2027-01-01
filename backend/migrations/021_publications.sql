@@ -1,4 +1,4 @@
--- 021_publications.sql — Fire Counsel AI Publications (public legal articles).
+-- 021_publications.sql: Fire Counsel AI Publications (public legal articles).
 -- The same DDL was applied to the Supabase project (migration
 -- "create_publications") where the public "publication-images" Storage bucket
 -- and row-level security live. Neon remains the live source of truth used by

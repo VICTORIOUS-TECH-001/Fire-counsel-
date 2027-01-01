@@ -1,7 +1,7 @@
 // Turns an uploaded article file (PDF, Word .docx, or plain text) into an
 // editable article draft for Admin Studio → Publications. The admin always
 // reviews and completes the details (title, category, image, hashtags)
-// before saving — nothing is published automatically from an upload.
+// before saving, nothing is published automatically from an upload.
 // Digital PDFs and Word files are read locally (pdf.js / mammoth, the same
 // engines the document library uses); scanned PDFs go through the existing
 // admin-only OCR path in extract.js. Images are rejected here on purpose:
@@ -184,7 +184,7 @@ export async function draftFromDocument({ buffer, mimeType = "", name = "article
     throw new DocumentError(415, "Upload a PDF, Word (.docx) or .txt file. If yours is an old .doc file, open it in Word and choose Save As → Word Document (.docx), then upload again.", "UNSUPPORTED_FILE");
   }
   if (type.startsWith("image/")) {
-    throw new DocumentError(415, "That is a photo. Use the featured-image upload for photos — upload the article itself as a PDF, Word (.docx) or .txt file.", "UNSUPPORTED_FILE");
+    throw new DocumentError(415, "That is a photo. Use the featured-image upload for photos, upload the article itself as a PDF, Word (.docx) or .txt file.", "UNSUPPORTED_FILE");
   }
   if (type === DOCX_TYPE) {
     let html;
@@ -203,7 +203,7 @@ export async function draftFromDocument({ buffer, mimeType = "", name = "article
     if (!markdown.trim()) throw new DocumentError(422, "No readable text was found in this file.", "NO_TEXT");
     return draftFromMarkdown(markdown, { fileName, format: "text", pageCount: null, method: "text", warnings: [] });
   }
-  // PDF — digital PDFs are read locally; scanned pages use the caller's
+  // PDF, digital PDFs are read locally; scanned pages use the caller's
   // admin-only OCR (generateAdmin), injected by the route.
   const result = await extractDocument(
     { buffer, mimeType: type, name: fileName },

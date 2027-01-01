@@ -1,6 +1,6 @@
 // The registration gate. Google sign-in is not registration: a student whose
 // registration is unfinished is sent to /complete-profile before any private
-// student page opens. This module holds the rules only — no DOM, no fetch — so
+// student page opens. This module holds the rules only, no DOM, no fetch, so
 // the decision can be tested on its own and shared by the sign-in page
 // (auth-page.mjs) and the private-page gate (auth-gate.mjs). The student
 // dashboard at /student-workspace applies the same rule in its own app shell.
@@ -39,11 +39,11 @@ const RETURN_FILES = new Set([
 /**
  * What a signed-in student's page must do, given the profile service's answer.
  *
- * `redirect` — the registration is unfinished: go to /complete-profile.
- * `mismatch` — this account is registered to another browser installation. The
+ * `redirect`, the registration is unfinished: go to /complete-profile.
+ * `mismatch`, this account is registered to another browser installation. The
  *              registration page explains the administrator reset; a private
  *              page may not stay open.
- * `allow`    — nothing may be decided here, or nothing is missing.
+ * `allow`, nothing may be decided here, or nothing is missing.
  *
  * An unreachable, unconfigured or disabled profile service answers neither, so
  * a broken or API-less copy of the site never traps its students on a form that
@@ -90,7 +90,10 @@ export function safeReturnUrl(value, base) {
 
 /** The registration address that remembers where the student was going. */
 export function registrationUrl(next, base) {
-  const url = new URL(REGISTRATION_PAGE, base);
+  // Resolve against the site root, not the current directory: a gated page may
+  // live at /exam-results/<id>, where "./complete-profile" would land on
+  // /exam-results/complete-profile instead of the registration form.
+  const url = new URL(REGISTRATION_PAGE.replace(/^\.\//, "/"), base);
   if (next) {
     const target = safeReturnUrl(next, base);
     url.searchParams.set("next", `${target.pathname.split("/").filter(Boolean).at(-1)}${target.search}${target.hash}`);

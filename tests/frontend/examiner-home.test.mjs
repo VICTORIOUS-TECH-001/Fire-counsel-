@@ -25,17 +25,14 @@ test("examiner home: screenshot sections, ids and bottom bar are present", () =>
     'id="ex-home-count"',
     'id="ex-home-card-scheme"',
     'id="ex-home-scheme-panel"',
-    'id="ex-create-marking-scheme"',
-    'id="ex-create-source-text"',
+    'id="ex-create-marking-scheme-home"',
     'id="ex-home-bell"',
     'id="ex-home-bell-badge"',
     'id="ex-home-invitations"',
     'class="ex-home-bottom"',
     "Dashboard",
     'id="ex-saved-exams-section"',
-    'id="ex-saved-exams-list"',
-    'id="ex-open-create"',
-    'id="ex-create-form"'
+    'id="ex-saved-exams-list"'
   ]) {
     assert.ok(html.includes(needle), `examiner.html contains ${needle}`);
   }
@@ -55,17 +52,16 @@ test("examiner home: uploads, scheme, quick setup and invites call the APIs", ()
     "/api/v1/exams/push/public-key",
     "/api/v1/exams/push/subscriptions",
     "Notification.requestPermission",
-    "#ex-create-source-text",
-    "#ex-create-marking-scheme",
-    "requestSubmit"
+    "#ex-create-marking-scheme-home",
+    "/api/v1/exams/create-with-ai"
   ]) {
     assert.ok(home.includes(needle), `examiner-home.mjs contains ${needle}`);
   }
-  // The hall payload carries the extracted material and scheme to the AI.
-  const hall = read("examiner.mjs");
+  // The home form carries the extracted material and scheme to the AI.
   for (const needle of ["sourceText", "markingScheme", "sourceMode"]) {
-    assert.ok(hall.includes(needle), `examiner.mjs sends ${needle}`);
+    assert.ok(home.includes(needle), `examiner-home.mjs sends ${needle}`);
   }
+  const hall = read("examiner.mjs");
   assert.match(hall, /ex-history-score/);
 });
 

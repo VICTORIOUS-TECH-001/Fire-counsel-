@@ -534,7 +534,7 @@ export function CaseViewerModal({
                 </section>
               </div>
 
-              {/* Application Tab (Exam & Real-Life Application — Mobile & Desktop) */}
+              {/* Application Tab (Exam & Real-Life Application - Mobile & Desktop) */}
               <div className={`${activeTab === 'application' ? 'block' : 'hidden'} space-y-6 pt-5 lg:pt-6 pb-8`}>
                 <section className="rounded-2xl bg-[#121215] border border-white/[0.09] p-5">
                   <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[#FFB02E]">

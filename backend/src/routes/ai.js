@@ -177,7 +177,7 @@ const REQUEST_ID_RE = /^[A-Za-z0-9._:-]{8,80}$/;
 
 /**
  * What the STUDENT is shown when a job fails. Provider names, upstream reasons,
- * HTTP codes and stack traces are never included — they go to the administrator
+ * HTTP codes and stack traces are never included, they go to the administrator
  * (server log + alert email). Every message states that the use was refunded,
  * which the server guarantees by marking the reservation "failed".
  */
@@ -192,7 +192,7 @@ export function studentFailureMessage(error, { stage = null } = {}) {
     return `${searchFailed}${notCounted}`;
   }
   if (["AI_DEADLINE", "PROVIDER_TIMEOUT", "TEST_TIMEOUT"].includes(code)) {
-    return `Fire Counsel Ai took too long to finish this answer — the AI engine is busy or the connection was slow. Please send it again.${notCounted}`;
+    return `Fire Counsel Ai took too long to finish this answer, the AI engine is busy or the connection was slow. Please send it again.${notCounted}`;
   }
   if (["PROVIDERS_UNAVAILABLE", "PROVIDER_UNAVAILABLE", "AI_UNAVAILABLE"].includes(code)) {
     return `Fire Counsel Ai could not reach its AI engine just now. The administrator has been alerted. Please send it again in a moment.${notCounted}`;
@@ -466,8 +466,8 @@ export function createAiRouter({
       // The planner may have asked a clarifying question (format, count, time)
       // in the previous message. The student's short reply is the answer to it,
       // so merge that answer into the original request: the plan is made from
-      // their response — their time wins, "use your suggestion" takes the
-      // suggestion — instead of misreading the bare reply as a new request.
+      // their response, their time wins, "use your suggestion" takes the
+      // suggestion, instead of misreading the bare reply as a new request.
       let planText = text;
       if (mode === "chat" && !options.task && typeof req.body?.conversation_id === "string" && req.body.conversation_id) {
         try {
@@ -497,7 +497,7 @@ export function createAiRouter({
           options.durationMinutes = requestedMinutes;
         } else if (/\b(?:use|take)\s+(?:the\s+)?default\b|\bdefault\s+(?:time|duration)\b|\bdefault\s+please\b/i.test(planText)) {
           // The student accepted the offered suggestion. There is no silent
-          // 120-minute default: the offered time (3 minutes – 2 hours) is used.
+          // 120-minute default: the offered time (3 minutes - 2 hours) is used.
           const suggested = Number(plan.suggestedDurationMinutes);
           options.durationMinutes = Number.isInteger(suggested) && suggested >= 3 && suggested <= 120 ? suggested : 45;
         }
@@ -576,7 +576,7 @@ export function createAiRouter({
         : null;
       if (clarity) {
         const firstName = learnerProfile?.firstName || "";
-        const content = `${personalOpening(firstName)}${clarity.question}\n\nPick one below or type it in your own words — I'll take it from there.`;
+        const content = `${personalOpening(firstName)}${clarity.question}\n\nPick one below or type it in your own words - I'll take it from there.`;
         // A conversation id supplied here must belong to this student. A
         // clarification never silently opens a different conversation.
         const requestedConversationId = typeof req.body?.conversation_id === "string" ? req.body.conversation_id : null;

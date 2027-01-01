@@ -68,8 +68,8 @@
   async function loadContent() {
     if (PREVIEW) {
       const draft = await receivePreview();
-      if (draft) { showPreviewBanner("PREVIEW — only you can see this. Go back to the admin tab and press Publish to make it live."); return draft; }
-      showPreviewBanner("Preview not received — this shows the live site. Open the preview from the admin page (Pages & JSON → Preview).");
+      if (draft) { showPreviewBanner("PREVIEW, only you can see this. Go back to the admin tab and press Publish to make it live."); return draft; }
+      showPreviewBanner("Preview not received, this shows the live site. Open the preview from the admin page (Pages & JSON → Preview).");
     }
     // The admin studio publishes siteContent/public straight to Firestore, so
     // published content edits come from there first. The bundled JSON remains
@@ -80,7 +80,7 @@
       const { loadPublicSiteContent } = await import("./firebase/firestore-client.mjs");
       const live = await loadPublicSiteContent(); // client time-boxes the read
       if (live) return live;
-    } catch { /* Firebase not configured or unreachable — bundled content below */ }
+    } catch { /* Firebase not configured or unreachable, bundled content below */ }
     const response = await fetch("./data/site-content.json", {cache:"no-cache"});
     if (!response.ok) throw new Error(`Content request failed: ${response.status}`);
     return response.json();

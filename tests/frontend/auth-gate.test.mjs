@@ -8,7 +8,7 @@ test("auth gate: a signed-in student always unlocks", () => {
 });
 
 test("auth gate: a definitively signed-out visitor is locked, even with a past session", () => {
-  // Signed out online (auth answered null): always lock — this also covers an
+  // Signed out online (auth answered null): always lock, this also covers an
   // explicit sign-out, which clears the offline-return marker.
   assert.equal(resolveGateAccess({ user: null, authReady: true, hadSession: false }), "locked");
   assert.equal(resolveGateAccess({ user: null, authReady: true, hadSession: true }), "locked");

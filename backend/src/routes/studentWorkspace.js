@@ -1,5 +1,5 @@
 // Student Workspace unified backend API for Fire Counsel.
-// Mounted at /api/v1/workspace — uses Fire Counsel's single Firebase Auth,
+// Mounted at /api/v1/workspace, uses Fire Counsel's single Firebase Auth,
 // single Neon database, and single Victorious Tech AI key already in Render.
 // Includes: AI Exam Creation & Marking, AI Flashcards, AI Legal Author Studio,
 // Study Coach with Neon user memory, Reading Groups, Schedule & Notifications.
@@ -49,7 +49,7 @@ export const DEFAULT_WORKSPACE_CONFIG = Object.freeze({
     navSettings: "Settings & Profile",
     overviewGreetingPrefix: "Welcome back",
     overviewSubtitle: "Your unified Fire Counsel legal study workspace.",
-    quickActionCreateExamTitle: "Create Exam in Exam Hall",
+    quickActionCreateExamTitle: "Create Exam with AI",
     quickActionCreateExamSubtitle: "Open the built-in Examination Hall powered by Victorious AI.",
     quickActionJoinGroupTitle: "Join a Reading Group",
     quickActionJoinGroupSubtitle: "Discuss cases and statutes with fellow law students.",
@@ -58,7 +58,7 @@ export const DEFAULT_WORKSPACE_CONFIG = Object.freeze({
     quickActionViewScheduleTitle: "View Study Schedule",
     quickActionViewScheduleSubtitle: "Stay on track with revision tasks and exam dates.",
     examCentreHeading: "Examination Hall & Practice Centre",
-    examCentreSubtitle: "Create and sit examinations inside the built-in Fire Counsel Examination Hall — built and marked entirely by Victorious AI.",
+    examCentreSubtitle: "Create and sit examinations inside the built-in Fire Counsel Examination Hall, built and marked entirely by Victorious AI.",
     examDefaultInstructions: "Answer every question clearly using IRAC where applicable. Cite verified statutes and judicial authorities without fabricating citations.",
     learningProgressHeading: "Learning Progress & Memory",
     learningProgressSubtext: "Your mastery, misconceptions and spaced-repetition flashcards saved in Fire Counsel.",
@@ -98,12 +98,12 @@ export const DEFAULT_WORKSPACE_CONFIG = Object.freeze({
 });
 
 function gradeLabel(pct) {
-  if (pct >= 70) return "A — Distinction";
-  if (pct >= 60) return "B — Very Good";
-  if (pct >= 50) return "C — Good";
-  if (pct >= 45) return "D — Pass";
-  if (pct >= 40) return "E — Borderline";
-  return "F — Needs Revision";
+  if (pct >= 70) return "A - Distinction";
+  if (pct >= 60) return "B - Very Good";
+  if (pct >= 50) return "C - Good";
+  if (pct >= 45) return "D - Pass";
+  if (pct >= 40) return "E - Borderline";
+  return "F - Needs Revision";
 }
 
 function sm2Next({ easeFactor, intervalDays, repetitions, lapses }, rating) {
@@ -313,7 +313,7 @@ export function createStudentWorkspaceRouter({
       await sweepStaleWorkspaceDrafts(db, req.user.uid).catch(() => 0);
       // Only examinations the student actually started (or scheduled) are
       // history. 'draft' / 'awaiting_approval' rows with no attempt are the
-      // wizard's transient working state — the student never sat them, so
+      // wizard's transient working state, the student never sat them, so
       // they must not appear as dummy examinations in lists or counters.
       const { rows } = await db.query(
         `SELECT e.*, s.name AS subject_name FROM student_workspace.exams e
@@ -578,7 +578,7 @@ export function createStudentWorkspaceRouter({
   });
 
   // Abandoned wizard drafts (never attempted) older than this are swept
-  // opportunistically on list/create — owner decision, 28 Dec 2026. A paper
+  // opportunistically on list/create, owner decision, 28 Dec 2026. A paper
   // with any attempt is never swept, however old.
   const WORKSPACE_DRAFT_TTL_DAYS = 7;
 

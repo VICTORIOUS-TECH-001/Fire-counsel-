@@ -7,7 +7,7 @@ const tabs = [ ['overview','Overview','⌂'], ['people','People & demos','♙'],
 const btn = (action, label, style = 'smas-secondary', id = '') => `<button type="button" class="smas-button ${style}" data-action="${action}" ${id ? `data-id="${esc(id)}"` : ''}>${esc(label)}</button>`;
 const avatar = (p) => { const name = p.displayName || p.authorName || 'Student'; const initials = name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase(); const url = String(p.avatarUrl || ''); return `<span class="smas-avatar">${/^\/(?:assets\/)|^https:\/\//.test(url) ? `<img src="${esc(url)}" alt="">` : esc(initials)}</span>`; };
 const demo = (p) => Boolean(p.isDemo || p.isPseudo || /^(demo|pseudo)-/.test(String(p.id || '')));
-const date = (value) => value ? new Date(value).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '—';
+const date = (value) => value ? new Date(value).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '-';
 const empty = (title, body = '') => `<div class="smas-empty"><strong>${esc(title)}</strong>${esc(body)}</div>`;
 const heading = (title, subtitle = '', action = '') => `<div class="smas-heading"><div><h1>${esc(title)}<span>.</span></h1>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div><div class="smas-actions">${action}</div></div>`;
 
@@ -23,7 +23,7 @@ async function api(path, options = {}) {
 const post = (path, body) => api(path, { method:'POST', ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
 
 function renderNav() { $('#smas-nav').innerHTML = tabs.map(([id,label,ic]) => `<button type="button" class="smas-nav ${state.tab === id ? 'active' : ''}" data-tab="${id}" ${state.tab === id ? 'aria-current="page"' : ''}><span>${ic}</span>${label}</button>`).join(''); }
-function stat(label, value, note) { return `<article class="smas-stat"><span>${esc(label)}</span><strong>${value ?? '—'}</strong><small>${esc(note)}</small></article>`; }
+function stat(label, value, note) { return `<article class="smas-stat"><span>${esc(label)}</span><strong>${value ?? '-'}</strong><small>${esc(note)}</small></article>`; }
 function peopleList() {
   const q = state.search.toLowerCase(); const list = state.profiles.filter((p) => (state.kind === 'all' || state.kind === 'demo' && demo(p) || state.kind === 'real' && !demo(p)) && (!q || `${p.displayName} ${p.username} ${p.institution} ${p.headline}`.toLowerCase().includes(q)));
   if (!list.length) return empty('No accounts match', 'Try another search or create demo accounts to test.');

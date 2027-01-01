@@ -107,7 +107,7 @@ export const MessagesView: React.FC<MessagesProps> = ({ conversations, messages,
                     <Avatar profile={other} size={40} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 font-bold text-sm">{other?.displayName ?? 'Student'}{other?.isPseudo && <PseudoBadge />}{unread > 0 && <span className="ml-auto shrink-0 min-w-[20px] h-5 px-1 rounded-full bg-[#FF8C1A] text-[#171721] text-[11px] font-bold flex items-center justify-center">{unread}</span>}</span>
-                      <span className="block text-xs text-neutral-400 truncate mt-0.5">{last ? `${last.senderId === me.id ? 'You: ' : ''}${last.body}` : 'Say hello — cite a case if you can.'}</span>
+                      <span className="block text-xs text-neutral-400 truncate mt-0.5">{last ? `${last.senderId === me.id ? 'You: ' : ''}${last.body}` : 'Say hello, cite a case if you can.'}</span>
                     </span>
                   </button>
                 );
@@ -150,7 +150,7 @@ export const MessagesView: React.FC<MessagesProps> = ({ conversations, messages,
                     </div>
                   );
                 })}
-                {activeMessages.length === 0 && <p className="text-center text-sm text-neutral-400 py-8">No messages yet — open with a question about a topic you are both studying.</p>}
+                {activeMessages.length === 0 && <p className="text-center text-sm text-neutral-400 py-8">No messages yet, open with a question about a topic you are both studying.</p>}
               </div>
               <div className="border-t border-neutral-100 dark:border-white/[0.06] p-3">
                 <div className="flex items-end gap-2">
@@ -162,7 +162,7 @@ export const MessagesView: React.FC<MessagesProps> = ({ conversations, messages,
                     <Send className="w-5 h-5" />
                   </button>
                 </div>
-                <p className="text-[11px] text-neutral-400 mt-1.5">Keep it kind and on-topic. Report anything that is not — moderators review reports in Social Admin.</p>
+                <p className="text-[11px] text-neutral-400 mt-1.5">Keep it kind and on-topic. Report anything that is not, moderators review reports in Social Admin.</p>
               </div>
             </>
           ) : (

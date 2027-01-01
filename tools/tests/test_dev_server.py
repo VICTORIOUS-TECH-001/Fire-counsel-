@@ -95,7 +95,7 @@ class PreviewTests(unittest.TestCase):
                 status, headers, body = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertIn("text/html", headers["Content-Type"])
-                self.assertIn(b"Fire Counsel Ai \xe2\x80\x94 Student Dashboard", body)
+                self.assertIn(b"Fire Counsel Ai - Student Dashboard", body)
         status, headers, body = self.request("/student-workspace/src/assets/images/fire-counsel-justice-bg.png")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "image/png")
@@ -114,6 +114,19 @@ class PreviewTests(unittest.TestCase):
         status, headers, _body = self.request("/exam-results")
         self.assertEqual(status, 301)
         self.assertEqual(headers["Location"], "/exam-results/dashboard")
+
+    def test_clean_page_addresses_serve_the_file_in_place_like_the_express_server(self):
+        # Production serves /ai as ai.html at the clean address (no redirect)
+        # and keeps the .html file working for old links and bookmarks.
+        for path in ["/ai", "/auth", "/examiner"]:
+            with self.subTest(path=path):
+                status, headers, body = self.request(path)
+                self.assertEqual(status, 200)
+                lowered = {name.lower(): value for name, value in headers.items()}
+                self.assertIn("text/html", lowered["content-type"])
+                file_status, _file_headers, file_body = self.request(f"{path}.html")
+                self.assertEqual(file_status, 200)
+                self.assertEqual(body, file_body)
 
     def test_public_case_pages_keep_their_clean_address_in_the_preview(self):
         for path in ["/cases/donoghue-v-stevenson-1932", "/cases/donoghue-v-stevenson-1932/"]:

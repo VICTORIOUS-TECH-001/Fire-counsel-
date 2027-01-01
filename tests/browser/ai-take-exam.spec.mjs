@@ -63,7 +63,7 @@ test("Take exam asks for a time and sends the chosen paper request from the chat
   expect(posts[1].text).toContain("Time it 60 minutes.");
   expect(posts[1].text).toContain("Base every question on the legal topics and cases we discussed");
 
-  // A student can also set their own time (3–120 minutes); an impossible time
+  // A student can also set their own time (3-120 minutes); an impossible time
   // never leaves the sheet.
   await page.locator("[data-take-exam]").last().click();
   await page.locator("#fc-take-exam-topic").fill("Consideration");

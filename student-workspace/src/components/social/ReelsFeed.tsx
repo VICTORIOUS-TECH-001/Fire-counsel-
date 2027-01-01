@@ -49,7 +49,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
       <EmptyState
         icon={<Play className="w-10 h-10" />}
         title="No reels yet"
-        body="Reels are 60-second lessons: a case in a minute, an exam trap, a moot drill. Post the first one from the composer — use a poster image or paste a video link."
+        body="Reels are 60-second lessons: a case in a minute, an exam trap, a moot drill. Post the first one from the composer, use a poster image or paste a video link."
       />
     );
   }
@@ -59,7 +59,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
           <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-pink-500 to-[#FF8C1A] text-white flex items-center justify-center"><Play className="w-4 h-4 ml-0.5" /></span>
-          Reels — learn in seconds
+          Reels, learn in seconds
         </h2>
         <button
           type="button"
@@ -75,7 +75,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
         ref={containerRef}
         className="reels-scroll snap-y snap-mandatory overflow-y-auto rounded-3xl border border-neutral-200 dark:border-white/[0.08] bg-black mx-auto"
         style={{ height: 'min(82dvh, 760px)' }}
-        aria-label="Reels feed — scroll to watch the next reel"
+        aria-label="Reels feed, scroll to watch the next reel"
       >
         {posts.map((post, i) => {
           const author = profileOf(post.authorId);
@@ -114,7 +114,7 @@ export const ReelsFeed: React.FC<Props> = ({ posts, meId, comments, profileOf, a
               {/* progress (poster reels loop on a 15s timer look) */}
               {i === active && !post.videoUrl && <div key={`${post.id}-${comments.length}`} className="reel-progress" />}
 
-              {/* Right rail — quick actions beside the video */}
+              {/* Right rail, quick actions beside the video */}
               <div className="absolute right-3 bottom-28 flex flex-col items-center gap-4 text-white">
                 <RailButton
                   icon={<Heart className={`w-6 h-6 ${liked ? 'fill-[#FF8C1A] text-[#FF8C1A]' : ''}`} />}

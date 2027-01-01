@@ -256,8 +256,8 @@ export function registrationState(account, memberships = []) {
 /**
  * Save the six registration fields for the signed-in student. One transaction:
  * profile fields plus the institution membership (the academic level lives on
- * the membership). The student can never claim another record — everything is
- * keyed by their verified Firebase UID — and a taken username is refused.
+ * the membership). The student can never claim another record, everything is
+ * keyed by their verified Firebase UID, and a taken username is refused.
  */
 const STUDENT_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 

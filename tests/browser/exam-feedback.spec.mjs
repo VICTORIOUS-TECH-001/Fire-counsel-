@@ -9,8 +9,8 @@ test("a marked result asks for feedback and records it for the administrator", a
   await stubAuth(page, { user: student });
   const posts = [];
   const result = {
-    attempt_id: ATTEMPT, exam_id: EXAM, exam_title: "Constitutional Law — Theory Examination",
-    course_name: "LAW 271 — Constitutional Law", submitted_at: "2026-12-20T10:00:00.000Z",
+    attempt_id: ATTEMPT, exam_id: EXAM, exam_title: "Constitutional Law - Theory Examination",
+    course_name: "LAW 271 - Constitutional Law", submitted_at: "2026-12-20T10:00:00.000Z",
     marked_at: "2026-12-20T10:01:00.000Z", receipt_code: "FC-TEST-001", status: "marked",
     score: 58, total_marks: 70, report_text: "Score: 58 / 70\n\nA strong answer. Cite more Nigerian authorities.",
     answers: [], uploads: []
@@ -37,7 +37,7 @@ test("a marked result asks for feedback and records it for the administrator", a
   await page.locator('input[name="exam-feedback-rating"][value="4"]').check();
   await page.locator("#exam-feedback-comment").fill("The countdown was clear, but the upload button needs a bigger hint.");
   await page.locator("#exam-feedback-submit").click();
-  await expect(page.locator("#exam-feedback")).toContainText("Thank you — feedback received");
+  await expect(page.locator("#exam-feedback")).toContainText("Thank you, feedback received");
   await expect(page.locator("#exam-feedback")).toContainText("You rated this exam 4 / 5");
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({
@@ -53,7 +53,7 @@ test("a marked result asks for feedback and records it for the administrator", a
 test("an existing feedback note is shown instead of asking again", async ({ page }) => {
   await stubAuth(page, { user: student });
   const result = {
-    attempt_id: ATTEMPT, exam_id: EXAM, exam_title: "Tort Law — Mock", course_name: "LAW 203 — Law of Torts",
+    attempt_id: ATTEMPT, exam_id: EXAM, exam_title: "Tort Law - Mock", course_name: "LAW 203 - Law of Torts",
     submitted_at: "2026-12-20T10:00:00.000Z", marked_at: "2026-12-20T10:01:00.000Z", receipt_code: "FC-TEST-002",
     status: "marked", score: 40, total_marks: 70, report_text: "Score: 40 / 70", answers: [], uploads: []
   };
@@ -64,7 +64,7 @@ test("an existing feedback note is shown instead of asking again", async ({ page
     return json(route, { error: "Not part of this fixture" }, 404);
   });
   await page.goto(`/exam-results.html?attempt=${ATTEMPT}`);
-  await expect(page.locator("#exam-feedback")).toContainText("Thank you — feedback received");
+  await expect(page.locator("#exam-feedback")).toContainText("Thank you, feedback received");
   await expect(page.locator("#exam-feedback")).toContainText("More time on the upload step.");
   await expect(page.locator("#exam-feedback-form")).toHaveCount(0);
 });

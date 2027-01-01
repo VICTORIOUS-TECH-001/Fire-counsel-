@@ -61,7 +61,7 @@ test("the supplied learning clip is lazy, silent, inline and really loops withou
   expect(requests.every(request => request.url === LEARNING_VIDEO_URL && request.method === "GET" && !request.authorization)).toBe(true);
   expect(await page.evaluate(() => window.__firestore.document.caseNotes.videoUrl)).toBe(DEFAULT_CASE_VIDEO_URL);
   expect(await page.evaluate(() => window.__firestore.writes)).toEqual([]);
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
 });
 
 test("footage is clearly visible in open areas while black seams blend away and local text shading preserves contrast", async ({ page }) => {
@@ -243,5 +243,5 @@ test("missing background script leaves the original learning copy/tools and site
   await expect(page.locator("#learning-intro")).toHaveText(bundled.learning.intro);
   await expect(page.locator("#learning")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.locator("#exam-ready-title")).toHaveText("Make You Exam Ready Note");
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
 });

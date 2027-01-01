@@ -1,4 +1,4 @@
-# Learning intelligence — implementation audit
+# Learning intelligence, implementation audit
 
 **Branch:** `arena/9741b29a-fire-counsel`  
 **Base:** synced to `8bffc33` (`main`; the session opened at `a18bec8`, and PR #99/#100 were already merged upstream)  
@@ -40,7 +40,7 @@ Migration `016_learning_intelligence.sql` was executed in PGlite with all prior 
 
 Tables created: `learning_sessions`, `learning_events`, `topic_mastery`, `skill_mastery`, `misconceptions`, `learner_misconceptions`, `review_items`, `review_schedule`, `learning_recommendations`, `legal_authorities`, `legal_authority_sources`, `legal_authority_candidates`, `authority_verification_history`, `knowledge_approval_queue`, `shared_learning_insights`, `learning_audit_log`.
 
-The first schema run exposed a real defect: `course_id uuid REFERENCES courses(id)` failed on the clean regression schema because `courses` is not created by migrations 001–016. It was corrected to `course_id text`; the regression suite then passed.
+The first schema run exposed a real defect: `course_id uuid REFERENCES courses(id)` failed on the clean regression schema because `courses` is not created by migrations 001-016. It was corrected to `course_id text`; the regression suite then passed.
 
 ## 4. Integration audit
 

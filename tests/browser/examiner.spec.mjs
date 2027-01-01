@@ -1,4 +1,4 @@
-// FIRE COUNSEL Ai EXAMINER — the voice-guided exam hall end to end:
+// FIRE COUNSEL Ai EXAMINER, the voice-guided exam hall end to end:
 // waiting state, briefing voice, Start, countdown, answers, time-up,
 // AI marking of the script, and closing the section back to the AI.
 import { test, expect, expectNoHorizontalOverflow, stubAuth, student, json } from "./fixtures.mjs";
@@ -31,9 +31,10 @@ test("without a paper the Examiner shows the Fire Counsel Ai waiting hall", asyn
   await seedVoice(page);
   await page.goto("/examiner.html");
   await expect(page.locator("#ex-waiting")).toBeVisible();
-  await expect(page.locator("#ex-waiting-note")).toContainText("Open Examiner");
-  await expect(page.locator(".ex-brand .fc-brand-copy strong")).toHaveText("FIRE COUNSEL Ai");
-  await expect(page.locator(".ex-brand .fc-brand-copy small")).toHaveText("Examiner");
+  await expect(page.locator("#ex-waiting-note")).toContainText("Upload questions");
+  const banner = page.getByRole("banner");
+  await expect(banner.locator(".ex-brand .fc-brand-copy strong")).toHaveText("FIRE COUNSEL Ai");
+  await expect(banner.locator(".ex-brand .fc-brand-copy small")).toHaveText("Examiner");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
 });
@@ -42,6 +43,8 @@ test("voice settings offer the free device voice and on-device Kokoro with fallb
   await stubAuth(page, { user: student });
   await seedVoice(page);
   await page.goto("/examiner.html");
+  // The voice engine controls live in the menu drawer on the redesigned home.
+  await page.locator("#ex-home-menu").click();
   await page.locator("#ex-voice-open").click();
   await expect(page.locator("#ex-voice-sheet")).toBeVisible();
   await expect(page.locator("#ex-engine-web")).toBeChecked();
@@ -72,8 +75,8 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
     type: "essay", options: [], required: index === 0, selected: false
   }));
   const exam = {
-    id: examId, can_invite: false, course_id: null, course: "LAW 271 — Constitutional Law", institution: "University of Nigeria",
-    title: "Constitutional Law — Theory Examination", examination_type: "Theory",
+    id: examId, can_invite: false, course_id: null, course: "LAW 271 - Constitutional Law", institution: "University of Nigeria",
+    title: "Constitutional Law - Theory Examination", examination_type: "Theory",
     instructions: "Answer Question 1 and any TWO other questions. Cite Nigerian authorities.", status: "instructions",
     format: { format_key: "default", institution_name: "University of Nigeria", question_count: 5, answer_count: 3, duration_seconds: 3600,
       required_question_number: 1, required_question_marks: 24, other_question_marks: 23, total_marks: 70,
@@ -185,7 +188,7 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
 
   await page.goto(`/examiner.html?exam_id=${examId}`);
   await expect(page.locator("#ex-invitation")).toBeVisible();
-  await expect(page.locator("#ex-invite-title")).toHaveText("Constitutional Law — Theory Examination");
+  await expect(page.locator("#ex-invite-title")).toHaveText("Constitutional Law - Theory Examination");
   await expect(page.locator("#ex-invite-facts")).toContainText("70");
   await page.locator("#ex-review-instructions").click();
   await expect(page.locator("#ex-briefing")).toBeVisible();
@@ -248,12 +251,12 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
   await expect(page.locator("#ex-confirm")).toBeVisible();
   await page.locator("#ex-confirm-go").click();
   await expect(page).toHaveURL(new RegExp(`/exam-results/${submittedAttemptId}$`));
-  await expect(page.getByRole("heading", { name: "Constitutional Law — Theory Examination" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Constitutional Law - Theory Examination" })).toBeVisible();
   await expect(page.locator(".score").first()).toHaveText("66 / 70");
   await expect(page.locator("body")).toContainText("A1B2C3D4E5F60708");
   await expect(page.locator(".feedback").first()).toContainText("Clear legal analysis");
   await expect(page.locator(".paperlist")).toContainText("handwritten-script-page-2.png");
-  await expect(page.getByRole("link", { name: "Exam Centre" })).toHaveAttribute("href", "/examiner.html");
+  await expect(page.getByRole("link", { name: "Exam Centre" })).toHaveAttribute("href", "/examiner");
   expect(callLog.some(call => call.path.endsWith("/acknowledge"))).toBe(true);
   expect(callLog.some(call => call.path.endsWith("/launch"))).toBe(true);
   expect(callLog.some(call => call.path.endsWith("/selection"))).toBe(true);

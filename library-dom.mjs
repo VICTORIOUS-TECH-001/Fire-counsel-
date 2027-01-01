@@ -1,4 +1,4 @@
-// Fire Counsel Library — page helpers shared by the shelf and the reader:
+// Fire Counsel Library, page helpers shared by the shelf and the reader:
 // icons, sheets, menus, messages, cleaned document HTML and passage ranges.
 import { compact, escapeHtml, expandOffset } from "./library-core.mjs";
 

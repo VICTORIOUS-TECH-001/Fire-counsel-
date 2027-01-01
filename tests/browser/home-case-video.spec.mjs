@@ -229,7 +229,7 @@ test("an unavailable R2 object restores the photo rather than leaving a broken o
   await expect(page.locator("#case-video")).toHaveCSS("opacity", "0");
   await expect(page.locator("#case-image")).not.toHaveAttribute("aria-hidden");
   await expect(page.locator("#case-image")).toBeVisible();
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
 });
 
 for (const mode of ["old", "previous-default", "custom", "disabled"]) {
@@ -262,7 +262,7 @@ test("a failed enhancement script leaves the original photo and case links usabl
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
   await expect(page.locator("#case-video")).toHaveCSS("opacity", "0");
   await expect(page.locator("#case-video")).not.toHaveAttribute("src");
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
 });
 
 test("the photo remains while the clip buffers, then yields to decoded footage without a native play surface", async ({ page }) => {

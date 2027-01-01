@@ -14,7 +14,7 @@ import { createCoursesRouter } from "../src/routes/courses.js";
 // A SAMPLE file in the same layout as the owner's private prompt file. The
 // real instruction text is never stored in this public repository.
 const SAMPLE = [
-  "FIRE COUNSEL Ai — SAMPLE",
+  "FIRE COUNSEL Ai - SAMPLE",
   "SYSTEM_INSTRUCTIONS = r'''",
   "You are SAMPLE MASTER. Never invent cases or citations. Apply Nigerian law by default.",
   "'''",
@@ -137,7 +137,7 @@ test("background block: master rules + document rules + formatting + chosen task
   assert.match(researchGuidance(saved), /do NOT output JSON[\s\S]*SAMPLE PLANNER/);
   assert.equal(researchGuidance({}), "");
 
-  const withBackground = composeSystem("case_research", "OWNER MASTER CASE FORMAT — sections A to L.", "", block);
+  const withBackground = composeSystem("case_research", "OWNER MASTER CASE FORMAT, sections A to L.", "", block);
   assert.ok(withBackground.startsWith("You are SAMPLE MASTER"));
   assert.match(withBackground, /CITATION LINKS: cite sources inline/);
   assert.match(withBackground, /OUTPUT FORMAT FOR THIS FEATURE[\s\S]*OWNER MASTER CASE FORMAT/);

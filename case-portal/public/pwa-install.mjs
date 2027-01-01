@@ -1,4 +1,4 @@
-// FIRE COUNSEL Case Portal PWA install sheet — "Install Fire Counsel Case Portal?" with our
+// FIRE COUNSEL Case Portal PWA install sheet - "Install Fire Counsel Case Portal?" with our
 // own flame logo, shown on the home screen (and the other student pages)
 // until the app is installed. Once the user has installed it, the sheet
 // stops for good: it never shows in standalone display mode, and the

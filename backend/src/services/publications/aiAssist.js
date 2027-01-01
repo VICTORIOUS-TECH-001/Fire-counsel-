@@ -1,9 +1,9 @@
 // Admin-only AI assist for Publications: grammar suggestions, a corrected
 // draft, better hashtags/keywords and SEO titles. The admin reviews every
-// suggestion in Admin Studio before applying it — this service never edits
+// suggestion in Admin Studio before applying it, this service never edits
 // or publishes an article by itself.
 //
-// AI order (owner decision): Victorious AI FIRST — the engine already
+// AI order (owner decision): Victorious AI FIRST, the engine already
 // configured on Render (AI_API_KEY / VICTORIOUS_API_KEY, AI_BASE_URL,
 // AI_DEFAULT_MODEL "auto"). generate() is Victorious-only by design
 // (writerOrder = ["victorious"]), so this is the same tested writer the

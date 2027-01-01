@@ -1,4 +1,4 @@
--- 030_zero_dummy_exams.sql — owner-requested one-time reset of examination
+-- 030_zero_dummy_exams.sql: owner-requested one-time reset of examination
 -- records to zero (28 December 2026).
 --
 -- The staging database accumulated dummy/test examinations from development
@@ -8,10 +8,10 @@
 -- or schedules one with friends (invitations / synchronized host start).
 --
 -- This migration therefore deletes, once:
---   * every Exam Hall examination (public.exams) — questions, sessions,
+--   * every Exam Hall examination (public.exams): questions, sessions,
 --     selections, answers, uploads, submissions, results, invitations,
 --     events and audit rows all cascade with it;
---   * every Student Workspace examination (student_workspace.exams) —
+--   * every Student Workspace examination (student_workspace.exams):
 --     source selections, questions, rubrics, attempts, answers, answer
 --     files and grading rows cascade with it;
 --   * the learning evidence and derived mastery that those dummy exams

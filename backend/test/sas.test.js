@@ -358,7 +358,7 @@ test("premium grant, extend and revoke record reasons, expiry and append-only hi
   assert.equal(history[2].reason, "promotion");
 
   // A premium row whose expiry has passed is not active, and the UI-facing
-  // allowance agrees — expiry is enforced at the source of truth.
+  // allowance agrees, expiry is enforced at the source of truth.
   await db.query(
     `INSERT INTO ai_user_limits (firebase_uid, premium, premium_until, premium_source) VALUES ('stu-2', true, NOW() - INTERVAL '1 day', 'legacy')
      ON CONFLICT (firebase_uid) DO UPDATE SET premium = true, premium_until = NOW() - INTERVAL '1 day', premium_source = 'legacy'`);

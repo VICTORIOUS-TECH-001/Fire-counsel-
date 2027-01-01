@@ -86,7 +86,7 @@ export function seoDefaults(article) {
   const excerpt = article.excerpt || truncateText(plainText(article.content_markdown), 160);
   return {
     seoTitle: article.seo_title || (article.title ? `${article.title} | Fire Counsel AI Publications` : "Fire Counsel AI Publications"),
-    metaDescription: article.meta_description || excerpt || "Legal study articles from Fire Counsel AI — Nigerian law explained clearly.",
+    metaDescription: article.meta_description || excerpt || "Legal study articles from Fire Counsel AI - Nigerian law explained clearly.",
     excerpt
   };
 }
@@ -99,7 +99,7 @@ export function absoluteImageUrl(imageUrl, env = process.env) {
 
 export function shareUrls({ title, excerpt, url, imageUrl } = {}) {
   const text = `${title}\n\n${excerpt || "Explore this legal article on Fire Counsel AI."}\n\nRead here: ${url}`;
-  const short = `${title} — Fire Counsel AI`;
+  const short = `${title} - Fire Counsel AI`;
   return {
     whatsapp: `https://wa.me/?text=${encodeURIComponent(text)}`,
     facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,

@@ -71,7 +71,7 @@ export function resolveStudentAvatar({ storedAvatar = null, googlePhoto = null }
   return safeGooglePhoto(googlePhoto);
 }
 
-/** Only real Google photo hosts, over https — never an arbitrary client-supplied URL. */
+/** Only real Google photo hosts, over https, never an arbitrary client-supplied URL. */
 export function safeGooglePhoto(value) {
   try {
     const url = new URL(String(value || ""));

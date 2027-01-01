@@ -24,7 +24,7 @@ test("migration 007 installs an additive Neon-compatible format and exam schema 
       format_key: "unn", institution_name: "University of Nigeria, Nsukka (UNN)", question_count: 5,
       answer_count: 3, duration_seconds: 7200, required_question_number: 1,
       required_question_marks: 24, other_question_marks: 23, total_marks: 70,
-      instructions: "Answer Question 1 and any TWO other questions. Each of Questions 2–5 carries 23 marks; Question 1 carries 24 marks. The examination lasts two hours."
+      instructions: "Answer Question 1 and any TWO other questions. Each of Questions 2-5 carries 23 marks; Question 1 carries 24 marks. The examination lasts two hours."
     });
     assert.equal((await resolveExamFormat(db, "unknown school")).format_key, "default");
     const { rows } = await db.query("SELECT count(*)::int AS count FROM exam_formats");

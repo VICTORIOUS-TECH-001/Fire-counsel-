@@ -175,7 +175,7 @@ export interface GoogleAccountIdentity {
 const cleanName = (value: unknown, max = 160) =>
   String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** Only real Google photos, over https — never an arbitrary URL. */
+/** Only real Google photos, over https, never an arbitrary URL. */
 export function safeGooglePhotoUrl(value: unknown): string | null {
   try {
     const url = new URL(String(value || ''));
@@ -193,7 +193,7 @@ export function safeGooglePhotoUrl(value: unknown): string | null {
  *
  * The profile set in Fire Counsel is authoritative and overrides Google. Only
  * when the student has never set one does the Google account stand in as their
- * profile — name and photo — so their own details show up everywhere, Fire
+ * profile, name and photo, so their own details show up everywhere, Fire
  * Counsel Social included.
  */
 export function mapUnifiedUserToProfile(payload: UnifiedProfileResponse, google: GoogleAccountIdentity = {}): UserProfile {
@@ -272,7 +272,7 @@ export const ACADEMIC_LEVEL_OPTIONS = Object.freeze([
 /**
  * Every field the Student Profile card can edit, saved in one request.
  * Institution, level and state + LGA are written by the same validated
- * registration code Complete Profile uses, so they are always accepted here —
+ * registration code Complete Profile uses, so they are always accepted here.
  * on any phone or browser, with no installation binding in the way.
  */
 export interface StudentProfilePatch {
@@ -382,7 +382,7 @@ export function redirectToMainFireCounselSignIn(nextOverride?: string): void {
 /**
  * An unfinished registration is not a banner the student may ignore: the
  * dashboard closes and sends them to /complete-profile, remembering the tab
- * they asked for. The server's own answer decides — a profile service that
+ * they asked for. The server's own answer decides, a profile service that
  * cannot answer never traps anyone on a form that could not be saved.
  */
 export function redirectToCompleteRegistration(nextOverride?: string): void {

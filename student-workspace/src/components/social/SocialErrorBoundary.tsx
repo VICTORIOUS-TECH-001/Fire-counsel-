@@ -1,4 +1,4 @@
-// Fire Counsel Social — error boundary. A render crash inside the Social tab
+// Fire Counsel Social, error boundary. A render crash inside the Social tab
 // must never unmount the whole workspace to a blank screen (this is exactly
 // how the thin-vs-rich bootstrap shape bug presented to students). Show a
 // recoverable message instead.

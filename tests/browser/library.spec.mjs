@@ -364,7 +364,7 @@ test.describe("on the production server", () => {
     await page.locator("#ask-input").fill("When can an offer be revoked?");
     await page.locator("#ask-submit").click();
     await expect(page.locator("#ask-answer .lib-passage").first()).toContainText("An offer may be revoked at any time before acceptance.[s1]");
-    await expect(page.locator("#ask-answer a")).toHaveAttribute("href", /^\.\/ai\.html\?q=When%20can%20an%20offer%20be%20revoked/);
+    await expect(page.locator("#ask-answer a")).toHaveAttribute("href", /^\.\/ai\?q=When%20can%20an%20offer%20be%20revoked/);
     await page.locator("#ask-input").fill("quantum telescope");
     await page.locator("#ask-submit").click();
     await expect(page.locator("#ask-answer")).toContainText("does not say anything about that");

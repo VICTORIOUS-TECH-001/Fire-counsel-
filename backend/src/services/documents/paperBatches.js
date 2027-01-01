@@ -18,7 +18,7 @@ const boundaries = () => /^[ \t]*(?:(?:question|q)\s*(\d{1,3})(?:[.):])?[ \t]+|(
 // An unknown narrative lead-in must stay in the question, not disappear into
 // metadata. Conservative rejection is preferable to losing problem facts.
 const isRubric = text => text.replace(/\[Page\s+\d+\]/gi, "").split(/\n/).map(line => line.trim()).filter(Boolean).every(line =>
-  /^(?:nigerian\s+law\s+school\b|council\s+of\s+legal\s+education\b|bar\s+part\b|campus\b|university|faculty|department|college|school|course|subject\b|level\b|\d{3}\s*level\b|law\s*\d|cil\s*\d|pil\s*\d|jpl\s*\d|ppl\s*\d|pul\s*\d|bus\s*\d|ll\.?b\b|examination|exam\b|resit\b|supplementary\b|academic\s+(?:year|session)|session\b|semester|first\s+semester|second\s+semester|rain\s+semester|harmattan\s+semester|date\b|day\b|time\b|duration\b|total\s+marks\b|maximum\s+marks\b|credit\s+units?\b|instructions?\b|rubric\b|general\s+instructions?\b|note\s*:|nb\s*:|answer\b|attempt\b|candidates?\s+(?:are|must|should)\b|all\s+questions\b|credit\s+will\s+be\s+given\b|clarity\s+of\s+expression\b|section\s+[a-z0-9]\b|part\s+[a-z0-9]\b|past[ -]questions?\b|(?:19|20)\d{2}(?:\s*\/\s*\d{2,4})?\s+(?:academic|session|examination|bar\b)|[-–—=*_]{3,}$)/i.test(line));
+  /^(?:nigerian\s+law\s+school\b|council\s+of\s+legal\s+education\b|bar\s+part\b|campus\b|university|faculty|department|college|school|course|subject\b|level\b|\d{3}\s*level\b|law\s*\d|cil\s*\d|pil\s*\d|jpl\s*\d|ppl\s*\d|pul\s*\d|bus\s*\d|ll\.?b\b|examination|exam\b|resit\b|supplementary\b|academic\s+(?:year|session)|session\b|semester|first\s+semester|second\s+semester|rain\s+semester|harmattan\s+semester|date\b|day\b|time\b|duration\b|total\s+marks\b|maximum\s+marks\b|credit\s+units?\b|instructions?\b|rubric\b|general\s+instructions?\b|note\s*:|nb\s*:|answer\b|attempt\b|candidates?\s+(?:are|must|should)\b|all\s+questions\b|credit\s+will\s+be\s+given\b|clarity\s+of\s+expression\b|section\s+[a-z0-9]\b|part\s+[a-z0-9]\b|past[ -]questions?\b|(?:19|20)\d{2}(?:\s*\/\s*\d{2,4})?\s+(?:academic|session|examination|bar\b)|[-\u2013\u2014=*_]{3,}$)/i.test(line));
 function indexedCopy(text) {
   const offsets = [];
   for (const match of text.matchAll(/\[Page\s+\d+\]|[^\s]/giu)) {
@@ -128,7 +128,7 @@ export async function readPaper(source, { generate, warnings = [], progress = ()
     try {
       reply = await generate({ json: true, system: READER, temperature: 0,
         maxTokens: Math.min(14_000, Math.max(2048, Math.ceil(batch.text.length / 2) + 1024)),
-        messages: [{ role: "user", text: `EXAMINATION PAPER — batch ${index + 1} of ${plan.batches.length}.\n${batch.numbered ? `Question boundaries, in order: ${batch.units.map(unit => unit.number).join(", ")}.` : "Short unnumbered paper/continuation; copy every supplied word."}\n<paper_batch>\n${batch.text}\n</paper_batch>` }] },
+        messages: [{ role: "user", text: `EXAMINATION PAPER - batch ${index + 1} of ${plan.batches.length}.\n${batch.numbered ? `Question boundaries, in order: ${batch.units.map(unit => unit.number).join(", ")}.` : "Short unnumbered paper/continuation; copy every supplied word."}\n<paper_batch>\n${batch.text}\n</paper_batch>` }] },
       { timeoutMs: left, validateReply: result => validatePaperReply(result, batch) });
     } catch (error) {
       if (!(error instanceof AiError) || !/^ADMIN_/.test(error.code)) throw error;

@@ -194,7 +194,7 @@ export const FlashcardsPage: React.FC = () => {
             AI Flashcards Studio
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Generate Nigerian law revision flashcards with Fire Counsel Ai or write your own — every card is scheduled with SM-2 spaced repetition in Neon.
+            Generate Nigerian law revision flashcards with Fire Counsel Ai or write your own, every card is scheduled with SM-2 spaced repetition in Neon.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -341,7 +341,7 @@ export const FlashcardsPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Uses Fire Counsel&apos;s unified Victorious AI engine — no separate key required.
+            Uses Fire Counsel&apos;s unified Victorious AI engine, no separate key required.
           </p>
           <button
             type="submit"
@@ -430,7 +430,7 @@ export const FlashcardsPage: React.FC = () => {
         ) : visibleCards.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-neutral-300 dark:border-white/15 bg-white dark:bg-[#14151A] p-8 text-center space-y-2">
             <p className="font-display text-base font-semibold text-neutral-900 dark:text-white">
-              {reviewOnlyDue ? 'No flashcards due right now!' : 'No flashcards yet — generate your first deck above.'}
+              {reviewOnlyDue ? 'No flashcards due right now!' : 'No flashcards yet, generate your first deck above.'}
             </p>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Type any Nigerian law topic or paste your notes above and Fire Counsel Ai will build a spaced-repetition deck in seconds.

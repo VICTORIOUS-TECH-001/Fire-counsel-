@@ -15,8 +15,10 @@
 //      a voice-activity gate. Recognised text and interruptions are trusted
 //      only when that gate confirms the student is speaking, so room noise,
 //      TV audio and the AI's own speaker output are ignored. If the gate is
-//      unavailable, automatic barge-in is disabled rather than risking
-//      self-interruption.
+//      unavailable — or it never sees a usable signal, or the analyser fails —
+//      the conversation degrades to echo-filtering only (the AI still will not
+//      hear itself) instead of going deaf, and automatic barge-in is disabled
+//      rather than risking self-interruption.
 //   2. Recognised text is dropped while speech synthesis plays and for an
 //      echo tail after it ends.
 //   3. Recognised words are compared with the words the AI just spoke; heavy
@@ -133,6 +135,22 @@ export function rms(timeDomain) {
   let sum = 0;
   for (let i = 0; i < timeDomain.length; i += 1) sum += timeDomain[i] * timeDomain[i];
   return Math.sqrt(sum / timeDomain.length);
+}
+
+export function peak(timeDomain) {
+  if (!timeDomain || !timeDomain.length) return 0;
+  let max = 0;
+  for (let i = 0; i < timeDomain.length; i += 1) {
+    const value = Math.abs(timeDomain[i]);
+    if (value > max) max = value;
+  }
+  return max;
+}
+
+// A unified loudness score. Speech is peaky even when quiet, so a peak-weighted
+// score keeps the gate from going deaf on a low microphone.
+export function signalStrength(timeDomain) {
+  return Math.max(rms(timeDomain), peak(timeDomain) * 0.4);
 }
 
 // Voice-activity gate with an adaptive noise floor and hysteresis. Room noise
@@ -322,6 +340,8 @@ function initVoice() {
     vadStream: null,
     audioContext: null,
     vadTimer: null,
+    vadSignalSeen: false,
+    vadSilentTicks: 0,
     vadGate: new VoiceGate(),
     voiceActive: false,    // acoustic gate currently hears the student
     lastVoiceAt: 0,
@@ -464,16 +484,48 @@ function initVoice() {
       session.vadStream = stream;
       session.audioContext = audioContext;
       session.vadAvailable = true;
+      session.vadSignalSeen = false;
+      session.vadSilentTicks = 0;
       session.vadGate = new VoiceGate();
       session.voiceActive = false;
       ui.note.textContent = "The AI only responds to your voice, not to noise or its own playback. Headphones make voice detection even sharper.";
       session.vadTimer = setInterval(() => {
-        analyser.getFloatTimeDomainData(data);
-        const inTail = !session.speaking && Date.now() < session.echoUntil;
-        const boost = session.speaking ? BARGE_IN_BOOST : 1;
-        const active = session.vadGate.update(rms(data), Date.now(), { inhibited: inTail, boost });
-        session.voiceActive = active;
-        if (active) session.lastVoiceAt = Date.now();
+        try {
+          if (typeof analyser.getFloatTimeDomainData === "function") {
+            analyser.getFloatTimeDomainData(data);
+          } else {
+            // Browsers like Safari expose only byte time-domain data.
+            const bytes = new Uint8Array(analyser.fftSize);
+            analyser.getByteTimeDomainData(bytes);
+            for (let i = 0; i < bytes.length; i += 1) data[i] = (bytes[i] - 128) / 128;
+          }
+          const inTail = !session.speaking && Date.now() < session.echoUntil;
+          const boost = session.speaking ? BARGE_IN_BOOST : 1;
+          const active = session.vadGate.update(signalStrength(data), Date.now(), { inhibited: inTail, boost });
+          session.voiceActive = active;
+          if (active) {
+            session.lastVoiceAt = Date.now();
+            session.vadSignalSeen = true;
+            session.vadSilentTicks = 0;
+          } else if (!session.vadSignalSeen) {
+            // If the detector never fires for ~12 seconds it is almost
+            // certainly receiving nothing usable (muted device, conflicting
+            // capture, wrong input). Degrade to echo-filtering instead of
+            // deafening the conversation.
+            session.vadSilentTicks += 1;
+            if (session.vadSilentTicks >= 200) {
+              stopVad();
+              ui.note.textContent = "Voice detection could not find your voice, so automatic interruptions are off. Headphones or a different microphone will restore them. Echo filtering is still active.";
+              syncListening();
+              return;
+            }
+          }
+        } catch {
+          // A dying analyser (unplugged headset, suspended context) must not
+          // take recognition down with it.
+          stopVad();
+          noteUnavailable();
+        }
         // A gate transition can close or open the recogniser, so re-evaluate.
         syncListening();
       }, 60);
@@ -535,7 +587,14 @@ function initVoice() {
       const code = event?.error || "";
       if (code === "not-allowed" || code === "service-not-allowed") {
         endSession("Microphone access is blocked. Allow the microphone for this site, then press Discuss again.");
-      } else if (code === "network" || code === "audio-capture") {
+      } else if (code === "network") {
+        setPhase("reconnecting");
+      } else if (code === "audio-capture") {
+        // Most often a microphone conflict (for example, the voice-detection
+        // stream competing on Android/Windows). Fall back to speech
+        // recognition alone, which still enforces the echo filters.
+        stopVad();
+        noteUnavailable();
         setPhase("reconnecting");
       }
     };

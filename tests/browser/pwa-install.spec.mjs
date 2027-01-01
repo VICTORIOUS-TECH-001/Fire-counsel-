@@ -2,8 +2,8 @@ import { expect, test } from "./fixtures.mjs";
 
 // The branded "Install Fire Counsel Ai?" sheet: shows on the home screen
 // when Chromium offers the install prompt, uses our own flame logo, calls
-// the deferred prompt from Install, snoozes on Cancel, and — the owner's
-// rule — never shows again once the app has been installed.
+// the deferred prompt from Install, snoozes on Cancel, and, the owner's
+// rule, never shows again once the app has been installed.
 
 async function dispatchInstallPrompt(page, outcome = "accepted") {
   return page.evaluate(expectedOutcome => {
@@ -17,7 +17,7 @@ async function dispatchInstallPrompt(page, outcome = "accepted") {
 }
 
 test.beforeEach(async ({ page }) => {
-  // Clear any installed/dismissed marker once per test tab — but not on
+  // Clear any installed/dismissed marker once per test tab, but not on
   // the reloads inside a test, which are precisely what must remember it.
   await page.addInitScript(() => {
     try {

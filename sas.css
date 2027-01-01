@@ -1,4 +1,4 @@
-/* Student Administration Suite — built on the admin studio design language
+/* Student Administration Suite, built on the admin studio design language
    (dark chrome, warm accents) with an orange-forward action colour. */
 .sas-panel .admin-heading h1 { font-size: clamp(24px, 3.4vw, 34px); }
 .sas-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }

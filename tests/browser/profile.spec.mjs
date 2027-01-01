@@ -15,7 +15,7 @@ test("complete-profile shows the Google identity and says so when registration i
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/complete-profile.html");
   // The account is recognised and shown, but no form is offered that could not
-  // be saved — and the student is told why.
+  // be saved, and the student is told why.
   await expect(page.locator("#cp-email")).toHaveText(google.email);
   await expect(page.locator("#cp-status")).toContainText("not open yet");
   await expect(page.locator("#cp-status")).toHaveAttribute("data-code", "STUDENT_PROFILES_DISABLED");
@@ -35,7 +35,7 @@ test("a binding denial on the auth screen cannot unlock student continuation", a
 test("complete-profile redirects signed-out visitors to auth.html and preserves installation marker", async ({ page }) => {
   await stubAuth(page);
   await page.goto("/complete-profile.html");
-  await expect(page).toHaveURL(/\/auth\.html\?next=complete-profile\.html$/);
+  await expect(page).toHaveURL(/\/auth\?next=complete-profile$/);
   await expect(page.locator("#google-signin-button")).toBeVisible();
   expect(baseProfile.full_name).toBe("Synthetic Student");
 });

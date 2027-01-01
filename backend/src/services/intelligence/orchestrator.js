@@ -2,11 +2,11 @@
 //
 // Every prompt passes through three deterministic steps before anything is
 // generated or shown:
-//   1. planRequest  — classify the prompt (promptIntent) and resolve the course
+//   1. planRequest, classify the prompt (promptIntent) and resolve the course
 //                     mention (courseResolver). Returns exactly one action.
-//   2. validatePlan — check the action's invariants. An invalid plan falls back
+//   2. validatePlan, check the action's invariants. An invalid plan falls back
 //                     to a clarifying question; it never reaches generation.
-//   3. guardReply   — check the finished reply before it is delivered. A timed
+//   3. guardReply, check the finished reply before it is delivered. A timed
 //                     examination paper never appears in chat.
 // The classifier never calls a model, and the model never decides routing.
 
@@ -58,14 +58,14 @@ const EXAM_HALL_WORDING = /\b(?:exam|examination)\s+hall\b|\bopen\s+(?:the\s+)?(
 
 function examRequirementsQuestion(subject, suggestion = null) {
   const hint = suggestion
-    ? ` Reply here with those details, for example "10 MCQs, 30 minutes" — or say "use your suggestion" and I will use about ${suggestion} minutes.`
-    : ` Reply here with those details, for example "10 MCQs, 30 minutes" — or say "use the default format".`;
-  return `I can set a paper on ${subject}. What format do you need — essay/problem, MCQ, or mixed — and how many questions and how long should it be?${hint}`;
+    ? ` Reply here with those details, for example "10 MCQs, 30 minutes", or say "use your suggestion" and I will use about ${suggestion} minutes.`
+    : ` Reply here with those details, for example "10 MCQs, 30 minutes", or say "use the default format".`;
+  return `I can set a paper on ${subject}. What format do you need, essay/problem, MCQ, or mixed, and how many questions and how long should it be?${hint}`;
 }
 
 /**
  * Suggest an exam duration the way a human tutor would: driven by the number
- * of questions and their format, clamped to the allowed 3 minutes – 2 hours.
+ * of questions and their format, clamped to the allowed 3 minutes - 2 hours.
  * Essay questions get roughly 20 minutes each, MCQs about 2, and a mixed or
  * unspecified paper about 8 per question (45 minutes when no count is given).
  */
@@ -84,7 +84,7 @@ function examDurationQuestion(subject, suggestion, questionCount = null, opts = 
   const named = subject ? `exam on ${subject}` : "exam";
   const about = questionCount ? ` for the ${questionCount} question${questionCount === 1 ? "" : "s"} you want` : "";
   const bad = Number.isInteger(opts.invalid) ? `${opts.invalid} minutes is outside the allowed range. ` : "";
-  return `${bad}How long should this ${named} take? I suggest about ${suggestion} minutes${about} — reply with any time from 3 minutes to 2 hours (for example "45 minutes"), or say "use your suggestion".`;
+  return `${bad}How long should this ${named} take? I suggest about ${suggestion} minutes${about}, reply with any time from 3 minutes to 2 hours (for example "45 minutes"), or say "use your suggestion".`;
 }
 
 const ACCEPTS_SUGGESTION = /\b(?:yes|yeah|yep|ok|okay|sure|fine|alright|sounds good|that(?:'s| is) (?:fine|good|great)|that works|works for me|go ahead|accept(?:ed)?|as you (?:said|suggested)|your suggestion|use (?:it|that|your|the)(?: time| suggestion| default)?)\b/i;
@@ -94,7 +94,7 @@ const ACCEPTS_SUGGESTION = /\b(?:yes|yeah|yep|ok|okay|sure|fine|alright|sounds g
  * answered it with a short reply. Merge that answer into the original request
  * so the plan is made FROM their response: the time and count they state win,
  * "use your suggestion" takes the suggested time, and a time outside
- * 3 minutes – 2 hours is left out so the question is asked again with its range.
+ * 3 minutes - 2 hours is left out so the question is asked again with its range.
  */
 export function mergeClarificationAnswer(originalText, replyText, meta = {}) {
   const routing = meta?.routing || {};
@@ -126,7 +126,7 @@ export function mergeClarificationAnswer(originalText, replyText, meta = {}) {
 }
 
 function courseChoiceQuestion(candidates) {
-  const labels = candidates.map(course => [course.course_code, course.title].filter(Boolean).join(" — ")).filter(Boolean);
+  const labels = candidates.map(course => [course.course_code, course.title].filter(Boolean).join(" - ")).filter(Boolean);
   return `More than one course matches. Which one should the examination use?${labels.length ? `\n\n${labels.map(label => `- ${label}`).join("\n")}` : ""}\n\nReply with the course, then send the request again.`;
 }
 
@@ -192,7 +192,7 @@ export function planRequest(text = "", { attachments = [], courses = [], tool = 
       return clarifyExam(examDurationQuestion(mention.subject, suggestedMinutes, routing.requestedQuestionCount, { invalid: routing.requestedDurationMinutes }));
     }
     // Like a human: when no time is stated, ask how long the exam should take
-    // first and suggest one (3 minutes – 2 hours). "Use the default" is the
+    // first and suggest one (3 minutes - 2 hours). "Use the default" is the
     // student accepting that suggestion, never a silent 120-minute paper.
     if (!wantsDefault && !wantsHall && routing.requestedDurationMinutes == null) {
       return clarifyExam(examDurationQuestion(mention.subject, suggestedMinutes, routing.requestedQuestionCount));

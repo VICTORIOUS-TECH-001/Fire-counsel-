@@ -166,7 +166,7 @@ export const AuthorStudioPage: React.FC = () => {
           AI Legal Author Studio
         </h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
-          Choose from 8 legal author personas and 7 Nigerian legal document formats — powered by Fire Counsel&apos;s single Victorious AI key and stored in your Neon profile.
+          Choose from 8 legal author personas and 7 Nigerian legal document formats, powered by Fire Counsel&apos;s single Victorious AI key and stored in your Neon profile.
         </p>
       </div>
 
@@ -253,7 +253,7 @@ export const AuthorStudioPage: React.FC = () => {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Oil Pipelines Act — Locus Standi"
+                placeholder="e.g. Oil Pipelines Act - Locus Standi"
                 className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0C10] px-3.5 py-2 text-sm text-neutral-900 dark:text-white"
               />
             </div>

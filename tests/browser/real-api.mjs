@@ -78,8 +78,11 @@ async function serve(routes) {
       return page.route(pattern, handler);
     },
     async close() {
-      // A page may still be loading something when its test ends.
-      for (const page of pages) await page.unrouteAll({ behavior: "wait" });
+      // A page may still be loading something when its test ends — or may
+      // already be closed, as when a test opens a second page itself.
+      for (const page of pages) {
+        try { await page.unrouteAll({ behavior: "wait" }); } catch { /* the test already closed this page */ }
+      }
       await new Promise(resolve => server.close(resolve));
     }
   };
@@ -228,7 +231,7 @@ export async function startExamApi({ awarded = 15 } = {}) {
     async paper({ quiz = { title: "Contract law paper", questions: ESSAYS }, meta = { exam_hall: true } } = {}) {
       const conversation = await pool.query("INSERT INTO ai_conversations (firebase_uid, mode, title) VALUES ($1, 'chat', 'Paper') RETURNING id", [student.uid]);
       const message = await pool.query("INSERT INTO ai_messages (conversation_id, role, status, content, meta) VALUES ($1, 'assistant', 'done', '', $2::jsonb) RETURNING id",
-        [conversation.rows[0].id, JSON.stringify({ ...meta, quiz, course: { label: "LAW 201 — Contract Law" } })]);
+        [conversation.rows[0].id, JSON.stringify({ ...meta, quiz, course: { label: "LAW 201 - Contract Law" } })]);
       return String(message.rows[0].id);
     },
 

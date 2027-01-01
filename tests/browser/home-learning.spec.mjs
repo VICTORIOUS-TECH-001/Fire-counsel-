@@ -35,7 +35,7 @@ test("the learning section joins the hero directly, keeps our words and replaces
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
   await expect(page.locator("#brand-image")).toHaveAttribute("src", bundled.brand.markImage);
   await expect(page.locator("#case-status")).toHaveText(bundled.caseNotes.status);
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
   await expect(page.locator("#footer-disclaimer")).toHaveText(bundled.footer.disclaimer);
 });
 
@@ -94,7 +94,7 @@ test("the wider title and reference-style learning split fit four viewports with
     const nextWords = await page.locator("#learning .section-heading .eyebrow").boundingBox();
     const gap = nextWords.y - signup.y - signup.height;
     expect(gap).toBeGreaterThanOrEqual(100); // don't crowd Sign up
-    expect(gap).toBeLessThanOrEqual(165); // lift the old 170–214px gap
+    expect(gap).toBeLessThanOrEqual(165); // lift the old 170-214px gap
     expect(title.width).toBeGreaterThan(width * .72);
     expect(title.x).toBeGreaterThanOrEqual(16);
     expect(title.right).toBeLessThanOrEqual(width - 16);
@@ -249,6 +249,6 @@ test("an empty published tools list does not break the rest of the homepage", as
   await expect(page.locator("#learning-cards")).toHaveText("Study tools are being prepared.");
   await expect(page.locator("#learning-visual")).toBeHidden();
   await expect(page.locator("#case-status")).toHaveText(content.caseNotes.status);
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
   await expect(page.locator("#footer-disclaimer")).toHaveText(content.footer.disclaimer);
 });

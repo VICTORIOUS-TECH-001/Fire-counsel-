@@ -91,7 +91,7 @@ function keyWarning(kind, key) {
   if (kind === "openrouter" && !key.startsWith("sk-or-")) return "OpenRouter keys start with sk-or-v1-. What is saved does not look like a key: paste ONLY the key from openrouter.ai/keys (not the TypeScript or REST code).";
   if (kind === "gemini" && !/^AIza|^AQ\./.test(key)) return "Gemini keys from aistudio.google.com/apikey normally start with AIza. Check that only the key was pasted.";
   if (kind === "groq") {
-    if (key.startsWith("xai-")) return "This is an xAI Grok key, not a Groq key. Get a Groq API key at console.groq.com/keys — it starts with gsk_.";
+    if (key.startsWith("xai-")) return "This is an xAI Grok key, not a Groq key. Get a Groq API key at console.groq.com/keys, it starts with gsk_.";
     if (!key.startsWith("gsk_")) return "Groq keys normally start with gsk_. Check that the whole key was pasted.";
   }
   if (kind === "tavily" && !key.startsWith("tvly-")) return "Tavily keys normally start with tvly-. Check that the whole key was pasted.";
@@ -119,7 +119,7 @@ const orderedProviders = (value, defaults) => [...new Set([
 const intSetting = (value, fallback, min, max) => Math.min(Math.max(Math.floor(Number(value)) || fallback, min), max);
 
 // The single knob an owner needs: how long one AI answer may take. Accepts the
-// friendly AI_RESPONSE_TIMEOUT_MS (30 s – 15 min) and keeps the old
+// friendly AI_RESPONSE_TIMEOUT_MS (30 s - 15 min) and keeps the old
 // AI_WRITER_PROVIDER_TIMEOUT_MS name working as a more specific override.
 function responseTimeout(env, fallback) {
   const value = Number(env.AI_WRITER_PROVIDER_TIMEOUT_MS) || Number(env.AI_RESPONSE_TIMEOUT_MS) || fallback;
@@ -201,7 +201,7 @@ export function aiConfig(env = process.env) {
     // One total writer deadline, not a fresh timeout for every model. Each
     // provider gets at most this budget and a fair share of remaining time.
     // Defaults are deliberately generous: a Nigerian mobile connection plus a
-    // busy free engine can take 30–90 s before the first word appears, and the
+    // busy free engine can take 30-90 s before the first word appears, and the
     // old 60 s / 45 s pair made healthy answers fail with "did not respond in
     // time". Both are configurable (AI_RESPONSE_TIMEOUT_MS is the friendly name).
     writerProviderTimeoutMs: responseTimeout(env, 120_000),
@@ -799,7 +799,7 @@ function markWriter(id, error, label, hasAlternative) {
 // that asked for web search is refused without it. A transient failure (slow
 // reply, outage) must not become a ten-minute outage of every answer: as with
 // the last writer, it is left alone only after repeated failures and only
-// briefly. Quota, credential and capability failures keep their long pauses —
+// briefly. Quota, credential and capability failures keep their long pauses.
 // retrying them sooner cannot help and only hammers the provider.
 const TRANSIENT_SEARCH_FAILURES = new Set(["PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE", "PROVIDER_INVALID_RESPONSE", "TEST_TIMEOUT"]);
 function markSearchService(id, error, label, hasAlternative) {
@@ -811,7 +811,7 @@ function markSearchService(id, error, label, hasAlternative) {
 }
 
 // A 400 that mentions search/grounding/tools means "this model cannot search
-// on this key" — skip it for search for a few hours instead of every time.
+// on this key", skip it for search for a few hours instead of every time.
 function searchRefusal(error) {
   return error?.code === "PROVIDER_REJECTED" && /search|ground|tool/i.test(error.message)
     ? new AiError(error.status, error.message, "SEARCH_UNSUPPORTED", { retryable: true }) : error;
@@ -991,7 +991,7 @@ export async function generate(request, { env = process.env, fetchImpl = fetch, 
             : remainingMs;
           const callRequest = jsonRetry === 0 ? request : {
             ...request,
-            system: `${request.system || ""}\n\nSTRICT JSON RETRY: Your previous reply was not a parseable JSON object. Regenerate the answer from the original instructions. Return exactly one complete JSON object only—no markdown fence, preface, explanation, or trailing text. Do not shorten or omit required fields.`
+            system: `${request.system || ""}\n\nSTRICT JSON RETRY: Your previous reply was not a parseable JSON object. Regenerate the answer from the original instructions. Return exactly one complete JSON object only, no markdown fence, preface, explanation, or trailing text. Do not shorten or omit required fields.`
           };
           // Replace (do not append to) a failed attempt's partial output.
           try { request.onText?.(""); } catch { /* display only */ }
@@ -1109,9 +1109,9 @@ export async function testModels({ env = process.env, fetchImpl = fetch, search 
     }
   }));
   if (config.openrouter.configured && config.openrouter.warning) for (const row of results) {
-    if (row.provider === "openrouter" && !row.ok) row.error = `${row.error} — ${config.openrouter.warning}`.slice(0, 480);
+    if (row.provider === "openrouter" && !row.ok) row.error = `${row.error}, ${config.openrouter.warning}`.slice(0, 480);
   }
-  if (!config.groq.configured && config.groq.warning) results.push({ provider: "groq", model: "—", role: "writer", ok: false, ms: 0, code: "BAD_KEY", error: config.groq.warning });
+  if (!config.groq.configured && config.groq.warning) results.push({ provider: "groq", model: "-", role: "writer", ok: false, ms: 0, code: "BAD_KEY", error: config.groq.warning });
   return results;
 }
 

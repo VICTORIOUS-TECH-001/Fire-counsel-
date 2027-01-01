@@ -591,7 +591,7 @@ test("Account photo and email changes reach the dashboard, Social and Neon toget
   const call = await startHarness(t);
   const as = (path, opts = {}) => call(path, { user: "photo-1", ...opts });
   // A student who has never uploaded a photo still sees their Google photo
-  // everywhere — profile response, unified bundle and Social bootstrap.
+  // everywhere, profile response, unified bundle and Social bootstrap.
   const profile = await as("/api/v1/student/profile");
   assert.equal(profile.body.data.user.avatarUrl, "https://lh3.googleusercontent.com/a/photo-google");
   const boot = await as("/api/v1/social/bootstrap");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { spokenText, speechChunks, voiceCommand, wordCount, SILENCE_MS, BARGE_IN_MIN_WORDS, BARGE_IN_GRACE_MS, rms, VoiceGate, echoOverlap, isEcho, shouldBargeIn, contentWords } from "../../ai-voice.mjs";
+import { spokenText, speechChunks, voiceCommand, wordCount, SILENCE_MS, BARGE_IN_MIN_WORDS, BARGE_IN_GRACE_MS, rms, peak, signalStrength, VoiceGate, echoOverlap, isEcho, shouldBargeIn, contentWords } from "../../ai-voice.mjs";
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -95,6 +95,20 @@ test("the voice gate stays closed for noise and the AI, and opens for the studen
   assert.equal(gate2.update(0.06, 1000, { boost: 5 }), false, "during AI speech the gate needs much more than normal bleed");
   assert.ok(rms(new Float32Array(128).fill(0)) === 0);
   assert.ok(rms(new Float32Array(128).fill(0.5)) > 0.4);
+});
+
+test("quiet but real speech still opens the gate: peak energy counts, not just average energy", () => {
+  // A near-silent mic with one loud speech peak: RMS stays under the
+  // threshold, the peak-weighted score must open the gate.
+  const quiet = new Float32Array(2048).fill(0.001);
+  quiet[1000] = 0.3;
+  assert.ok(rms(quiet) < 0.025, "average energy hides the speech");
+  assert.ok(signalStrength(quiet) >= 0.025, "peak energy finds the speech");
+  assert.equal(peak(new Float32Array(64).fill(0)), 0);
+  const gate = new VoiceGate({ threshold: 0.025, noiseFactor: 2.5, startMs: 90, hangoverMs: 400, noiseFloor: 0.008 });
+  assert.equal(gate.update(signalStrength(quiet), 1000), false);
+  assert.equal(gate.update(signalStrength(quiet), 1050), false);
+  assert.equal(gate.update(signalStrength(quiet), 1120), true, "sustained speech opens the gate");
 });
 
 test("the microphone is opened with echo cancellation and questions go through the composer", () => {

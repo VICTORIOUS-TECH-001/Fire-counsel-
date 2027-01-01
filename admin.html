@@ -107,7 +107,7 @@
             <label>Semester<input id="course-semester" maxlength="40" placeholder="e.g. First semester"></label>
             <label>Academic session<input id="course-session" maxlength="40" placeholder="e.g. 2026/2027"></label>
           </div>
-          <label class="fc-course-wide">Description (optional — the topics this course covers; the AI uses it to recognise the course)<textarea id="course-description" maxlength="12000" rows="4" placeholder="e.g. Formation of contract, offer and acceptance, consideration, intention to create legal relations…"></textarea></label>
+          <label class="fc-course-wide">Description (optional, the topics this course covers; the AI uses it to recognise the course)<textarea id="course-description" maxlength="12000" rows="4" placeholder="e.g. Formation of contract, offer and acceptance, consideration, intention to create legal relations…"></textarea></label>
           <label class="fc-check"><input id="course-published" type="checkbox" checked> Show to all students</label>
           <div class="fc-row"><button class="button button-primary" id="course-save" type="submit" disabled>Save course</button><button class="button button-light" id="course-cancel" type="button">Close</button><span class="fc-status" id="course-form-status" role="status" aria-live="polite"></span></div>
           <p><small>To remove a course from students, untick <b>Show to all students</b> and save. Its materials and past questions stay in the database.</small></p>
@@ -119,10 +119,10 @@
         <section class="fc-admin-card" aria-labelledby="registrations-summary-heading">
           <span class="eyebrow">TOTALS</span><h2 id="registrations-summary-heading">Registrations so far</h2>
           <div class="fc-reg-stats" id="registrations-stats">
-            <p class="fc-reg-stat"><strong id="registrations-total">—</strong><span>Students</span></p>
-            <p class="fc-reg-stat"><strong id="registrations-completed">—</strong><span>Registered</span></p>
-            <p class="fc-reg-stat"><strong id="registrations-incomplete">—</strong><span>Not finished</span></p>
-            <p class="fc-reg-stat"><strong id="registrations-recent">—</strong><span>Finished in the last 7 days</span></p>
+            <p class="fc-reg-stat"><strong id="registrations-total">-</strong><span>Students</span></p>
+            <p class="fc-reg-stat"><strong id="registrations-completed">-</strong><span>Registered</span></p>
+            <p class="fc-reg-stat"><strong id="registrations-incomplete">-</strong><span>Not finished</span></p>
+            <p class="fc-reg-stat"><strong id="registrations-recent">-</strong><span>Finished in the last 7 days</span></p>
           </div>
         </section>
         <section class="fc-admin-card" aria-labelledby="registrations-list-heading" style="margin-top:16px">
@@ -180,7 +180,7 @@
                 <input id="station-file-input" type="file" accept="application/pdf,.pdf,text/plain,.txt,image/jpeg,image/png,image/webp" hidden disabled>
                 <button class="station-icon-button" id="station-attach" type="button" title="Attach a PDF, TXT or image (up to 8 MB)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 11-8 8a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9"/></svg><span>Attach</span></button>
                 <label class="station-select"><span class="sr-only">Document tool</span><select id="station-tool" disabled><option value="correct">✦ Clean &amp; correct</option><option value="extract">▤ Extract only</option><option value="format">≡ Format document</option><option value="custom">✎ My instructions</option></select></label>
-                <label class="station-select station-provider"><span class="sr-only">Preferred admin AI provider — automatic fallback enabled</span><select id="station-provider" disabled><option value="auto">Auto · failover on</option><option value="gemini">Prefer Admin Gemini</option><option value="cloudflare">Prefer Cloudflare</option><option value="groq">Prefer Admin Groq</option></select></label>
+                <label class="station-select station-provider"><span class="sr-only">Preferred admin AI provider, automatic fallback enabled</span><select id="station-provider" disabled><option value="auto">Auto · failover on</option><option value="gemini">Prefer Admin Gemini</option><option value="cloudflare">Prefer Cloudflare</option><option value="groq">Prefer Admin Groq</option></select></label>
                 <button class="station-send" id="station-submit" type="submit" disabled><span>Process</span><span aria-hidden="true">↗</span></button>
               </div>
             </form>
@@ -193,7 +193,7 @@
               <div class="station-test-actions" id="station-model-tests" aria-label="Additional configured admin model tests"></div>
               <p id="station-test-status" role="status" aria-live="polite">Provider tests run only when you press a test button; they use the selected admin service quota.</p>
               <p>Set <code>ADMIN_GEMINI_API_KEY</code> for admin Gemini and scan OCR. Set <code>ADMIN_GEMINI_MODELS</code> to an ordered, comma-separated list of models available to that admin project; each model has its own explicit test. The older <code>ADMIN_GEMINI_MODEL</code> remains a first preference when no list is supplied. Shared/student tests do not prove admin-project access.</p>
-              <p>For Cloudflare text processing, set <code>ADMIN_CLOUDFLARE_ACCOUNT_ID</code> and <code>ADMIN_CLOUDFLARE_API_TOKEN</code>, with optional <code>ADMIN_CLOUDFLARE_MODEL</code>. Optional text-only Groq needs a separate <code>ADMIN_GROQ_API_KEY</code>; model/budget settings are <code>ADMIN_GROQ_MODELS</code> and <code>ADMIN_GROQ_TOKENS_PER_MINUTE</code>. These are private server settings—never paste keys into this chat. Student keys/models/allowances are not borrowed. Use a different Gemini key from a separate Google project for independent quota; two keys in one project can share limits. Groq quota likewise belongs to its account, not just a key.</p>
+              <p>For Cloudflare text processing, set <code>ADMIN_CLOUDFLARE_ACCOUNT_ID</code> and <code>ADMIN_CLOUDFLARE_API_TOKEN</code>, with optional <code>ADMIN_CLOUDFLARE_MODEL</code>. Optional text-only Groq needs a separate <code>ADMIN_GROQ_API_KEY</code>; model/budget settings are <code>ADMIN_GROQ_MODELS</code> and <code>ADMIN_GROQ_TOKENS_PER_MINUTE</code>. These are private server settings, never paste keys into this chat. Student keys/models/allowances are not borrowed. Use a different Gemini key from a separate Google project for independent quota; two keys in one project can share limits. Groq quota likewise belongs to its account, not just a key.</p>
               <p>Auto tries configured Gemini models → Cloudflare → optional Groq. Provider choice changes the first writer, not a lock; failures try the next compatible admin model/provider with the same source and report the switch. Tests stay pinned. Cloudflare/Groq cannot OCR raw scans; use admin Gemini or eligible OCR.space first. Digital PDF/TXT extraction needs no AI key.</p>
               <p>Classic past-question imports now use smaller complete-question batches, check the returned facts/subparts against the source and save only after every batch passes. Ambiguous numbering or oversized questions require your review, never silent truncation. If all writers fail, keep the source and deliberately retry; no upload or library save is replayed automatically.</p>
             </details>
@@ -230,7 +230,7 @@
             <label class="database-field" id="upload-material-field" hidden>Material to update<select id="upload-material"><option value="">Choose the material…</option></select></label>
             <label class="database-field" id="upload-case-field" hidden>Attach to a case<select id="upload-case"><option value="">Create a new case record</option></select></label>
             <label class="database-field" id="upload-type-field">Type<select id="upload-type"><option value="lecture_note">Lecture note</option><option value="textbook">Textbook</option><option value="handout">Handout</option><option value="statute">Statute</option><option value="course_outline">Course outline</option><option value="marking_scheme">Marking scheme</option><option value="model_answer">Model answer</option><option value="case_material">Case material</option><option value="other">Other</option></select></label>
-            <label class="database-field" id="upload-title-field">Title (optional — the file name is used otherwise)<input id="upload-title" type="text" maxlength="250"></label>
+            <label class="database-field" id="upload-title-field">Title (optional, the file name is used otherwise)<input id="upload-title" type="text" maxlength="250"></label>
             <div class="database-field" id="upload-paper-fields" hidden><label>Exam year<input id="upload-year" type="number" min="1950" max="2100" step="1" placeholder="e.g. 2023"></label><label>Semester<input id="upload-semester" type="text" maxlength="50" placeholder="e.g. First"></label></div>
           </div>
           <p class="fc-status" id="upload-help"></p>
@@ -249,7 +249,7 @@
           <textarea id="upload-text" class="json-editor" spellcheck="false" readonly></textarea>
           <div class="fc-row"><button class="button button-primary" id="upload-save-text" type="button" hidden>Save to library</button><button class="button button-light" id="upload-save-source" type="button" hidden>Save source as material (no question rows)</button><span class="fc-status" id="upload-viewer-status" role="status" aria-live="polite"></span></div>
         </section>
-        <div class="info-card"><span class="info-mark">i</span><p><strong>Classic upload:</strong> digital PDFs and Word files are read directly without AI. Case and past-question text processing automatically tries the next configured admin AI if one fails. Scanned pages and photos use the separate <code>ADMIN_GEMINI_API_KEY</code>, falling back to configured OCR.space for eligible small scans—never the student Gemini key. Long scans run in the background. Cases remain “unverified” and past questions “pending” until you check them in Database data. This uploader keeps original files in Neon; Working Station saves only the reviewed TXT.</p></div>
+        <div class="info-card"><span class="info-mark">i</span><p><strong>Classic upload:</strong> digital PDFs and Word files are read directly without AI. Case and past-question text processing automatically tries the next configured admin AI if one fails. Scanned pages and photos use the separate <code>ADMIN_GEMINI_API_KEY</code>, falling back to configured OCR.space for eligible small scans, never the student Gemini key. Long scans run in the background. Cases remain “unverified” and past questions “pending” until you check them in Database data. This uploader keeps original files in Neon; Working Station saves only the reviewed TXT.</p></div>
         </section>
       </section>
 
@@ -336,7 +336,7 @@
         <div class="admin-heading"><div><span class="eyebrow">LEGACY HOMEPAGE SLIDESHOW · ARCHIVED PHOTOGRAPHS</span><h1 id="media-title">Shape the slideshow.</h1><p><strong>Legacy compatibility tool (retired on the live hero):</strong> the public homepage now uses the fixed architectural hero, while <code>hero.slides</code> JSON (up to 12 slides) is kept for backward compatibility and archives. Upload or remove slides here, then Preview and Publish in <b>Pages &amp; JSON</b>.</p></div><span class="panel-status">LEGACY · MAX 12 SLIDES</span></div>
         <div class="media-layout admin-media-layout">
           <div class="media-card media-add-card"><label class="upload-box" for="slide-files"><span class="upload-icon">＋</span><strong>Choose one or more photos</strong><small>JPG, PNG or WebP · large phone photos are shrunk automatically · no SVG</small><input class="sr-only" id="slide-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="media-toolbar"><span id="slide-selection-count">No photos selected</span><button class="button button-primary button-disabled" id="add-slide-files" type="button" disabled aria-disabled="true">Upload &amp; add as slides</button></div><span id="slide-status" class="slide-status" role="status" aria-live="polite">Sign in as the administrator to upload photos.</span><p class="media-small-note">Each photo becomes a new slide copying the last slide&rsquo;s text: change its words in Pages &amp; JSON (look for &ldquo;New slide&rdquo;).</p></div>
-          <aside class="media-note"><span class="info-mark">i</span><div><strong>How slides go live</strong><p>1. Upload photos here. 2. Edit the new slide text in <b>Pages &amp; JSON</b>. 3. Tap <b>Preview</b> to check, then <b>Publish</b>.</p><p>Photos are kept in the Neon database and served from this website, so no Firebase Storage (paid Blaze plan) is needed. Publishing writes the content document to Firebase Firestore — the homepage reads it live from there — and archives each version in Neon.</p></div></aside>
+          <aside class="media-note"><span class="info-mark">i</span><div><strong>How slides go live</strong><p>1. Upload photos here. 2. Edit the new slide text in <b>Pages &amp; JSON</b>. 3. Tap <b>Preview</b> to check, then <b>Publish</b>.</p><p>Photos are kept in the Neon database and served from this website, so no Firebase Storage (paid Blaze plan) is needed. Publishing writes the content document to Firebase Firestore, the homepage reads it live from there, and archives each version in Neon.</p></div></aside>
         </div>
         <div class="slide-library-heading"><div><span class="eyebrow">HOMEPAGE SLIDES</span><h2>Current website draft</h2></div><span class="panel-status" id="slide-count-label">Loading slides…</span></div>
         <div class="slide-library" id="slide-library" aria-live="polite"><div class="slide-empty">Loading the current site slides…</div></div>
@@ -358,14 +358,14 @@
           </section>
           <section class="fc-admin-card" aria-labelledby="ai-today-title">
             <span class="eyebrow">TODAY</span><h2 id="ai-today-title">AI use across all students</h2>
-            <div id="ai-today"><p>—</p></div>
+            <div id="ai-today"><p>-</p></div>
             <p>Failed requests are shown separately and never count against a student&rsquo;s allowance.</p>
           </section>
         </div>
         <section class="fc-admin-card" aria-labelledby="ai-prompts-title">
           <span class="eyebrow">PRIVATE PROMPTS · STORED IN NEON, NOT IN GITHUB</span><h2 id="ai-prompts-title">Your AI instructions</h2>
           <p>Paste the full text of your prompt (for example the Master Case Research prompt for <b>Case research &amp; analysis</b>, and the Exam-Ready Legal Note prompt for <b>Exam-ready notes</b>), then press Save. Until you save one, a short built-in version is used. A <code>.txt</code> file can be loaded directly; for a PDF, open it, copy all the text and paste it here.</p>
-          <div class="fc-row"><label for="ai-prompt-kind"><b>Prompt</b></label><select id="ai-prompt-kind"><option value="case_research">Case research &amp; analysis</option><option value="exam_note">Exam-ready notes</option><option value="question_setter">Question setter</option><option value="chat">Fire Counsel Ai chat</option></select><span class="fc-state" id="ai-prompt-state">—</span><label class="button button-light">Load .txt file<input id="ai-prompt-file" type="file" accept=".txt,.md,text/plain" hidden></label></div>
+          <div class="fc-row"><label for="ai-prompt-kind"><b>Prompt</b></label><select id="ai-prompt-kind"><option value="case_research">Case research &amp; analysis</option><option value="exam_note">Exam-ready notes</option><option value="question_setter">Question setter</option><option value="chat">Fire Counsel Ai chat</option></select><span class="fc-state" id="ai-prompt-state">-</span><label class="button button-light">Load .txt file<input id="ai-prompt-file" type="file" accept=".txt,.md,text/plain" hidden></label></div>
           <label class="sr-only" for="ai-prompt-text">Prompt text</label>
           <textarea id="ai-prompt-text" maxlength="200000" placeholder="Sign in as an administrator to load the prompt." disabled></textarea>
           <div class="fc-row"><button class="button button-primary" id="ai-prompt-save" type="button" disabled>Save prompt</button><button class="button button-light" id="ai-prompt-reset" type="button" disabled>Go back to the built-in prompt</button><span class="fc-status" id="ai-prompt-status" role="status" aria-live="polite"></span></div>
@@ -376,7 +376,7 @@
           <p><b>Fastest way:</b> press <b>Import my instructions file</b> and choose <code>Fire_Counsel_Master_Prompts_and_Guides.txt</code>. Every instruction in it is saved at once. You can then open and edit any one below.</p>
           <div class="fc-row"><label class="button button-primary" id="ai-instr-import-label">Import my instructions file<input id="ai-instr-import" type="file" accept=".txt,.md,text/plain" hidden disabled></label><span class="fc-status" id="ai-instr-import-status" role="status" aria-live="polite"></span></div>
           <div id="ai-instr-list" class="fc-instr-list"><p>Sign in as an administrator to load the instructions.</p></div>
-          <div class="fc-row"><label for="ai-instr-key"><b>Edit</b></label><select id="ai-instr-key" disabled></select><span class="fc-state" id="ai-instr-state">—</span></div>
+          <div class="fc-row"><label for="ai-instr-key"><b>Edit</b></label><select id="ai-instr-key" disabled></select><span class="fc-state" id="ai-instr-state">-</span></div>
           <label class="sr-only" for="ai-instr-text">Instruction text</label>
           <textarea id="ai-instr-text" maxlength="50000" placeholder="Sign in as an administrator to load the instruction." disabled></textarea>
           <div class="fc-row"><button class="button button-primary" id="ai-instr-save" type="button" disabled>Save instruction</button><button class="button button-light" id="ai-instr-delete" type="button" disabled>Remove this instruction</button><span class="fc-status" id="ai-instr-status" role="status" aria-live="polite"></span></div>
@@ -451,7 +451,7 @@
           <div class="fc-row"><label class="sr-only" for="account-search">Search accounts</label><input id="account-search" type="search" placeholder="Search name or email"><button class="button button-light" id="refresh-accounts" type="button" disabled>Refresh</button><span class="fc-status" id="accounts-summary" role="status" aria-live="polite">Sign in as an administrator to load accounts.</span></div>
           <div class="fc-users-wrap"><table class="fc-users"><thead><tr><th scope="col">Account</th><th scope="col">Status</th><th scope="col">Used today</th><th scope="col">Limits</th><th scope="col">Action</th></tr></thead><tbody id="student-account-rows"><tr><td colspan="5">No accounts loaded.</td></tr></tbody></table></div>
           <form class="fc-adjust" id="account-adjustment-form" hidden>
-            <span class="eyebrow">CHANGE THIS ACCOUNT</span><h3 id="adjustment-account-pill">—</h3>
+            <span class="eyebrow">CHANGE THIS ACCOUNT</span><h3 id="adjustment-account-pill">-</h3>
             <p>Leave a box empty to use the default. Type a bigger number to give more, a smaller one to give less, or 0 to block that feature.</p>
             <input id="quota-account-id" type="hidden">
             <div class="fc-limits">
@@ -460,7 +460,7 @@
               <label>Exam notes / day<input id="user-limit-notes" type="number" min="0" max="100000" step="1"></label>
               <label>Question sets / day<input id="user-limit-questions" type="number" min="0" max="100000" step="1"></label>
             </div>
-            <div class="fc-row"><label><input id="user-premium" type="checkbox"> Premium — unlock the AI paywall for this account</label></div>
+            <div class="fc-row"><label><input id="user-premium" type="checkbox"> Premium, unlock the AI paywall for this account</label></div>
             <div class="fc-row"><label><input id="user-paused" type="checkbox"> Pause all AI for this account</label></div>
             <div class="fc-row"><label for="user-note">Note</label><input id="user-note" type="text" maxlength="280" placeholder="Optional, e.g. exam week extra" style="flex:1"></div>
             <div class="fc-row"><button class="button button-primary" id="save-account-adjustment" type="submit">Save for this account</button><button class="button button-light" id="cancel-account-adjustment" type="button">Close</button><span class="fc-status" id="account-adjustment-status" role="status" aria-live="polite"></span></div>
@@ -469,7 +469,7 @@
       </section>
 
       <section class="admin-panel" id="panel-publications" aria-labelledby="publications-title" hidden>
-        <div class="admin-heading"><div><span class="eyebrow">PUBLIC · NO SIGN-IN TO READ</span><h1 id="publications-title">Publications.</h1><p>Write, publish and share Nigerian legal articles — or upload a finished PDF or Word file and let the editor fill the form for you to check. Published articles get a permanent public URL, appear in the sitemap, carry hashtags search engines and bots can follow, and can be shared on WhatsApp, Facebook, X, LinkedIn, Telegram and more. Featured images upload to Supabase Storage when configured.</p></div><span class="panel-status" id="publications-panel-status">SIGN IN AS ADMIN</span></div>
+        <div class="admin-heading"><div><span class="eyebrow">PUBLIC · NO SIGN-IN TO READ</span><h1 id="publications-title">Publications.</h1><p>Write, publish and share Nigerian legal articles, or upload a finished PDF or Word file and let the editor fill the form for you to check. Published articles get a permanent public URL, appear in the sitemap, carry hashtags search engines and bots can follow, and can be shared on WhatsApp, Facebook, X, LinkedIn, Telegram and more. Featured images upload to Supabase Storage when configured.</p></div><span class="panel-status" id="publications-panel-status">SIGN IN AS ADMIN</span></div>
         <div class="fc-row">
           <button class="button button-primary" id="publication-new" type="button" disabled>＋ New article</button>
           <button class="button button-light" id="publication-upload" type="button" disabled>⬆ Upload PDF / Word</button>
@@ -486,7 +486,7 @@
         <form id="publication-form" hidden class="fc-admin-card">
           <span class="eyebrow" id="publication-form-eyebrow">NEW ARTICLE</span>
           <h2 id="publication-form-title">Write an article</h2>
-          <fieldset><legend>Start from a file — PDF, Word (.docx) or text</legend>
+          <fieldset><legend>Start from a file - PDF, Word (.docx) or text</legend>
             <p class="fc-status">Already wrote it in Word or exported a PDF? Upload the file here: we read the text and fill the title, excerpt and content below. Then check the details, add a featured image and hashtags, and Save / Publish. Scanned PDFs are read with the admin AI/OCR when configured.</p>
             <div class="fc-row">
               <input id="pub-file" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
@@ -504,15 +504,15 @@
             <label>Legal subject<input id="pub-legal-subject" type="text" maxlength="120"></label>
           </div>
           <label class="fc-course-wide">Excerpt (shown in listings and search previews)<textarea id="pub-excerpt" rows="2" maxlength="500"></textarea></label>
-          <label class="fc-course-wide">Content (Markdown — headings, paragraphs, lists)<textarea id="pub-content" rows="14" maxlength="200000" placeholder="## What is this about?&#10;&#10;Write the article here..."></textarea></label>
-          <label class="fc-course-wide">Featured image — upload a photo (no need to type a URL)
+          <label class="fc-course-wide">Content (Markdown, headings, paragraphs, lists)<textarea id="pub-content" rows="14" maxlength="200000" placeholder="## What is this about?&#10;&#10;Write the article here..."></textarea></label>
+          <label class="fc-course-wide">Featured image, upload a photo (no need to type a URL)
             <input id="pub-image" type="file" accept="image/jpeg,image/png,image/webp">
             <span id="pub-image-status" class="fc-status"></span>
             <img id="pub-image-preview" alt="" hidden style="max-width:100%;max-height:240px;border-radius:10px;margin-top:.5rem">
             <input id="pub-image-url" type="url" placeholder="Image URL (filled after upload)" readonly>
             <input id="pub-image-alt" type="text" maxlength="300" placeholder="Image alt text (describe the image for search engines)">
           </label>
-          <label class="fc-course-wide">Picture inside the article — upload and it is inserted at your cursor
+          <label class="fc-course-wide">Picture inside the article, upload and it is inserted at your cursor
             <input id="pub-inline-image" type="file" accept="image/jpeg,image/png,image/webp">
             <span id="pub-inline-image-status" class="fc-status"></span>
             <small>Tip: click in the Content box where the picture should go, then choose the file.</small>
@@ -526,13 +526,13 @@
               <label>Secondary keywords (comma-separated)<input id="pub-secondary-keywords" type="text"></label>
               <label>Related search phrases (comma-separated)<input id="pub-related-phrases" type="text"></label>
               <label>Relevant legal authorities (comma-separated)<input id="pub-authorities" type="text" placeholder="Only verified authorities"></label>
-              <label>Hashtags (comma-separated — shown on the article and used by Google &amp; bots)<input id="pub-hashtags" type="text" placeholder="Nigerian Law, Contract, Judicial Precedent"><span id="pub-hashtags-preview" class="fc-status"></span></label>
+              <label>Hashtags (comma-separated, shown on the article and used by Google &amp; bots)<input id="pub-hashtags" type="text" placeholder="Nigerian Law, Contract, Judicial Precedent"><span id="pub-hashtags-preview" class="fc-status"></span></label>
             </div>
             <div class="fc-row"><label><input id="pub-featured" type="checkbox"> Featured on the Publications page</label>
             <label><input id="pub-indexable" type="checkbox" checked> Allow search engines to index</label></div>
           </fieldset>
-          <fieldset><legend>AI check — grammar, hashtags &amp; SEO suggestions</legend>
-            <p class="fc-status">Victorious AI (the site's configured AI engine) reads the draft and suggests grammar fixes, a corrected version, better hashtags/keywords and a stronger SEO title. Nothing changes until you press an Apply button. If Victorious AI does not answer, the panel says so — it never substitutes a pretend result.</p>
+          <fieldset><legend>AI check, grammar, hashtags &amp; SEO suggestions</legend>
+            <p class="fc-status">Victorious AI (the site's configured AI engine) reads the draft and suggests grammar fixes, a corrected version, better hashtags/keywords and a stronger SEO title. Nothing changes until you press an Apply button. If Victorious AI does not answer, the panel says so, it never substitutes a pretend result.</p>
             <div class="fc-row">
               <button class="button button-light" id="publication-ai-check" type="button">✨ AI check my article</button>
               <span id="publication-ai-status" class="fc-status" role="status" aria-live="polite"></span>
@@ -602,7 +602,7 @@
             <label>Keywords for search (comma-separated)<input id="cc-keywords" type="text" placeholder="e.g. neighbour principle, snail in ginger beer"></label>
             <label>Official judgment link (optional)<input id="cc-full-url" type="url" maxlength="2000" placeholder="https://…"></label>
           </div>
-          <label class="fc-course-wide">Headnote — the short summary shown on the card and in Google<textarea id="cc-summary" rows="3" maxlength="8000" placeholder="One or two sentences a reader (or a search engine) can understand on its own."></textarea></label>
+          <label class="fc-course-wide">Headnote, the short summary shown on the card and in Google<textarea id="cc-summary" rows="3" maxlength="8000" placeholder="One or two sentences a reader (or a search engine) can understand on its own."></textarea></label>
           <label class="fc-course-wide">Material facts<textarea id="cc-facts" rows="5" maxlength="40000"></textarea></label>
           <label class="fc-course-wide">Legal issues<textarea id="cc-issues" rows="4" maxlength="40000"></textarea></label>
           <label class="fc-course-wide">Decision / holding<textarea id="cc-decision" rows="4" maxlength="40000"></textarea></label>
@@ -640,7 +640,7 @@
           <div>
             <span class="eyebrow">NEON · FIRE COUNSEL SOCIAL</span>
             <h1 id="social-title">Social media.</h1>
-            <p>Manage the community in <a href="./smas"><strong>SMAS — Social Media Administration Suite</strong></a>: public posts and articles, people, announcements, study circles, reports and settings. Demo accounts are clearly marked and can be deleted after testing.</p>
+            <p>Manage the community in <a href="./smas"><strong>SMAS - Social Media Administration Suite</strong></a>: public posts and articles, people, announcements, study circles, reports and settings. Demo accounts are clearly marked and can be deleted after testing.</p>
           </div>
           <span class="panel-status" id="social-panel-status">SIGN IN AS ADMIN</span>
         </div>

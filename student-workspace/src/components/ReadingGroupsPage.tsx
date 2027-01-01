@@ -1744,7 +1744,7 @@ export const ReadingGroupsPage: React.FC<ReadingGroupsPageProps> = ({
                 <>
                   <div>
                     <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                      Select File (PDF, DOCX, Image, Text, Slides — Max 10 MB)
+                      Select File (PDF, DOCX, Image, Text, Slides - Max 10 MB)
                     </label>
                     <input
                       type="file"

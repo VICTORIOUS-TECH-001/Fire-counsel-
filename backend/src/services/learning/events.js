@@ -220,7 +220,7 @@ export async function recordExamResultEvidence(db, uid, row, answers = []) {
  * misconception occurrences they created, and the mastery rows they fed
  * (rebuilt from remaining evidence; rows with no evidence left are deleted).
  * Matches current session-keyed events and legacy result-row-keyed
- * duplicates via the overall event's stored result_id. Best-effort —
+ * duplicates via the overall event's stored result_id. Best-effort.
  * callers catch and log so an exam deletion never fails because derived
  * cleanup did.
  */

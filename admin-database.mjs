@@ -124,7 +124,7 @@ function setPageStatus(total) {
   totalRecords = total;
   const first = total ? offset + 1 : 0;
   const last = Math.min(offset + pageSize, total);
-  $("#database-page-status").textContent = total ? `${first}–${last} of ${total}` : "No matching records";
+  $("#database-page-status").textContent = total ? `${first}-${last} of ${total}` : "No matching records";
   $("#database-prev").disabled = !serverAdmin || !databaseReady || offset === 0;
   $("#database-next").disabled = !serverAdmin || !databaseReady || offset + pageSize >= total;
 }
@@ -177,7 +177,7 @@ function labelFor(dataset, name) {
 }
 
 function displayValue(value) {
-  if (value == null || value === "") return "—";
+  if (value == null || value === "") return "-";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "object") return JSON.stringify(value).slice(0, 180);
   const text = String(value);

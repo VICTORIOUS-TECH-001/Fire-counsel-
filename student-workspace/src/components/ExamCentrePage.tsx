@@ -20,7 +20,6 @@ import {
 import { apiFetch } from '../lib/api.ts';
 import { useWorkspaceConfig } from '../lib/workspaceConfig.tsx';
 import {
-  examHallCreateUrl,
   examHallExamUrl,
   examHallHomeUrl,
   examHallResultUrl,
@@ -114,7 +113,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
   const [instructions, setInstructions] = useState(copy.examDefaultInstructions);
   const [passMark, setPassMark] = useState(workspace.defaultPassMark);
 
-  // Step 2 — Database Content & Custom Topics
+  // Step 2 - Database Content & Custom Topics
   const [sourceFilterTab, setSourceFilterTab] = useState<'all' | SourceType>('topic');
   const [sourceQuery, setSourceQuery] = useState('');
   const [selections, setSelections] = useState<SourceSelectionInput[]>([]);
@@ -124,7 +123,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
   const [caseFocus, setCaseFocus] = useState('Full case analysis');
   const [coverage, setCoverage] = useState<SourceCoveragePreview | null>(null);
 
-  // Step 3 — Question Settings
+  // Step 3 - Question Settings
   const [questionCount, setQuestionCount] = useState(3);
   const [totalMarks, setTotalMarks] = useState(100);
   const [durationMinutes, setDurationMinutes] = useState(workspace.defaultExamDurationMinutes);
@@ -133,19 +132,19 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
   const [allowHints, setAllowHints] = useState(false);
   const [freeNavigation, setFreeNavigation] = useState(true);
 
-  // Step 4 — Marking Source
+  // Step 4 - Marking Source
   const [markingMode, setMarkingMode] = useState<MarkingMode>('database');
   const [customRubricText, setCustomRubricText] = useState('');
   const [customRubricFilename, setCustomRubricFilename] = useState<string | null>(null);
 
-  // Step 5 — Schedule
+  // Step 5 - Schedule
   const [scheduleMode, setScheduleMode] = useState<'immediate' | 'scheduled'>('immediate');
   const [scheduledStart, setScheduledStart] = useState(() => {
     const d = new Date(Date.now() + 3600_000);
     return d.toISOString().slice(0, 16);
   });
 
-  // Step 6 — Generated Paper & Rubric Preview/Edit
+  // Step 6 - Generated Paper & Rubric Preview/Edit
   const [createdExam, setCreatedExam] = useState<ExamRecord | null>(null);
   const [editableQuestions, setEditableQuestions] = useState<ExamQuestion[]>([]);
   const [previewTab, setPreviewTab] = useState<'paper' | 'rubric'>('paper');
@@ -163,7 +162,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
         },
       ]);
       const subjName = subjects.find((s) => s.id === initialPreselectedSource.subjectId)?.name ?? 'Law';
-      setTitle(`${subjName} — ${initialPreselectedSource.title}`);
+      setTitle(`${subjName}, ${initialPreselectedSource.title}`);
       setStep(2);
     }
   }, [initialPreselectedSource, wizardOpen, subjects]);
@@ -229,7 +228,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
 
   // Students own their exam records: an examination (with its takes), a
   // single take, or the whole history can be deleted at any time. The server
-  // decides scope — a hall host deleting a paper removes every take on it,
+  // decides scope, a hall host deleting a paper removes every take on it,
   // while an invited candidate deleting the same card removes only their take.
   async function handleDeleteHallExam(hall: ExamHallRecord) {
     const message = hall.is_host
@@ -325,7 +324,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
           ? customCourseName.trim()
           : subjects.find((s) => s.id === subjectId)?.name ?? 'Law';
       const topicHint = customTopics.trim() || selections[0]?.label || 'Practice Examination';
-      const resolvedTitle = title.trim() || `${subjName} — ${topicHint}`;
+      const resolvedTitle = title.trim() || `${subjName}, ${topicHint}`;
       const createRes = await apiFetch<{ exam: ExamRecord }>('/api/exams', {
         method: 'POST',
         body: JSON.stringify({
@@ -465,11 +464,11 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <a
-            href={examHallCreateUrl()}
+            href={examHallHomeUrl()}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-5 py-3 text-sm font-semibold text-[#171721] transition-colors whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
-            <span>Create examination in Exam Hall</span>
+            <span>Create Exam with AI</span>
           </a>
           <button
             type="button"
@@ -477,7 +476,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-4 py-3 text-sm font-semibold transition-colors whitespace-nowrap"
           >
             <BookOpen className="w-4 h-4" />
-            <span>Create from Library Sources</span>
+            <span>Set up from Library Sources</span>
           </button>
           {(exams.length > 0 || hallExams.length > 0) && (
             <button
@@ -510,16 +509,16 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
             Every exam opens directly in Fire Counsel&apos;s built-in voice-guided Examination Hall
           </h2>
           <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300">
-            Create a custom Nigerian law exam or open any scheduled paper — Victorious AI creates the questions, transcribes handwritten pages, and marks every answer.
+            Create a custom Nigerian law exam or open any scheduled paper - Victorious AI creates the questions, transcribes handwritten pages, and marks every answer.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <a
-            href={examHallCreateUrl()}
+            href={examHallHomeUrl()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721] whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Exam in Hall</span>
+            <span>Create Exam with AI</span>
           </a>
           <a
             href={examHallHomeUrl()}
@@ -612,15 +611,15 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
             <Scale className="w-8 h-8 text-neutral-400 mx-auto mb-3" />
             <h3 className="text-base font-semibold text-neutral-900 dark:text-white">No examinations in this view</h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 mb-4">
-              Create a new examination right inside the built-in Examination Hall — Victorious AI builds the questions, transcribes handwritten scripts, and marks every answer.
+              Create a new examination right inside the built-in Examination Hall - Victorious AI builds the questions, transcribes handwritten scripts, and marks every answer.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <a
-                href={examHallCreateUrl()}
+                href={examHallHomeUrl()}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-semibold text-[#171721]"
               >
                 <Plus className="w-4 h-4" />
-                <span>Create Exam in Exam Hall</span>
+                <span>Create Exam with AI</span>
               </a>
               <button
                 type="button"
@@ -628,7 +627,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                 className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-white/15 px-4 py-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200"
               >
                 <BookOpen className="w-4 h-4" />
-                <span>Create from Library Sources</span>
+                <span>Set up from Library Sources</span>
               </button>
             </div>
           </div>
@@ -941,7 +940,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                       type="text"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g., Land Law — Customary Tenancy & Statutory Rights Practice Exam"
+                      placeholder="e.g., Land Law - Customary Tenancy & Statutory Rights Practice Exam"
                       className="w-full rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-neutral-900 dark:text-white"
                     />
                   </div>
@@ -1013,7 +1012,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                 </div>
               )}
 
-              {/* STEP 2 — CUSTOM TOPICS & DATABASE CONTENT */}
+              {/* STEP 2 - CUSTOM TOPICS & DATABASE CONTENT */}
               {step === 2 && (
                 <div className="space-y-4">
                   <div className="rounded-xl border border-[#FF8C1A]/30 bg-[#FF8C1A]/[0.06] p-4 space-y-3">
@@ -1022,7 +1021,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                         Write Your Own Topics, Authorities & Syllabus Notes
                       </h3>
                       <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-                        Enter custom topic names, cases, statutory sections, or study notes directly—or combine them with sources below.
+                        Enter custom topic names, cases, statutory sections, or study notes directly, or combine them with sources below.
                       </p>
                     </div>
 
@@ -1225,7 +1224,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                 </div>
               )}
 
-              {/* STEP 3 — QUESTION SETTINGS */}
+              {/* STEP 3 - QUESTION SETTINGS */}
               {step === 3 && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1338,7 +1337,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                 </div>
               )}
 
-              {/* STEP 4 — MARKING SOURCE */}
+              {/* STEP 4 - MARKING SOURCE */}
               {step === 4 && (
                 <div className="space-y-4">
                   <div className="space-y-2.5">
@@ -1408,7 +1407,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                 </div>
               )}
 
-              {/* STEP 5 — SCHEDULE */}
+              {/* STEP 5 - SCHEDULE */}
               {step === 5 && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1486,7 +1485,7 @@ export const ExamCentrePage: React.FC<ExamCentrePageProps> = ({
                 </div>
               )}
 
-              {/* STEP 6 — PREVIEW & EDIT PAPER + RUBRIC */}
+              {/* STEP 6 - PREVIEW & EDIT PAPER + RUBRIC */}
               {step === 6 && createdExam && (
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

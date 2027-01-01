@@ -3,7 +3,7 @@ import { Loader2, RefreshCw, AlertCircle } from 'lucide-react';
 import { ApiError, apiFetch, getStudentDashboardNextUrl, loadCurrentStudentProfile, redirectToCompleteRegistration, redirectToMainFireCounselSignIn, signOutOfFireCounsel } from './lib/api.ts';
 import { subscribeToFireCounselAuth } from './lib/firebase.ts';
 import { FIRE_COUNSEL_URL } from './lib/fireCounselSite.ts';
-import { openCreateExamInBuiltInHall, openExamInBuiltInHall } from './lib/examHall.ts';
+import { openExamHallHome, openExamInBuiltInHall } from './lib/examHall.ts';
 import { WorkspaceConfigProvider } from './lib/workspaceConfig.tsx';
 import type {
   DirectSharedMaterial,
@@ -143,7 +143,7 @@ export function App() {
 
   const openCreateExamWithSource = useCallback((source: KnowledgeSource | null = null) => {
     if (!source) {
-      openCreateExamInBuiltInHall();
+      openExamHallHome();
       return;
     }
     setPreselectedSourceForExam(source);
@@ -250,7 +250,7 @@ export function App() {
     }
   }, [loadWorkspaceData]);
 
-  // Single Fire Counsel Auth check — NO student-side auth gate!
+  // Single Fire Counsel Auth check - NO student-side auth gate!
   // Signed-in Fire Counsel students land directly on this dashboard; unauthenticated
   // visitors are routed smoothly to Fire Counsel's main /auth.html Google sign-in.
   useEffect(() => {
@@ -279,7 +279,7 @@ export function App() {
     void signOutOfFireCounsel();
   };
 
-  // Smooth redirect state (NOT a separate auth gate — sends straight to /auth.html Google sign-in).
+  // Smooth redirect state (NOT a separate auth gate, sends straight to /auth.html Google sign-in).
   if (redirectingToSignIn || isAdminStudioRoute()) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#060608] text-neutral-200 p-6 text-center">

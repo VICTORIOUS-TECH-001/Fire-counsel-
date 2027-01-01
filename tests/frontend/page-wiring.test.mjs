@@ -24,7 +24,7 @@ const publicPages = ["index.html", "auth.html", "complete-profile.html"];
 
 // The Results Centre is also served at /exam-results/dashboard and
 // /exam-results/<attempt id>, where the host keeps the browser URL and "./"
-// would mean /exam-results/ — the gate would 404, leaving a private result page
+// would mean /exam-results/, the gate would 404, leaving a private result page
 // with no sign-in and no registration check. It therefore loads the gate from
 // the site root, like every other URL in that file. An inline script is not an
 // option: the API serves the page with a CSP of script-src 'self'.
@@ -321,7 +321,7 @@ test("Counsel Working Station is mounted next to the preserved uploader, uses sa
   assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML/);
   assert.match(html, /ADMIN_GEMINI_API_KEY/); assert.match(html, /ADMIN_CLOUDFLARE_API_TOKEN/);
   assert.match(html, /different Gemini key from a separate Google project/);
-  assert.ok(html.includes("Preferred admin AI provider — automatic fallback enabled"));
+  assert.ok(html.includes("Preferred admin AI provider, automatic fallback enabled"));
   assert.ok(html.includes("Prefer Admin Gemini") && html.includes("Prefer Cloudflare") && html.includes("Prefer Admin Groq"));
   for (const setting of ["ADMIN_GEMINI_MODELS", "ADMIN_GROQ_API_KEY", "ADMIN_GROQ_MODELS", "ADMIN_GROQ_TOKENS_PER_MINUTE"]) assert.ok(html.includes(setting));
   assert.ok(html.includes('id="station-model-tests"')); assert.match(source, /stationModel/);

@@ -66,7 +66,7 @@ async function main() {
     console.log(`${options.dryRun ? "Would update" : "Updated"}: ${report.updated.length}`);
     console.log(`Skipped: ${report.skipped.length}${report.skipped.length ? " (already present; use --update to refresh)" : ""}`);
     if (report.inserted.length || report.updated.length) {
-      console.log("\nPortal: /cases/ — every seeded case is marked verification_status 'unverified'.");
+      console.log("\nPortal: /cases/, every seeded case is marked verification_status 'unverified'.");
       console.log("Verify each citation and holding in Admin Studio → Database cases before students rely on it.");
     }
   } finally {

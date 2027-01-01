@@ -319,7 +319,7 @@ async function main() {
         applied.length ? `Applied ${applied.join(", ")}.` : "No new migrations to apply.",
         repaired.length ? `Repaired ${repaired.join(", ")}.` : "",
         skipped.length ? `Skipped ${skipped.length} already-applied.` : "",
-        `Tables present (${tables.length}/${EXPECTED_TABLES.length})${missing.length ? `; missing: ${missing.join(", ")}` : " — all ready"}.`
+        `Tables present (${tables.length}/${EXPECTED_TABLES.length})${missing.length ? `; missing: ${missing.join(", ")}` : ", all ready"}.`
       ].filter(Boolean).join(" ");
       console.log(`::notice title=Database migration::${escapeGithubAnnotation(summary)}`);
     }

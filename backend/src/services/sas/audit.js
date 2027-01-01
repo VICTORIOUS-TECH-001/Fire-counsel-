@@ -1,6 +1,6 @@
 // SAS audit trail: append-only records of important administrative events.
 // Rows are never updated or deleted. No passwords, tokens or secret keys are
-// ever written here — only identifiers, action names and safe metadata.
+// ever written here, only identifiers, action names and safe metadata.
 
 /**
  * Record one administrative event. Never throws into the caller's flow: an

@@ -40,13 +40,13 @@ const PUBLIC_DISALLOWED_PATHS = [
 
 // One catch-all group on purpose. A crawler follows the single group whose
 // token matches it most specifically and ignores the rest, and Google's
-// live-test crawler ("Google Inspection Tool") is not "Googlebot" — per-bot
+// live-test crawler ("Google Inspection Tool") is not "Googlebot", per-bot
 // groups left room for a matcher mismatch to report "blocked by robots.txt"
 // even though every group allowed /. A lone `User-agent: *` group applies
 // identically to Googlebot, the inspection tool and every AI crawler.
 function buildRobotsText(env) {
   return [
-    "# FIRE COUNSEL Ai — search and AI crawler policy.",
+    "# FIRE COUNSEL Ai, search and AI crawler policy.",
     "# Public marketing, informational pages, Library and Publications are open",
     "# to search engines and AI assistants. Private dashboards and APIs stay out.",
     "User-agent: *",
@@ -84,7 +84,7 @@ const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function dbError(res, error) {
   if (error?.status) return res.status(error.status).json({ error: error.message, code: error.code || "VALIDATION_ERROR" });
-  if (error?.code === "42P01" || error?.code === "42703") return res.status(503).json({ error: "The publications tables are not ready in Neon yet. Run migrations 021–025, then try again.", code: "PUBLICATIONS_SCHEMA_NOT_READY" });
+  if (error?.code === "42P01" || error?.code === "42703") return res.status(503).json({ error: "The publications tables are not ready in Neon yet. Run migrations 021-025, then try again.", code: "PUBLICATIONS_SCHEMA_NOT_READY" });
   if (error?.message === "DATABASE_URL is not configured.") return res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" });
   console.error("Publications request failed:", error?.code || error?.message);
   return res.status(500).json({ error: "The publications request could not be completed. Try again.", code: "PUBLICATIONS_FAILED" });
@@ -161,7 +161,7 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
 
   // Upload an article file (PDF, Word .docx or .txt). The file arrives as
   // the raw body like other admin uploads; its name travels in X-File-Name.
-  // Returns an editable draft — the admin completes the details and saves.
+  // Returns an editable draft, the admin completes the details and saves.
   router.post("/import", express.raw({ type: () => true, limit: "20mb" }), async (req, res) => {
     const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     let name = "article";
@@ -184,7 +184,7 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
   });
 
   // AI editorial help for the draft in the form: grammar fixes, a corrected
-  // version, better hashtags/keywords and an SEO title. Suggestions only —
+  // version, better hashtags/keywords and an SEO title. Suggestions only.
   // the admin chooses what to apply before saving.
   router.post("/ai-assist", async (req, res) => {
     try {

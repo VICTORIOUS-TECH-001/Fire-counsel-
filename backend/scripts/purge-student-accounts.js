@@ -295,7 +295,7 @@ export async function purgeStudentAccounts({ db, auth, execute = false, skipR2 =
   log(`STUDENTS TO DELETE: ${students.rows.length} app_users row(s), ${studentUids.length} Firebase UID(s)`);
   log(`NEON STATEMENTS: ${plan.length} (${skipped.length} cascade FK(s) left to ON DELETE CASCADE); Firebase Auth users: ${firebaseDeletes.length}; R2 objects owned: ${storageRows.length}`);
   if (!execute) {
-    log(`DRY RUN — no changes made. Re-run with --execute and CONFIRM_PURGE="${CONFIRMATION}" to apply.`);
+    log(`DRY RUN, no changes made. Re-run with --execute and CONFIRM_PURGE="${CONFIRMATION}" to apply.`);
     return { dryRun: true, students: students.rows.length, firebaseDeletes: firebaseDeletes.length, storageObjects: storageRows.length, plan: plan.map((p) => p.label) };
   }
 

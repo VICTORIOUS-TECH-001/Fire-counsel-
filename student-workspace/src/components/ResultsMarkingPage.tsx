@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { FIRE_COUNSEL_URL } from '../lib/fireCounselSite.ts';
-import { examHallCreateUrl, examHallExamUrl, examHallResultUrl } from '../lib/examHall.ts';
+import { examHallExamUrl, examHallHomeUrl, examHallResultUrl } from '../lib/examHall.ts';
 import { useWorkspaceConfig } from '../lib/workspaceConfig.tsx';
 import type { ExamAttempt, ExamHallRecord, ExamRecord, KnowledgeSource, StudyOverview } from '../shared/types.ts';
 
@@ -103,7 +103,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
             <ArrowRight className="w-3.5 h-3.5" />
           </a>
           <a
-            href={examHallCreateUrl()}
+            href={examHallHomeUrl()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-3.5 py-2 text-xs font-semibold text-[#171721]"
           >
             <span>Create Exam in Hall</span>
@@ -152,7 +152,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
         </ul>
       ) : (
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          No marked Exam Hall scripts yet — take an examination in the built-in Examination Hall to see your Victorious AI marking breakdown here.
+          No marked Exam Hall scripts yet, take an examination in the built-in Examination Hall to see your Victorious AI marking breakdown here.
         </p>
       )}
     </section>
@@ -204,12 +204,12 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
     const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
     doc.setFontSize(16);
-    doc.text('Fire Counsel — Official Examination Result', 14, 18);
+    doc.text('Fire Counsel - Official Examination Result', 14, 18);
     doc.setFontSize(11);
     doc.text(`Examination: ${activeExam.title}`, 14, 28);
     doc.text(`Subject: ${activeAttempt.subjectName ?? activeExam.subjectName ?? 'Law'}`, 14, 35);
     doc.text(
-      `Score: ${activeAttempt.totalAwardedMarks ?? 0} / ${activeAttempt.totalMaxMarks ?? activeExam.totalMarks} (${activeAttempt.percentage ?? 0}%) — ${activeAttempt.gradeLabel ?? ''}`,
+      `Score: ${activeAttempt.totalAwardedMarks ?? 0} / ${activeAttempt.totalMaxMarks ?? activeExam.totalMarks} (${activeAttempt.percentage ?? 0}%), ${activeAttempt.gradeLabel ?? ''}`,
       14,
       42
     );
@@ -569,7 +569,7 @@ export const ResultsMarkingPage: React.FC<ResultsMarkingPageProps> = ({
           </h3>
           {activeAttempt.files.length === 0 ? (
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              This attempt used typed answers only — no handwritten script attachments were uploaded.
+              This attempt used typed answers only, no handwritten script attachments were uploaded.
             </p>
           ) : (
             <div className="space-y-4">

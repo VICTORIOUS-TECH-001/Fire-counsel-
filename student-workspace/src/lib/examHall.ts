@@ -3,11 +3,6 @@ import { apiFetch } from './api.ts';
 import type { ExamHallRecord, ExamRecord } from '../shared/types.ts';
 
 /** URL to the already built-in Fire Counsel Examination Hall. */
-export function examHallCreateUrl(): string {
-  const base = FIRE_COUNSEL_URL || '';
-  return `${base}/examiner?create=1&from=student`;
-}
-
 export function examHallHomeUrl(): string {
   const base = FIRE_COUNSEL_URL || '';
   return `${base}/examiner?from=student`;
@@ -25,10 +20,10 @@ export function examHallResultUrl(sessionId?: string | null): string {
     : `${base}/exam-results`;
 }
 
-/** Open the already built-in Examination Hall's Create Examination view directly. */
-export function openCreateExamInBuiltInHall(): void {
+/** Open the already built-in Examination Hall home directly. */
+export function openExamHallHome(): void {
   if (typeof window !== 'undefined') {
-    window.location.assign(examHallCreateUrl());
+    window.location.assign(examHallHomeUrl());
   }
 }
 

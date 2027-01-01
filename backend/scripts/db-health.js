@@ -1,6 +1,6 @@
 // Database health check for Render Shell (or locally): proves the server can
 // actually reach Neon and that the Publications tables exist. Never prints
-// DATABASE_URL or any credential — only safe status words.
+// DATABASE_URL or any credential, only safe status words.
 // Exit 0 = healthy, 1 = database unreachable, 2 = connected but schema missing.
 //
 //   cd backend && npm run db:health
@@ -12,7 +12,7 @@ const PUBLICATIONS_TABLES = ["publications", "publication_redirects", "publicati
 async function main() {
   if (!String(process.env.DATABASE_URL || "").trim()) {
     console.log("DATABASE_URL: not configured (empty in this environment)");
-    console.log("RESULT: unhealthy — set DATABASE_URL in Render -> Environment");
+    console.log("RESULT: unhealthy, set DATABASE_URL in Render -> Environment");
     process.exitCode = 1;
     return;
   }
@@ -20,10 +20,10 @@ async function main() {
   try {
     const connected = await checkDatabase();
     console.log(`SELECT 1: ${connected ? "ok" : "unexpected result"}`);
-    if (!connected) { console.log("RESULT: unhealthy — database did not answer SELECT 1"); process.exitCode = 1; return; }
+    if (!connected) { console.log("RESULT: unhealthy, database did not answer SELECT 1"); process.exitCode = 1; return; }
   } catch (error) {
     console.log(`SELECT 1: FAILED (${databaseErrorCode(error)})`);
-    console.log("RESULT: unhealthy — database is not responding. Check the Neon endpoint is awake and DATABASE_URL is the pooled connection string.");
+    console.log("RESULT: unhealthy, database is not responding. Check the Neon endpoint is awake and DATABASE_URL is the pooled connection string.");
     process.exitCode = 1;
     return;
   }

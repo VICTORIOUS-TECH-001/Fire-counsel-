@@ -323,5 +323,5 @@ test("objective answers follow the key in a mixed paper", () => {
   assert.equal(outcome.score, 30);
   assert.equal(outcome.total, 50);
   assert.deepEqual(outcome.questionMarks.map(item => item.awarded), [20, 10, 0]);
-  assert.match(outcome.report, /Objective questions — 0 \/ 3/);
+  assert.match(outcome.report, /Objective questions, 0 \/ 3/);
 });

@@ -1,4 +1,4 @@
-// Fire Counsel Library — how the voices say difficult words.
+// Fire Counsel Library, how the voices say difficult words.
 //
 // A pronunciation dictionary for the reading aloud of legal texts: Nigerian
 // names and places, Latin maxims and legal expressions that the espeak
@@ -7,7 +7,7 @@
 // The dictionary never touches the document: it runs inside
 // normalizeForSpeech (library-kokoro.mjs), which is only ever used to make
 // sound. The text on the page, in highlights, in notes and in searches keeps
-// every original letter — legal authorities are quoted, never rewritten.
+// every original letter, legal authorities are quoted, never rewritten.
 //
 // Respellings are written with hyphens and plain English letters, the way
 // espeak-ng reads best: each syllable is said as written, so "ah-beh-oh-koo-tah"
@@ -149,7 +149,7 @@ export const PRONOUNCE = [
 /**
  * Applies the dictionary to a sentence that is about to become sound.
  * Pure: the same text always gives the same result, and every entry is a
- * whole-word match, so "Osun" never bends "OsunState" — word characters
+ * whole-word match, so "Osun" never bends "OsunState", word characters
  * around a match exclude it.
  */
 export function applyPronunciation(text) {

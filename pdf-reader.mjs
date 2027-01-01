@@ -128,7 +128,7 @@ async function renderPdf(shell, blob, name) {
   body.append(pageList, textPane);
 
   const counter = button(`1 / ${total}`, "Go to page", () => {
-    const answer = window.prompt(`Go to page (1–${total}):`, String(current));
+    const answer = window.prompt(`Go to page (1-${total}):`, String(current));
     const number = Number.parseInt(answer, 10);
     if (number >= 1 && number <= total) {
       if (textMode) textPane.querySelector(`[data-text-page="${number}"]`)?.scrollIntoView();
@@ -238,14 +238,14 @@ async function renderPdf(shell, blob, name) {
       if (!text) empty++;
       const block = el("section", "reader-text-page");
       block.dataset.textPage = String(number);
-      block.append(el("h3", "", `Page ${number}`), el("p", "", text || "(No text on this page — it is probably a scanned image. Switch back to Pages to read it.)"));
+      block.append(el("h3", "", `Page ${number}`), el("p", "", text || "(No text on this page, it is probably a scanned image. Switch back to Pages to read it.)"));
       textPane.append(block);
     }
     if (empty === total) textPane.prepend(el("p", "reader-status", "This PDF is scanned (pictures of pages), so there is no text to copy. Ask the AI tutor to read it, or switch back to Pages."));
   }
   const textButton = button("Text", "Show the text so you can copy it", showText);
   tools.append(
-    button("−", "Zoom out", () => setZoom(zoom - 0.25)),
+    button("-", "Zoom out", () => setZoom(zoom - 0.25)),
     button("+", "Zoom in", () => setZoom(zoom + 0.25)),
     counter,
     textButton,

@@ -124,8 +124,8 @@ function renderIncidents() {
     return `<tr>
       <td>${escapeHTML(when)}</td>
       <td><strong>${escapeHTML(origin)}</strong><small><code>${escapeHTML(code)}</code></small>${metadata ? `<small>${escapeHTML(metadata)}</small>` : ""}</td>
-      <td>${escapeHTML(item.mode || "—")}<small>${escapeHTML(item.stage || "—")}</small></td>
-      <td>${item.request_id ? `<code>${escapeHTML(item.request_id)}</code>` : "—"}</td>
+      <td>${escapeHTML(item.mode || "-")}<small>${escapeHTML(item.stage || "-")}</small></td>
+      <td>${item.request_id ? `<code>${escapeHTML(item.request_id)}</code>` : "-"}</td>
       <td><div class="fc-incident-error">${escapeHTML(item.message || "No error message recorded.")}</div>${detail ? `<details class="fc-incident-details"><summary>Technical details</summary><pre>${escapeHTML(detail)}</pre></details>` : ""}<button class="button button-light fc-incident-delete" type="button" data-delete-incident="${escapeHTML(item.id)}">Delete record</button></td>
     </tr>`;
   }).join("")}</tbody></table>`;
@@ -197,7 +197,7 @@ async function loadPrompt(mySession = session) {
     const state = $("#ai-prompt-state");
     state.textContent = body.data.custom ? "YOUR PROMPT IS IN USE" : "BUILT-IN PROMPT IN USE";
     state.dataset.ok = String(body.data.custom);
-    setText("#ai-prompt-status", body.data.updated_at ? `Saved ${new Date(body.data.updated_at).toLocaleString()}` : "Not saved yet — the short built-in prompt is used.", "");
+    setText("#ai-prompt-status", body.data.updated_at ? `Saved ${new Date(body.data.updated_at).toLocaleString()}` : "Not saved yet, the short built-in prompt is used.", "");
   } catch (error) {
     if (mySession === session) setText("#ai-prompt-status", error.message, "error");
   }
@@ -241,7 +241,7 @@ $("#ai-prompt-reset")?.addEventListener("click", async () => {
 // Plain-language reasons when the test itself cannot reach the server.
 function testErrorText(error) {
   const status = Number(error?.status) || 0;
-  if (status === 524 || status === 504) return "The test took too long and the website's gateway stopped waiting. Press Test again — the server may have been waking up from sleep.";
+  if (status === 524 || status === 504) return "The test took too long and the website's gateway stopped waiting. Press Test again, the server may have been waking up from sleep.";
   if (status === 502 || (status === 503 && !error.code)) return "The server is starting up or restarting (this happens after a deploy or 15 minutes of no visitors). Wait 1 minute and press Test again.";
   if (status === 401) return "Your sign-in has expired. Sign out and sign in again, then press Test.";
   if (status === 403) return "This account is not an administrator, so it cannot run the AI test.";
@@ -272,7 +272,7 @@ $("#ai-test-button")?.addEventListener("click", async () => {
     const body = await api("/api/v1/admin/ai/test", { method: "POST", body: JSON.stringify({ search: $("#ai-test-search").checked }) });
     if (mySession !== session || !verified) return;
     const d = body.data;
-    let text = d.ok ? `Diagnostic passed: ${PROVIDER_NAMES[d.provider] || d.provider} (${d.model}) answered the test prompt “${d.reply}”.` : "No AI service answered the diagnostic — see the table below.";
+    let text = d.ok ? `Diagnostic passed: ${PROVIDER_NAMES[d.provider] || d.provider} (${d.model}) answered the test prompt “${d.reply}”.` : "No AI service answered the diagnostic, see the table below.";
     text += " This is a connectivity probe, not a student reply: student chat and Examiner writing use Victorious AI only; other providers shown are not student fallbacks.";
     if (d.search) text += d.search.ok ? ` Web search works via ${PROVIDER_NAMES[d.search.provider] || d.search.provider} (${d.search.sources} sources).` : ` Web search failed: ${d.search.error}`;
     setText("#ai-test-result", text, !d.ok || (d.search && !d.search.ok) ? "error" : "ok");
@@ -345,7 +345,7 @@ function renderUsers() {
   holder.innerHTML = list.map((u) => {
     const tags = [u.admin ? `<span class="fc-tag">ADMIN</span>` : "", u.premium ? `<span class="fc-tag">PREMIUM</span>` : `<span class="fc-tag warn">FREE</span>`, u.paused ? `<span class="fc-tag warn">AI PAUSED</span>` : "", u.disabled ? `<span class="fc-tag warn">DISABLED</span>` : "", !u.email_verified ? `<span class="fc-tag warn">EMAIL NOT VERIFIED</span>` : ""].join("");
     const usage = FEATURES.map(([key, label]) => {
-      const limit = u.admin ? "∞" : u.limits[key] ?? defaults?.[key] ?? "—";
+      const limit = u.admin ? "∞" : u.limits[key] ?? defaults?.[key] ?? "-";
       return `<span>${label}: ${u.usage_today[key] || 0} / ${limit}</span>`;
     }).join("");
     const custom = FEATURES.filter(([key]) => u.limits[key] != null).map(([key, label]) => `${label} ${u.limits[key]}`).join(", ");
@@ -413,7 +413,7 @@ $("#account-adjustment-form")?.addEventListener("submit", async (event) => {
 });
 
 // ------------------------------------------------- background instructions
-const GROUP_LABEL = { always: "Always used — sent with every answer", specialist: "Task instructions — added when the question needs them", research: "Web research step", reference: "Reference only (the server routes questions itself — faster, saves your free AI quota)" };
+const GROUP_LABEL = { always: "Always used, sent with every answer", specialist: "Task instructions, added when the question needs them", research: "Web research step", reference: "Reference only (the server routes questions itself, faster, saves your free AI quota)" };
 let instructions = [];
 let instrSaved = false;
 
@@ -426,7 +426,7 @@ function renderInstructions() {
     if (!items.length) return "";
     return `<div class="fc-instr-group">${escapeHTML(GROUP_LABEL[group])}</div>` + items.map((item) => `<button class="fc-instr-item" type="button" data-instr="${escapeHTML(item.key)}"><span class="fc-state" data-ok="${item.saved}">${item.saved ? "SAVED" : "NOT SAVED"}</span><b>${escapeHTML(item.label)}</b>${item.saved ? `<small>${Number(item.length).toLocaleString()} characters · ${item.updated_at ? new Date(item.updated_at).toLocaleDateString() : ""}</small>` : ""}</button>`).join("");
   }).join("");
-  list.innerHTML = `<p class="fc-status" data-kind="${saved ? "ok" : "error"}">${saved ? `${saved} of ${instructions.length} instructions saved. The AI follows them for every student.` : "No background instructions saved yet — the AI uses short built-in rules. Import your instructions file."}</p>${groups}`;
+  list.innerHTML = `<p class="fc-status" data-kind="${saved ? "ok" : "error"}">${saved ? `${saved} of ${instructions.length} instructions saved. The AI follows them for every student.` : "No background instructions saved yet, the AI uses short built-in rules. Import your instructions file."}</p>${groups}`;
   const select = $("#ai-instr-key");
   const current = select.value;
   select.innerHTML = instructions.map((item) => `<option value="${escapeHTML(item.key)}">${escapeHTML(item.label)}${item.saved ? "" : " (not saved)"}</option>`).join("");

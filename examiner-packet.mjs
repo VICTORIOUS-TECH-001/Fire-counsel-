@@ -1,4 +1,4 @@
-// FIRE COUNSEL Ai Examiner packet — the same-device handoff between Fire Counsel Ai
+// FIRE COUNSEL Ai Examiner packet, the same-device handoff between Fire Counsel Ai
 // AI (ai.html) and the Examiner portal (examiner.html). When the AI sets a
 // timed exam it serialises the whole paper here (course, title, questions,
 // marks, time and instructions); the Examiner reads it on open, guides the
@@ -109,8 +109,8 @@ export function clearExaminerPacket(storage = defaultStorage()) {
 // ---------------------------------------------------------------------------
 // Markdown exam papers.
 // In free-form chat ("set me an exam…") Fire Counsel Ai writes the paper
-// straight into the reply. The chat must never show the paper itself — only
-// an "exam ready" card — so the markdown is parsed back into a paper here
+// straight into the reply. The chat must never show the paper itself, only
+// an "exam ready" card, so the markdown is parsed back into a paper here
 // and handed to the Examiner exactly like a structured mock paper.
 
 const WORD_NUMBERS = {
@@ -145,7 +145,7 @@ function minutesFrom(fragment) {
   return seen ? Math.round(minutes) : null;
 }
 
-const COURSE_CODE = /\b[A-Z][A-Z&.]{1,12}\s*[-–—]?\s*\d{3}[A-Z]?\b/;
+const COURSE_CODE = /\b[A-Z][A-Z&.]{1,12}\s*[-\u2013\u2014]?\s*\d{3}[A-Z]?\b/;
 
 function splitInlineOptions(line) {
   const hits = line.match(/\b[A-F][.)]\s+/g);
@@ -165,11 +165,11 @@ export function parseExamMarkdown(rawText) {
   const lines = text.split(/\r?\n/);
   const stripped = lines.map(stripMarkdown);
 
-  // Time allowed (or Duration) and total marks — a paper must state at least
+  // Time allowed (or Duration) and total marks, a paper must state at least
   // one of them, which is also what keeps ordinary answers from matching.
   const timeLine = stripped.find(line => /time\s*allowed|\bduration\b/i.test(line));
   const minutes = timeLine
-    ? minutesFrom(timeLine.replace(/^.*?(?:time\s*allowed|duration)\s*[:\-–]*/i, ""))
+    ? minutesFrom(timeLine.replace(/^.*?(?:time\s*allowed|duration)\s*[:\-\u2013]*/i, ""))
     : null;
   const marksLine = stripped.find(line => /\btotal\b/i.test(line) && /\bmarks?\b|\bscore\b/i.test(line));
   const marksMatch = marksLine ? marksLine.match(/total[^0-9]{0,12}(\d{1,4})/i) : null;
@@ -268,7 +268,7 @@ export function parseExamMarkdown(rawText) {
     });
   }
 
-  // Course and title: a course-code line ("LAW 271 – CONSTITUTIONAL LAW"),
+  // Course and title: a course-code line ("LAW 271 - CONSTITUTIONAL LAW"),
   // else an explicit "Course:" line; title falls back to the first heading.
   let course = "";
   let title = "";
@@ -276,13 +276,13 @@ export function parseExamMarkdown(rawText) {
     COURSE_CODE.test(line) && !/\bmarks?\b|\bminutes?\b|allowed|session/i.test(line));
   if (courseLine) {
     const code = courseLine.match(COURSE_CODE)[0];
-    if (/[-–—]/.test(courseLine)) {
-      const parts = courseLine.split(/\s*[-–—]\s+/);
+    if (/[-\u2013\u2014]/.test(courseLine)) {
+      const parts = courseLine.split(/\s*[-\u2013\u2014]\s+/);
       course = parts[0];
-      title = parts.slice(1).join(" – ");
+      title = parts.slice(1).join("-");
     } else {
       course = code;
-      title = courseLine.replace(code, "").replace(/^[\s:–—-]+/, "");
+      title = courseLine.replace(code, "").replace(/^[\s:\u2013\u2014-]+/, "");
     }
   } else {
     const explicit = stripped.find(line => /^course\s*[:\-]/i.test(line));

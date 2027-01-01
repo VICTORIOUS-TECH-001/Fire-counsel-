@@ -45,8 +45,8 @@ export function slugifyUsername(input, fallback = "student") {
  * `fullName` is the Google account name for this request. It is only ever the
  * student's displayed name while they have not chosen one in Fire Counsel
  * (`nameChosenByUser: false` and no user-set name in Neon). Once the student or
- * an administrator sets a profile name, that value wins everywhere — dashboard,
- * social, messages, groups — and later Google renames no longer touch it.
+ * an administrator sets a profile name, that value wins everywhere, dashboard,
+ * social, messages, groups, and later Google renames no longer touch it.
  */
 export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", googlePhoto = null, role = "student", nameChosenByUser = false } = {}) {
   if (!db || !uid) throw new Error("User uid and database are required.");
@@ -83,7 +83,7 @@ export async function ensureUnifiedUser(db, { uid, email = "", fullName = "", go
         appUser.workspace_profile = withNameSource(appUser.workspace_profile, NAME_SOURCE_STUDENT);
       } else if (copiedFromGoogle && !nameChosenByUser && googleName && googleName !== appUser.full_name) {
         // No profile name of their own yet, so the live Google name is the
-        // profile — and it must reach every surface that reads Neon.
+        // profile, and it must reach every surface that reads Neon.
         await db.query(
           "UPDATE app_users SET full_name = $1, updated_at = now(), last_login_at = now() WHERE firebase_uid = $2",
           [googleName, uid]

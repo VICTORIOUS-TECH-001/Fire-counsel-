@@ -2,7 +2,7 @@
 
 **Status:** implemented on `arena/9741b29a-fire-counsel`, additive to the existing Gemini/Victorious router, exam generation/marking, auth and AI-memory APIs. Migrations **016** and **017** must be applied before the routes and AI catch queue are useful.
 
-The engine turns work the student already does — marked exams, quizzes, tutor answers, flashcards and revision — into private, evidence-based learning context. It does not create a second AI pipeline and it does not train a model on student answers.
+The engine turns work the student already does, marked exams, quizzes, tutor answers, flashcards and revision, into private, evidence-based learning context. It does not create a second AI pipeline and it does not train a model on student answers.
 
 ---
 
@@ -69,22 +69,22 @@ flowchart TD
 
 Private, owner-scoped tables:
 
-- `learning_sessions` — one row per AI conversation/learning activity; summary, status, event count, course/topic.
-- `learning_events` — immutable evidence with `event_key` (idempotency), source, score, skills, struct evidence and `evidence_status` (`assessed`, `unassessed`, `rejected`).
-- `topic_mastery`, `skill_mastery` — raw score, evidence-adjusted score, confidence, sample count, level.
-- `misconceptions`, `learner_misconceptions` — stable `code`, recurrence, correction, authority, resolution.
-- `review_items`, `review_schedule` — FSRS state (`stability`, `difficulty`, `reps`, `lapses`, `due_at`) and a history of every rating.
-- `learning_recommendations` — stable recommendation keys and completion state.
-- `learning_audit_log` — content-free actions (authority decisions, erasure). It never stores an answer, question, score or note.
+- `learning_sessions`, one row per AI conversation/learning activity; summary, status, event count, course/topic.
+- `learning_events`, immutable evidence with `event_key` (idempotency), source, score, skills, struct evidence and `evidence_status` (`assessed`, `unassessed`, `rejected`).
+- `topic_mastery`, `skill_mastery`, raw score, evidence-adjusted score, confidence, sample count, level.
+- `misconceptions`, `learner_misconceptions`, stable `code`, recurrence, correction, authority, resolution.
+- `review_items`, `review_schedule` - FSRS state (`stability`, `difficulty`, `reps`, `lapses`, `due_at`) and a history of every rating.
+- `learning_recommendations`, stable recommendation keys and completion state.
+- `learning_audit_log`, content-free actions (authority decisions, erasure). It never stores an answer, question, score or note.
 - `legal_authority_candidates` from an AI answer are labelled `source_type = 'ai'` (migration 017) with `provenance.source = 'ai_answer'`. The label is visible in the admin queue; it does not imply verification.
-- `ai_learner_memory` — extended, not duplicated: stable `memory_id`, `verification_status`, `expires_at`, `review_at`.
+- `ai_learner_memory`, extended, not duplicated: stable `memory_id`, `verification_status`, `expires_at`, `review_at`.
 
 Shared tables:
 
-- `legal_authorities` — only administrator-approved rows are readable.
-- `legal_authority_sources` — source of record supplied/confirmed by an administrator.
-- `legal_authority_candidates`, `knowledge_approval_queue`, `authority_verification_history` — private contributor submission, decision queue and audit trail.
-- `shared_learning_insights` — topic, aggregate type, value, sample size and period. No UID, answer or question text.
+- `legal_authorities`, only administrator-approved rows are readable.
+- `legal_authority_sources`, source of record supplied/confirmed by an administrator.
+- `legal_authority_candidates`, `knowledge_approval_queue`, `authority_verification_history`, private contributor submission, decision queue and audit trail.
+- `shared_learning_insights`, topic, aggregate type, value, sample size and period. No UID, answer or question text.
 
 Existing tables are not duplicated: `ai_learner_memory` remains personal academic memory, `ai_conversations`/`ai_messages` remain conversation history, and `exam_results` remains the marking authority.
 
@@ -124,7 +124,7 @@ confidence = min(0.95, 0.25 + 0.12 × √samples)
 weak       = samples > 0 and score < 70
 ```
 
-Bands: `0–29 not_established`, `30–49 beginning`, `50–69 developing`, `70–84 proficient`, `85–94 strong`, `95–100 demonstrated_mastery`.
+Bands: `0-29 not_established`, `30-49 beginning`, `50-69 developing`, `70-84 proficient`, `85-94 strong`, `95-100 demonstrated_mastery`.
 
 FSRS-style scheduling:
 
@@ -132,7 +132,7 @@ FSRS-style scheduling:
 - `hard`: stability × (1.25 + (5 − difficulty) × 0.05), interval ≈ stability × 0.85.
 - `good`: stability × (1.9 + (5 − difficulty) × 0.12), interval ≈ stability.
 - `easy`: stability × (2.5 + (5 − difficulty) × 0.18) × 1.15, interval ≈ stability × 1.25.
-- Interval is clamped to 0.5–365 days; difficulty to 1–10.
+- Interval is clamped to 0.5-365 days; difficulty to 1-10.
 
 Recommendation priorities: due review 95, active misconception 90, weak-topic practice `80 − score/10`, first diagnostic 100 only when there is **no** assessed evidence, stretch 40 only when every existing topic is ≥85.
 
@@ -170,17 +170,17 @@ Recommendation priorities: due review 95, active misconception 90, weak-topic pr
 
 A student submission is **never** published automatically. The same pipeline applies whether the case name came from a manual form or the extraction endpoint:
 
-1. **Intake** — an authenticated student submits a case name, or the tutor answer mentions one and the server captures it automatically as an **AI catch**. Both enter the same queue; neither is trusted.
-2. **Extract** — regex helpers find case names, citations and statutes in pasted text (`POST /authorities/extract` is read-only).
-3. **Normalise** — case name, citation and canonical key are lower-cased, punctuation-stripped and bounded. Known approved authorities are skipped; AI catches retain a bounded answer context and message id.
-4. **Duplicate lookup** — an existing pending/conflicting candidate is returned instead of creating a second queue item; an existing approved authority is noted.
-5. **Classify** — `pending`, `verified_match` (name matched), or `conflict` (name matched but the stored principle does not overlap).
-6. **Principle check** — deterministic word-overlap comparison; it is a *flag*, not legal proof.
-7. **Conflict detection** — a principle mismatch is sent to an administrator as `conflict`.
-8. **Queue** — `legal_authority_candidates` + `knowledge_approval_queue` + `authority_verification_history`.
-9. **Source confirmation** — an administrator must supply or confirm at least one source (`case_report`, `statute`, textbook, court record, official website or other).
-10. **Decision** — `PUT /api/v1/admin/intelligence/candidates/:id` with `approve` or `reject`; approve requires a source, otherwise `400 AUTHORITY_SOURCE_REQUIRED`.
-11. **Publish + audit** — an approved authority is inserted into `legal_authorities`, its sources are stored, the candidate is marked approved and a content-free audit row records the decision. The contributor UID is never exposed by a public endpoint.
+1. **Intake**, an authenticated student submits a case name, or the tutor answer mentions one and the server captures it automatically as an **AI catch**. Both enter the same queue; neither is trusted.
+2. **Extract**, regex helpers find case names, citations and statutes in pasted text (`POST /authorities/extract` is read-only).
+3. **Normalise**, case name, citation and canonical key are lower-cased, punctuation-stripped and bounded. Known approved authorities are skipped; AI catches retain a bounded answer context and message id.
+4. **Duplicate lookup**, an existing pending/conflicting candidate is returned instead of creating a second queue item; an existing approved authority is noted.
+5. **Classify** - `pending`, `verified_match` (name matched), or `conflict` (name matched but the stored principle does not overlap).
+6. **Principle check**, deterministic word-overlap comparison; it is a *flag*, not legal proof.
+7. **Conflict detection**, a principle mismatch is sent to an administrator as `conflict`.
+8. **Queue** - `legal_authority_candidates` + `knowledge_approval_queue` + `authority_verification_history`.
+9. **Source confirmation**, an administrator must supply or confirm at least one source (`case_report`, `statute`, textbook, court record, official website or other).
+10. **Decision** - `PUT /api/v1/admin/intelligence/candidates/:id` with `approve` or `reject`; approve requires a source, otherwise `400 AUTHORITY_SOURCE_REQUIRED`.
+11. **Publish + audit**, an approved authority is inserted into `legal_authorities`, its sources are stored, the candidate is marked approved and a content-free audit row records the decision. The contributor UID is never exposed by a public endpoint.
 
 Seven verification statuses: `verified`, `verified_with_corrections`, `partially_verified`, `conflicting`, `unverified`, `rejected`, `requires_review`.
 
@@ -194,7 +194,7 @@ No model training is performed on student answers. The aggregate tables are for 
 
 All routes require `Authorization: Bearer <Firebase ID token>`. The server resolves the student UID from the verified token; **no request body or query parameter can choose a student identity**.
 
-### Student — `/api/v1/intelligence`
+### Student - `/api/v1/intelligence`
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -215,7 +215,7 @@ All routes require `Authorization: Bearer <Firebase ID token>`. The server resol
 | POST | `/authorities/candidates` | Queue a candidate: `202` new, `200` duplicate. Never publishes. |
 | DELETE | `/data` | `{ "confirm": "DELETE" }` erases this student's learning evidence, mastery, misconceptions, cards, recommendations and candidate submissions; leaves exam results, AI conversations and `ai_wisdom` unchanged; writes one content-free audit row. |
 
-### Administrator — `/api/v1/admin/intelligence`
+### Administrator - `/api/v1/admin/intelligence`
 
 Requires the existing Firebase token, `requireAdmin`, the admin request gate and the configured-database gate.
 

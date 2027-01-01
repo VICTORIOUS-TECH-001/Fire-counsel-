@@ -26,7 +26,7 @@ function initStudio() {
 
   const MODES = {
     chat: { eyebrow: "FIRE COUNSEL Ai · CHAT", title: "Ask Fire Counsel Ai", help: "Ask a legal question or upload notes, textbook photos or a PDF. Answers include checked links when web search is on.", placeholder: "Ask a question, or paste your notes…", feature: "chat" },
-    case: { eyebrow: "CASE ANALYSIS · MASTER CASE RESEARCH FORMAT", title: "Case analysis", help: "Type a case name or citation, or upload the textbook pages; every case they cite is researched. Each source is opened and checked, and you can download the result as a PDF. This can take 1–4 minutes.", placeholder: "Optional: what your lecturer or textbook says about the case, or the subject (e.g. Law of Contract)…", feature: "case" },
+    case: { eyebrow: "CASE ANALYSIS · MASTER CASE RESEARCH FORMAT", title: "Case analysis", help: "Type a case name or citation, or upload the textbook pages; every case they cite is researched. Each source is opened and checked, and you can download the result as a PDF. This can take 1-4 minutes.", placeholder: "Optional: what your lecturer or textbook says about the case, or the subject (e.g. Law of Contract)…", feature: "case" },
     notes: { eyebrow: "EXAM-READY NOTES", title: "Exam-ready notes", help: "Upload or paste your lecture notes or textbook pages. The notes use only your material unless you allow outside research. Download as Word or PDF.", placeholder: "Paste your notes here, or upload them below…", feature: "notes" },
     questions: { eyebrow: "QUESTION SETTER · YOUR COURSE'S STYLE", title: "Set exam questions", help: "Give the notes or topic to set questions on. FIRE COUNSEL Ai finds your course, copies its past-question format, then opens a valid paper in the Exam Hall.", placeholder: "Paste the notes or topics to be examined…", feature: "questions" }
   };
@@ -36,14 +36,14 @@ function initStudio() {
   // Quick study tools: they use the chat allowance with a special instruction.
   const TASKS = {
     mnemonics: { label: "🧠 Mnemonics", title: "Create mnemonics", help: "Type a topic, a list of elements or cases (or upload notes) and get memorable mnemonics with authorities and a quick self-test.", placeholder: "e.g. Elements of a valid contract…" },
-    flashcards: { label: "🃏 Flashcards", title: "Flashcards from my notes", help: "Paste or upload notes, or name a topic, and get 10–20 question-and-answer cards.", placeholder: "Paste notes or type a topic…" },
+    flashcards: { label: "🃏 Flashcards", title: "Flashcards from my notes", help: "Paste or upload notes, or name a topic, and get 10-20 question-and-answer cards.", placeholder: "Paste notes or type a topic…" },
     summary: { label: "📄 Summary", title: "Summarise a case or notes", help: "Name a case or paste/upload material. You get facts, issues, holding, ratio and key takeaways.", placeholder: "e.g. Summarise Salomon v Salomon, or paste notes…" },
     irac: { label: "🧩 IRAC answer", title: "Solve a problem question", help: "Paste the problem question. The answer follows Issue, Rule, Application and Conclusion with authorities.", placeholder: "Paste the problem question…" },
     explain: { label: "📷 Explain simply", title: "Explain my notes simply", help: "Upload a photo of your notes or type a topic and get a simple step-by-step explanation.", placeholder: "What should be explained? (or just upload a photo)" },
     library: { label: "📚 Course library", title: "Ask my course library", help: "Answers come mainly from the books and notes your administrator uploaded, cited as [Library: title, p. N].", placeholder: "Ask about something in your course materials…" },
     compare: { label: "⚔️ Compare cases", title: "Compare & distinguish cases", help: "Name two or more cases or doctrines. You get a comparison table and how they are reconciled or distinguished.", placeholder: "e.g. Compare Carlill v Carbolic with Partridge v Crittenden…" },
     statute: { label: "📜 Explain a section", title: "Explain a section or statute", help: "Name the section and the law (e.g. Section 36 of the 1999 Constitution).", placeholder: "e.g. Section 36 of the 1999 Constitution…" },
-    mock: { label: "⏱️ Mock exam", title: "Timed mock exam", help: "Type a topic or paste/upload your notes, choose the number and type of questions, then send. The paper opens in the Examiner exam hall: voice rules, countdown, then AI marking of your script.", placeholder: "e.g. Law of Torts — negligence, or paste your notes…" },
+    mock: { label: "⏱️ Mock exam", title: "Timed mock exam", help: "Type a topic or paste/upload your notes, choose the number and type of questions, then send. The paper opens in the Examiner exam hall: voice rules, countdown, then AI marking of your script.", placeholder: "e.g. Law of Torts, negligence, or paste your notes…" },
     marker: { label: "✅ Mark my answer", title: "Mark my answer", help: "Paste the exam question and your answer (or upload a photo of your handwritten script). You get a score, what was missing, and a model answer outline.", placeholder: "Paste the question, then your answer…" },
     essay: { label: "✍️ Essay plan", title: "Plan an essay answer", help: "Paste the essay question. You get a thesis, headed sections with authorities, counter-arguments and a conclusion.", placeholder: "Paste the essay question…" }
   };
@@ -142,6 +142,9 @@ function initStudio() {
     }
     config = body.data;
     renderAllowance(body.data.allowance);
+    // A poll that just settled a terminal answer sets its own status line;
+    // clearing it here would race and erase the outcome before it is read.
+    const clearIdleStatus = () => { if (status.dataset?.state !== "error") setStatus(""); };
     // A warm, personal first line when the student is known. The server only
     // sends a preferred first name; nothing else about the account is shown.
     const firstName = body.data?.learner?.first_name;
@@ -157,16 +160,16 @@ function initStudio() {
     input.disabled = premiumBlocked;
     setBusy(messages.some((message) => message.status === "pending" && !stalled.has(message.id)));
     if (premiumBlocked) {
-      setStatus("Fire Counsel Ai is a premium feature. Your account is on the free plan — ask the FIRE COUNSEL Ai administrator to enable premium on it.", "error");
+      setStatus("Fire Counsel Ai is a premium feature. Your account is on the free plan, ask the FIRE COUNSEL Ai administrator to enable premium on it.", "error");
       return;
     }
     // Never silently uncheck a student's online-search choice just because
     // a key is missing. They may explicitly choose a non-web answer instead.
     $("#ai-web-search").disabled = false;
-    if (!announce && config.configured && config.email_verified) { setStatus(""); return; }
+    if (!announce && config.configured && config.email_verified) { clearIdleStatus(); return; }
     if (!config.configured) setStatus("The AI engine has not been connected on the server yet. Ask the administrator to add AI_API_KEY, AI_BASE_URL and AI_DEFAULT_MODEL on the API server.", "error");
     else if (!config.email_verified) setStatus("Verify your email address to use Fire Counsel Ai: open the link we emailed you, then sign out and in again.", "error");
-    else setStatus("");
+    else clearIdleStatus();
   }
 
   async function loadCourses(mySession) {
@@ -294,7 +297,7 @@ function initStudio() {
     const APPROACH = { concept_explanation: "concept explanation", case_analysis: "case analysis", legal_research: "legal research", statutory_interpretation: "statutory interpretation", case_comparison: "case comparison", exam_generation: "exam questions", answer_marking: "answer marking", law_coach: "exam coaching", legal_writing: "legal writing", socratic_tutoring: "guided tutoring" };
     const approach = (Array.isArray(meta.instructions) ? meta.instructions : []).map((key) => APPROACH[key]).filter(Boolean);
     if (approach.length) notes.push(`Approach: ${approach.join(" + ")}`);
-    if (meta.pending_cases?.length) notes.push(`${meta.pending_cases.length} more case(s) waiting — send “continue”`);
+    if (meta.pending_cases?.length) notes.push(`${meta.pending_cases.length} more case(s) waiting, send “continue”`);
     const candidates = (meta.candidates || []).map((c) => `<button class="button soft" type="button" data-pick-course="${escapeHTML(c.id)}">Use ${escapeHTML(c.label)}</button>`).join("");
     // Up to four concrete next steps from the tutor. A "fill" chip puts an
     // editable sentence in the message box (used when the request was vague);
@@ -321,7 +324,7 @@ function initStudio() {
       // or marking guide. The server-owned Examiner Hall reveals the paper.
       const heading = examCard
         ? examCard.title || "Timed examination"
-        : quiz?.course && quiz.title && quiz.course !== quiz.title ? `${quiz.course} — ${quiz.title}` : quiz?.title || (meta.course?.label ? `${meta.course.label} examination` : "Your examination");
+        : quiz?.course && quiz.title && quiz.course !== quiz.title ? `${quiz.course}, ${quiz.title}` : quiz?.title || (meta.course?.label ? `${meta.course.label} examination` : "Your examination");
       const details = examCard ? [
         ["Institution", examCard.institution],
         ["Course", examCard.course],
@@ -339,7 +342,7 @@ function initStudio() {
         : prepared?.status === "failed"
           ? `<button class="button primary" type="button" data-prepare-exam="${escapeHTML(message.id)}">↻ Save exam and try again</button>`
           : `<button class="button primary" type="button" data-open-examiner="${escapeHTML(message.id)}">🏫 Open Examiner setup</button>`;
-      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3>${examCard ? `<div class="fc-exam-details">${details}</div><p class="fc-exam-card-note">${escapeHTML(examCard.instructions || "Review the full paper and instructions in Examiner Hall before you begin.")}</p>` : `<p class="fc-exam-card-note">Your exam is ready — open the exam hall to take it.</p>`}${preparationNote ? `<p class="fc-exam-card-note" role="status">${escapeHTML(preparationNote)}</p>` : ""}<div class="fc-exam-bar">${enterButton}</div></div></div>`;
+      return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer fc-exam-card"><span class="fc-eyebrow">📝 EXAM READY</span><h3>${escapeHTML(heading)}</h3>${examCard ? `<div class="fc-exam-details">${details}</div><p class="fc-exam-card-note">${escapeHTML(examCard.instructions || "Review the full paper and instructions in Examiner Hall before you begin.")}</p>` : `<p class="fc-exam-card-note">Your exam is ready, open the exam hall to take it.</p>`}${preparationNote ? `<p class="fc-exam-card-note" role="status">${escapeHTML(preparationNote)}</p>` : ""}<div class="fc-exam-bar">${enterButton}</div></div></div>`;
     }
     return `<div class="ai-msg ai-msg-ai"><span class="ai-avatar">FC</span><div class="ai-bubble ai-answer"><div class="ai-markdown">${renderMarkdown(message.content)}</div>${candidates || suggestions ? `<div class="ai-candidates">${candidates}${suggestions}</div>` : ""}${sourcesHtml(message.sources)}${notes.length ? `<p class="ai-meta">${notes.map(escapeHTML).join(" · ")}</p>` : ""}${downloads}</div></div>`;
   }
@@ -400,7 +403,7 @@ function initStudio() {
     if (!exam && userOptions.webSearch === false && stepIndex === 3) line = "Searching Fire Counsel Ai course materials";
     const topic = topicForPending(message);
     if (!exam && topic !== "your question" && [0, 1, 5, 6, 7, 9, 11].includes(stepIndex)) {
-      line = `${line} — ${topic}`;
+      line = `${line}, ${topic}`;
     }
     return line;
   }
@@ -526,7 +529,7 @@ function initStudio() {
   }
 
   async function shrinkImage(file) {
-    // Phone photos are often 4–10 MB; 2200px JPEG keeps text readable.
+    // Phone photos are often 4-10 MB; 2200px JPEG keeps text readable.
     if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.2 * 1024 * 1024 || typeof createImageBitmap !== "function") return file;
     let bitmap = null;
     try {
@@ -1214,7 +1217,7 @@ function initStudio() {
       quiz.questions.map((q, i) => {
         if (q.type === "mcq") {
           const chosen = answers[i];
-          return `<div class="fc-q" data-result="${chosen === q.answer ? "right" : "wrong"}"><p class="fc-q-head">${i + 1}. ${escapeHTML(q.question)} <small>${chosen === q.answer ? `✔ +${q.marks}` : chosen === null ? "— not answered" : "✘ 0"}</small></p>${q.options.map((o, j) => `<div class="fc-opt"${j === q.answer ? ' data-correct="true"' : ""}${j === chosen && j !== q.answer ? ' data-chosen-wrong="true"' : ""}><span><b>${LETTERS[j]}.</b> ${escapeHTML(o)}</span></div>`).join("")}${q.explanation ? `<p class="fc-q-explain">💡 ${escapeHTML(q.explanation)}</p>` : ""}</div>`;
+          return `<div class="fc-q" data-result="${chosen === q.answer ? "right" : "wrong"}"><p class="fc-q-head">${i + 1}. ${escapeHTML(q.question)} <small>${chosen === q.answer ? `✔ +${q.marks}` : chosen === null ? ", not answered" : "✘ 0"}</small></p>${q.options.map((o, j) => `<div class="fc-opt"${j === q.answer ? ' data-correct="true"' : ""}${j === chosen && j !== q.answer ? ' data-chosen-wrong="true"' : ""}><span><b>${LETTERS[j]}.</b> ${escapeHTML(o)}</span></div>`).join("")}${q.explanation ? `<p class="fc-q-explain">💡 ${escapeHTML(q.explanation)}</p>` : ""}</div>`;
         }
         return `<div class="fc-q"><p class="fc-q-head">${i + 1}. ${escapeHTML(q.question)} <small>(${q.marks} marks)</small></p><p class="fc-q-answer">${escapeHTML(String(answers[i] || "").trim() || "(no answer)")}</p>${q.guide ? `<p class="fc-q-explain">📋 Marking points: ${escapeHTML(q.guide)}</p>` : ""}</div>`;
       }).join("");

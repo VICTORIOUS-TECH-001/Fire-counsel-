@@ -4,8 +4,8 @@
 // case is indistinguishable from one an administrator typed in: same slug
 // rules, same text limits, same publishing columns, same search document.
 //
-// It is idempotent. A case that already exists — matched by slug, or by case
-// name and year so an older hand-made record is not duplicated — is skipped
+// It is idempotent. A case that already exists, matched by slug, or by case
+// name and year so an older hand-made record is not duplicated, is skipped
 // unless `update` is set, in which case its searchable fields are refreshed in
 // place. Nothing is ever deleted, and a case that is already published keeps
 // its original published_at and view count.

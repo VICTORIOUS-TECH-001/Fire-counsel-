@@ -93,7 +93,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
       setAiNote(res.mode === 'ai' ? 'Fire Counsel AI helped with this draft.' : 'Offline writing help helped with this draft (add an AI key for the full engine).');
       if (res.changes?.length) setAiNote(`Grammar fix: ${res.changes.join(' · ')}`);
     } catch {
-      setError('AI help could not answer right now. Your draft is safe — try again in a moment.');
+      setError('AI help could not answer right now. Your draft is safe, try again in a moment.');
     } finally {
       setAiBusy(null);
     }
@@ -102,15 +102,15 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
   async function pickImage(file: File | undefined, setter: (url: string) => void) {
     if (!file) return;
     if (!file.type.startsWith('image/')) { setError('Please choose an image file.'); return; }
-    if (file.size > 2_500_000) { setError('That image is over 2.5 MB. Choose a smaller one — Fire Counsel Social keeps uploads light for slow connections.'); return; }
+    if (file.size > 2_500_000) { setError('That image is over 2.5 MB. Choose a smaller one - Fire Counsel Social keeps uploads light for slow connections.'); return; }
     setter(await fileToDataUrl(file));
   }
 
   async function submit() {
     setError(null);
     const cleanBody = body.trim();
-    if (!cleanBody) { setError('Write something first — or tap “Give me ideas” and let AI kick-start you.'); return; }
-    if ((type === 'article' || type === 'question') && !title.trim()) { setError('Give it a clear title — articles and questions need one.'); return; }
+    if (!cleanBody) { setError('Write something first, or tap “Give me ideas” and let AI kick-start you.'); return; }
+    if ((type === 'article' || type === 'question') && !title.trim()) { setError('Give it a clear title, articles and questions need one.'); return; }
     if (type === 'poll' && pollOptions.filter((o) => o.trim()).length < 2) { setError('Add at least two poll options.'); return; }
     if (type === 'reel' && !videoUrl.trim() && !coverImage) { setError('Add a poster image (or a video link) so your reel looks alive in the feed.'); return; }
     setPosting(true);
@@ -193,7 +193,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
           <div>
             <div className="flex items-center justify-between">
               <label className={labelCls} htmlFor="fc-body">
-                {type === 'article' ? 'Article body — use ## for headings, **bold** for emphasis' : type === 'reel' ? 'Reel caption & script notes' : 'Your words'}
+                {type === 'article' ? 'Article body, use ## for headings, **bold** for emphasis' : type === 'reel' ? 'Reel caption & script notes' : 'Your words'}
               </label>
               <span className="text-[11px] text-neutral-400 font-mono-tabular">{wordCount} words{type === 'article' && cleanBodyLen(body) > 0 ? ` · ${readingMinutes(body)} min read` : ''}</span>
             </div>
@@ -202,13 +202,13 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={type === 'article' ? 10 : 4}
-              placeholder={type === 'article' ? 'Open like a story, argue it like a moot…\n\n## Start with the problem\nYour opening hook goes here.' : 'Write naturally — AI tools below can fix grammar, tighten, expand, or give you ideas…'}
+              placeholder={type === 'article' ? 'Open like a story, argue it like a moot…\n\n## Start with the problem\nYour opening hook goes here.' : 'Write naturally - AI tools below can fix grammar, tighten, expand, or give you ideas…'}
               className={`${inputClsLite} min-h-[110px]`}
               maxLength={12000}
             />
           </div>
 
-          {/* AI toolbar — help alongside the writer, everywhere */}
+          {/* AI toolbar, help alongside the writer, everywhere */}
           <div className="rounded-xl border border-violet-500/25 bg-violet-500/[0.06] p-3">
             <p className="flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-300 mb-2">
               <Sparkles className="w-4 h-4" /> AI writing desk
@@ -246,7 +246,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
               <input
                 value={ideaTopic}
                 onChange={(e) => setIdeaTopic(e.target.value)}
-                placeholder="Topic for ideas — e.g. consideration, bail, defamation…"
+                placeholder="Topic for ideas, e.g. consideration, bail, defamation…"
                 className="flex-1 min-w-[200px] rounded-lg border border-violet-500/30 bg-white dark:bg-white/[0.04] px-3 py-2 text-sm focus:outline-none focus:border-violet-500"
                 aria-label="Topic for post ideas"
               />
@@ -273,7 +273,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
                   <li key={i}>
                     <button
                       type="button"
-                      onClick={() => { setBody(stripNumber(idea)); if (type === 'article' && !title) setTitle(stripNumber(idea).split(/[—:]/)[0].slice(0, 120)); }}
+                      onClick={() => { setBody(stripNumber(idea)); if (type === 'article' && !title) setTitle(stripNumber(idea).split(/[\u2014:]/)[0].slice(0, 120)); }}
                       className="w-full text-left rounded-lg bg-white/70 dark:bg-white/[0.04] border border-violet-500/20 px-3 py-2 text-sm hover:border-violet-500/50"
                     >
                       <span className="font-bold text-violet-500 mr-1.5">{i + 1}.</span>{stripNumber(idea)}
@@ -305,7 +305,7 @@ export const Composer: React.FC<Props> = ({ me, groups, initialText, initialType
 
           {type === 'reel' && (
             <div>
-              <label className={labelCls}>Video link (optional — paste an mp4/webm URL; poster image works without one)</label>
+              <label className={labelCls}>Video link (optional, paste an mp4/webm URL; poster image works without one)</label>
               <div className="flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-neutral-400 shrink-0" />
                 <input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://…/your-reel.mp4" className={inputCls} />

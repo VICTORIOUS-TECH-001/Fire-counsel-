@@ -1,11 +1,11 @@
--- 020_seed_institutions.sql — starter institution directory (Phase 3).
+-- 020_seed_institutions.sql: starter institution directory (Phase 3).
 -- Curated from real institutions only. Every row records its source in
 -- institution_sources; a listing is NOT a partnership or endorsement.
 -- verification_status 'verified' is set only where a retrieved source directly
 -- confirms the record (the directory list, or an official faculty page); all
 -- other rows ship as 'pending' for curator review in the SAS portal. Law
 -- programme status is 'confirmed' only where an official page states the exact
--- degree (University of Lagos LL.B.); everything else is 'unconfirmed' — never
+-- degree (University of Lagos LL.B.); everything else is 'unconfirmed', never
 -- guessed. ON CONFLICT DO NOTHING keeps this migration idempotent and never
 -- overwrites a record an admin has since improved.
 

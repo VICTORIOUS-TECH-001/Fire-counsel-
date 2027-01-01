@@ -2,9 +2,9 @@
 //
 // Every failed AI request is classified by ORIGIN so the owner can see at once
 // whether the failure came from
-//   provider  — the AI engine (Victorious), a search provider or the network,
-//   router    — this API's own routing/validation/queue logic, or
-//   database  — Neon (connection, schema, constraint or timeout).
+//   provider, the AI engine (Victorious), a search provider or the network,
+//   router, this API's own routing/validation/queue logic, or
+//   database - Neon (connection, schema, constraint or timeout).
 // The detail is written to Neon (ai_incidents), printed to the server log with
 // the matching request id, and optionally emailed to AI_ALERT_EMAIL.
 //
@@ -101,7 +101,7 @@ function emailRecipients(env) {
 function incidentEmail({ origin, code, mode, stage, requestId, provider, httpStatus, message }) {
   const when = new Date().toISOString();
   const text = [
-    "FIRE COUNSEL Ai — request failed",
+    "FIRE COUNSEL Ai, request failed",
     "",
     `When:       ${when}`,
     `Source:     ${ORIGIN_LABELS[origin] || origin}${origin === "provider" ? " (AI engine / search, not the student)" : ""}`,
@@ -122,7 +122,7 @@ function incidentEmail({ origin, code, mode, stage, requestId, provider, httpSta
   return {
     subject: `[Fire Counsel Ai] AI ${origin} failure: ${code || "AI_FAILED"}`,
     text,
-    html: `<h2>FIRE COUNSEL Ai — request failed</h2>
+    html: `<h2>FIRE COUNSEL Ai, request failed</h2>
 <p><b>Source:</b> ${escapeHtml(ORIGIN_LABELS[origin] || origin)}</p>
 <p><b>Code:</b> ${escapeHtml(code || "AI_FAILED")} · <b>Tool:</b> ${escapeHtml(mode || "chat")}${stage ? ` · <b>Stage:</b> ${escapeHtml(stage)}` : ""}</p>
 <p><b>Request ID:</b> ${escapeHtml(requestId || "(none)")}</p>
