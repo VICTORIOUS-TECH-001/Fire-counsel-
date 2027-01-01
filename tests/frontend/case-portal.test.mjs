@@ -88,15 +88,26 @@ test("the React shell loads the Drive portal and its installable offline worker"
   assert.ok(!existsSync(resolve(root, "case-portal/src/components/CaseStudio.tsx")), "the student Case Studio is removed");
 });
 
-test("students see only published cases and automatic offline status, not authoring controls", () => {
+test("students see only published cases and automatic offline updates, not authoring controls", () => {
   const app = read("case-portal/src/App.tsx");
-  const panel = read("case-portal/src/components/OfflineLibrary.tsx");
   assert.doesNotMatch(app, /CaseStudio|Case Studio|studioOpen|SAMPLE_CASES/);
-  assert.doesNotMatch(panel, /Update offline library|Download for offline|Import case pack|Export case pack|Case Studio/);
-  assert.match(panel, /automatically/i);
+  assert.doesNotMatch(app, /Update offline library|Download for offline|Import case pack|Export case pack/);
   assert.match(app, /syncPublishedCases\(\)/);
   assert.match(app, /addEventListener\('online'/);
   assert.match(app, /addEventListener\('pageshow'/);
+});
+
+test("the portal opens with the search field and drops the intro and offline card", () => {
+  const app = read("case-portal/src/App.tsx");
+  const html = read("cases/index.html");
+  assert.doesNotMatch(app, /Landmark Case Portal/, "the old page title block is gone");
+  assert.doesNotMatch(app, /Search leading Nigerian and common law decisions/, "the intro paragraph is gone");
+  assert.doesNotMatch(app, /Offline case library|OfflineLibrary|Downloaded/, "the offline library card is gone");
+  assert.ok(!existsSync(resolve(root, "case-portal/src/components/OfflineLibrary.tsx")), "the offline card component is deleted");
+  const main = app.slice(app.indexOf('<main id="top"'));
+  assert.match(main.slice(0, 900), /case-search-input/, "the search field is the first thing in the page body");
+  assert.ok(main.indexOf("case-search-input") < main.indexOf("Quick access cases"), "search comes before the case strip");
+  assert.ok(!html.includes("Offline case library"), "the built portal has no offline card");
 });
 
 test("the generated bundle keeps the Drive case images inside the cases path", () => {
@@ -173,7 +184,6 @@ test("the public case portal never names or links the admin studio", () => {
     ["the portal shell", "case-portal/index.html"],
     ["the built shell", "cases/index.html"],
     ["the built bundle", "cases/assets/case-portal.js"],
-    ["the offline card", "case-portal/src/components/OfflineLibrary.tsx"],
     ["the portal app", "case-portal/src/App.tsx"],
   ];
   for (const [label, path] of sources) {
