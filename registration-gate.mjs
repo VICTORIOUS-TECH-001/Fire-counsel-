@@ -90,7 +90,10 @@ export function safeReturnUrl(value, base) {
 
 /** The registration address that remembers where the student was going. */
 export function registrationUrl(next, base) {
-  const url = new URL(REGISTRATION_PAGE, base);
+  // Resolve against the site root, not the current directory: a gated page may
+  // live at /exam-results/<id>, where "./complete-profile" would land on
+  // /exam-results/complete-profile instead of the registration form.
+  const url = new URL(REGISTRATION_PAGE.replace(/^\.\//, "/"), base);
   if (next) {
     const target = safeReturnUrl(next, base);
     url.searchParams.set("next", `${target.pathname.split("/").filter(Boolean).at(-1)}${target.search}${target.hash}`);

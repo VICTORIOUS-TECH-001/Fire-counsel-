@@ -16,8 +16,8 @@ async function expectSingleHero(page) {
   await expect(hero.locator("h1")).toHaveCSS("font-weight", "800");
   await expect(hero.locator(".hero-tagline")).toHaveText("Ignite your legal intelligence");
   await expect(hero.locator("a")).toHaveCount(2);
-  await expect(hero.getByRole("link", { name: "Log In", exact: true })).toHaveAttribute("href", "./auth.html?mode=login");
-  await expect(hero.getByRole("link", { name: "Sign Up", exact: true })).toHaveAttribute("href", "./auth.html?mode=signup");
+  await expect(hero.getByRole("link", { name: "Log In", exact: true })).toHaveAttribute("href", "./auth?mode=login");
+  await expect(hero.getByRole("link", { name: "Sign Up", exact: true })).toHaveAttribute("href", "./auth?mode=signup");
   await expect(hero.locator(".hero-introduction")).toHaveText("Fire Counsel Ai is more than a place to learn the law. It is the intelligence behind your success, empowering you to master the law, unlock your potential and become one of tomorrow's great legal minds.");
   await expect(hero.locator(".hero-highlight")).toHaveText(["learn", "success", "potential"]);
   await expect(hero.locator(".hero-word-accent")).toHaveText("Counsel");
@@ -35,7 +35,7 @@ function legacyContent() {
     title: `Old slide ${index}`, accent: "Do not restore <img src=x onerror=alert(1)>.",
     body: "Organise notes, build personal case cards and practise deliberately. Your saved study files stay in this browser in this preview.",
     image: `./assets/images/retired-slide-${index}.jpg`,
-    primaryLabel: "Student Portal", primaryHref: "./auth.html",
+    primaryLabel: "Student Portal", primaryHref: "./auth",
     secondaryLabel: "Explore study space", secondaryHref: "#learning"
   }));
   return content;
@@ -49,7 +49,7 @@ test("single hero shows bold Fire Counsel Ai, its tagline and Log In plus Sign U
   await expect(page.locator("#brand-image")).toHaveAttribute("src", "./assets/images/fire-counsel-flame.png");
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
   await expect(page.locator("#case-status")).toHaveText(bundled.caseNotes.status);
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
   await expect(page.locator("#case-intro, #articles, #resources, #privacy-note")).toHaveCount(0);
   await expect(page.locator("#footer-disclaimer")).toHaveText(bundled.footer.disclaimer);
 });
@@ -208,7 +208,7 @@ test("static hero fallback retains the brand, readable copy and Google-only Sign
   await page.locator("#home .hero-signup").click();
   // The pill carries the mode the account is being made in; the sign-in page
   // it opens is the same Google-only page either way.
-  await expect(page).toHaveURL(/\/auth\.html(\?mode=signup)?$/);
+  await expect(page).toHaveURL(/\/auth(\?mode=signup)?$/);
   await expect(page.locator("#google-signin-button")).toBeVisible();
   await expect(page.locator('input[type="email"], input[type="password"]')).toHaveCount(0);
 });

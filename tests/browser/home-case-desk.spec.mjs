@@ -21,12 +21,12 @@ async function expectTrimmedHome(page) {
     // between the case desk and the closing call to action.
     .toEqual(["home", "learning", "home-ai", "cases", "about-fire-counsel", "exam-ready"]);
   await expect(page.locator("#case-cta")).toHaveText("Open case desk ↗");
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
   await expect(page.locator("#case-cta span")).toHaveAttribute("aria-hidden", "true");
   await expect(page.locator("#case-cta")).not.toHaveAttribute("data-ai-entry");
   await expect(page.locator("#exam-ready-title")).toHaveText("Make You Exam Ready Note");
   await expect(page.locator(".home-ai-chip")).toHaveText(["Hacks", "Clarity", "Legislation", "Statues", "Exam", "Cases"]);
-  await expect(page.locator("#home .hero-signup")).toHaveAttribute("href", "./auth.html?mode=signup");
+  await expect(page.locator("#home .hero-signup")).toHaveAttribute("href", "./auth?mode=signup");
   await expect(page.locator("#case-video")).not.toHaveAttribute("controls");
 }
 
@@ -34,17 +34,17 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
   const content = structuredClone(bundled);
   content.caseNotes.title = '<img src=x onerror="window.__retiredInjected=true">';
   content.caseNotes.ctaLabel = "Restore old exam button";
-  content.caseNotes.ctaHref = "./ai.html";
+  content.caseNotes.ctaHref = "./ai";
   content.caseNotes.status = "PUBLISHED CASE PREVIEW";
   content.navigation = [
     ...content.navigation.slice(0, 3),
     { label: "Old articles", href: "./index.html#articles" },
     { label: "Old sources", href: "/#resources" },
     { label: "Old privacy", href: "#privacy-note" },
-    { label: "Research", href: "./ai.html" },
+    { label: "Research", href: "./ai" },
     { label: "External archive", href: "https://example.invalid/library#articles" }
   ];
-  content.footer.columns[2].items.push({ label: "Research", href: "./ai.html" });
+  content.footer.columns[2].items.push({ label: "Research", href: "./ai" });
   content.footer.columns.push({ title: "Retired links", items: [
     { label: "Old articles", href: "./index.html#articles" },
     { label: "Old privacy", href: "/#privacy-note" }
@@ -54,13 +54,13 @@ test("legacy published blocks/CTA cannot return; only retired same-homepage link
   await expect(page.locator("#case-status")).toHaveText(content.caseNotes.status);
   await expect(page.locator("#case-image")).toHaveAttribute("src", content.caseNotes.image);
   expect(await page.locator("#main-nav-links a").evaluateAll(nodes => nodes.map(node => node.getAttribute("href"))))
-    .toEqual(["#home", "./publications", "./library.html", "./ai.html", "https://example.invalid/library#articles"]);
+    .toEqual(["#home", "./publications", "./library", "./ai", "https://example.invalid/library#articles"]);
   expect(await page.locator(".footer-column h3").allTextContents()).toEqual(["Explore", "Study space", "Information"]);
   // The footer's own labels, as published; the retired column above is not
   // one of them because every link in it points at a block this page omits.
   expect(await page.locator(".footer-column a").allTextContents())
     .toEqual(["Publications", "Library", "Learning tools", "Case notes", "Fire Counsel Ai", "Fire Counsel Social", "Legal library", "AI Examiner", "Research"]);
-  expect(await page.locator(".footer-column a").last().getAttribute("href")).toBe("./ai.html");
+  expect(await page.locator(".footer-column a").last().getAttribute("href")).toBe("./ai");
   await expect(page.locator("body")).not.toContainText("Restore old exam button");
   expect(await page.evaluate(() => window.__retiredInjected || false)).toBe(false);
   expect(await page.evaluate(() => {
@@ -91,7 +91,7 @@ test("keyboard activation opens Case Search for a Google-signed-in student witho
   await page.keyboard.press("Tab"); await action.focus();
   await expect(action).toBeFocused(); await expect(action).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/ai\.html\?mode=case$/);
+  await expect(page).toHaveURL(/\/ai\?mode=case$/);
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "unlocked");
   await expect(page.getByRole("dialog", { name: "Case Search" })).toBeVisible();
   await expect(page.locator("body")).toHaveAttribute("data-mode", "chat");
@@ -102,9 +102,9 @@ test("the case desk button does not bypass the existing signed-out Google gate",
   await stubAuth(page);
   await home(page);
   await page.getByRole("link", { name: "Open case desk", exact: true }).click();
-  await expect(page).toHaveURL(/\/ai\.html\?mode=case$/);
+  await expect(page).toHaveURL(/\/ai\?mode=case$/);
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
-  await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth.html?next=ai.html");
+  await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth?next=ai");
 });
 
 test("missing content script leaves the same trimmed layout, original photo and native desk destination usable", async ({ page }) => {
@@ -118,6 +118,6 @@ test("missing content script leaves the same trimmed layout, original photo and 
   await expect(page.locator("#case-video")).not.toHaveAttribute("src");
   await expect(page.locator('a[href="#articles"], a[href="#resources"], a[href="#privacy-note"]')).toHaveCount(0);
   await page.getByRole("link", { name: "Open case desk", exact: true }).click();
-  await expect(page).toHaveURL(/\/ai\.html\?mode=case$/);
+  await expect(page).toHaveURL(/\/ai\?mode=case$/);
   await expect(page.locator("body")).toHaveAttribute("data-auth-gate", "locked");
 });

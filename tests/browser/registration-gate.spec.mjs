@@ -81,7 +81,7 @@ test("a visitor who is not signed in is sent to sign in and back to the page the
   await stubAuth(page);
   await page.goto("/examiner.html?invite=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
   await expect(page.locator("#auth-gate")).toBeVisible();
-  await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth.html?next=examiner.html%3Finvite%3DBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+  await expect(page.locator("#auth-gate-signin")).toHaveAttribute("href", "./auth?next=examiner%3Finvite%3DBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
 });
 
 test("the sign-in page takes an unfinished Google student straight to the form", async ({ page }) => {

@@ -1548,6 +1548,11 @@ function initExaminer() {
     });
 
     $("#ex-voice-open").addEventListener("click", () => {
+      // The chip lives inside the menu drawer; close it so the sheet is not
+      // opened behind it.
+      const drawer = $("#ex-home-drawer");
+      if (drawer) drawer.hidden = true;
+      $("#ex-home-menu")?.setAttribute("aria-expanded", "false");
       updateVoiceUi();
       $("#ex-voice-status").textContent = webSpeechSupported() ? "Device voice ready." : "This browser has no device voice.";
       $("#ex-voice-sheet").hidden = false;

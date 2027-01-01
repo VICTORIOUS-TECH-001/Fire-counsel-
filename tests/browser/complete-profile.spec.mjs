@@ -156,7 +156,7 @@ test("a student with a new browser is told what to do, and after a reset gets th
   await page.locator("#cp-install-save").click();
   await expect(status(page)).toContainText("Sign in again with the same Google account");
   await page.locator("#cp-install-save").click();
-  await page.waitForURL(/\/auth\.html\?next=complete-profile\.html$/);
+  await page.waitForURL(/\/auth\?next=complete-profile$/);
 
   api.signedInAgo(0);
   await page.goto("/complete-profile.html");
@@ -200,7 +200,7 @@ test("only the profile service sends a student to the registration", async ({ pa
 test("a visitor who is not signed in goes to the sign-in page and back", async ({ page }) => {
   await stubAuth(page);
   await page.goto("/complete-profile.html");
-  await expect(page).toHaveURL(/\/auth\.html\?next=complete-profile\.html$/);
+  await expect(page).toHaveURL(/\/auth\?next=complete-profile$/);
 });
 
 test("the registration fits small and large screens", async ({ page }) => {

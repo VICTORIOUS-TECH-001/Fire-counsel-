@@ -35,7 +35,7 @@ test("the learning section joins the hero directly, keeps our words and replaces
   await expect(page.locator("#case-image")).toHaveAttribute("src", bundled.caseNotes.image);
   await expect(page.locator("#brand-image")).toHaveAttribute("src", bundled.brand.markImage);
   await expect(page.locator("#case-status")).toHaveText(bundled.caseNotes.status);
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
   await expect(page.locator("#footer-disclaimer")).toHaveText(bundled.footer.disclaimer);
 });
 
@@ -249,6 +249,6 @@ test("an empty published tools list does not break the rest of the homepage", as
   await expect(page.locator("#learning-cards")).toHaveText("Study tools are being prepared.");
   await expect(page.locator("#learning-visual")).toBeHidden();
   await expect(page.locator("#case-status")).toHaveText(content.caseNotes.status);
-  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai.html?mode=case");
+  await expect(page.locator("#case-cta")).toHaveAttribute("href", "./ai?mode=case");
   await expect(page.locator("#footer-disclaimer")).toHaveText(content.footer.disclaimer);
 });

@@ -35,7 +35,7 @@ test("a binding denial on the auth screen cannot unlock student continuation", a
 test("complete-profile redirects signed-out visitors to auth.html and preserves installation marker", async ({ page }) => {
   await stubAuth(page);
   await page.goto("/complete-profile.html");
-  await expect(page).toHaveURL(/\/auth\.html\?next=complete-profile\.html$/);
+  await expect(page).toHaveURL(/\/auth\?next=complete-profile$/);
   await expect(page.locator("#google-signin-button")).toBeVisible();
   expect(baseProfile.full_name).toBe("Synthetic Student");
 });

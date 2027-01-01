@@ -31,9 +31,10 @@ test("without a paper the Examiner shows the Fire Counsel Ai waiting hall", asyn
   await seedVoice(page);
   await page.goto("/examiner.html");
   await expect(page.locator("#ex-waiting")).toBeVisible();
-  await expect(page.locator("#ex-waiting-note")).toContainText("Open Examiner");
-  await expect(page.locator(".ex-brand .fc-brand-copy strong")).toHaveText("FIRE COUNSEL Ai");
-  await expect(page.locator(".ex-brand .fc-brand-copy small")).toHaveText("Examiner");
+  await expect(page.locator("#ex-waiting-note")).toContainText("Upload questions");
+  const banner = page.getByRole("banner");
+  await expect(banner.locator(".ex-brand .fc-brand-copy strong")).toHaveText("FIRE COUNSEL Ai");
+  await expect(banner.locator(".ex-brand .fc-brand-copy small")).toHaveText("Examiner");
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
 });
@@ -42,6 +43,8 @@ test("voice settings offer the free device voice and on-device Kokoro with fallb
   await stubAuth(page, { user: student });
   await seedVoice(page);
   await page.goto("/examiner.html");
+  // The voice engine controls live in the menu drawer on the redesigned home.
+  await page.locator("#ex-home-menu").click();
   await page.locator("#ex-voice-open").click();
   await expect(page.locator("#ex-voice-sheet")).toBeVisible();
   await expect(page.locator("#ex-engine-web")).toBeChecked();
@@ -253,7 +256,7 @@ test("server-owned Examiner lifecycle: invitation, instructions, full question s
   await expect(page.locator("body")).toContainText("A1B2C3D4E5F60708");
   await expect(page.locator(".feedback").first()).toContainText("Clear legal analysis");
   await expect(page.locator(".paperlist")).toContainText("handwritten-script-page-2.png");
-  await expect(page.getByRole("link", { name: "Exam Centre" })).toHaveAttribute("href", "/examiner.html");
+  await expect(page.getByRole("link", { name: "Exam Centre" })).toHaveAttribute("href", "/examiner");
   expect(callLog.some(call => call.path.endsWith("/acknowledge"))).toBe(true);
   expect(callLog.some(call => call.path.endsWith("/launch"))).toBe(true);
   expect(callLog.some(call => call.path.endsWith("/selection"))).toBe(true);
