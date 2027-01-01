@@ -7,15 +7,41 @@
 // read aloud with the browser's speech synthesis. No audio leaves the browser
 // except through the browser's own speech service, and no audio is stored.
 //
+// Echo control: browser speech recognition cannot be given a filtered audio
+// stream, so a single microphone cannot truly know who is talking. The voice
+// layer therefore combines four guards so the AI cannot hear or interrupt
+// itself:
+//   1. An echo-cancelled microphone stream (getUserMedia + Web Audio) drives
+//      a voice-activity gate. Recognised text and interruptions are trusted
+//      only when that gate confirms the student is speaking, so room noise,
+//      TV audio and the AI's own speaker output are ignored. If the gate is
+//      unavailable, automatic barge-in is disabled rather than risking
+//      self-interruption.
+//   2. Recognised text is dropped while speech synthesis plays and for an
+//      echo tail after it ends.
+//   3. Recognised words are compared with the words the AI just spoke; heavy
+//      overlap is treated as echo, never as a question or an interruption.
+//   4. Barge-in requires sustained, non-echo student speech after a grace
+//      period, and the chat's independent read-aloud is suppressed while the
+//      voice conversation is active so two speakers never play at once.
+//
 // The conversation lives in this page: minimising the panel keeps the session
 // running in a mini bar, and ending it stops the microphone for good.
 
-export const SILENCE_MS = 1300;        // wait this long after the last words before sending
-export const HOLD_MS = 4000;           // "let me finish" gives the student longer
-export const BARGE_IN_MIN_WORDS = 2;   // interrupt only on real speech, not a cough
-export const BARGE_IN_GRACE_MS = 700;  // ignore the first moments of AI speech (echo)
-export const ECHO_TAIL_MS = 600;       // drop recognised text that starts as the AI stops
-const CHUNK_CHARS = 220;               // Chrome stops long utterances, so speak in pieces
+export const SILENCE_MS = 1300;          // wait this long after the last words before sending
+export const HOLD_MS = 4000;             // "let me finish" gives the student longer
+export const BARGE_IN_MIN_WORDS = 2;     // interrupt only on real speech, not a cough
+export const BARGE_IN_GRACE_MS = 1200;   // ignore the first moments of AI speech (echo)
+export const BARGE_IN_CONFIRM_MS = 350;  // sustained user speech before interrupting the AI
+export const ECHO_TAIL_MS = 1500;        // drop recognised text that starts as the AI stops
+export const ECHO_SIMILARITY = 0.55;     // fraction of understood words matching AI speech = echo
+export const VAD_RMS = 0.025;            // minimum RMS energy that counts as a voice
+export const VAD_NOISE_FACTOR = 2.5;     // voice must exceed the learned noise floor by this much
+export const VAD_START_MS = 90;          // speech must last this long to open the gate
+export const VAD_HANGOVER_MS = 400;      // keep the gate open through short word gaps
+export const VAD_RESULT_GRACE_MS = 900;  // accept final results just after VAD closes
+export const BARGE_IN_BOOST = 5;         // during AI speech the gate needs a much louder voice
+const CHUNK_CHARS = 220;                 // Chrome stops long utterances, so speak in pieces
 
 // Strip markdown and links so the voice reads words, not syntax.
 export function spokenText(markdown) {
@@ -55,6 +81,112 @@ export function voiceCommand(text) {
 
 export function wordCount(text) {
   return String(text || "").trim().split(/\s+/).filter(Boolean).length;
+}
+
+// Small function words carry little speaker identity; legal terms do.
+const ECHO_STOP_WORDS = new Set(`
+  a an the and or but of to in on for is are was were be been being it its that this
+  with as at by from have has had do does did you your i me my we our he she they them
+  will would can could should may might must not no so if then than there here what
+  when where who whom which why how about into over after before please just
+`.trim().split(/\s+/));
+
+const UNKNOWN = new Set(["", "uh", "um", "er", "ah"]);
+
+export function speechWords(text) {
+  return String(text || "").toLowerCase().match(/[a-z0-9']+/g) || [];
+}
+
+export function contentWords(text) {
+  return speechWords(text).filter(word => word.length >= 3 && !ECHO_STOP_WORDS.has(word) && !UNKNOWN.has(word));
+}
+
+// How much of the heard phrase consists of words the AI has just said?
+// Used only while the AI is speaking or inside its echo tail, and compared
+// against the current utterance rather than the whole answer, so a student
+// repeating a legal term in a later question is never blocked.
+export function echoOverlap(heard, aiSpoken) {
+  const sample = contentWords(heard);
+  if (!sample.length) return 0;
+  const recent = new Set(contentWords(aiSpoken));
+  if (!recent.size) return 0;
+  return sample.filter(word => recent.has(word)).length / sample.length;
+}
+
+export function isEcho(heard, aiSpoken) {
+  return echoOverlap(heard, aiSpoken) >= ECHO_SIMILARITY;
+}
+
+// A single acoustic rule set for interrupting the AI. Without a verified voice
+// gate, barge-in is off: the AI would otherwise hear its own speakers and cut
+// itself off mid-sentence.
+export function shouldBargeIn({ heard, aiSpoken = "", speakingMs = 0, voiceActive = false, echoTail = false }) {
+  if (!voiceActive || echoTail) return false;
+  if (speakingMs < BARGE_IN_GRACE_MS) return false;
+  if (wordCount(heard) < BARGE_IN_MIN_WORDS) return false;
+  if (isEcho(heard, aiSpoken)) return false;
+  return true;
+}
+
+export function rms(timeDomain) {
+  if (!timeDomain || !timeDomain.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < timeDomain.length; i += 1) sum += timeDomain[i] * timeDomain[i];
+  return Math.sqrt(sum / timeDomain.length);
+}
+
+// Voice-activity gate with an adaptive noise floor and hysteresis. Room noise
+// lifts the threshold; only a sustained rise above it opens the microphone.
+// During AI speech the gate uses a much boosted threshold instead of opening
+// on the AI's own bleed, and it never learns from it. In the echo tail the
+// gate is inhibited completely.
+export class VoiceGate {
+  constructor({ threshold = VAD_RMS, noiseFactor = VAD_NOISE_FACTOR, startMs = VAD_START_MS,
+    hangoverMs = VAD_HANGOVER_MS, noiseFloor = 0.008 } = {}) {
+    this.threshold = threshold;
+    this.noiseFactor = noiseFactor;
+    this.startMs = startMs;
+    this.hangoverMs = hangoverMs;
+    this.noiseFloor = noiseFloor;
+    this.open = false;
+    this.since = 0;
+    this.lastVoiceAt = 0;
+  }
+
+  get level() {
+    return Math.max(this.threshold, this.noiseFloor * this.noiseFactor);
+  }
+
+  update(energy, now = Date.now(), { inhibited = false, boost = 1 } = {}) {
+    if (inhibited) {
+      this.open = false;
+      this.since = 0;
+      return false;
+    }
+    const rmsValue = Number(energy) || 0;
+    const boosted = Math.max(1, Number(boost) || 1);
+    const level = this.level * boosted;
+    if (rmsValue >= level) {
+      if (!this.since) this.since = now;
+      this.lastVoiceAt = now;
+      if (now - this.since >= this.startMs) this.open = true;
+    } else {
+      this.since = 0;
+      // Learn the quiet background level slowly, and never from loud sounds
+      // or while the AI is audible (its bleed would inflate the floor).
+      if (boosted === 1 && rmsValue < this.noiseFloor * 2) {
+        this.noiseFloor = Math.min(0.03, Math.max(0.001, this.noiseFloor * 0.98 + rmsValue * 0.02));
+      }
+      if (this.open && now - this.lastVoiceAt > this.hangoverMs) this.open = false;
+    }
+    return this.open;
+  }
+
+  reset() {
+    this.open = false;
+    this.since = 0;
+    this.lastVoiceAt = 0;
+  }
 }
 
 function pickVoice(voices) {
@@ -100,7 +232,7 @@ const PANEL_HTML = `
   </div>
   <p class="fcv-caption" id="fcv-caption" aria-live="polite"></p>
   <ol class="fcv-log" id="fcv-log" hidden aria-label="Voice transcript"></ol>
-  <p class="fcv-note">Your browser turns speech into text. Answers come from Fire Counsel’s legal database and may need checking. Use headphones if the AI hears itself.</p>
+  <p class="fcv-note" id="fcv-note">Your browser turns speech into text. Answers come from Fire Counsel’s legal database and may need checking. Use headphones for the clearest voice detection.</p>
 </main>
 <footer class="fcv-dock">
   <button class="fcv-btn" id="fcv-mute" type="button" aria-label="Mute microphone" title="Mute microphone (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -159,6 +291,7 @@ function initVoice() {
   const el = (id) => document.getElementById(id);
   const ui = {
     time: el("fcv-time"), status: el("fcv-status"), caption: el("fcv-caption"), hearth: el("fcv-hearth"),
+    note: el("fcv-note"),
     log: el("fcv-log"), mute: el("fcv-mute"), interrupt: el("fcv-interrupt"), captions: el("fcv-captions"),
     transcript: el("fcv-transcript"), text: el("fcv-text"), min: el("fcv-min"), end: el("fcv-end"),
     miniStatus: el("fcv-mini-status"), miniTime: el("fcv-mini-time"), miniMute: el("fcv-mini-mute"),
@@ -180,8 +313,18 @@ function initVoice() {
     holdUsed: false,
     speaking: false,
     speakingSince: 0,
-    speechEndedAt: 0,
+    echoUntil: 0,          // ignore recognition results captured in the AI's echo tail
+    aiWindow: "",          // recent words the AI spoke, for echo similarity
     generation: 0,         // bumps whenever speech is cancelled, so stale ends are ignored
+    echoTimer: null,       // lifts the echo gate after the tail decays
+    bargeCandidateSince: 0,
+    vadAvailable: false,   // echo-cancelled mic stream + voice gate is working
+    vadStream: null,
+    audioContext: null,
+    vadTimer: null,
+    vadGate: new VoiceGate(),
+    voiceActive: false,    // acoustic gate currently hears the student
+    lastVoiceAt: 0,
     pendingSend: false,    // a voice question is waiting for its answer
     queued: null,          // a question finished while the AI was still answering
     draft: null,           // text the student had typed before a voice question
@@ -269,6 +412,107 @@ function initVoice() {
     mini.hidden = !session.active;
   }
 
+  // ------------------------------------------------------------ acoustic voice gate
+  // The speech recogniser cannot be fed a filtered stream, so this parallel
+  // microphone path (echo cancellation + noise suppression requested) measures
+  // how loud the room is. Recognition results and interruptions are trusted
+  // only when this gate confirms the student is speaking.
+  function stopVad() {
+    clearInterval(session.vadTimer);
+    session.vadTimer = null;
+    if (session.audioContext) {
+      session.audioContext.close().catch(() => {});
+      session.audioContext = null;
+    }
+    if (session.vadStream) {
+      for (const track of session.vadStream.getTracks()) track.stop();
+      session.vadStream = null;
+    }
+    session.vadAvailable = false;
+    session.voiceActive = false;
+    session.vadGate.reset();
+  }
+
+  async function startVad() {
+    const getUserMedia = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+    if (!getUserMedia) { noteUnavailable(); return false; }
+    let stream;
+    try {
+      stream = await getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      });
+    } catch {
+      noteUnavailable();
+      return false;
+    }
+    if (!session.active) {
+      for (const track of stream.getTracks()) track.stop();
+      return false;
+    }
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) {
+      for (const track of stream.getTracks()) track.stop();
+      noteUnavailable();
+      return false;
+    }
+    try {
+      const audioContext = new AudioCtor();
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 2048;
+      audioContext.createMediaStreamSource(stream).connect(analyser);
+      const data = new Float32Array(analyser.fftSize);
+      session.vadStream = stream;
+      session.audioContext = audioContext;
+      session.vadAvailable = true;
+      session.vadGate = new VoiceGate();
+      session.voiceActive = false;
+      ui.note.textContent = "The AI only responds to your voice, not to noise or its own playback. Headphones make voice detection even sharper.";
+      session.vadTimer = setInterval(() => {
+        analyser.getFloatTimeDomainData(data);
+        const inTail = !session.speaking && Date.now() < session.echoUntil;
+        const boost = session.speaking ? BARGE_IN_BOOST : 1;
+        const active = session.vadGate.update(rms(data), Date.now(), { inhibited: inTail, boost });
+        session.voiceActive = active;
+        if (active) session.lastVoiceAt = Date.now();
+        // A gate transition can close or open the recogniser, so re-evaluate.
+        syncListening();
+      }, 60);
+      return true;
+    } catch {
+      for (const track of stream.getTracks()) track.stop();
+      noteUnavailable();
+      return false;
+    }
+  }
+
+  function noteUnavailable() {
+    session.vadAvailable = false;
+    ui.note.textContent = "Microphone voice detection is unavailable, so automatic interruptions are off. Tap the round button to interrupt the AI, and use headphones so it does not hear itself.";
+  }
+
+  // Recognition stays on so the student can talk over the AI, but while the
+  // AI is audible every result is dropped or screened for barge-in evidence
+  // before it is trusted.
+  function wantsRecognition() {
+    return canListen();
+  }
+
+  function syncListening() {
+    if (wantsRecognition()) listen();
+    else stopListening();
+  }
+
+  // Trust a final result only when it plausibly came from the student.
+  function userVoiceRecent() {
+    if (!session.vadAvailable) return true;
+    return session.voiceActive || (Date.now() - session.lastVoiceAt) <= VAD_RESULT_GRACE_MS;
+  }
+
+  function aiRecentlySpoke(text) {
+    if (!isEcho(text, session.aiWindow)) return false;
+    return session.speaking || Date.now() < session.echoUntil;
+  }
+
   // ------------------------------------------------------------ listening
   function canListen() {
     return session.active && !session.muted && !session.fatal;
@@ -299,16 +543,16 @@ function initVoice() {
       // An old recognizer can end after a newer one has started, so only the
       // current one clears the reference.
       if (session.recognizer === recognizer) session.recognizer = null;
-      if (!canListen() || session.recognizer) return;
+      if (session.recognizer) return;
       // Browsers stop recognition after silence; start it again while the session runs.
-      session.restartTimer = setTimeout(listen, 250);
+      session.restartTimer = setTimeout(syncListening, 250);
     };
     try {
       recognizer.start();
     } catch {
       session.recognizer = null;
       setPhase("reconnecting");
-      session.restartTimer = setTimeout(listen, 800);
+      session.restartTimer = setTimeout(syncListening, 800);
     }
   }
 
@@ -330,23 +574,39 @@ function initVoice() {
     }
     const heard = interim.trim();
     session.interimNow = Boolean(heard);
+    const nowMs = Date.now();
+    const aiAudible = session.speaking || nowMs < session.echoUntil;
 
-    // Barge-in: the student talks over the AI, so the AI stops at once.
-    if (session.speaking && heard && wordCount(heard) >= BARGE_IN_MIN_WORDS
-      && Date.now() - session.speakingSince > BARGE_IN_GRACE_MS) {
-      stopSpeaking();
-      addLog("you", "(interrupted)");
-      setPhase("listening");
+    // Barge-in: the student talks over the AI, so the AI stops at once. This
+    // needs the acoustic gate to confirm sustained student speech, needs the
+    // grace period to pass, and drops anything that sounds like the AI's own
+    // words. Without a working voice gate there is no automatic interruption.
+    if (session.speaking && heard) {
+      const candidate = session.bargeCandidateSince;
+      if (!candidate) session.bargeCandidateSince = nowMs;
+      const sustained = nowMs - (session.bargeCandidateSince || nowMs) >= BARGE_IN_CONFIRM_MS;
+      if (shouldBargeIn({ heard, aiSpoken: session.aiWindow, speakingMs: nowMs - session.speakingSince, voiceActive: session.voiceActive && sustained, echoTail: false })) {
+        session.bargeCandidateSince = 0;
+        stopSpeaking({ tailMs: 1200 });
+        addLog("you", "(interrupted)");
+        setPhase("listening");
+        syncListening();
+      }
+    } else {
+      session.bargeCandidateSince = 0;
     }
-    if (heard && !session.speaking && session.phase !== "thinking") {
+    if (heard && !session.speaking && session.phase !== "thinking" && userVoiceRecent() && !aiRecentlySpoke(heard)) {
       setPhase("listening");
       setCaption(heard, "You");
     }
 
-    // Recognised words while the AI is speaking are usually its own voice
+    // Recognised words while the AI is audible are usually its own voice
     // coming back through the microphone, so they are not sent as questions.
-    const echo = session.speaking || Date.now() - session.speechEndedAt < ECHO_TAIL_MS;
-    if (finalText.trim() && !echo) {
+    // The acoustic gate drops recognised noise the student never said.
+    if (finalText.trim()) {
+      if (aiAudible) return;
+      if (aiRecentlySpoke(finalText)) return;
+      if (!userVoiceRecent()) return;
       session.buffer = `${session.buffer} ${finalText}`.trim();
       session.holdUsed = false;
       scheduleFlush(SILENCE_MS);
@@ -462,20 +722,27 @@ function initVoice() {
     const voice = pickSpeechVoice();
     session.speaking = true;
     session.speakingSince = Date.now();
+    session.bargeCandidateSince = 0;
     setPhase("speaking");
     chunks.forEach((chunk, index) => {
       const utterance = new Utterance(chunk);
       if (voice) utterance.voice = voice;
       utterance.lang = voice?.lang || "en-GB";
       utterance.rate = 1;
+      // Remember the AI's recent words so recognised audio that matches them
+      // is recognised as its own echo, never as a question or an interruption.
+      session.aiWindow = `${session.aiWindow} ${chunk}`.split(/\s+/).filter(Boolean).slice(-80).join(" ");
       const finish = () => {
         if (generation !== session.generation) return;
         if (index !== chunks.length - 1) return;
         session.speaking = false;
-        session.speechEndedAt = Date.now();
+        // Keep the echo gate shut while the room rings with the answer.
+        session.echoUntil = Date.now() + ECHO_TAIL_MS;
+        clearTimeout(session.echoTimer);
+        session.echoTimer = setTimeout(() => { session.echoUntil = 0; syncListening(); }, ECHO_TAIL_MS + 50);
         if (!session.active) return;
         setPhase(session.pendingSend ? "thinking" : "listening");
-        listen();
+        syncListening();
       };
       utterance.onend = finish;
       utterance.onerror = finish;
@@ -483,13 +750,29 @@ function initVoice() {
     });
   }
 
-  function stopSpeaking() {
+  function stopSpeaking({ tailMs = 800 } = {}) {
+    const wasSpeaking = session.speaking;
     session.generation += 1;
     if (synth.speaking || synth.pending) synth.cancel();
     session.speaking = false;
+    session.bargeCandidateSince = 0;
+    // When speech is cut short, keep ignoring recognition briefly: the tail of
+    // the AI's own voice is still in the room and in the browser's buffers.
+    if (wasSpeaking) {
+      session.echoUntil = Date.now() + tailMs;
+      clearTimeout(session.echoTimer);
+      session.echoTimer = setTimeout(() => { session.echoUntil = 0; syncListening(); }, tailMs + 50);
+    }
+    syncListening();
   }
 
   // ------------------------------------------------------------ session control
+  // Lets the chat know a voice session owns the speakers, so its separate
+  // auto read-aloud stays quiet instead of double-reading the answer.
+  function announceVoiceSession(active) {
+    document.dispatchEvent(new CustomEvent("fc:voice-session", { detail: { active } }));
+  }
+
   function startSession() {
     if (session.active) { showPanel(); return; }
     session.active = true;
@@ -498,17 +781,21 @@ function initVoice() {
     session.holdUsed = false;
     session.interimNow = false;
     session.muted = false;
+    session.echoUntil = 0;
+    session.aiWindow = "";
     startTimer();
     showPanel();
     setPhase("connecting");
     setCaption("", "");
     renderLog();
+    announceVoiceSession(true);
+    startVad().catch(noteUnavailable);
     listen();
     if (session.phase === "connecting") setTimeout(() => {
       if (session.active && session.phase === "connecting" && !session.recognizer) setPhase("reconnecting");
     }, 4000);
     if (session.log.length === 0) {
-      const hello = "I am listening. Ask a question, or say stop to interrupt me.";
+      const hello = "I am listening. Ask a question, or tap the round button to stop me.";
       setCaption(hello, "Fire Counsel AI");
     }
   }
@@ -518,12 +805,16 @@ function initVoice() {
     session.fatal = Boolean(message);
     session.generation += 1;
     clearTimeout(session.silenceTimer);
+    clearTimeout(session.echoTimer);
     clearInterval(session.timer);
     stopListening();
     stopSpeaking();
+    stopVad();
+    session.echoUntil = 0;
     session.buffer = "";
     session.pendingSend = false;
     session.queued = null;
+    announceVoiceSession(false);
     setPhase("ended");
     session.minimised = false;
     mini.hidden = true;
@@ -543,12 +834,14 @@ function initVoice() {
     if (muted) {
       clearTimeout(session.silenceTimer);
       session.buffer = "";
-      stopListening();
-      setPhase("listening");
+      // Release the microphone entirely while muted: the VAD stream included.
+      stopVad();
+      setPhase(session.speaking ? "speaking" : "listening");
     } else {
-      listen();
+      startVad().catch(noteUnavailable);
       setPhase(session.speaking ? "speaking" : "listening");
     }
+    syncListening();
   }
 
   function textMode() {
@@ -568,10 +861,9 @@ function initVoice() {
   ui.miniMute.addEventListener("click", () => setMuted(!session.muted));
   ui.interrupt.addEventListener("click", () => {
     if (!session.speaking) return;
-    stopSpeaking();
+    stopSpeaking({ tailMs: 1000 });
     addLog("you", "(interrupted)");
     setPhase("listening");
-    listen();
   });
   ui.captions.addEventListener("click", () => {
     session.captionsOn = !session.captionsOn;
@@ -597,7 +889,7 @@ function initVoice() {
 
   // Browsers pause recognition when the tab is hidden. Resume when it returns.
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && canListen() && !session.recognizer) listen();
+    if (!document.hidden) syncListening();
   });
 
   setPhase("ended");

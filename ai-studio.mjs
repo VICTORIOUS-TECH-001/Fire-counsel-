@@ -959,9 +959,21 @@ function initStudio() {
   // sends each spoken question through this composer.
 
   // ------------------------------------------------------------ read aloud
+  // The voice conversation (ai-voice.mjs) owns the speakers while it is open
+  // and reads answers itself. While it is active, this page's read-aloud stays
+  // quiet so two voices never play at once. The event is also honoured when it
+  // arrives before this module finishes loading.
+  let voiceSessionActive = false;
+  document.addEventListener("fc:voice-session", (event) => {
+    voiceSessionActive = Boolean(event.detail?.active);
+    if (voiceSessionActive) stopSpeaking();
+  });
   const READ_KEY = "fire-counsel-ai-read-aloud";
   const synth = window.speechSynthesis;
-  function autoRead() { try { return localStorage.getItem(READ_KEY) === "on"; } catch { return false; } }
+  function autoRead() {
+    if (voiceSessionActive) return false;
+    try { return localStorage.getItem(READ_KEY) === "on"; } catch { return false; }
+  }
   function showReadState() {
     const state = $("#fc-read-state");
     state.textContent = autoRead() ? "On" : "Off";
