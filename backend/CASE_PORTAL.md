@@ -17,6 +17,7 @@ Examiner, Study Center and Admin Studio retain their own authentication rules.
 /cases/files/<slug>.pdf   same judgment PDF inside the portal worker scope
 /api/v1/public/cases      public JSON search (no token)
 /api/v1/admin/cases       administrator CRUD (Firebase admin claim)
+/api/v1/admin/cases/import-starter  load the bundled landmark set as drafts
 ```
 
 The React source is in `case-portal/`; the production build writes the static
@@ -52,6 +53,40 @@ address is derived exactly like the admin form does (`caseSlug`), so
 Seeded records are published but carry `verification_status = 'unverified'`.
 Verify each citation and holding in Admin Studio before students rely on it, and
 replace the seed file with your own when you have a curated list.
+
+### Loading the set from Admin Studio (no shell)
+
+You do not need a shell, a database URL or Render to get the starter set into
+the panel. In Admin Studio → **Cases**, sign in as an administrator and press
+**“Load landmark set (drafts)”**. The button calls
+`POST /api/v1/admin/cases/import-starter`, which inserts every case in
+`backend/data/case-seed.json` as a **draft** — `portal_status = 'draft'`,
+`published_at` empty, invisible to readers and to Google — with all of its
+fields filled in, including a derived SEO title and meta description.
+
+The panel switches to the **Draft** filter when the import finishes. Open a
+draft to review the citation, facts, issues, decision and ratio, attach the
+judgment PDF if you have it, then publish:
+
+* **Publish** in the row — publishes the case exactly as saved.
+* **Edit → Status → Published → Save** — publishes with changes.
+
+Publishing is what makes the case public: the row stays in Neon, its file is
+served from R2 when R2 is configured (Supabase is skipped, then the database
+copy is the fallback), `published_at` is stamped and the case appears on
+`/cases/`, in the offline library download and at `/cases/<slug>`.
+
+The import is idempotent — pressing it twice adds nothing, and a case that is
+already in the database is reported as skipped rather than duplicated. Nothing
+is ever published, updated or deleted by the import itself.
+
+If you would rather find the drafts already waiting the next time you open the
+panel, set `FIRE_COUNSEL_IMPORT_STARTER_CASES=true` in the Render environment and
+redeploy. On the next boot the server runs the same import once (after the
+migrations, before it accepts traffic) and logs how many drafts it added. It is
+opt-in, because it writes to the shared database; leave the variable out and
+nothing is inserted. A boot that cannot reach Neon logs a warning and starts
+anyway — press the button when the database is awake.
 
 ### Importing a judgment PDF
 
@@ -135,6 +170,10 @@ detail implementation (`backend/src/services/cases/render.js` and
 - `backend/test/seed-cases.test.js` — the starter set seeds once, derives clean
   addresses, never duplicates a case, refreshes on `--update`, writes nothing on
   `--dry-run` and stays unpublished with `--draft` (PGlite, no network).
+- `backend/test/import-starter.test.js` — the Admin Studio button: unauthorized
+  call refused, every bundled case arrives as a complete draft, readers see
+  none of them, a second press adds nothing, the Draft filter finds them and
+  publishing one moves it to the public portal (PGlite, no network).
 - `tests/frontend/case-portal.test.mjs` — static bundle, allowlist, scoped
   worker, image paths, published-only student controls and database admin entry point.
 - `tests/browser/case-portal.spec.mjs` — authenticated admin publish/edit,
