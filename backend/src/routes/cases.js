@@ -1,6 +1,7 @@
 // /api/v1/public/cases — the public Case Portal API, the administrator's
-// Cases management API (/api/v1/admin/cases) and the server-rendered public
-// pages (/cases/:slug, /case-files/:slug.pdf and its /cases/files alias).
+// Cases management API (/api/v1/admin/cases) and the public case addresses
+// (/cases/:slug serves the React portal, /case-files/:slug.pdf and its
+// /cases/files alias serve the judgment).
 //
 // Public reading never requires a token: a visitor who arrives from Google can
 // read a case immediately, while the AI tools around it still require a
@@ -16,7 +17,7 @@ import {
   saveFileMetadata, saveExtractedText, publicCase
 } from "../services/cases/repository.js";
 import { parseCaseFilters, CaseError, caseCanonical, publicBaseUrl } from "../services/cases/core.js";
-import { renderCasePage, renderCaseNotFound } from "../services/cases/render.js";
+import { renderCasePage, renderCaseNotFound, renderCaseUnavailable } from "../services/cases/portalPage.js";
 import { saveCaseFile, readCaseFile, validateCaseFile } from "../services/cases/storage.js";
 import { readPdfText } from "../services/documents/extract.js";
 
@@ -43,7 +44,11 @@ function dbError(res, error) {
 
 function pageError(res, error, env) {
   console.error("Case Portal page failed:", error?.code || error?.message);
-  return res.status(503).type("text/html").send(renderCaseNotFound(env));
+  try {
+    return res.status(503).type("text/html").send(renderCaseUnavailable({ env }));
+  } catch {
+    return res.status(503).type("text/html").send("<!doctype html><title>Case Portal is updating</title><p>The Case Portal is updating. <a href=\"/cases/\">Reload the portal</a>.</p>");
+  }
 }
 
 /** Public JSON API: no token, no localStorage, no personal data. */
@@ -223,16 +228,19 @@ export function createAdminCasesRouter({
 // ---- server-rendered public pages ----------------------------------------
 export function createCasePageHandlers({ poolProvider = getPool, configured = () => Boolean(process.env.DATABASE_URL), env = process.env } = {}) {
   return {
+    // /cases/<slug> is the React portal itself, headed for that case. There is
+    // no second, older case page any more.
     async detail(req, res) {
       const slug = String(req.params.slug || "");
-      if (!SLUG_RE.test(slug) || slug.length > 130) return res.status(404).type("text/html").send(renderCaseNotFound(env));
+      if (!SLUG_RE.test(slug) || slug.length > 130) {
+        return res.status(404).type("text/html").send(renderCaseNotFound({ env }));
+      }
       try {
         const record = await getPublishedBySlug({ poolProvider, configured, slug });
-        if (!record) return res.status(404).type("text/html").send(renderCaseNotFound(env));
-        const related = await listRelated({ poolProvider, configured, record, limit: 4 });
+        if (!record) return res.status(404).type("text/html").send(renderCaseNotFound({ env }));
         void recordView({ poolProvider, configured, slug }).catch(() => {});
         res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=900");
-        res.type("text/html").send(renderCasePage({ record, related, env }));
+        res.type("text/html").send(renderCasePage({ record, env }));
       } catch (error) {
         return pageError(res, error, env);
       }
