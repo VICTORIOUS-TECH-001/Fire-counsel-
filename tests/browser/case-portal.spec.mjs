@@ -44,6 +44,7 @@ function publicRecord(overrides = {}) {
 
 async function openDatabaseAdmin(page) {
   const writes = [];
+  const updates = [];
   let records = [publicRecord()];
   await stubAuth(page, { user: admin });
   await page.route("**/api/v1/admin/**", route => {
@@ -58,6 +59,12 @@ async function openDatabaseAdmin(page) {
       records = [{ ...publicRecord(), ...body, id: CASE.id, slug: CASE.slug }];
       return json(route, { data: records[0], canonical_url: `https://example.test/cases/${CASE.slug}` }, 201);
     }
+    if (url.pathname === `/api/v1/admin/cases/${CASE.id}` && route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      updates.push(body);
+      records = [{ ...records[0], ...body, id: CASE.id, slug: body.slug || CASE.slug }];
+      return json(route, { data: records[0], canonical_url: `https://example.test/cases/${records[0].slug}` });
+    }
     if (url.pathname === `/api/v1/admin/cases/${CASE.id}` && route.request().method() === "GET") {
       return json(route, { data: records[0] });
     }
@@ -69,7 +76,7 @@ async function openDatabaseAdmin(page) {
   await expect(page.locator("#panel-cases")).toBeVisible();
   await expect(page.locator("#case-new")).toBeEnabled();
   await expect(page.locator("#case-rows")).toContainText(CASE.case_name);
-  return { writes, get records() { return records; } };
+  return { writes, updates, get records() { return records; } };
 }
 
 test("the admin posts a published case through the authenticated database API", async ({ page }) => {
@@ -134,6 +141,10 @@ test.describe("student offline publication sync", () => {
       return (await cache.keys()).length;
     })).toBe(1);
     await expect.poll(() => page.evaluate(async () => {
+      const cache = await caches.open("fire-counsel-case-images-v1");
+      return (await cache.keys()).length;
+    })).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(async () => {
       const cache = await caches.open("fire-counsel-case-pdfs-v1");
       const response = await cache.match("/cases/files/storer-v-manchester-city-council-1974.pdf");
       return response ? (await response.text()).includes("original judgment revision") : false;
@@ -180,5 +191,78 @@ test.describe("student offline publication sync", () => {
     expect(pdf.bytes).toContain("%PDF-");
     expect(pdf.bytes).toContain("revised judgment revision");
     expect(apiCalls.some(call => call.includes("include_full_text=1"))).toBe(true);
+  });
+
+  test("an Admin Studio edit reaches an already-open student library on reload", async ({ page, context }) => {
+    const adminPage = await context.newPage();
+    const state = await openDatabaseAdmin(adminPage);
+    await page.route("**/api/v1/public/cases**", route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/v1/public/cases") {
+        return json(route, { data: {
+          cases: state.records, total: state.records.length, page: 1, limit: 48, sample: false,
+        } });
+      }
+      const slug = url.pathname.split("/").at(-1);
+      const record = state.records.find(item => item.slug === slug);
+      return record ? json(route, { data: { case: record, related: [] } }) : json(route, { error: "Not found" }, 404);
+    });
+
+    await page.goto("/cases/");
+    await expect(page.locator('[aria-label^="Open Storer v Manchester City Council,"]')).toBeVisible();
+    await expect.poll(() => page.evaluate((expected) => {
+      const snapshot = JSON.parse(localStorage.getItem("fc_case_portal_offline_library_v1") || "null");
+      return snapshot?.cases.find(item => item.id === "storer-v-manchester-city-council-1974")?.summaryHook === expected;
+    }, CASE.summary)).toBe(true);
+
+    await adminPage.locator("[data-edit-case]").click();
+    await expect(adminPage.locator("#case-form-title")).toHaveText("Edit case");
+    const revisedName = "Storer v Manchester City Council — Admin revised";
+    await adminPage.locator("#cc-name").fill(revisedName);
+    await adminPage.locator("#cc-summary").fill("Revised by Admin Studio.");
+    await adminPage.locator("#case-save").click();
+    await expect(adminPage.locator("#case-form-status")).toContainText("Saved. Public page:");
+    expect(state.updates).toHaveLength(1);
+    expect(state.updates[0]).toMatchObject({
+      case_name: revisedName,
+      summary: "Revised by Admin Studio.",
+      portal_status: "published",
+    });
+
+    await page.reload();
+    await expect(page.locator(`[aria-label^="Open ${revisedName}"]`)).toBeVisible();
+    await expect(page.locator("text=Offline library updated:")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Case Studio|Import case pack|Update offline library/i })).toHaveCount(0);
+    await expect.poll(() => page.evaluate((expected) => {
+      const snapshot = JSON.parse(localStorage.getItem("fc_case_portal_offline_library_v1") || "null");
+      const record = snapshot?.cases.find(item => item.id === "storer-v-manchester-city-council-1974");
+      return record?.title === expected && record?.summaryHook === "Revised by Admin Studio." && record?.source === "published";
+    }, revisedName)).toBe(true);
+    await adminPage.close();
+  });
+
+  test("legacy bundled and imported snapshots stay hidden when sync is unavailable", async ({ page }) => {
+    const legacySnapshot = {
+      key: "current",
+      downloadedAt: "2026-01-01T00:00:00.000Z",
+      cases: [
+        { id: "bundled-case", title: "Bundled sample must not appear", source: "bundled", published: true },
+        { id: "imported-case", title: "Imported case must not appear", source: "imported", published: true },
+        { id: "local-admin-case", title: "Local admin draft must not appear", source: "admin", published: true },
+        { id: "published-offline", title: "Published offline case", source: "published", published: true, summaryHook: "Last published snapshot" },
+      ],
+    };
+    await page.addInitScript((snapshot) => {
+      localStorage.setItem("fc_case_portal_offline_library_v1", JSON.stringify(snapshot));
+    }, legacySnapshot);
+    await page.route("**/api/v1/public/cases**", route => json(route, { error: "Unavailable" }, 503));
+
+    await page.goto("/cases/");
+    await expect(page.locator('[aria-label^="Open Published offline case"]')).toBeVisible();
+    for (const title of ["Bundled sample must not appear", "Imported case must not appear", "Local admin draft must not appear"]) {
+      await expect(page.locator(`[aria-label^="Open ${title}"]`)).toHaveCount(0);
+    }
+    await expect(page.getByRole("button", { name: /Case Studio|Import case pack|Update offline library/i })).toHaveCount(0);
+    await expect(page.locator("text=Showing the last published library.")).toBeVisible();
   });
 });

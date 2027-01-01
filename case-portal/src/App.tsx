@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Check, Flame, RotateCcw, Search, Settings2, X } from 'lucide-react';
+import { Bookmark, Check, Flame, RotateCcw, Search, X } from 'lucide-react';
 import {
   CaseComment,
   CaseSubject,
-  SAMPLE_CASES,
   SUBJECT_FILTERS,
   type LegalCase,
 } from './data/cases';
 import { CaseCard } from './components/CaseCard';
 import { CaseViewerModal } from './components/CaseViewerModal';
-import { CaseStudio } from './components/CaseStudio';
 import { OfflineLibrary } from './components/OfflineLibrary';
 import { getAvailableCases, slugifyCase, syncPublishedCases } from './lib/caseStore';
 import { fetchPublishedCaseBySlug } from './lib/publishedCases';
@@ -55,12 +53,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [activeFilter, setActiveFilter] = useState<FilterTab>('All');
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
-  const [cases, setCases] = useState<LegalCase[]>(SAMPLE_CASES);
-  const [studioOpen, setStudioOpen] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('studio') === '1'
-      || window.location.hash === '#studio';
-  });
+  const [cases, setCases] = useState<LegalCase[]>([]);
   const [savedIds, setSavedIds] = useState<Set<string>>(
     () => new Set(readStoredIds(STORAGE_KEYS.saved))
   );
@@ -80,34 +73,22 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const requestedSlugRef = useRef<string | null>(null);
 
-  const refreshCases = async () => {
-    try {
-      const records = await getAvailableCases();
-      setCases(records);
-    } catch {
-      // Keep the current library visible if browser storage is blocked.
-    }
-  };
-
+  // Load the last published snapshot first, then refresh it on every entry.
+  // Entry and reconnect refreshes are serialized so a slower response cannot
+  // overwrite a newer published snapshot.
   useEffect(() => {
     let active = true;
-    getAvailableCases()
-      .then((records) => {
+    let syncQueue = Promise.resolve();
+    const runSynchronize = async () => {
+      if (!active) return;
+      try {
+        const records = await getAvailableCases();
         if (active) setCases(records);
-      })
-      .catch(() => {
-        // The bundled cases remain searchable if browser storage is blocked.
-      });
-    return () => { active = false; };
-  }, []);
-
-  // Every visit is also an offline-library refresh. A failed request keeps the
-  // last good snapshot; a successful response replaces stale published records.
-  useEffect(() => {
-    let active = true;
-    const synchronize = async () => {
+      } catch {
+        // Keep the current library visible if browser storage is blocked.
+      }
       if (!navigator.onLine) {
-        if (active) setSyncStatus('Offline · showing the cases downloaded on this device.');
+        if (active) setSyncStatus('Offline · showing the published cases downloaded on this device.');
         return;
       }
       if (active) setSyncStatus('Updating the offline case library…');
@@ -116,22 +97,26 @@ export default function App() {
         if (!active) return;
         setCases(result.snapshot.cases);
         window.dispatchEvent(new CustomEvent('fire-counsel:cases-synced', { detail: { snapshot: result.snapshot } }));
-        setSyncStatus(`Offline library updated: ${result.snapshot.cases.length} cases, ${result.pdfFilesCached} judgment PDFs available.`);
+        setSyncStatus(`Offline library updated: ${result.snapshot.cases.length} published cases, ${result.pdfFilesCached} judgment PDFs cached automatically.`);
       } catch (error) {
         if (!active) return;
-        setSyncStatus(error instanceof Error ? `${error.message} Showing the last downloaded library.` : 'Could not update · showing the last downloaded library.');
-        try {
-          const records = await getAvailableCases();
-          if (active) setCases(records);
-        } catch { /* keep the current library visible */ }
+        setSyncStatus(error instanceof Error ? `${error.message} Showing the last published library.` : 'Could not update · showing the last published library.');
       }
+    };
+    const synchronize = () => {
+      syncQueue = syncQueue.then(runSynchronize).catch(() => {});
     };
     void synchronize();
     const onOnline = () => { void synchronize(); };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void synchronize();
+    };
     window.addEventListener('online', onOnline);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       active = false;
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
 
@@ -374,15 +359,6 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => setStudioOpen(true)}
-              aria-label="Open offline Case Studio"
-              className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-[12px] font-semibold whitespace-nowrap text-[#D4D4D8] hover:border-[#FF8A00]/60 hover:text-[#FFB02E]"
-            >
-              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Case Studio</span>
-            </button>
-            <button
-              type="button"
               onClick={focusSearch}
               className="fc-btn-gradient inline-flex items-center gap-2 rounded-full px-4 py-2 text-[12.5px] font-bold whitespace-nowrap shrink-0 min-h-[38px]"
             >
@@ -435,7 +411,7 @@ export default function App() {
           </div>
         </section>
 
-        <OfflineLibrary onChanged={() => { void refreshCases(); }} syncStatus={syncStatus} />
+        <OfflineLibrary syncStatus={syncStatus} />
 
         {/* Spotlight Square Case Strip (tap any square tile to open the case directly) */}
         <section aria-label="Quick access cases" className="mt-6">
@@ -591,13 +567,6 @@ export default function App() {
           onToggleCommentLike={handleToggleCommentLike}
           onAddComment={handleAddComment}
           onCopyText={handleCopyText}
-        />
-      )}
-
-      {studioOpen && (
-        <CaseStudio
-          onClose={() => setStudioOpen(false)}
-          onChanged={() => { void refreshCases(); }}
         />
       )}
 

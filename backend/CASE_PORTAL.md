@@ -29,20 +29,19 @@ Studio module; it is not the retired public case-page implementation.
 **Admin Studio → Database cases** provides the authenticated form for creating,
 editing, publishing, archiving and deleting cases, and for attaching a judgment
 PDF. A draft is not public. Publishing writes the shared `legal_cases` record;
-it does not write anything from the browser's offline Case Studio.
+case authoring and file preparation never happen in the student portal.
 
 When a student opens `/cases/`, reloads it, or reconnects, the portal requests
-the current published set, merges it with locally authored/imported cases, and
-saves a new IndexedDB snapshot (with a localStorage fallback). A successful
-response also removes unpublished records and replaces edited records. A failed
-request leaves the last good snapshot available offline. The sync requests the
-public full-text field explicitly; ordinary list responses remain small. Available
-judgment PDFs and case images are cached without making one missing file block
-the text library.
-
-The **Case Studio** button in the React portal remains available for local
-authoring and versioned JSON case-pack transfer. Those local records are not a
-substitute for administrator publishing to the shared database.
+the current published set and saves a new IndexedDB snapshot (with a
+localStorage fallback). Students can view the saved snapshot offline but cannot
+create, edit, import, or manually update cases. A successful response replaces
+the snapshot with only the current published records, including edits and
+removals. Bundled samples and records left by the retired student authoring or
+case-pack features are not used as student cases. A failed request leaves the
+last good published snapshot available offline. The sync requests the public
+full-text field explicitly; ordinary list responses remain small. Available
+judgment PDFs and case images are cached automatically without making one
+missing file block the text library.
 
 ## Existing case data and PDF storage
 
@@ -66,9 +65,10 @@ and offline reader; static hosting retains its clean-URL fallback.
 - `backend/test/cases.test.js` — migration, validation, API, full-text sync,
   both PDF routes and server-rendered detail coverage (PGlite, no network).
 - `tests/frontend/case-portal.test.mjs` — static bundle, allowlist, scoped
-  worker, image paths, no student sign-in client and database admin entry point.
-- `tests/browser/case-portal.spec.mjs` — authenticated admin publish, automatic
-  reload updates/removals, offline snapshot reuse and offline PDF retrieval.
+  worker, image paths, published-only student controls and database admin entry point.
+- `tests/browser/case-portal.spec.mjs` — authenticated admin publish/edit,
+  automatic reload updates/removals, legacy-snapshot filtering, offline snapshot
+  reuse and offline image/PDF retrieval.
 - `tests/frontend/pwa-install.test.mjs` and
   `tests/frontend/social-footer-links.test.mjs` — install sheet and footer on
   both the legacy alias and the React shell.
