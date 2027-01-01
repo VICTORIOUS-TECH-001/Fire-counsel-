@@ -114,7 +114,6 @@
     "library-reader.mjs",
     "library-shelf.mjs",
     "cases.html",
-    "cases-detail.css",
     "cases/index.html",
     "cases/assets/case-portal.js",
     "cases/assets/index.css",

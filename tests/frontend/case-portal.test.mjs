@@ -11,7 +11,6 @@ const SITE = "https://firecounselai.com.ng";
 test("the replacement portal and its static offline bundle are publicly allowlisted", () => {
   for (const file of [
     "cases.html",
-    "cases-detail.css",
     "cases/index.html",
     "cases/assets/case-portal.js",
     "cases/assets/index.css",
@@ -23,7 +22,7 @@ test("the replacement portal and its static offline bundle are publicly allowlis
     assert.ok(manifest.files.includes(file), `${file} is served publicly`);
     assert.ok(existsSync(resolve(root, file)), `${file} exists`);
   }
-  for (const retired of ["cases.css", "cases.mjs"]) {
+  for (const retired of ["cases.css", "cases.mjs", "cases-detail.css"]) {
     assert.ok(!manifest.files.includes(retired), `${retired} is retired`);
     assert.ok(!existsSync(resolve(root, retired)), `${retired} is deleted`);
   }
@@ -201,4 +200,55 @@ test("the portal footer carries the home screen footer", () => {
   assert.match(built, /Ignite your legal intelligence/);
   assert.match(built, /Victorious Tech Institute/);
   assert.match(built, /not a law firm or a substitute for legal advice/);
+});
+
+test("the retired server-rendered case page is gone and the deep link opens the portal", () => {
+  const route = read("backend/src/routes/cases.js");
+  const portalPage = read("backend/src/services/cases/portalPage.js");
+  assert.ok(!existsSync(resolve(root, "backend/src/services/cases/render.js")), "the old case page renderer is deleted");
+  assert.ok(!existsSync(resolve(root, "cases-detail.css")), "the old case page stylesheet is deleted");
+  assert.ok(!read("public-files.json").includes("cases-detail.css"), "the old stylesheet is no longer served");
+  assert.match(route, /from "\.\.\/services\/cases\/portalPage\.js"/, "the detail route renders the portal");
+  assert.doesNotMatch(route, /services\/cases\/render\.js/, "nothing imports the deleted renderer");
+  assert.match(route, /renderCasePage\(\{ record, env \}\)/, "the detail route renders the portal for that case");
+  assert.match(portalPage, /cases\/index\.html/, "the portal shell is the page");
+  assert.match(portalPage, /setTitle\(html, title\)/, "the case title is written into the head");
+  assert.match(portalPage, /setCanonical\(html, canonical\)/, "the case address is the canonical link");
+  assert.match(portalPage, /"@type": "BreadcrumbList"/, "case structured data survives");
+  assert.match(portalPage, /citation_title/, "Google Scholar tags survive");
+});
+
+test("the case seed file stays server-side and every seeded address is clean", () => {
+  const manifest = JSON.parse(read("public-files.json"));
+  for (const file of ["backend/data/case-seed.json", "backend/scripts/seed-cases.js", "backend/src/services/cases/seed.js"]) {
+    assert.ok(!manifest.files.includes(file), `${file} is not served publicly`);
+  }
+  const seed = JSON.parse(read("backend/data/case-seed.json"));
+  assert.ok(Array.isArray(seed.cases) && seed.cases.length >= 25, "the starter set is substantial");
+  for (const record of seed.cases) {
+    assert.ok(record.case_name && record.citation, `${record.case_name} has a name and a citation`);
+    assert.ok(record.summary && record.ratio_decidendi, `${record.case_name} has a headnote and a ratio`);
+    assert.match(record.citation, /\b(?:1[6-9]\d{2}|20\d{2})\b/, `${record.case_name} is dated, so its address gets the year`);
+  }
+});
+
+test("Admin Studio loads the landmark set and publishes from the list", () => {
+  const html = read("admin.html");
+  const panel = read("admin-cases.mjs");
+  assert.match(html, /id="case-import-starter"/, "the Cases panel has the import button");
+  assert.match(html, /Load landmark set \(drafts\)/, "the button says what it does");
+  assert.match(panel, /\/api\/v1\/admin\/cases\/import-starter/, "it calls the import route");
+  assert.match(panel, /case-import-starter/, "the button is enabled once the admin is verified");
+  assert.match(panel, /case-status-filter"\)\.value = "draft"/, "the panel switches to the drafts after importing");
+  assert.match(panel, /data-publish-case/, "each draft row offers a Publish action");
+  assert.match(panel, /portal_status: "published"/, "publishing sets the status the server expects");
+  assert.doesNotMatch(panel, /portal_status: "published"[^}]*import-starter/s, "the import never publishes by itself");
+  const route = read("backend/src/routes/cases.js");
+  const starter = read("backend/src/services/cases/starterImport.js");
+  assert.match(route, /router\.post\("\/import-starter"/, "the route exists behind the admin gate");
+  assert.match(route, /importStarterCases\b/, "the route uses the shared import");
+  assert.match(starter, /status: "draft"/, "the server imports drafts only");
+  assert.match(starter, /update: false/, "the import never overwrites an existing case");
+  assert.match(starter, /FIRE_COUNSEL_IMPORT_STARTER_CASES/, "the boot import is opt-in");
+  assert.match(read("backend/src/server.js"), /importStarterCasesOnStartup\(\)/, "the server runs it once on boot");
 });

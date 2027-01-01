@@ -125,10 +125,11 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.get("/publications", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications.html", websiteHeaders, publicMediaLimiter, publications.listing);
   app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.article);
-  // The replacement Case Portal listing is a static, installable React app.
-  // Keep the established server-rendered detail pages on the API host so case
-  // titles, metadata, full text and JSON-LD remain available to search engines
-  // and AI readers. Static hosting can still use its React clean-URL fallback.
+  // The Case Portal is one static, installable React app. A shared or indexed
+  // address (/cases/<slug>) is answered with that same portal, its <head>
+  // written for the case it names, so Google, Scholar and social previews read
+  // the case from the first response and the reader lands in the real portal.
+  // There is no second, older case page any more.
   // Both PDF addresses remain public; /cases/files is inside the portal worker
   // scope so students can cache a judgment while using the original URL too.
   const casePages = createCasePageHandlers({ configured: databaseConfigured, env });
