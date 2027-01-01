@@ -217,3 +217,17 @@ test("the retired server-rendered case page is gone and the deep link opens the 
   assert.match(portalPage, /"@type": "BreadcrumbList"/, "case structured data survives");
   assert.match(portalPage, /citation_title/, "Google Scholar tags survive");
 });
+
+test("the case seed file stays server-side and every seeded address is clean", () => {
+  const manifest = JSON.parse(read("public-files.json"));
+  for (const file of ["backend/data/case-seed.json", "backend/scripts/seed-cases.js", "backend/src/services/cases/seed.js"]) {
+    assert.ok(!manifest.files.includes(file), `${file} is not served publicly`);
+  }
+  const seed = JSON.parse(read("backend/data/case-seed.json"));
+  assert.ok(Array.isArray(seed.cases) && seed.cases.length >= 25, "the starter set is substantial");
+  for (const record of seed.cases) {
+    assert.ok(record.case_name && record.citation, `${record.case_name} has a name and a citation`);
+    assert.ok(record.summary && record.ratio_decidendi, `${record.case_name} has a headnote and a ratio`);
+    assert.match(record.citation, /\b(?:1[6-9]\d{2}|20\d{2})\b/, `${record.case_name} is dated, so its address gets the year`);
+  }
+});
