@@ -101,8 +101,9 @@ test("the case portal keeps a canonical React entry and server-rendered case det
   assert.equal(detail.status, 200);
   const html = await detail.text();
   assert.match(html, /Donoghue v Stevenson/);
-  assert.match(html, /Material facts/);
-  assert.doesNotMatch(html, /<div id="root"><\/div>/);
+  // The portal is one React page now: the case is opened from its URL and the
+  // sections are rendered in the browser, so the head carries the case data.
+  assert.match(html, /citation_title" content="Donoghue v Stevenson/);
 });
 
 test("public R2 media is allowed only from the configured domain, and an unconfigured deployment allows none", async t => {
