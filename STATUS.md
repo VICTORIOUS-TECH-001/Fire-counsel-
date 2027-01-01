@@ -715,7 +715,7 @@ Kept as a record of that date. Neon, Firebase sign-in, student AI and document u
 
 - **Root browser/test tooling:** `npm audit` reports **0 vulnerabilities**.
 - **Backend (including the pinned PGlite test dependency):** `npm audit` reports **0 vulnerabilities**.
-- **Firebase development tooling:** after the Firebase Tools **16.0.1** upgrade, `npm audit` reports **7 moderate**, **0 high**, **0 critical** advisories. Affected paths involve the CLI's `glob`/`minimatch` and archiver dependencies. These are test/development tools, not a newly enabled production feature.
+- **Firebase development tooling:** after the Firebase Tools **16.0.1** upgrade, `npm audit` reports **3 moderate**, **0 high**, **0 critical** advisories (previously 7 moderate, 2 high: `js-yaml`, `ws`, `hono`, `tar` and `@isaacs/nonrecursive-glob-match` were bumped within non-breaking ranges). Affected paths involve the CLI's `glob`/`minimatch`. These are test/development tools, not a newly enabled production feature.
 - A clean `npm ci` and `npm ls firebase-tools tar glob --all` validate the lockfile with `tar@8.1.10`; the stale nested `glob` resolutions outside their dependants' declared ranges were removed. The previous high-severity `tar` advisory is resolved.
 - The remaining moderate Firebase dependency advisories are **not resolved**. No forced downgrade or dependency override was applied. The Java-enabled emulator job must validate the major CLI upgrade before merge; the workflow reports moderate audit warnings and fails on high/critical audit findings, so it is not an assertion of a clean Firebase audit.
 
