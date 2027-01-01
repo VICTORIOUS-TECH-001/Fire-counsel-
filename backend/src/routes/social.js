@@ -32,8 +32,8 @@ const profileId = (value) => String(value?.firebase_uid || value?.id || "");
 const feedMode = (profiles) => profiles.some((p) => p.isDemo) ? 'public_with_demo' : 'clean_real_only';
 async function adminProfiles(db, query = '') {
   const [social, accounts] = await Promise.all([
-    db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC"),
-    db.query("SELECT firebase_uid, email, full_name, preferred_name, username, headline, bio, avatar_url, profile_photo_url, academic_level, interests, created_at, updated_at FROM app_users ORDER BY updated_at DESC").catch(() => ({ rows: [] }))
+    db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC LIMIT 5000"),
+    db.query("SELECT firebase_uid, email, full_name, preferred_name, username, headline, bio, avatar_url, profile_photo_url, academic_level, interests, created_at, updated_at FROM app_users ORDER BY updated_at DESC LIMIT 5000").catch(() => ({ rows: [] }))
   ]);
   const accountsById = new Map(accounts.rows.map((row) => [row.firebase_uid, row]));
   const rows = social.rows.map((row) => ({ ...row, email: accountsById.get(row.firebase_uid)?.email || '' }));
@@ -1221,7 +1221,7 @@ export function createSocialRouter({
   router.delete("/admin/demo-people", async (req, res) => {
     try {
       const db = poolProvider();
-      const profiles = await db.query("SELECT * FROM fc_social.profiles ORDER BY updated_at DESC");
+      const profiles = await db.query("SELECT * FROM fc_social.profiles WHERE is_demo = true OR firebase_uid ~* '^(demo|pseudo)-' ORDER BY updated_at DESC");
       const demos = profiles.rows.filter(isDemoProfile);
       for (const p of demos) await deleteSocialProfile(db, profileId(p));
       await db.query("INSERT INTO fc_social.settings (key, data) VALUES ('demo_world_v1',$1::jsonb) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data", [JSON.stringify({ seededAt: new Date().toISOString(), removedAt: new Date().toISOString(), version: 1 })]);

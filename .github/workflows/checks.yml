@@ -38,6 +38,7 @@ jobs:
             case-portal/package-lock.json
             backend/package-lock.json
             firebase/package-lock.json
+            student-workspace/package-lock.json
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -47,7 +48,18 @@ jobs:
       - run: npm --prefix case-portal run build
       - run: npm --prefix backend ci
       - run: npm --prefix firebase ci
+      - run: npm --prefix student-workspace ci
       - run: npm test
+      # assets/student-workspace/bundle is committed and served. A source change
+      # without a rebuilt bundle would ship silently, so rebuild and require the
+      # result to match the committed files byte for byte.
+      - name: Student workspace type-check and bundle is up to date
+        run: |
+          npm run check:student-workspace
+          git diff --exit-code -- assets/student-workspace || {
+            echo "The committed student workspace bundle is stale. Run: npm run build:student-workspace and commit the result."
+            exit 1
+          }
       - name: Browser regression tests
         run: bash tools/ci_check.sh browser npm run test:browser
       # A browser failure is only readable through the page it happened on: the
