@@ -190,18 +190,29 @@ async function uploadPdf(file) {
   }
 }
 
-document.addEventListener("fire-counsel:admin-state", async (event) => {
-  const state = event.detail?.state;
+async function handleAdminState(state) {
   if (state === "verified") {
-    authClient = await import("./firebase/auth-client.mjs");
+    // The auth module can verify before this deferred module has loaded. Handle
+    // both the current status and later events so the Cases tab never stays
+    // disabled because its initial event was missed.
+    if (!authClient) authClient = await import("./firebase/auth-client.mjs");
     verified = true;
     setEnabled(true);
     await load();
-  } else if (state === "denied" || state === "offline") {
+  } else {
+    // Checking, claimable, denied, signed-out and offline states must not leave
+    // a previously verified Cases panel enabled for a different session.
     verified = false;
     setEnabled(false);
   }
+}
+
+document.addEventListener("fire-counsel:admin-state", (event) => {
+  void handleAdminState(event.detail?.state);
 });
+if ($("#admin-auth-status")?.dataset.state === "verified") {
+  void handleAdminState("verified");
+}
 
 document.addEventListener("fire-counsel:admin-panel", (event) => {
   if (event.detail?.panel === "cases" && verified) load();

@@ -35,6 +35,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
+            case-portal/package-lock.json
             backend/package-lock.json
             firebase/package-lock.json
             student-workspace/package-lock.json
@@ -42,6 +43,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
+      - run: npm --prefix case-portal ci --legacy-peer-deps
+      - run: npm --prefix case-portal run lint
+      - run: npm --prefix case-portal run build
       - run: npm --prefix backend ci
       - run: npm --prefix firebase ci
       - run: npm --prefix student-workspace ci

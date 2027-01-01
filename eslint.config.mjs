@@ -4,7 +4,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["**/node_modules/", "test-results/", "playwright-report/", "_site/", "dist-library/", "_imported/", "google_drive/", "assets/student-workspace/bundle/", "assets/student-workspace/src/assets/vendor/", "student-workspace/src/assets/vendor/", "student-workspace/dist/"] },
+  { ignores: ["**/node_modules/", "test-results/", "playwright-report/", "_site/", "dist-library/", "_imported/", "google_drive/", "assets/student-workspace/bundle/", "assets/student-workspace/src/assets/vendor/", "student-workspace/src/assets/vendor/", "student-workspace/dist/", "cases/", "case-portal/dist/"] },
   js.configs.recommended,
   {
     rules: {
@@ -19,8 +19,8 @@ export default [
     }
   },
   // The website: browser files in the root and the shared client in firebase/.
-  { files: ["*.js", "*.mjs", "firebase/*.mjs"], languageOptions: { globals: globals.browser } },
-  { files: ["sw.js"], languageOptions: { globals: globals.serviceworker } },
+  { files: ["*.js", "*.mjs", "firebase/*.mjs", "case-portal/public/*.mjs"], languageOptions: { globals: globals.browser } },
+  { files: ["sw.js", "case-portal/public/sw.js"], languageOptions: { globals: globals.serviceworker } },
   { files: ["*.config.mjs", "backend/**", "tools/**", "tests/**", "firebase/tests/**"], languageOptions: { globals: globals.node } },
   // Browser tests also contain functions that run in the page.
   { files: ["tests/browser/**"], languageOptions: { globals: globals.browser } }

@@ -283,7 +283,7 @@ export function createPublicationPageHandlers({ poolProvider = getPool, configur
           { loc: `${base}/about`, lastmod: STATIC_LASTMOD, changefreq: "monthly", priority: "0.9" },
           { loc: `${base}/features`, lastmod: STATIC_LASTMOD, changefreq: "weekly", priority: "0.9" },
           { loc: `${base}/publications`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
-          { loc: `${base}/cases`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
+          { loc: `${base}/cases/`, lastmod: STATIC_LASTMOD, changefreq: "daily", priority: "0.9" },
           { loc: `${base}/library`, lastmod: "2026-12-23", changefreq: "weekly", priority: "0.8" }
         ];
         // One entry per published case page, so a search engine discovers

@@ -12,7 +12,7 @@ import {
   prepareCaseInput, parseCaseFilters, caseSlug, caseSeoTitle, caseMetaDescription,
   SAMPLE_CASES, CaseError
 } from "../src/services/cases/core.js";
-import { renderCasesPage, renderCasePage, renderCaseNotFound } from "../src/services/cases/render.js";
+import { renderCasePage, renderCaseNotFound } from "../src/services/cases/render.js";
 import { saveCaseFile, readCaseFile, isPdfBuffer, safeFileName } from "../src/services/cases/storage.js";
 import { portalColumnsReady } from "../src/services/cases/columns.js";
 
@@ -74,9 +74,9 @@ before(async () => {
     configured: () => true, env: ENV
   }));
   const pages = createCasePageHandlers({ poolProvider: () => pool, configured: () => true, env: ENV });
-  app.get("/cases", pages.listing);
   app.get("/cases/:slug", pages.detail);
   app.get("/case-files/:file", pages.file);
+  app.get("/cases/files/:file", pages.file);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   base = `http://127.0.0.1:${server.address().port}`;
@@ -193,6 +193,10 @@ test("an administrator posts a case, and only a published case reaches the publi
   assert.equal(list.data.total, 1);
   assert.equal(list.data.cases[0].slug, draft.slug);
   assert.equal(list.data.cases[0].full_text, undefined, "the card payload stays small");
+  await db.query("UPDATE legal_cases SET full_text = $1 WHERE id = $2", ["Full judgment text for offline search", draft.id]);
+  const offlineList = await (await fetch(`${base}/api/v1/public/cases?q=snail&include_full_text=1`)).json();
+  assert.equal(offlineList.data.cases[0].full_text, "Full judgment text for offline search");
+  assert.equal(offlineList.data.cases[0].offline_pdf_url, null);
 
   const byCitation = await (await fetch(`${base}/api/v1/public/cases?field=citation&q=AC%20562`)).json();
   assert.equal(byCitation.data.total, 1);
@@ -211,6 +215,24 @@ test("the administrator API refuses anonymous callers and bad identifiers", asyn
   assert.equal((await fetch(`${base}/api/v1/public/cases/not-a-case`)).status, 404);
   assert.equal((await admin("/api/v1/admin/cases/not-a-uuid")).status, 404);
   assert.equal((await admin("/api/v1/admin/cases", { method: "POST", body: "{}" })).status, 400);
+});
+
+test("the full-text list option never exposes draft or archived judgments", async () => {
+  for (const portalStatus of ["draft", "archived"]) {
+    const created = await admin("/api/v1/admin/cases", {
+      method: "POST",
+      body: JSON.stringify({ ...DONOGHUE, case_name: `Private ${portalStatus} judgment`, portal_status: portalStatus }),
+    });
+    assert.equal(created.status, 201);
+    const record = (await created.json()).data;
+    await db.query("UPDATE legal_cases SET full_text = $1 WHERE id = $2", [`Private ${portalStatus} text`, record.id]);
+  }
+  const response = await fetch(`${base}/api/v1/public/cases?include_full_text=1&limit=48`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(body.data.cases.every(record => record.portal_status === "published"));
+  assert.ok(body.data.cases.every(record => !String(record.case_name).startsWith("Private ")));
+  assert.ok(body.data.cases.every(record => !String(record.full_text || "").startsWith("Private ")));
 });
 
 test("duplicate case names get distinct permanent addresses", async () => {
@@ -238,11 +260,17 @@ test("a judgment PDF is stored, served and labelled", async () => {
   assert.equal(body.data.pdf_file_name, "donoghue.pdf");
   assert.ok(body.warning, "a PDF whose text cannot be read is reported, not hidden");
 
-  const file = await fetch(`${base}/case-files/${record.slug}.pdf`);
-  assert.equal(file.status, 200);
-  assert.equal(file.headers.get("content-type"), "application/pdf");
-  const bytes = Buffer.from(await file.arrayBuffer());
-  assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-");
+  for (const path of [`/case-files/${record.slug}.pdf`, `/cases/files/${record.slug}.pdf`]) {
+    const file = await fetch(`${base}${path}`);
+    assert.equal(file.status, 200, path);
+    assert.equal(file.headers.get("content-type"), "application/pdf");
+    assert.equal(file.headers.get("cache-control"), "no-cache");
+    const bytes = Buffer.from(await file.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-");
+  }
+  const offlineRecord = (await (await fetch(`${base}/api/v1/public/cases/${record.slug}`)).json()).data.case;
+  assert.equal(offlineRecord.file_path, `/case-files/${record.slug}.pdf`);
+  assert.equal(offlineRecord.offline_pdf_url, `/cases/files/${record.slug}.pdf`);
 
   const notPdf = await admin(`/api/v1/admin/cases/${record.id}/pdf`, {
     method: "POST", headers: { "Content-Type": "application/pdf" }, body: Buffer.from("this is not a pdf")
@@ -268,18 +296,6 @@ test("the file helpers read back what they stored", async () => {
 });
 
 // ------------------------------------------------------------------ pages
-test("the portal list page is server-rendered with real SEO text", async () => {
-  const html = await (await fetch(`${base}/cases?q=donoghue`)).text();
-  assert.match(html, /<title>Cases matching “donoghue” \| Fire Counsel Ai<\/title>/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/cases">/);
-  assert.match(html, /Donoghue v Stevenson/);
-  assert.match(html, /\/cases\/donoghue-v-stevenson-1932/);
-  assert.match(html, /Free to read/);
-  assert.match(html, /application\/ld\+json/);
-  assert.match(html, /"@type":"CollectionPage"/);
-  assert.doesNotMatch(html, /<script[^>]*>[^<]*location\.href/);
-});
-
 test("a case page carries the case, the PDF, Scholar tags and JSON-LD", async () => {
   const response = await fetch(`${base}/cases/donoghue-v-stevenson-1932`);
   assert.equal(response.status, 200);
@@ -288,6 +304,8 @@ test("a case page carries the case, the PDF, Scholar tags and JSON-LD", async ()
   assert.match(html, /<meta name="citation_title" content="Donoghue v Stevenson">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/cases\/donoghue-v-stevenson-1932">/);
   assert.match(html, /Material facts/);
+  assert.match(html, /href="\/cases-detail\.css"/);
+  assert.doesNotMatch(html, /href="\/cases\.css"/);
   assert.match(html, /The neighbour principle/);
   assert.match(html, /\/case-files\/donoghue-v-stevenson-1932\.pdf/);
   assert.match(html, /"@type":"BreadcrumbList"/);
@@ -317,30 +335,23 @@ test("every rendered value is escaped", () => {
   assert.doesNotMatch(html, /<img src=x onerror/);
 });
 
-test("the empty portal still explains itself and links to the admin studio", () => {
-  const html = renderCasesPage({
-    cases: [], total: 0, filters: parseCaseFilters({}), facets: { courts: [], topics: [], years: [] },
-    page: 1, limit: 12, env: ENV
-  });
-  assert.match(html, /No case matches that search yet/);
-  assert.match(html, /Admin Studio → Cases/);
-  assert.match(renderCaseNotFound(ENV), /That case is not on the portal/);
+test("the detail not-found page directs readers back to the React portal", () => {
+  const html = renderCaseNotFound(ENV);
+  assert.match(html, /That case is not on the portal/);
+  assert.match(html, /href="\/cases\/"/);
 });
 
-test("the public portal treats an unreachable database as samples, not an error", async () => {
+test("an unreachable database still serves bundled sample detail pages", async () => {
   const app = express();
   const pages = createCasePageHandlers({ poolProvider: () => pool, configured: () => false, env: ENV });
-  app.get("/cases", pages.listing);
   app.get("/cases/:slug", pages.detail);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const local = `http://127.0.0.1:${server.address().port}`;
   try {
-    const html = await (await fetch(`${local}/cases`)).text();
-    assert.match(html, /sample notes/i);
-    assert.match(html, /Donoghue v Stevenson/, "a sample case still shows the design");
     const detail = await fetch(`${local}/cases/${SAMPLE_CASES[0].slug}`);
     assert.equal(detail.status, 200, "a sample case page opens");
+    assert.match(await detail.text(), /Donoghue v Stevenson/, "a sample case still shows the design");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

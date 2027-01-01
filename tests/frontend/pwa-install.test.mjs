@@ -20,7 +20,7 @@ const read = path => readFileSync(resolve(root, path), "utf8");
 const mountedPages = [
   "index.html", "about.html", "features.html", "terms.html", "privacy.html",
   "auth.html", "complete-profile.html", "ai.html", "examiner.html",
-  "library.html", "cases.html", "exam-results.html"
+  "library.html", "cases.html", "cases/index.html", "exam-results.html"
 ];
 
 test("the rebuilt manifest names Fire Counsel Ai and installs with our own flame icons", () => {

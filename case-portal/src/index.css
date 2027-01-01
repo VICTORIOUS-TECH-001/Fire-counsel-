@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Source Serif 4", ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}
+
+:root {
+  color-scheme: dark;
+  --fc-bg: #050505;
+  --fc-bg-secondary: #0b0b0d;
+  --fc-card: #101012;
+  --fc-card-elevated: #17171b;
+  --fc-orange: #ff8a00;
+  --fc-orange-deep: #f15a00;
+  --fc-orange-bright: #ffb02e;
+  --fc-text: #f5f5f5;
+  --fc-text-secondary: #a1a1aa;
+  --fc-text-muted: #777780;
+  --fc-border: rgba(255, 255, 255, 0.09);
+  --fc-green: #22c55e;
+  --fc-red: #ef4444;
+}
+
+html,
+body {
+  background-color: var(--fc-bg);
+  color: var(--fc-text);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.fc-btn-gradient {
+  background: linear-gradient(110deg, #ff9d00 0%, #ff7900 48%, #f04a00 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 24px -10px rgba(255, 121, 0, 0.55);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 160ms ease;
+}
+
+.fc-btn-gradient:hover {
+  filter: brightness(1.06);
+}
+
+.fc-btn-gradient:active {
+  transform: scale(0.97);
+}
+
+.fc-case-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(11, 11, 13, 0.72) 0%,
+    rgba(11, 11, 13, 0.14) 22%,
+    rgba(11, 11, 13, 0.18) 44%,
+    rgba(11, 11, 13, 0.78) 68%,
+    rgba(16, 16, 18, 0.96) 86%,
+    #101012 100%
+  );
+}
+
+.fc-modal-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(5, 5, 5, 0.78) 0%,
+    rgba(5, 5, 5, 0.16) 24%,
+    rgba(5, 5, 5, 0.34) 48%,
+    rgba(11, 11, 13, 0.88) 72%,
+    #0b0b0d 100%
+  );
+}
+
+.fc-legal-prose {
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  line-height: 1.8;
+  text-align: justify;
+  text-justify: inter-word;
+  overflow-wrap: break-word;
+  word-break: normal;
+  color: #e7e7e7;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth subtle scrollbar for desktop brief panels */
+.fc-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.fc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fc-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+.fc-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}

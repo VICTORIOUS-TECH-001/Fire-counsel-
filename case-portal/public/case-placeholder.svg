@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-labelledby="title description">
+  <title id="title">Fire Counsel case placeholder</title>
+  <desc id="description">Dark charcoal background with an orange Fire Counsel flame and scales</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#191512"/>
+      <stop offset="0.55" stop-color="#101012"/>
+      <stop offset="1" stop-color="#050505"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb02e"/>
+      <stop offset="1" stop-color="#f04a00"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#background)"/>
+  <circle cx="400" cy="390" r="150" fill="none" stroke="#ff8a00" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M400 245c35 70 92 91 92 166 0 58-41 105-92 105s-92-47-92-105c0-75 57-96 92-166Z" fill="url(#orange)"/>
+  <path d="M400 330c17 39 43 55 43 91 0 27-19 49-43 49s-43-22-43-49c0-36 26-52 43-91Z" fill="#fff" fill-opacity=".9"/>
+  <g fill="none" stroke="#ffb02e" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 565v190M300 610h200M330 610l-70 120h140l-70-120ZM470 610l-70 120h140l-70-120Z"/>
+    <path d="M260 755h280M330 755l-35 55h210l-35-55"/>
+  </g>
+  <text x="400" y="900" text-anchor="middle" fill="#f5f5f5" font-family="Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="4">FIRE COUNSEL</text>
+</svg>

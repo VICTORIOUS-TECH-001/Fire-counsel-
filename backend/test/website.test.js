@@ -73,12 +73,36 @@ test("website serves public SEO/GEO pages, llms.txt and friendly redirects", asy
   }
   // Clean addresses serve their page in place (no redirect to .html), and
   // the .html addresses keep working for old links and bookmarks.
-  for (const path of ["/about", "/about/", "/features", "/features/", "/library", "/library/", "/ai", "/examiner", "/social", "/cases", "/cases/", "/login", "/login/", "/signin", "/sign-in", "/sign-in/", "/about.html", "/library.html", "/ai.html"]) {
+  for (const path of ["/about", "/about/", "/features", "/features/", "/library", "/library/", "/ai", "/examiner", "/social", "/login", "/login/", "/signin", "/sign-in", "/sign-in/", "/about.html", "/library.html", "/ai.html"]) {
     const response = await fetch(`${base}${path}`, { redirect: "manual" });
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type"), /html/, path);
   }
+  for (const path of ["/cases", "/cases.html"]) {
+    const response = await fetch(`${base}${path}`, { redirect: "manual" });
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get("location"), "/cases/", path);
+  }
   assert.equal((await fetch(`${base}/reference`, { redirect: "manual" })).status, 404);
+});
+
+test("the case portal keeps a canonical React entry and server-rendered case details", async t => {
+  const base = await serve(t, { SERVE_WEBSITE: "true" });
+  const alias = await fetch(`${base}/cases`, { redirect: "manual" });
+  assert.equal(alias.status, 301);
+  assert.equal(alias.headers.get("location"), "/cases/");
+  const searchAlias = await fetch(`${base}/cases?q=snail`, { redirect: "manual" });
+  assert.equal(searchAlias.status, 301);
+  assert.equal(searchAlias.headers.get("location"), "/cases/?q=snail");
+  const shell = await fetch(`${base}/cases/`, { redirect: "manual" });
+  assert.equal(shell.status, 200);
+  assert.match(await shell.text(), /<div id="root"><\/div>/);
+  const detail = await fetch(`${base}/cases/donoghue-v-stevenson-1932-ac-562`);
+  assert.equal(detail.status, 200);
+  const html = await detail.text();
+  assert.match(html, /Donoghue v Stevenson/);
+  assert.match(html, /Material facts/);
+  assert.doesNotMatch(html, /<div id="root"><\/div>/);
 });
 
 test("public R2 media is allowed only from the configured domain, and an unconfigured deployment allows none", async t => {

@@ -216,6 +216,10 @@ export function parseCaseFilters(query = {}) {
     yearFrom,
     yearTo,
     sort: CASE_SORTS.includes(String(single(raw.sort))) ? String(single(raw.sort)) : "relevance",
+    // The ordinary card response stays small. The portal's offline synchroniser
+    // explicitly asks for full text; the public detail endpoint already exposes
+    // the same text, so this does not broaden access to private data.
+    includeFullText: String(single(raw.include_full_text) ?? "") === "1",
     page: Number.isInteger(page) && page >= 1 && page <= 200 ? page : 1,
     limit: Number.isInteger(limit) && limit >= 1 ? Math.min(48, limit) : CASE_PAGE_SIZE
   };

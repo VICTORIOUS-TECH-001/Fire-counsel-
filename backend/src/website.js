@@ -66,6 +66,12 @@ export function resolvePublicFile(urlPath) {
   if (trimmed === "student-workspace" || trimmed === "student-workspace/") return `${STUDENT_WORKSPACE_BUNDLE}/index.html`;
   const relative = path.posix.normalize(decoded).replace(/^\/+/, "").replace(/\/+$/, "");
   if (relative === "" || relative === ".") return "index.html";
+  // Static hosts without the Express case handler use the React shell as their
+  // clean-URL fallback. Express registers the dynamic detail route before this
+  // fallback, so server-rendered case metadata remains available there.
+  if (relative === "cases" || /^cases\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(relative)) {
+    return "cases/index.html";
+  }
   const parts = relative.split("/");
   if (parts.some((part) => part === ".." || part.startsWith("."))) return null;
   if (PUBLIC_FILES.has(relative)) return relative;

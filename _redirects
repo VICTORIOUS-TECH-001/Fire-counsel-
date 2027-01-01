@@ -25,5 +25,7 @@
 /social/   /social.html  301
 /smas      /smas.html  301
 /smas/     /smas.html  301
-/cases      /cases.html  200
-/cases/*    /cases.html  200
+/cases      /cases/  301
+/cases/     /cases/index.html  200
+/cases.html /cases/  301
+/cases/*    /cases/index.html  200

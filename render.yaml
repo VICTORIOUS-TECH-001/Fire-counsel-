@@ -14,7 +14,7 @@ services:
       - firecounselai.com.ng
       - www.firecounselai.com.ng
     # Repo root (not backend/) so the public website files are available.
-    buildCommand: npm --prefix backend ci --omit=dev
+    buildCommand: npm --prefix case-portal ci --legacy-peer-deps && npm --prefix case-portal run build && npm --prefix backend ci --omit=dev
     # Apply reviewed additive migrations (000–031, including 001_student_profiles.sql,
     # 024_student_profile_completion.sql, 026_unified_student_social_workspace.sql,
     # 028_student_profile_editing.sql — the social profile fields and student photos —

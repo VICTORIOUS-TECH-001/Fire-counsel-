@@ -13,7 +13,11 @@ export const PUBLIC_COLUMNS = `id, slug, case_name, citation, court, jurisdictio
   pdf_file_name, pdf_mime_type, pdf_size_bytes, pdf_pages, pdf_storage, pdf_url, views,
   portal_status, published_at, created_at, updated_at`;
 
-export const ADMIN_COLUMNS = `${PUBLIC_COLUMNS}, full_text`;
+// The public detail and the explicitly requested offline sync share this
+// projection. Keep it separate from the administrator-only column list so a
+// future admin field can never accidentally become public through the list API.
+export const PUBLIC_FULL_TEXT_COLUMNS = `${PUBLIC_COLUMNS}, full_text`;
+export const ADMIN_COLUMNS = PUBLIC_FULL_TEXT_COLUMNS;
 
 // Deterministic SQL expressions, reused by the list, its count and the rank.
 const SEARCH_DOC = `fc_case_portal_doc(case_name, citation, summary, material_facts, legal_issues,
@@ -29,7 +33,14 @@ export function publicCard(record) {
 /** The one public shape, used by the JSON API and by the server-rendered pages. */
 export function publicCase(record) {
   if (!record) return null;
-  return { ...record, file_path: record.pdf_storage && record.slug ? `/case-files/${record.slug}.pdf` : null };
+  return {
+    ...record,
+    // Keep the original public URL for existing readers and SEO. The portal
+    // alias is inside the Case Portal service-worker scope, so its PDF can also
+    // be downloaded for offline use without taking over the site's root worker.
+    file_path: record.pdf_storage && record.slug ? `/case-files/${record.slug}.pdf` : null,
+    offline_pdf_url: record.pdf_storage && record.slug ? `/cases/files/${record.slug}.pdf` : null
+  };
 }
 
 function fallbackList(filters) {
@@ -112,11 +123,14 @@ export async function listPublished({ poolProvider, configured, filters }) {
 
   const db = poolProvider();
   const { rows } = await db.query(
-    `SELECT ${PUBLIC_COLUMNS} FROM legal_cases WHERE ${clause} ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    `SELECT ${filters.includeFullText ? PUBLIC_FULL_TEXT_COLUMNS : PUBLIC_COLUMNS} FROM legal_cases WHERE ${clause} ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, limit, offset]);
   const counted = await db.query(`SELECT count(*)::int AS total FROM legal_cases WHERE ${clause}`, params);
   return {
-    cases: rows.map((row) => publicCard(normaliseCaseRow(row))),
+    cases: rows.map((row) => {
+      const record = normaliseCaseRow(row);
+      return filters.includeFullText ? publicCase(record) : publicCard(record);
+    }),
     total: counted.rows[0]?.total || 0,
     page: filters.page,
     limit,
@@ -151,7 +165,7 @@ export async function getPublishedBySlug({ poolProvider, configured, slug }) {
     return row ? normaliseCaseRow({ ...row, portal_status: "published", views: 0, sample: true }) : null;
   }
   const { rows } = await poolProvider().query(
-    `SELECT ${ADMIN_COLUMNS} FROM legal_cases WHERE slug = $1 AND portal_status = 'published'`, [slug]);
+    `SELECT ${PUBLIC_FULL_TEXT_COLUMNS} FROM legal_cases WHERE slug = $1 AND portal_status = 'published'`, [slug]);
   return rows.length ? normaliseCaseRow(rows[0]) : null;
 }
 
