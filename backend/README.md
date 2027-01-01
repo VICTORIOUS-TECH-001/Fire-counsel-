@@ -60,6 +60,12 @@ It needs `DATABASE_URL`, is idempotent, never deletes, and marks everything it
 writes `verification_status = 'unverified'` so the citations get checked before
 students rely on them. See [CASE_PORTAL.md](CASE_PORTAL.md).
 
+`npm run db:import-case -- ./judgment.pdf --name "Case v Case" --citation "..." --court "..." --year 2005 --subject Contract --publish`
+imports one judgment PDF: pdf.js reads the text layer, the bytes are stored like
+any Admin Studio upload, and the extracted text joins the case so Google and the
+AI can read it. Draft by default; `--update` replaces an existing case's file.
+See [CASE_PORTAL.md](CASE_PORTAL.md).
+
 ## Security and staging boundaries
 
 - Firebase Admin credentials must match `FIREBASE_PROJECT_ID`; the server fails closed when either is missing or mismatched.
