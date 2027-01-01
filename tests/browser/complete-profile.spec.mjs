@@ -133,7 +133,7 @@ test("a refused value is explained beside its field, and a refused registration 
   expect((await stored()).profile_completed).toBe(false);
 });
 
-test("a student with a new browser is told what to do, and after a reset gets the same profile back", async ({ page }) => {
+test("a student with a new browser is told what to do, and after a reset gets the same profile back", async ({ page, context }) => {
   await registerBrowser(page);
   await fillForm(page);
   await page.locator("#cp-submit").click();
@@ -141,10 +141,18 @@ test("a student with a new browser is told what to do, and after a reset gets th
   const id = (await stored()).fire_counsel_student_id;
   await api.pool.query("UPDATE app_users SET full_name = 'Ada Obi'");
 
-  // The browser's data is gone, as on a new phone. The finished registration
-  // has already continued to the student dashboard by itself.
+  // The dashboard reads the main site's real Firebase session — this test
+  // drives the registration API, not Google — so its page always resolves to
+  // signed-out and replaces itself to sign-in whenever it wins that race.
+  // Clearing its storage and navigating this page instead would sometimes be
+  // superseded. Continue in a fresh page of the same browser, as if the
+  // student had reopened the app after clearing its data.
   await page.waitForURL(/\/student-workspace$/);
   await page.evaluate(() => localStorage.clear());
+  await page.close();
+  page = await context.newPage();
+  await stubAuth(page, { user: student });
+  await api.connect(page);
   await page.goto("/complete-profile.html");
   await expect(status(page)).toContainText("ask a FIRE COUNSEL Ai administrator to reset it");
   await expect(page.locator("#cp-install")).toBeHidden();
