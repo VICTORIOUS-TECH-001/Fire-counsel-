@@ -1,15 +1,21 @@
-// Featured-image storage for Publications.
+// Publications storage. Two halves, one of each:
 //
-// Primary: Supabase Storage (public "publication-images" bucket) when
-// SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) are set.
-// The backend uploads with the service key; public URLs are returned so
-// social crawlers can fetch them without authentication.
-// Fallback: the existing Neon site_images table, served as /media/<id>.<ext>
-// (the same path the homepage slide photos use). No database at all -> 503.
+//   Neon    — metadata (title, slug, category, author, SEO, dates, views…).
+//   R2      — the article body (articles/content/<id>.md) and the featured image
+//     (articles/covers/<id>.<ext>). Images keep their public URL so social
+//     crawlers can fetch them without authentication; content objects are
+//     private and only ever read server-side through the public API.
+//
+// When R2 is unavailable (local development, static preview) the article body
+// is stored in the legacy publication table columns instead, so the editor,
+// the public API and the SSR pages still work. New rows written while R2 is
+// configured never land in the legacy columns.
 import { randomUUID } from "node:crypto";
 import { createStorageService, buildObjectKey } from "../storage/index.js";
 
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const CONTENT_MIME = "text/markdown";
+const CONTENT_MAX_BYTES = 200 * 1024;
 
 export function imageTypeFromBuffer(buffer) {
   if (!buffer?.length) return null;
@@ -38,7 +44,54 @@ export async function uploadToSupabaseStorage(buffer, type, { fetchImpl = fetch,
   return `${config.url}/storage/v1/object/public/publication-images/${path}`;
 }
 
-/** Upload a validated image buffer. Returns { url, storage: "r2"|"supabase"|"neon", objectKey? }. */
+/** Object key for the article body. One object per article, replaced on edit. */
+export function articleContentObjectKey(id) {
+  const safeId = String(id || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!safeId) throw new Error("Article id is required for content storage.");
+  return buildObjectKey("article_content", CONTENT_MIME, safeId);
+}
+
+/** Write the article body to R2. Returns { contentKey, storage: "r2" }. */
+export async function putArticleContent({ id, markdown, env = process.env, fetchImpl = fetch } = {}) {
+  const body = String(markdown || "");
+  if (!body.trim()) throw Object.assign(new Error("Article content is required."), { status: 400, code: "VALIDATION_ERROR" });
+  if (Buffer.byteLength(body) > CONTENT_MAX_BYTES) throw Object.assign(new Error("Article content is larger than 200 KB."), { status: 413, code: "FILE_TOO_LARGE" });
+  const r2 = createStorageService(env, { fetchImpl });
+  if (!r2.isConfigured()) return null;
+  const contentKey = articleContentObjectKey(id);
+  const buffer = Buffer.from(body, "utf8");
+  const stored = await r2.putObject({ objectKey: contentKey, body: buffer, mimeType: CONTENT_MIME });
+  return { contentKey: stored.objectKey, storage: "r2" };
+}
+
+/** Read the article body back from R2. Returns the markdown string or null. */
+export async function getArticleContent({ contentKey, env = process.env, fetchImpl = fetch } = {}) {
+  const key = String(contentKey || "").replace(/^\/+/, "");
+  if (!key) return null;
+  const r2 = createStorageService(env, { fetchImpl });
+  if (!r2.isConfigured()) return null;
+  const body = await r2.getObject(key);
+  if (!body) return null;
+  return body.toString("utf8");
+}
+
+/** Remove the article body from R2. Best effort — never throws. */
+export async function deleteArticleContent({ contentKey, env = process.env, fetchImpl = fetch } = {}) {
+  const key = String(contentKey || "").replace(/^\/+/, "");
+  if (!key) return;
+  try {
+    const r2 = createStorageService(env, { fetchImpl });
+    if (r2.isConfigured()) await r2.deleteObject(key);
+  } catch (error) {
+    console.error("R2 article content delete failed:", error.message);
+  }
+}
+
+/**
+ * Upload a validated image buffer. Returns { url, storage: "r2"|"supabase"|"neon", objectKey? }.
+ * R2 (public) is the primary destination; Supabase and the Neon media store
+ * are kept as the preview/legacy fallbacks so image upload never breaks.
+ */
 export async function uploadPublicationImage(buffer, { poolProvider, env = process.env, fetchImpl = fetch } = {}) {
   const type = imageTypeFromBuffer(buffer);
   if (!type) { const error = new Error("Upload a JPG, PNG or WEBP photo."); error.status = 415; throw error; }

@@ -8,10 +8,10 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { createAdminRequestGate } from "../middleware/adminRateLimit.js";
 import {
-  listPublished, getPublishedBySlug, findRedirect, listRelated, recordEvent,
+  listPublished, getPublishedBySlug, findRedirect, recordEvent,
   adminList, adminGet, adminCreate, adminUpdate, adminDelete, analytics
 } from "../services/publications/repository.js";
-import { renderPublicationsPage, renderArticlePage, renderNotFoundPage } from "../services/publications/render.js";
+import { renderPublicationPage, renderPublicationNotFound, renderPublicationUnavailable } from "../services/publications/portalPage.js";
 import { uploadPublicationImage } from "../services/publications/storage.js";
 import { draftFromDocument } from "../services/publications/documentImport.js";
 import { publicationAssist } from "../services/publications/aiAssist.js";
@@ -99,28 +99,28 @@ export function createPublicationsRouter({ poolProvider = getPool, configured = 
 
   router.get("/", async (req, res) => {
     try {
-      const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), tag: String(req.query.tag || req.query.hashtag || ""), page: req.query.page });
-      res.json({ data: { articles, total, page, limit, base_url: publicBaseUrl(env) } });
+      const { articles, total, page, limit, fallback } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), tag: String(req.query.tag || req.query.hashtag || ""), page: req.query.page });
+      res.json({ data: { articles, total, page, limit, base_url: publicBaseUrl(env), fallback: Boolean(fallback) } });
     } catch (error) { dbError(res, error); }
   });
 
   router.get("/:slug", async (req, res) => {
     if (!SLUG_RE.test(req.params.slug)) return res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
     try {
-      const article = await getPublishedBySlug({ poolProvider, configured, slug: req.params.slug });
+      const article = await getPublishedBySlug({ poolProvider, configured, slug: req.params.slug, env });
       if (!article) {
         const redirect = await findRedirect({ poolProvider, configured, slug: req.params.slug });
         if (redirect) return res.status(301).set("Location", canonicalUrl(redirect.slug, env)).json({ error: "Moved permanently.", code: "MOVED", canonical_url: canonicalUrl(redirect.slug, env) });
         return res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
       }
-      return res.json({ data: article });
+      return res.json({ data: article, fallback: !configured() });
     } catch (error) { dbError(res, error); }
   });
 
   router.post("/:slug/share", async (req, res) => {
     const platform = String(req.body?.platform || "other").slice(0, 40);
     try {
-      const article = await getPublishedBySlug({ poolProvider, configured, slug: req.params.slug });
+      const article = await getPublishedBySlug({ poolProvider, configured, slug: req.params.slug, env });
       if (!article) return res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
       await recordEvent({ poolProvider, configured, articleId: article.id, kind: platform === "copy" ? "copy" : "share", platform, referrerHost: referrerHost(req), utmSource: String(req.query.utm_source || ""), utmMedium: String(req.query.utm_medium || "") });
       return res.json({ data: { recorded: true } });
@@ -198,14 +198,14 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
   router.get("/:id", async (req, res) => {
     if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
     try {
-      const article = await adminGet({ poolProvider, id: req.params.id });
+      const article = await adminGet({ poolProvider, id: req.params.id, env, fetchImpl });
       return article ? res.json({ data: article }) : res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
     } catch (error) { dbError(res, error); }
   });
 
   router.post("/", async (req, res) => {
     try {
-      const article = await adminCreate({ poolProvider, input: req.body || {}, createdBy: String(req.user?.email || req.user?.uid || "admin") });
+      const article = await adminCreate({ poolProvider, input: req.body || {}, createdBy: String(req.user?.email || req.user?.uid || "admin"), env, fetchImpl });
       return res.status(201).json({ data: article, canonical_url: canonicalUrl(article.slug, env) });
     } catch (error) { dbError(res, error); }
   });
@@ -213,9 +213,9 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
   router.put("/:id", async (req, res) => {
     if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
     try {
-      const existing = await adminGet({ poolProvider, id: req.params.id });
+      const existing = await adminGet({ poolProvider, id: req.params.id, env, fetchImpl });
       if (!existing) return res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
-      const article = await adminUpdate({ poolProvider, id: req.params.id, input: req.body || {}, existing });
+      const article = await adminUpdate({ poolProvider, id: req.params.id, input: req.body || {}, existing, env, fetchImpl });
       return res.json({ data: article, canonical_url: canonicalUrl(article.slug, env) });
     } catch (error) { dbError(res, error); }
   });
@@ -223,7 +223,7 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
   router.delete("/:id", async (req, res) => {
     if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
     try {
-      return (await adminDelete({ poolProvider, id: req.params.id })) ? res.status(204).end() : res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
+      return (await adminDelete({ poolProvider, id: req.params.id, env, fetchImpl })) ? res.status(204).end() : res.status(404).json({ error: "Article not found.", code: "NOT_FOUND" });
     } catch (error) { dbError(res, error); }
   });
 
@@ -232,36 +232,26 @@ export function createAdminPublicationsRouter({ poolProvider = getPool, verifyTo
 
 // SSR handlers for /publications and /publications/:slug (registered before
 // the static website handler so article HTML is generated server-side).
-export function createPublicationPageHandlers({ poolProvider = getPool, configured = () => Boolean(String(process.env.DATABASE_URL || "").trim()), env = process.env, caseSitemap = null } = {}) {
+export function createPublicationPageHandlers({ poolProvider = getPool, configured = () => Boolean(String(process.env.DATABASE_URL || "").trim()), env = process.env, caseSitemap = null, fetchImpl = fetch } = {}) {
   return {
-    async listing(req, res) {
-      try {
-        const tag = String(req.query.tag || req.query.hashtag || "");
-        const { articles, total, page, limit } = await listPublished({ poolProvider, configured, q: String(req.query.q || ""), category: String(req.query.category || ""), tag, page: req.query.page, limit: 24 });
-        if (page > 1 && !articles.length) return res.status(404).type("text/html").send(renderNotFoundPage(env));
-        res.set("Cache-Control", "public, max-age=60");
-        res.type("text/html").send(renderPublicationsPage({ articles, total, category: String(req.query.category || ""), q: String(req.query.q || ""), tag, page, limit, env }));
-      } catch (error) {
-        res.status(503).type("text/html").send(renderNotFoundPage(env));
-        console.error("Publications listing failed:", error?.code || error?.message);
+    async detail(req, res) {
+      const slug = String(req.params.slug || "");
+      if (!SLUG_RE.test(slug) || slug.length > 130) {
+        return res.status(404).type("text/html").send(renderPublicationNotFound({ env }));
       }
-    },
-    async article(req, res) {
-      if (!SLUG_RE.test(req.params.slug)) return res.status(404).type("text/html").send(renderNotFoundPage(env));
       try {
-        const found = await getPublishedBySlug({ poolProvider, configured, slug: req.params.slug });
+        const found = await getPublishedBySlug({ poolProvider, configured, slug, env, fetchImpl: fetchImpl || undefined });
         if (!found) {
-          const redirect = await findRedirect({ poolProvider, configured, slug: req.params.slug });
+          const redirect = await findRedirect({ poolProvider, configured, slug });
           if (redirect) return res.redirect(301, canonicalUrl(redirect.slug, env));
-          return res.status(404).type("text/html").send(renderNotFoundPage(env));
+          return res.status(404).type("text/html").send(renderPublicationNotFound({ env }));
         }
-        const related = await listRelated({ poolProvider, configured, article: found, limit: 3 });
         void recordEvent({ poolProvider, configured, articleId: found.id, kind: "view", referrerHost: referrerHost(req), utmSource: String(req.query.utm_source || ""), utmMedium: String(req.query.utm_medium || "") });
-        res.set("Cache-Control", "public, max-age=60");
-        res.type("text/html").send(renderArticlePage({ article: found, related, env }));
+        res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=900");
+        res.type("text/html").send(renderPublicationPage({ article: found, env }));
       } catch (error) {
         console.error("Publication article failed:", error?.code || error?.message);
-        return res.status(503).type("text/html").send(renderNotFoundPage(env));
+        return res.status(503).type("text/html").send(renderPublicationUnavailable({ env }));
       }
     },
     async sitemap(_req, res) {

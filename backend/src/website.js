@@ -72,6 +72,9 @@ export function resolvePublicFile(urlPath) {
   if (relative === "cases" || /^cases\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(relative)) {
     return "cases/index.html";
   }
+  if (relative === "publications" || /^publications\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(relative)) {
+    return "publications/index.html";
+  }
   const parts = relative.split("/");
   if (parts.some((part) => part === ".." || part.startsWith("."))) return null;
   if (PUBLIC_FILES.has(relative)) return relative;

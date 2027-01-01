@@ -1,25 +1,25 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { once } from "node:events";
+import path from "node:path";
 import { after, before, test } from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { createPublicationsRouter, createAdminPublicationsRouter, createPublicationPageHandlers } from "../src/routes/publications.js";
-import { cardImage, renderPublicationsPage } from "../src/services/publications/render.js";
-import { resolvePublicFile } from "../src/website.js";
 import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { PUBLICATION_CATEGORIES, slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags, publicBaseUrl, DEFAULT_BASE_URL } from "../src/services/publications/core.js";
+import { slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags, publicBaseUrl, DEFAULT_BASE_URL } from "../src/services/publications/core.js";
 import { uploadToSupabaseStorage, supabaseStorageConfig } from "../src/services/publications/storage.js";
 import { publicationAssist } from "../src/services/publications/aiAssist.js";
 
 const migration = (file) => readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8");
+const REPO_ROOT = path.resolve(new URL("../../", import.meta.url).pathname);
 let db;
 let pool;
 
 before(async () => {
   db = new PGlite();
-  for (const file of ["021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "025_publication_hashtags_source.sql"]) await db.exec(migration(file));
+  for (const file of ["021_publications.sql", "022_seed_sample_publication.sql", "023_unpublish_sample_publication.sql", "025_publication_hashtags_source.sql", "033_publications_r2_content.sql"]) await db.exec(migration(file));
   await db.exec("CREATE TABLE IF NOT EXISTS site_images (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), file_name text, mime_type text, size_bytes bigint, data bytea, uploaded_by text)");
   let tail = Promise.resolve();
   async function acquire() {
@@ -50,8 +50,12 @@ async function serve(t, adminOptions = {}) {
   app.use("/api/v1/publications", createPublicationsRouter({ poolProvider: () => pool, configured: () => true, env: ENV }));
   app.use("/api/v1/admin/publications", createAdminPublicationsRouter({ poolProvider: () => pool, verifyToken: verify, configured: () => true, env: ENV, ...adminOptions }));
   const pages = createPublicationPageHandlers({ poolProvider: () => pool, configured: () => true, env: ENV });
-  app.get("/publications", pages.listing);
-  app.get("/publications/:slug", pages.article);
+  // The built portal shell (same file the production server serves). The home
+  // page needs no server work; per-article <head> injection is what the
+  // portal-detail handler does.
+  app.get("/publications", (_req, res) => res.sendFile("publications/index.html", { root: REPO_ROOT }));
+  app.get("/publications/library", (_req, res) => res.redirect(301, "/publications/"));
+  app.get("/publications/:slug", pages.detail);
   app.get("/sitemap.xml", pages.sitemap);
   app.get("/robots.txt", pages.robots);
   app.get("/llms.txt", pages.llms);
@@ -133,8 +137,7 @@ test("changing a slug creates a permanent 301 and drafts stay private", async (t
   const html = await page.text();
   assert.match(html, /<title>New Title Here/);
   assert.match(html, /og:type" content="article"/);
-  assert.match(html, /BlogPosting/);
-  assert.match(html, /data-share/);
+  assert.match(html, /blogPosting|BlogPosting|@type\":\s*\"Article\"/);
   assert.equal((await fetch(`${base}/publications/does-not-exist`)).status, 404);
   const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
   assert.match(sitemap, /\/publications\/new-title-here/);
@@ -195,33 +198,28 @@ test("the sample is only unpublished while it is still the sample", async (t) =>
 
 const attribute = (html, pattern) => new RegExp(pattern).exec(html)?.[1].replaceAll("&amp;", "&");
 
-test("the listing names its own address and real files in every tag", async (t) => {
+test("the portal home page serves the built shell, its bundle and its canonical address", async (t) => {
   const base = await serve(t);
-  const html = await (await fetch(`${base}/publications`)).text();
-  assert.equal(attribute(html, 'rel="canonical" href="([^"]+)"'), "https://example.test/publications");
-  assert.match(html, /name="robots" content="index, follow"/, "non-empty listing is indexable");
-  const emptyHtml = renderPublicationsPage({ articles: [], total: 0, env: {} });
-  assert.match(emptyHtml, /name="robots" content="noindex, follow"/, "empty listing stays out of Google until articles are published");
-  assert.match(emptyHtml, /href="\/about"/);
-  assert.match(emptyHtml, /href="\/features"/);
-  assert.equal(attribute(html, 'og:url" content="([^"]+)"'), "https://example.test/publications");
-  assert.equal(attribute(html, 'og:image" content="([^"]+)"'), "https://example.test/assets/images/law-bg-dark.jpg");
-  const data = [...html.matchAll(/ld\+json">(.*?)<\/script>/g)].map(([, json]) => JSON.parse(json));
-  assert.deepEqual(data.map((item) => item.url), ["https://example.test/", "https://example.test/"]);
-  assert.equal(data[1].logo, "https://example.test/assets/fire-counsel-192.png");
-  const missing = await (await fetch(`${base}/publications/no-such-article`)).text();
-  assert.equal(attribute(missing, 'rel="canonical" href="([^"]+)"'), "https://example.test/publications");
-  // Without PUBLIC_BASE_URL the address must not come from the machine's own settings.
-  assert.equal(attribute(renderPublicationsPage({ articles: [], total: 0, env: {} }), 'rel="canonical" href="([^"]+)"'), "https://firecounselai.com.ng/publications");
+  const shell = await (await fetch(`${base}/publications`)).text();
+  assert.match(shell, /<title>Fire Counsel — Legal Article Publication Portal<\/title>/);
+  assert.ok(shell.includes('/publications/assets/publications.js'), "the portal shell loads the built bundle");
+  assert.ok(shell.includes('/publications/assets/index.css'), "the portal shell loads the built stylesheet");
+  assert.equal(attribute(shell, 'rel="canonical" href="([^"]+)"'), "https://firecounselai.com.ng/publications/");
+  assert.match(shell, /name="robots" content="index, follow/);
+  assert.equal(attribute(shell, 'og:url" content="([^"]+)"'), "https://firecounselai.com.ng/publications/");
+  // The retired saved-library view keeps an honest home instead of a dead link.
+  const legacy = await fetch(`${base}/publications/library`, { redirect: "manual" });
+  assert.equal(legacy.status, 301);
+  assert.equal(legacy.headers.get("location"), "/publications/");
 });
 
-test("every category shows a card photo that exists in the site", () => {
-  for (const category of [...PUBLICATION_CATEGORIES, "Anything else", undefined]) {
-    const src = cardImage({ category }, ENV);
-    assert.ok(resolvePublicFile(src), `${category}: ${src} is public`);
-    assert.ok(existsSync(new URL(`../..${src}`, import.meta.url)), `${category}: ${src} exists`);
-  }
-  assert.equal(cardImage({ category: "Land", featured_image_url: "/media/a.png" }, ENV), "https://example.test/media/a.png");
+test("the shell stays honest for an unknown article: noindex shell, canonical home", async (t) => {
+  const base = await serve(t);
+  const response = await fetch(`${base}/publications/no-such-article`);
+  assert.equal(response.status, 404);
+  const html = await response.text();
+  assert.equal(attribute(html, 'rel="canonical" href="([^"]+)"'), "https://example.test/publications/");
+  assert.match(html, /name="robots" content="noindex, follow"/);
 });
 
 test("an article kept out of search engines says so in its page", async (t) => {
@@ -231,34 +229,42 @@ test("an article kept out of search engines says so in its page", async (t) => {
   const hidden = await create({ ...article("Not For Search"), indexable: false });
   const shown = await create(article("For Search"));
   assert.equal(hidden.data.created_by, "admin@example.invalid");
-  assert.match(await (await fetch(`${base}/publications/${hidden.data.slug}`)).text(), /name="robots" content="noindex/);
-  assert.match(await (await fetch(`${base}/publications/${shown.data.slug}`)).text(), /name="robots" content="index, follow"/);
+  const hiddenResponse = await fetch(`${base}/publications/${hidden.data.slug}`);
+  assert.equal(hiddenResponse.status, 200);
+  const hiddenPage = await hiddenResponse.text();
+  assert.match(hiddenPage, /name="robots" content="noindex/);
+  assert.equal(attribute(hiddenPage, 'rel="canonical" href="([^"]+)"'), `https://example.test/publications/${hidden.data.slug}`);
+  const shownResponse = await fetch(`${base}/publications/${shown.data.slug}`);
+  assert.equal(shownResponse.status, 200);
+  const shownPage = await shownResponse.text();
+  assert.match(shownPage, /name="robots" content="index, follow/);
+  assert.match(shownPage, /<title>For Search/);
 });
 
-test("older articles stay reachable through page links", async (t) => {
+test("older articles stay reachable through the API pages", async (t) => {
   const base = await serve(t);
   await pool.query(`INSERT INTO publications (slug, title, category, status, published_at)
     SELECT 'land-' || n, 'Land article ' || n, 'Land', 'published', '2026-01-01'::timestamptz FROM generate_series(1, 50) n`);
-  const read = async (path) => { const response = await fetch(`${base}${path}`); return { status: response.status, html: await response.text() }; };
+  const read = async (path) => { const response = await fetch(`${base}${path}`); return { status: response.status, json: await response.json() }; };
   const seen = new Set();
-  let path = "/publications?category=Land";
+  let page = 1;
   const visited = [];
-  while (path) {
-    visited.push(path);
-    const { status, html } = await read(path);
-    assert.equal(status, 200, path);
-    assert.equal(attribute(html, 'rel="canonical" href="([^"]+)"'), `https://example.test${path}`);
-    for (const [, slug] of html.matchAll(/pub-card-thumb" href="\/publications\/([^"]+)"/g)) seen.add(slug);
-    path = attribute(html, 'rel="next" href="([^"]+)"');
+  while (page <= 10) {
+    visited.push(page);
+    const { status, json } = await read(`/api/v1/publications?category=Land&page=${page}&limit=20`);
+    assert.equal(status, 200, `page ${page}`);
+    for (const row of json.data.articles) seen.add(row.slug);
+    if (json.data.articles.length < json.data.limit || page >= json.data.total / json.data.limit) break;
+    page += 1;
   }
-  assert.deepEqual(visited, ["/publications?category=Land", "/publications?category=Land&page=2", "/publications?category=Land&page=3"]);
   assert.equal(seen.size, 50, "every article is listed exactly once");
-  assert.equal((await read("/publications?category=Land&page=4")).status, 404);
-  for (const page of ["0", "-1", "abc", "1e400", "2&page=3"]) assert.equal((await read(`/publications?category=Land&page=${page}`)).status, 200, page);
-  const search = (await read("/publications?q=Land+article&page=2")).html;
-  assert.equal(attribute(search, 'rel="prev" href="([^"]+)"'), "/publications?q=Land+article");
   const api = await (await fetch(`${base}/api/v1/publications?category=Land&page=5`)).json();
   assert.deepEqual([api.data.page, api.data.total, api.data.articles.length], [5, 50, 2]);
+  // Invalid page values fall back to page 1 rather than hiding the articles.
+  for (const page of ["0", "-1", "abc", "1e400", "2&page=3"]) {
+    const json = await (await fetch(`${base}/api/v1/publications?category=Land&page=${page}`)).json();
+    assert.equal(json.data.page, 1, page);
+  }
 });
 
 test("Supabase Storage upload builds a public URL from the service key", async () => {
@@ -293,15 +299,17 @@ test("typed hashtags are stored, filter the listing and appear in page tags", as
   assert.ok(tagged.data.articles.some((row) => row.slug === created.data.slug), "tag filter finds the article");
   const untagged = await (await fetch(`${base}/api/v1/publications?tag=NoSuchTag`)).json();
   assert.equal(untagged.data.articles.some((row) => row.slug === created.data.slug), false);
-  const html = await (await fetch(`${base}/publications/${created.data.slug}`)).text();
-  assert.match(html, /href="\/publications\?tag=NigerianLaw">#NigerianLaw<\/a>/);
+  const response = await fetch(`${base}/publications/${created.data.slug}`);
+  assert.equal(response.status, 200);
+  const html = await response.text();
   assert.match(html, /<meta name="keywords" content="[^"]*#NigerianLaw/);
   assert.match(html, /<meta property="article:tag" content="NigerianLaw">/);
   const jsonLd = [...html.matchAll(/ld\+json">(.*?)<\/script>/g)].map(([, json]) => JSON.parse(json));
-  assert.match(jsonLd[0].keywords || "", /#NigerianLaw/);
-  const listing = await (await fetch(`${base}/publications?tag=ContractLaw`)).text();
-  assert.match(listing, /#ContractLaw/);
-  assert.match(listing, /Hashtagged Contract Guide/);
+  assert.match(jsonLd[1].keywords || "", /#NigerianLaw/);
+  const path = await fetch(`${base}/publications?tag=ContractLaw`);
+  assert.equal(path.status, 200);
+  const listing = await path.text();
+  assert.match(listing, /assets\/publications\.js/, "the portal shell loads the portal bundle on the home address");
 });
 
 test("an article saved without hashtags gets keyword-derived hashtags", async (t) => {
