@@ -25,6 +25,34 @@ hosting redirects serve that bundle. The old `cases.mjs` and `cases.css` browser
 implementation is retired. `admin-cases.mjs` remains the database-backed Admin
 Studio module; it is not the retired public case-page implementation.
 
+## Feeding the portal with cases
+
+Admin Studio → **Database cases** is the editor, but a fresh database does not
+have to start empty. `backend/data/case-seed.json` holds a starter set of
+landmark Nigerian and common-law cases (name, citation, court, year, subject,
+topics, keywords, headnote, facts, issues, decision, ratio), and
+`backend/scripts/seed-cases.js` writes them through the same validation the
+admin form uses.
+
+```sh
+npm --prefix backend run db:seed-cases              # insert missing cases
+npm --prefix backend run db:seed-cases -- --dry-run # show the plan, write nothing
+npm --prefix backend run db:seed-cases -- --update  # refresh rows that exist
+npm --prefix backend run db:seed-cases -- --draft   # import as drafts (not public)
+npm --prefix backend run db:seed-cases -- --file ./my-cases.json
+```
+
+It needs `DATABASE_URL`, the same Neon URL the API uses. The run is idempotent:
+a case is matched by its slug, or by case name + year so an older hand-made
+record is not duplicated, and is skipped unless `--update` is passed. Nothing is
+deleted, an existing `published_at` and view count are preserved, and every
+address is derived exactly like the admin form does (`caseSlug`), so
+`Donoghue v Stevenson [1932] AC 562` becomes `/cases/donoghue-v-stevenson-1932`.
+
+Seeded records are published but carry `verification_status = 'unverified'`.
+Verify each citation and holding in Admin Studio before students rely on it, and
+replace the seed file with your own when you have a curated list.
+
 ## Publishing and offline synchronization
 
 **Admin Studio → Database cases** provides the authenticated form for creating,
@@ -70,6 +98,9 @@ detail implementation (`backend/src/services/cases/render.js` and
 
 - `backend/test/cases.test.js` — migration, validation, API, full-text sync,
   both PDF routes and the `/cases/<slug>` portal page (PGlite, no network).
+- `backend/test/seed-cases.test.js` — the starter set seeds once, derives clean
+  addresses, never duplicates a case, refreshes on `--update`, writes nothing on
+  `--dry-run` and stays unpublished with `--draft` (PGlite, no network).
 - `tests/frontend/case-portal.test.mjs` — static bundle, allowlist, scoped
   worker, image paths, published-only student controls and database admin entry point.
 - `tests/browser/case-portal.spec.mjs` — authenticated admin publish/edit,

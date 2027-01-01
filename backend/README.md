@@ -51,6 +51,15 @@ Never put Firebase Admin credentials or a Gemini key in the browser, Git, Firest
 
 Student and administrator sign-in are Firebase Auth client operations. The API verifies the resulting Firebase ID token with Firebase Admin. An administrator needs the server-issued `admin: true` claim. The protected `POST /api/v1/admin/claim` bootstrap is limited to verified Google emails on server-owned `ADMIN_EMAILS`; it is not an unrestricted self-service role grant. Review the target UID and project setup before provisioning. Rules publication alone cannot grant the claim.
 
+## Seeding the Case Portal
+
+`npm run db:seed-cases` (from `backend/`) feeds the public Case Portal with
+`backend/data/case-seed.json` — a starter set of landmark Nigerian and common-law
+cases. `--dry-run`, `--update`, `--draft`, `--limit` and `--file` are supported.
+It needs `DATABASE_URL`, is idempotent, never deletes, and marks everything it
+writes `verification_status = 'unverified'` so the citations get checked before
+students rely on them. See [CASE_PORTAL.md](CASE_PORTAL.md).
+
 ## Security and staging boundaries
 
 - Firebase Admin credentials must match `FIREBASE_PROJECT_ID`; the server fails closed when either is missing or mismatched.
