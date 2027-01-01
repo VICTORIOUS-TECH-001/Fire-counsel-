@@ -5,6 +5,7 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import { rateLimitReply } from "../middleware/adminRateLimit.js";
 import { AiError, aiConfig } from "../services/ai/providers.js";
 import { describeUnifiedAi } from "../services/ai/victorious.js";
+import { createVoiceSessionHandler } from "../services/ai/liveVoice.js";
 import { CHAT_TASKS, createStudio } from "../services/ai/studio.js";
 import { assembleAwareness, awarenessBrief } from "../services/learning/awareness.js";
 import { captureAuthorityMentions } from "../services/learning/authorities.js";
@@ -249,6 +250,9 @@ export function createAiRouter({
     if (!configured()) return res.status(503).json({ error: "Neon is not configured on this server.", code: "DATABASE_NOT_CONFIGURED" });
     return next();
   });
+
+  // Gemini Live voice: returns a short-lived token only; the key never leaves the server.
+  router.post("/voice/session", createVoiceSessionHandler({ env }));
 
   router.get("/me", async (req, res) => {
     try {
