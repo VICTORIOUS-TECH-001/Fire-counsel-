@@ -86,7 +86,7 @@ test("website serves public SEO/GEO pages, llms.txt and friendly redirects", asy
   assert.equal((await fetch(`${base}/reference`, { redirect: "manual" })).status, 404);
 });
 
-test("the case portal keeps a canonical React entry and server-rendered case details", async t => {
+test("the case portal serves its canonical React entry with the case's head metadata", async t => {
   const base = await serve(t, { SERVE_WEBSITE: "true" });
   const alias = await fetch(`${base}/cases`, { redirect: "manual" });
   assert.equal(alias.status, 301);
@@ -101,9 +101,14 @@ test("the case portal keeps a canonical React entry and server-rendered case det
   assert.equal(detail.status, 200);
   const html = await detail.text();
   assert.match(html, /Donoghue v Stevenson/);
-  // The portal is one React page now: the case is opened from its URL and the
-  // sections are rendered in the browser, so the head carries the case data.
+  assert.match(html, /<title>Donoghue v Stevenson[^<]*<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/firecounselai\.com\.ng\/cases\/donoghue-v-stevenson-1932-ac-562">/);
+  assert.match(html, /"@type":"Article"/);
   assert.match(html, /citation_title" content="Donoghue v Stevenson/);
+  // One React portal page is canonical now (see services/cases/portalPage.js):
+  // the case opens from its URL, its head carries the case data, and the
+  // sections render in the browser.
+  assert.match(html, /<div id="root"><\/div>/);
 });
 
 test("public R2 media is allowed only from the configured domain, and an unconfigured deployment allows none", async t => {
