@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Wifi, WifiOff } from 'lucide-react';
+import { Wifi, WifiOff } from 'lucide-react';
 import {
   getLibrarySnapshot,
   registerCasePortalWorker,
@@ -43,11 +43,7 @@ export function OfflineLibrary({ syncStatus }: OfflineLibraryProps) {
           {online ? <Wifi className="h-4 w-4" aria-hidden="true" /> : <WifiOff className="h-4 w-4" aria-hidden="true" />}
         </span>
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[14px] font-bold text-white">Offline case library</h2>
-            <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#A1A1AA]">{online ? 'Online' : 'Offline'}</span>
-            {snapshot && <span className="inline-flex items-center gap-1 rounded-full bg-[#22C55E]/10 px-2 py-0.5 text-[10px] font-semibold text-[#22C55E]"><Check className="h-3 w-3" aria-hidden="true" /> Downloaded</span>}
-          </div>
+          <h2 className="text-[14px] font-bold text-white">Offline case library</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#A1A1AA]">
             {snapshot
               ? `${snapshot.cases.length} published ${snapshot.cases.length === 1 ? 'case' : 'cases'} saved on this device · ${new Date(snapshot.downloadedAt).toLocaleString()}`
@@ -57,7 +53,7 @@ export function OfflineLibrary({ syncStatus }: OfflineLibraryProps) {
       </div>
       <p role="status" aria-live="polite" className="mt-3 border-t border-white/[0.07] pt-3 text-[12px] leading-relaxed text-[#C4C4CC]">
         {syncStatus && <span className="mb-1 block text-[#FFB02E]">{syncStatus}</span>}
-        <span>Admin Studio publishes and edits cases. Students receive new cases, updates and available judgment PDFs automatically.</span>
+        <span>New judgments, corrections and available PDFs download automatically, so every published case stays readable offline.</span>
       </p>
     </section>
   );

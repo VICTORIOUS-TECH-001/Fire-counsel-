@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bookmark, Eye, Heart, MessageCircle, Scale, Share2, ArrowUpRight } from 'lucide-react';
 import { LegalCase, CaseComment, formatCount } from '../data/cases';
+import { caseDeepLinkPath } from '../lib/caseLinks';
 
 interface CaseCardProps {
   legalCase: LegalCase;
@@ -184,10 +185,19 @@ export function CaseCard({
             </span>
           </div>
 
-          <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-white/90 group-hover:text-[#FFB02E] whitespace-nowrap shrink-0 transition-colors">
+          {/* A real link: crawlers and "open in new tab" get /cases/<slug>. */}
+          <a
+            href={caseDeepLinkPath(legalCase.id)}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onOpen(legalCase.id);
+            }}
+            className="inline-flex items-center gap-1 text-[12px] font-semibold text-white/90 group-hover:text-[#FFB02E] whitespace-nowrap shrink-0 transition-colors hover:text-[#FFB02E]"
+          >
             Open<span className="hidden sm:inline">&nbsp;case</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
+          </a>
         </div>
       </div>
     </article>

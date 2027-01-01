@@ -137,3 +137,56 @@ test("the homepage and features page link to the public case portal", () => {
   assert.ok(read("features.html").includes('href="./cases"'));
   assert.ok(read("ai.html").includes('href="./cases"'));
 });
+
+test("every case owns one deep link, shared and indexed", () => {
+  const app = read("case-portal/src/App.tsx");
+  const links = read("case-portal/src/lib/caseLinks.ts");
+  const card = read("case-portal/src/components/CaseCard.tsx");
+  const modal = read("case-portal/src/components/CaseViewerModal.tsx");
+  assert.match(links, /export function caseDeepLinkPath\(/, "the portal builds /cases/<slug> addresses");
+  assert.match(links, /export function caseDeepLink\(/, "the portal builds absolute share links");
+  assert.match(links, /export function slugFromLocation\(/, "a shared link opens its case");
+  assert.match(links, /link\[rel="canonical"\]/, "the canonical link follows the open case");
+  assert.match(links, /@type': 'Article'/, "case JSON-LD is written for crawlers");
+  assert.match(app, /history\.pushState\(/, "opening a case pushes its own address");
+  assert.match(app, /slugFromLocation\(window\.location\.pathname\)/, "the portal reads the address on entry and on back");
+  assert.match(app, /applyCaseSeo\(selectedCase\)/, "the document head follows the open case");
+  assert.match(app, /navigator\.share\(\{ title, text, url \}\)/, "the share sheet receives the link");
+  assert.match(app, /caseDeepLink\(item\.id\)/, "the copied link is the case deep link");
+  assert.match(card, /href=\{caseDeepLinkPath\(legalCase\.id\)\}/, "each card is a real link to its case page");
+  assert.match(modal, /onShare\(legalCase\)/, "the viewer share buttons share the deep link");
+  const html = read("cases/index.html");
+  assert.ok(html.includes('<link rel="canonical" href="https://firecounselai.com.ng/cases/" />'), "the portal declares its canonical address");
+  assert.ok(html.includes('<meta name="robots" content="index, follow, max-image-preview:large" />'), "the portal is indexable");
+});
+
+test("a search lifts the best match to the top of the feed", () => {
+  const app = read("case-portal/src/App.tsx");
+  assert.match(app, /function searchRelevance\(/, "relevance scoring exists");
+  assert.match(app, /\.sort\(\(a, b\) => b\.score - a\.score\)/, "results are ordered by relevance");
+  assert.match(app, /tokens\.every\(\(token\) => haystack\.includes\(token\)\)/, "every typed word narrows the result list");
+  assert.match(app, /scrollIntoView\(\{ behavior: 'smooth', block: 'start' \}\)/, "the results are brought into view");
+});
+
+test("the public case portal never names or links the admin studio", () => {
+  const sources = [
+    ["the portal shell", "case-portal/index.html"],
+    ["the built shell", "cases/index.html"],
+    ["the built bundle", "cases/assets/case-portal.js"],
+    ["the offline card", "case-portal/src/components/OfflineLibrary.tsx"],
+    ["the portal app", "case-portal/src/App.tsx"],
+  ];
+  for (const [label, path] of sources) {
+    assert.doesNotMatch(read(path), /admin/i, `${label} never mentions the admin studio`);
+  }
+});
+
+test("the portal footer carries the home screen footer", () => {
+  const built = read("cases/index.html");
+  for (const href of ["/publications", "/cases/", "/library", "/social", "/examiner", "/terms", "/privacy", "/about", "/features", "/ai"]) {
+    assert.ok(built.includes(`href="${href}"`), `the portal footer links ${href}`);
+  }
+  assert.match(built, /Ignite your legal intelligence/);
+  assert.match(built, /Victorious Tech Institute/);
+  assert.match(built, /not a law firm or a substitute for legal advice/);
+});
