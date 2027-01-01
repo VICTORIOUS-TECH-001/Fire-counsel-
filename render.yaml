@@ -14,12 +14,13 @@ services:
       - firecounselai.com.ng
       - www.firecounselai.com.ng
     # Repo root (not backend/) so the public website files are available.
-    buildCommand: npm --prefix case-portal ci --legacy-peer-deps && npm --prefix case-portal run build && npm --prefix backend ci --omit=dev
-    # Apply reviewed additive migrations (000–031, including 001_student_profiles.sql,
+    buildCommand: npm --prefix case-portal ci --legacy-peer-deps && npm --prefix case-portal run build && npm --prefix publications-app ci --legacy-peer-deps && npm --prefix publications-app run build && npm --prefix backend ci --omit=dev
+    # Apply reviewed additive migrations (000–033, including 001_student_profiles.sql,
     # 024_student_profile_completion.sql, 026_unified_student_social_workspace.sql,
     # 028_student_profile_editing.sql — the social profile fields and student photos —
-    # and 029_storage_objects.sql — the Cloudflare R2 metadata layer; 029 is intentionally
-    # used twice, see backend/scripts/migrate.js APPLY)
+    # 029_storage_objects.sql — the Cloudflare R2 metadata layer; 029 is intentionally
+    # used twice, see backend/scripts/migrate.js APPLY; plus 033_publications_r2_content.sql —
+    # the publications.content_key column that ties each article body to its R2 object
     # before accepting API traffic on main.
     startCommand: 'set -e; if [ "$RENDER_GIT_BRANCH" = "main" ]; then npm --prefix backend run db:migrate; fi; npm --prefix backend start'
     # Process liveness only: this GET/HEAD route precedes API rate limits.

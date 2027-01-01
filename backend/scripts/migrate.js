@@ -51,7 +51,8 @@ export const APPLY = [
   "029_storage_objects.sql",
   "030_zero_dummy_exams.sql",
   "031_purge_stale_exam_derived.sql",
-  "032_exam_push_subscriptions.sql"
+  "032_exam_push_subscriptions.sql",
+  "033_publications_r2_content.sql"
 ];
 
 

@@ -33,7 +33,8 @@ const MIME_EXTENSIONS = Object.freeze({
   "application/pdf": "pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/msword": "doc",
-  "text/plain": "txt"
+  "text/plain": "txt",
+  "text/markdown": "md"
 });
 
 function sha256Hex(value) {
@@ -276,6 +277,23 @@ export class StorageService {
       objectKey,
       expiresInSeconds
     });
+  }
+
+  /**
+   * Reads an object's body back from R2 via a short-lived signed GET request.
+   * Returns null when the object does not exist.
+   */
+  async getObject(objectKey) {
+    this.assertConfigured();
+    const key = String(objectKey || "").replace(/^\/+/, "");
+    if (!key) throw new StorageError("objectKey is required.", "INVALID_OBJECT_KEY", 400);
+    const url = this.presignUrl({ method: "GET", objectKey: key, expiresInSeconds: 120 });
+    const response = await this.fetchImpl(url, { method: "GET" });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new StorageError(`R2 GET failed with status ${response.status}.`, "R2_GET_FAILED", 502);
+    }
+    return Buffer.from(await response.arrayBuffer());
   }
 
   /**

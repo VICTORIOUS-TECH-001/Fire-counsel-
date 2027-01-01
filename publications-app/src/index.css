@@ -1,0 +1,307 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fc-bg: #050505;
+  --color-fc-header: #080809;
+  --color-fc-surface: #0b0b0d;
+  --color-fc-card: #101012;
+  --color-fc-elevated: #151518;
+  --color-fc-orange: #ff8a00;
+  --color-fc-orange-deep: #f15a00;
+  --color-fc-orange-bright: #ffb02e;
+  --color-fc-text: #f5f5f5;
+  --color-fc-prose: #e7e7e7;
+  --color-fc-abstract: #d1d1d6;
+  --color-fc-secondary: #a1a1aa;
+  --color-fc-muted: #777780;
+  --color-fc-border: rgba(255, 255, 255, 0.09);
+  --color-fc-border-strong: rgba(255, 255, 255, 0.16);
+  --color-fc-green: #22c55e;
+  --color-fc-red: #ef4444;
+
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #050505;
+    color: #f5f5f5;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: #050505;
+    color: #f5f5f5;
+    overflow-x: hidden;
+    letter-spacing: 0.005em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #ff8a00;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+.fc-btn-primary {
+  background: linear-gradient(110deg, #ff9d00 0%, #ff7900 48%, #f04a00 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px -6px rgba(241, 90, 0, 0.45);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fc-btn-primary:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px -6px rgba(255, 138, 0, 0.55);
+}
+
+.fc-btn-primary:active {
+  transform: scale(0.98);
+  filter: brightness(0.96);
+}
+
+.fc-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
+.fc-btn-secondary {
+  background-color: #101012;
+  border: 1px solid rgba(255, 138, 0, 0.35);
+  color: #f5f5f5;
+  font-weight: 600;
+  border-radius: 14px;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fc-btn-secondary:hover {
+  background-color: #151518;
+  border-color: rgba(255, 176, 46, 0.65);
+}
+
+.fc-btn-secondary:active {
+  transform: scale(0.98);
+}
+}
+
+.fc-prose {
+  font-family: var(--font-serif);
+  color: #e7e7e7;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  line-height: 1.82;
+  text-align: justify;
+  text-justify: inter-word;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+
+.fc-prose-abstract {
+  font-family: var(--font-serif);
+  color: #d1d1d6;
+  line-height: 1.75;
+  text-align: justify;
+  text-justify: inter-word;
+  overflow-wrap: break-word;
+}
+
+.fc-drop-cap::first-letter {
+  font-family: var(--font-display);
+  font-size: 3.6rem;
+  font-weight: 600;
+  line-height: 0.82;
+  float: left;
+  padding-right: 0.65rem;
+  padding-top: 0.25rem;
+  color: #ffb02e;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .fc-prose,
+  .fc-prose-abstract {
+    color: #111111 !important;
+  }
+}
+
+/* Server-rendered article body (sanitised HTML from the publications API). */
+.fc-article-body {
+  font-family: var(--font-serif);
+  color: #e7e7e7;
+  line-height: 1.82;
+  text-align: justify;
+  text-justify: inter-word;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+
+.fc-article-body > *:first-child {
+  margin-top: 0;
+}
+
+.fc-article-body h1,
+.fc-article-body h2,
+.fc-article-body h3,
+.fc-article-body h4 {
+  font-family: var(--font-display);
+  color: #f5f5f5;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 2rem;
+  margin-bottom: 0.85rem;
+}
+
+.fc-article-body h2 {
+  font-size: 1.62rem;
+}
+
+.fc-article-body h3 {
+  font-size: 1.35rem;
+}
+
+.fc-article-body p {
+  margin: 0 0 1.35rem;
+}
+
+.fc-article-body ul,
+.fc-article-body ol {
+  margin: 0 0 1.35rem;
+  padding-left: 1.5rem;
+}
+
+.fc-article-body ul {
+  list-style: disc;
+}
+
+.fc-article-body ol {
+  list-style: decimal;
+}
+
+.fc-article-body li {
+  margin-bottom: 0.45rem;
+  padding-left: 0.25rem;
+}
+
+.fc-article-body li::marker {
+  color: #ff8a00;
+}
+
+.fc-article-body blockquote {
+  margin: 1.75rem 0;
+  padding: 1.25rem 1.5rem;
+  border-left: 3px solid #ff8a00;
+  background: #101012;
+  border-radius: 0 14px 14px 0;
+  font-style: italic;
+  color: #f5f5f5;
+}
+
+.fc-article-body a {
+  color: #ffb02e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fc-article-body a:hover {
+  color: #ff8a00;
+}
+
+.fc-article-body strong {
+  color: #f5f5f5;
+  font-weight: 700;
+}
+
+.fc-article-body em {
+  color: #d1d1d6;
+}
+
+.fc-article-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
+  background: #151518;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+  color: #ffb02e;
+}
+
+.fc-article-body hr {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  margin: 2rem 0;
+}
+
+.fc-article-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  margin: 0 0 1.4rem;
+}
+
+.fc-article-body th,
+.fc-article-body td {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+}
+
+.fc-article-body th {
+  background: #101012;
+  color: #f5f5f5;
+  font-weight: 600;
+}
+
+.fc-article-body img {
+  max-width: 100%;
+  border-radius: 12px;
+}

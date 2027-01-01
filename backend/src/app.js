@@ -111,9 +111,11 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.get("/media/avatar/:file", websiteHeaders, publicMediaLimiter, studentPhotos.avatar);
   app.get("/media/:file", websiteHeaders, publicMediaLimiter, site.media);
   if (serveWebsite) app.get("/data/site-content.json", websiteHeaders, publicMediaLimiter, site.content);
-  // Public Publications: server-rendered pages, dynamic sitemap and robots.
-  // Registered before the static handler so article HTML (title, content,
-  // Open Graph, JSON-LD) is generated server-side from the database.
+  // Publications: one static, installable React portal — the same shell for
+  // the home page, the author list and every article deep link — with this
+  // server writing the article's <head> per article. The sitemap, robots.txt
+  // and llms.txt stay generated server-side from Neon (metadata only, the
+  // article bodies live in R2).
   const publications = createPublicationPageHandlers({
     configured: databaseConfigured, env,
     // Published cases join the same sitemap, so Google finds every case page.
@@ -122,9 +124,27 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.get("/sitemap.xml", websiteHeaders, publicMediaLimiter, publications.sitemap);
   app.get("/robots.txt", websiteHeaders, publicMediaLimiter, publications.robots);
   app.get("/llms.txt", websiteHeaders, publicMediaLimiter, publications.llms);
-  app.get("/publications", websiteHeaders, publicMediaLimiter, publications.listing);
-  app.get("/publications.html", websiteHeaders, publicMediaLimiter, publications.listing);
-  app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.article);
+  const servePublicPortal = (_req, res) => {
+    res.sendFile("publications/index.html", { root: REPO_ROOT }, (error) => {
+      if (error && !res.headersSent) res.status(404).send("Publications portal not found.");
+    });
+  };
+  // Keep the entry address distinct from the canonical one: /publications and
+  // /publications.html redirect to /publications/ (query-preserving), just like
+  // the Case Portal does for /cases. Express would otherwise treat `/publications`
+  // as matching `/publications/` too, which would redirect the canonical URL to
+  // itself.
+  const canonicalPublicationsPortal = (req, res) => {
+    const queryAt = req.originalUrl.indexOf("?");
+    const query = queryAt >= 0 ? req.originalUrl.slice(queryAt) : "";
+    res.redirect(301, `/publications/${query}`);
+  };
+  app.get(/^\/publications$/, websiteHeaders, publicMediaLimiter, canonicalPublicationsPortal);
+  app.get(/^\/publications\.html$/, websiteHeaders, publicMediaLimiter, canonicalPublicationsPortal);
+  app.get(/^\/publications\/?$/, websiteHeaders, publicMediaLimiter, servePublicPortal);
+  // The retired Saved Library view keeps an honest home.
+  app.get("/publications/library", websiteHeaders, publicMediaLimiter, (_req, res) => res.redirect(301, "/publications/"));
+  app.get("/publications/:slug", websiteHeaders, publicMediaLimiter, publications.detail);
   // The Case Portal is one static, installable React app. A shared or indexed
   // address (/cases/<slug>) is answered with that same portal, its <head>
   // written for the case it names, so Google, Scholar and social previews read

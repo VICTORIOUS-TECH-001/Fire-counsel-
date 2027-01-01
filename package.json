@@ -12,6 +12,8 @@
     "dev:admin": "python3 tools/admin_preview_server.py",
     "dev:case-portal": "npm --prefix case-portal run dev -- --host 0.0.0.0",
     "build:case-portal": "npm --prefix case-portal run build",
+    "build:publications": "npm --prefix publications-app run build",
+    "check:publications": "npm --prefix publications-app run lint",
     "build:student-workspace": "npm --prefix student-workspace run build",
     "check:student-workspace": "npm --prefix student-workspace run lint && npm --prefix student-workspace run build",
     "check": "node tools/check.mjs && npm --prefix backend run check && npm run lint",

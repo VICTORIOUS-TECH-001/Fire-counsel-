@@ -10,6 +10,7 @@ export const STORAGE_PREFIXES = Object.freeze({
   social_attachment: "social/attachments",
   article_cover: "articles/covers",
   article_attachment: "articles/attachments",
+  article_content: "articles/content",
   messaging_image: "messaging/images",
   messaging_audio: "messaging/audio",
   messaging_document: "messaging/documents",
@@ -97,6 +98,12 @@ export const CATEGORY_RULES = Object.freeze({
     allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES],
     maxBytes: 25 * MB,
     defaultVisibility: "public"
+  },
+  article_content: {
+    prefix: STORAGE_PREFIXES.article_content,
+    allowedMimeTypes: ["text/markdown", "text/plain"],
+    maxBytes: 200 * 1024,
+    defaultVisibility: "private"
   },
   messaging_image: {
     prefix: STORAGE_PREFIXES.messaging_image,

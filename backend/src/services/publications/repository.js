@@ -1,20 +1,23 @@
-// Data access for Publications. All writes go through one pool (Neon in
-// production) with transactions; slug uniqueness is enforced by the unique
-// index plus a de-duplication loop inside the transaction.
+// Data access for Publications. The database (Neon) keeps metadata; the
+// article body lives in R2 (articles/content/<id>.md) and the featured image
+// in R2 as well. Rows written before the content store existed still keep
+// their body in the table's legacy columns, which are read as the fallback.
+import { randomUUID } from "node:crypto";
 import { slugify, renderMarkdown, readingMinutes, normalizeHashtags, hashtagsFromKeywords, articleHashtags, tagFromParam } from "./core.js";
 import { FALLBACK_ARTICLES } from "./fallback.js";
+import { putArticleContent, getArticleContent, deleteArticleContent } from "./storage.js";
 
-export const SELECT_ARTICLE = `SELECT id, slug, title, excerpt, content_markdown, content_html, category,
-  author_name, author_role, featured_image_url, featured_image_alt, status, featured,
-  reading_minutes, views, seo_title, meta_description, primary_keyword, secondary_keywords,
-  related_phrases, jurisdiction, legal_subject, search_intent, authorities, hashtags,
-  source_file_name, source_format, indexable,
-  created_by, published_at, created_at, updated_at FROM publications`;
-
-const COLUMNS = ["slug", "title", "excerpt", "content_markdown", "content_html", "category", "author_name",
+// Metadata columns only — never content_markdown/content_html. The saved
+// body can be large; list responses must not carry it around.
+export const METADATA_COLUMNS = ["id", "slug", "title", "excerpt", "category", "author_name",
   "author_role", "featured_image_url", "featured_image_alt", "status", "featured", "reading_minutes",
-  "seo_title", "meta_description", "primary_keyword", "secondary_keywords", "related_phrases",
-  "jurisdiction", "legal_subject", "search_intent", "authorities", "hashtags", "source_file_name", "source_format", "indexable", "created_by", "published_at"];
+  "views", "seo_title", "meta_description", "primary_keyword", "secondary_keywords", "related_phrases",
+  "jurisdiction", "legal_subject", "search_intent", "authorities", "hashtags", "source_file_name",
+  "source_format", "indexable", "created_by", "published_at", "created_at", "updated_at", "content_key"];
+
+// Detail routes only: legacy columns are selected too so pre-R2 rows keep working.
+export const SELECT_METADATA = `SELECT ${METADATA_COLUMNS.join(", ")} FROM publications`;
+export const SELECT_ARTICLE = `SELECT ${[...METADATA_COLUMNS, "content_markdown", "content_html"].join(", ")} FROM publications`;
 
 function normalise(row) {
   if (!row) return null;
@@ -26,7 +29,8 @@ function normalise(row) {
     hashtags: articleHashtags(row),
     source_file_name: row.source_file_name || null,
     source_format: row.source_format || null,
-    views: Number(row.views || 0)
+    views: Number(row.views || 0),
+    content_key: row.content_key || null
   };
 }
 
@@ -80,6 +84,30 @@ export function prepareArticle(input, { existing = null } = {}) {
   return article;
 }
 
+/**
+ * Attach the body to a metadata row. The body is read from R2 when the row
+ * carries a content_key; rows written before the content store existed fall
+ * back to the legacy content_markdown column.
+ */
+export async function withContent({ row, env = process.env, fetchImpl = fetch }) {
+  if (!row) return null;
+  if (row.content_key) {
+    try {
+      const markdown = await getArticleContent({ contentKey: row.content_key, env, fetchImpl });
+      if (markdown != null) {
+        return { ...row, content_markdown: markdown, content_html: renderMarkdown(markdown) };
+      }
+    } catch (error) {
+      console.error("R2 article content read failed, falling back to legacy content:", error.message);
+    }
+  }
+  // Legacy path: the body lives in the table's own columns.
+  if (row.content_markdown != null && String(row.content_markdown).trim() !== "") {
+    return { ...row, content_html: renderMarkdown(row.content_markdown) };
+  }
+  return { ...row, content_markdown: "", content_html: "" };
+}
+
 async function uniqueSlug(client, base, excludeId = null) {
   let candidate = base;
   let suffix = 2;
@@ -97,6 +125,7 @@ export async function listPublished({ poolProvider, configured, q = "", category
   const offset = (safePage - 1) * safeLimit;
   const wantedTag = tagFromParam(tag);
   if (!configured()) {
+    // Fallback (static preview): full sample rows with their own sample body.
     const needle = String(q || "").toLowerCase();
     const filtered = FALLBACK_ARTICLES.filter((a) =>
       (!category || a.category === category)
@@ -113,19 +142,30 @@ export async function listPublished({ poolProvider, configured, q = "", category
     where.push(`(title ILIKE $${params.length} OR excerpt ILIKE $${params.length} OR primary_keyword ILIKE $${params.length} OR EXISTS (SELECT 1 FROM unnest(COALESCE(hashtags, '{}'::text[])) AS h WHERE h ILIKE $${params.length}))`);
   }
   const { rows } = await poolProvider().query(
-    `${SELECT_ARTICLE} WHERE ${where.join(" AND ")} ORDER BY featured DESC, published_at DESC NULLS LAST, created_at DESC, id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    `${SELECT_METADATA} WHERE ${where.join(" AND ")} ORDER BY featured DESC, published_at DESC NULLS LAST, created_at DESC, id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, safeLimit, offset]);
   const { rows: countRows } = await poolProvider().query(`SELECT COUNT(*)::int AS total FROM publications WHERE ${where.join(" AND ")}`, params);
-  return { articles: rows.map(normalise), total: countRows[0]?.total || 0, page: safePage, limit: safeLimit, fallback: false };
+  return {
+    articles: rows.map((row) => {
+      const article = normalise(row);
+      const { content_key, ...metadata } = article;
+      return metadata;
+    }),
+    total: countRows[0]?.total || 0,
+    page: safePage,
+    limit: safeLimit,
+    fallback: false
+  };
 }
 
-export async function getPublishedBySlug({ poolProvider, configured, slug }) {
+export async function getPublishedBySlug({ poolProvider, configured, slug, env = process.env, fetchImpl = fetch }) {
   if (!configured()) {
     const row = FALLBACK_ARTICLES.find((a) => a.slug === slug);
     return row ? { ...row, content_html: renderMarkdown(row.content_markdown) } : null;
   }
   const { rows } = await poolProvider().query(`${SELECT_ARTICLE} WHERE slug = $1 AND status = 'published'`, [slug]);
-  return rows.length ? normalise(rows[0]) : null;
+  if (!rows.length) return null;
+  return withContent({ row: normalise(rows[0]), env, fetchImpl });
 }
 
 export async function findRedirect({ poolProvider, configured, slug }) {
@@ -139,7 +179,7 @@ export async function findRedirect({ poolProvider, configured, slug }) {
 export async function listRelated({ poolProvider, configured, article, limit = 3 }) {
   if (!configured()) return FALLBACK_ARTICLES.filter((a) => a.slug !== article.slug).slice(0, limit);
   const { rows } = await poolProvider().query(
-    `${SELECT_ARTICLE} WHERE status = 'published' AND id <> $1 ORDER BY (category = $2) DESC, (COALESCE(hashtags, '{}'::text[]) && $5::text[]) DESC, (primary_keyword = $3 AND $3 <> '') DESC, published_at DESC NULLS LAST LIMIT $4`,
+    `${SELECT_METADATA} WHERE status = 'published' AND id <> $1 ORDER BY (category = $2) DESC, (COALESCE(hashtags, '{}'::text[]) && $5::text[]) DESC, (primary_keyword = $3 AND $3 <> '') DESC, published_at DESC NULLS LAST LIMIT $4`,
     [article.id, article.category, article.primary_keyword || "", limit, articleHashtags(article)]);
   return rows.map(normalise);
 }
@@ -160,58 +200,137 @@ export async function adminList({ poolProvider, q = "", status = "" }) {
   if (status) { params.push(status); where.push(`status = $${params.length}`); }
   if (q) { params.push(`%${q}%`); where.push(`(title ILIKE $${params.length} OR slug ILIKE $${params.length} OR author_name ILIKE $${params.length})`); }
   const { rows } = await poolProvider().query(
-    `${SELECT_ARTICLE}${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY updated_at DESC LIMIT 100`, params);
-  return rows.map(normalise);
+    `${SELECT_METADATA}${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY updated_at DESC LIMIT 100`, params);
+  // The content_key stays server-side: the admin reads the body on demand.
+  return rows.map((row) => {
+    const article = normalise(row);
+    const { content_key, ...metadata } = article;
+    return metadata;
+  });
 }
 
-export async function adminGet({ poolProvider, id }) {
+export async function adminGet({ poolProvider, id, env = process.env, fetchImpl = fetch }) {
   const { rows } = await poolProvider().query(`${SELECT_ARTICLE} WHERE id = $1`, [id]);
-  return rows.length ? normalise(rows[0]) : null;
+  if (!rows.length) return null;
+  // The detail route loads the body from R2 (or the legacy columns).
+  return withContent({ row: normalise(rows[0]), env, fetchImpl });
 }
 
-export async function adminCreate({ poolProvider, input, createdBy }) {
+/**
+ * Create an article. The body goes to R2 when R2 is configured (falling back
+ * to the table's legacy columns otherwise); Neon always keeps the metadata.
+ */
+export async function adminCreate({ poolProvider, input, createdBy, env = process.env, fetchImpl = fetch }) {
   const prepared = prepareArticle(input);
+  const id = randomUUID();
+  let contentKey = null;
+  let bodyInLegacyColumns = false;
+  if (prepared.content_markdown) {
+    try {
+      const stored = await putArticleContent({ id, markdown: prepared.content_markdown, env, fetchImpl });
+      if (stored) contentKey = stored.contentKey;
+      else bodyInLegacyColumns = true;
+    } catch (error) {
+      console.error("R2 article content upload failed, falling back to the table columns:", error.message);
+      contentKey = null;
+      bodyInLegacyColumns = true;
+    }
+  } else {
+    bodyInLegacyColumns = true;
+  }
   const client = await poolProvider().connect();
   try {
     await client.query("BEGIN");
     const slug = await uniqueSlug(client, prepared.slug);
-    const values = COLUMNS.map((col) => ({ ...prepared, slug, created_by: createdBy })[col]);
-    const { rows } = await client.query(
-      `INSERT INTO publications (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
-      values);
+    const legacy = bodyInLegacyColumns ? prepared.content_markdown : "";
+    const legacyHtml = bodyInLegacyColumns ? prepared.content_html : "";
+    const insertColumns = ["id", "slug", "title", "excerpt", "content_markdown", "content_html", "category", "author_name",
+      "author_role", "featured_image_url", "featured_image_alt", "status", "featured", "reading_minutes",
+      "seo_title", "meta_description", "primary_keyword", "secondary_keywords", "related_phrases",
+      "jurisdiction", "legal_subject", "search_intent", "authorities", "hashtags", "source_file_name", "source_format",
+      "indexable", "created_by", "published_at", "content_key"];
+    const insertValues = [id, slug, prepared.title, prepared.excerpt, legacy, legacyHtml, prepared.category,
+      prepared.author_name, prepared.author_role, prepared.featured_image_url, prepared.featured_image_alt,
+      prepared.status, prepared.featured, prepared.reading_minutes, prepared.seo_title, prepared.meta_description,
+      prepared.primary_keyword, prepared.secondary_keywords, prepared.related_phrases, prepared.jurisdiction,
+      prepared.legal_subject, prepared.search_intent, prepared.authorities, prepared.hashtags, prepared.source_file_name,
+      prepared.source_format, prepared.indexable, createdBy, prepared.published_at, contentKey];
+    await client.query(
+      `INSERT INTO publications (${insertColumns.join(", ")}) VALUES (${insertColumns.map((_, i) => `$${i + 1}`).join(", ")})`,
+      insertValues);
     await client.query("COMMIT");
-    return normalise(rows[0]);
-  } catch (error) { try { await client.query("ROLLBACK"); } catch {} throw error; } finally { client.release(); }
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    if (contentKey) await deleteArticleContent({ contentKey, env, fetchImpl });
+    throw error;
+  } finally { client.release(); }
+  const { rows } = await poolProvider().query(`${SELECT_ARTICLE} WHERE id = $1`, [id]);
+  return withContent({ row: normalise(rows[0]), env, fetchImpl });
 }
 
-export async function adminUpdate({ poolProvider, id, input, existing }) {
+export async function adminUpdate({ poolProvider, id, input, existing, env = process.env, fetchImpl = fetch }) {
   const prepared = prepareArticle(input, { existing });
+  let contentKey = existing?.content_key || null;
+  let bodyInLegacyColumns = false;
+  if (prepared.content_markdown) {
+    try {
+      const stored = await putArticleContent({ id, markdown: prepared.content_markdown, env, fetchImpl });
+      if (stored) contentKey = stored.contentKey;
+      else bodyInLegacyColumns = true;
+    } catch (error) {
+      console.error("R2 article content upload failed, falling back to the table columns:", error.message);
+      contentKey = null;
+      bodyInLegacyColumns = true;
+    }
+  } else {
+    bodyInLegacyColumns = true;
+  }
   const client = await poolProvider().connect();
   try {
     await client.query("BEGIN");
     const slug = prepared.slug === existing.slug ? existing.slug : await uniqueSlug(client, prepared.slug, id);
-    const updateColumns = COLUMNS.filter((c) => c !== "created_by");
-    const { rows } = await client.query(
-      `UPDATE publications SET ${updateColumns.map((c, i) => `${c} = $${i + 1}`).join(", ")}, updated_at = NOW() WHERE id = $${updateColumns.length + 1} RETURNING *`,
-      [...updateColumns.map((c) => (c === "slug" ? slug : prepared[c])), id]);
+    const updateColumns = ["slug", "title", "excerpt", "content_markdown", "content_html", "category", "author_name",
+      "author_role", "featured_image_url", "featured_image_alt", "status", "featured", "reading_minutes",
+      "seo_title", "meta_description", "primary_keyword", "secondary_keywords", "related_phrases",
+      "jurisdiction", "legal_subject", "search_intent", "authorities", "hashtags", "source_file_name", "source_format",
+      "indexable", "published_at", "content_key"];
+    const legacy = bodyInLegacyColumns ? prepared.content_markdown : "";
+    const legacyHtml = bodyInLegacyColumns ? prepared.content_html : "";
+    const updateValues = [slug, prepared.title, prepared.excerpt, legacy, legacyHtml, prepared.category,
+      prepared.author_name, prepared.author_role, prepared.featured_image_url, prepared.featured_image_alt,
+      prepared.status, prepared.featured, prepared.reading_minutes, prepared.seo_title, prepared.meta_description,
+      prepared.primary_keyword, prepared.secondary_keywords, prepared.related_phrases, prepared.jurisdiction,
+      prepared.legal_subject, prepared.search_intent, prepared.authorities, prepared.hashtags, prepared.source_file_name,
+      prepared.source_format, prepared.indexable, prepared.published_at, contentKey];
+    await client.query(
+      `UPDATE publications SET ${updateColumns.map((c, i) => `${c} = $${i + 1}`).join(", ")}, updated_at = NOW() WHERE id = $${updateColumns.length + 1}`,
+      [...updateValues, id]);
     if (slug !== existing.slug) {
       await client.query("INSERT INTO publication_redirects (old_slug, article_id) VALUES ($1,$2) ON CONFLICT (old_slug) DO UPDATE SET article_id = EXCLUDED.article_id", [existing.slug, id]);
     }
     await client.query("COMMIT");
-    return normalise(rows[0]);
-  } catch (error) { try { await client.query("ROLLBACK"); } catch {} throw error; } finally { client.release(); }
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally { client.release(); }
+  const { rows } = await poolProvider().query(`${SELECT_ARTICLE} WHERE id = $1`, [id]);
+  return withContent({ row: normalise(rows[0]), env, fetchImpl });
 }
 
-export async function adminDelete({ poolProvider, id }) {
-  const { rows } = await poolProvider().query("DELETE FROM publications WHERE id = $1 RETURNING id", [id]);
-  return rows.length > 0;
+export async function adminDelete({ poolProvider, id, env = process.env, fetchImpl = fetch }) {
+  const { rows } = await poolProvider().query("SELECT content_key FROM publications WHERE id = $1", [id]);
+  const contentKey = rows[0]?.content_key;
+  const { rows: deleted } = await poolProvider().query("DELETE FROM publications WHERE id = $1 RETURNING id", [id]);
+  if (!deleted.length) return false;
+  if (contentKey) await deleteArticleContent({ contentKey, env, fetchImpl });
+  return true;
 }
 
 export async function analytics({ poolProvider }) {
   const [totals, byPlatform, top] = await Promise.all([
     poolProvider().query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='published')::int AS published, COALESCE(SUM(views),0)::bigint AS views FROM publications"),
     poolProvider().query("SELECT platform, kind, COUNT(*)::int AS count FROM publication_events WHERE created_at > NOW() - INTERVAL '30 days' GROUP BY platform, kind ORDER BY count DESC LIMIT 20"),
-    poolProvider().query(`${SELECT_ARTICLE} ORDER BY views DESC LIMIT 5`)
+    poolProvider().query(`${SELECT_METADATA} ORDER BY views DESC LIMIT 5`)
   ]);
   return { totals: { ...totals.rows[0], views: Number(totals.rows[0].views) }, by_platform: byPlatform.rows, top_articles: top.rows.map(normalise) };
 }
