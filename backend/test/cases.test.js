@@ -1,5 +1,6 @@
 // The public Case Portal: migration, validation, repository, public API,
-// administrator API, judgment-file storage and the server-rendered pages.
+// administrator API, judgment-file storage and the portal pages. `/cases/<slug>`
+// is the React portal itself, headed for the case it names.
 // Runs on PGlite (in-process PostgreSQL), no Neon, no network.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import {
   prepareCaseInput, parseCaseFilters, caseSlug, caseSeoTitle, caseMetaDescription,
   SAMPLE_CASES, CaseError
 } from "../src/services/cases/core.js";
-import { renderCasePage, renderCaseNotFound } from "../src/services/cases/render.js";
+import { renderCasePage, renderCaseNotFound } from "../src/services/cases/portalPage.js";
 import { saveCaseFile, readCaseFile, isPdfBuffer, safeFileName } from "../src/services/cases/storage.js";
 import { portalColumnsReady } from "../src/services/cases/columns.js";
 
@@ -296,49 +297,63 @@ test("the file helpers read back what they stored", async () => {
 });
 
 // ------------------------------------------------------------------ pages
-test("a case page carries the case, the PDF, Scholar tags and JSON-LD", async () => {
+const PORTAL_SHELL = { shellPath: new URL("../../cases/index.html", import.meta.url).pathname };
+
+test("a case page serves the React portal with the case in its head", async () => {
   const response = await fetch(`${base}/cases/donoghue-v-stevenson-1932`);
   assert.equal(response.status, 200);
   const html = await response.text();
+  // The one and only portal, not an older server-rendered page.
+  assert.match(html, /<div id="root"><\/div>/);
+  assert.match(html, /\/cases\/assets\/case-portal\.js/);
+  assert.doesNotMatch(html, /cases-detail\.css/, "the retired case page stylesheet is gone");
+  // ...with the case's own metadata in the first response.
   assert.match(html, /<title>Donoghue v Stevenson \[1932\] AC 562 - Case Summary, Facts and Ratio/);
   assert.match(html, /<meta name="citation_title" content="Donoghue v Stevenson">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/cases\/donoghue-v-stevenson-1932">/);
-  assert.match(html, /Material facts/);
-  assert.match(html, /href="\/cases-detail\.css"/);
-  assert.doesNotMatch(html, /href="\/cases\.css"/);
-  assert.match(html, /The neighbour principle/);
-  assert.match(html, /\/case-files\/donoghue-v-stevenson-1932\.pdf/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/example\.test\/cases\/donoghue-v-stevenson-1932">/);
   assert.match(html, /"@type":"BreadcrumbList"/);
-  assert.match(html, /This page is public/);
-  assert.equal((await fetch(`${base}/cases/no-such-case`)).status, 404);
+  assert.match(html, /"@type":"Article"/);
+  assert.match(html, /\/case-files\/donoghue-v-stevenson-1932\.pdf/);
+
+  const missing = await fetch(`${base}/cases/no-such-case`);
+  assert.equal(missing.status, 404);
+  const missingHtml = await missing.text();
+  assert.match(missingHtml, /<div id="root"><\/div>/, "an unpublished case still lands on the portal");
+  assert.match(missingHtml, /<meta name="robots" content="noindex, follow">/);
 });
 
 test("a case the administrator marked noindex is readable but not indexed", () => {
   const html = renderCasePage({
     record: { ...SAMPLE_CASES[0], slug: "sample", indexable: false },
-    related: [], env: ENV
+    env: ENV,
+    ...PORTAL_SHELL
   });
   assert.match(html, /noindex, follow/);
   assert.doesNotMatch(html, /index, follow, max-image-preview/);
+  assert.match(html, /<div id="root"><\/div>/, "the portal still opens the case");
 });
 
-test("every rendered value is escaped", () => {
+test("every case value written into the head is escaped", () => {
   const html = renderCasePage({
     record: {
       case_name: "<script>alert(1)</script>", citation: "\"><img src=x onerror=alert(1)>",
       summary: "<b>bold</b>", slug: "escaped-case", topics: ["<i>x</i>"], indexable: true
     },
-    related: [], env: ENV
+    env: ENV,
+    ...PORTAL_SHELL
   });
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<img src=x onerror/);
 });
 
-test("the detail not-found page directs readers back to the React portal", () => {
-  const html = renderCaseNotFound(ENV);
-  assert.match(html, /That case is not on the portal/);
-  assert.match(html, /href="\/cases\/"/);
+test("an unknown case keeps the reader inside the portal, unindexed", () => {
+  const html = renderCaseNotFound({ env: ENV, ...PORTAL_SHELL });
+  assert.match(html, /<title>Case not found \| Fire Counsel Ai Case Portal<\/title>/);
+  assert.match(html, /<meta name="robots" content="noindex, follow">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/cases\/">/);
+  assert.match(html, /<div id="root"><\/div>/, "the reader lands on the portal, not an old page");
 });
 
 test("an unreachable database still serves bundled sample detail pages", async () => {
@@ -351,7 +366,9 @@ test("an unreachable database still serves bundled sample detail pages", async (
   try {
     const detail = await fetch(`${local}/cases/${SAMPLE_CASES[0].slug}`);
     assert.equal(detail.status, 200, "a sample case page opens");
-    assert.match(await detail.text(), /Donoghue v Stevenson/, "a sample case still shows the design");
+    const html = await detail.text();
+    assert.match(html, /Donoghue v Stevenson/, "a sample case still reaches the portal with its title");
+    assert.match(html, /<div id="root"><\/div>/, "and it is the one React portal");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

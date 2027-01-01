@@ -10,8 +10,9 @@ Examiner, Study Center and Admin Studio retain their own authentication rules.
 /cases                    301 to /cases/ (canonical service-worker scope)
 /cases/                   React case portal shell
 /cases.html               301 to /cases/ (legacy alias)
-/cases/<slug>             server-rendered case detail on Express; static hosts
-                          can use the React clean-URL fallback
+/cases/<slug>             the React portal itself, its <head> written for that
+                          case (title, description, canonical, OG, Scholar,
+                          JSON-LD); 404 + noindex when the case is unpublished
 /case-files/<slug>.pdf    existing public judgment PDF route (retained)
 /cases/files/<slug>.pdf   same judgment PDF inside the portal worker scope
 /api/v1/public/cases      public JSON search (no token)
@@ -23,6 +24,34 @@ bundle to `cases/`. The Express website handler, development server and static
 hosting redirects serve that bundle. The old `cases.mjs` and `cases.css` browser
 implementation is retired. `admin-cases.mjs` remains the database-backed Admin
 Studio module; it is not the retired public case-page implementation.
+
+## Feeding the portal with cases
+
+Admin Studio → **Database cases** is the editor, but a fresh database does not
+have to start empty. `backend/data/case-seed.json` holds a starter set of
+landmark Nigerian and common-law cases (name, citation, court, year, subject,
+topics, keywords, headnote, facts, issues, decision, ratio), and
+`backend/scripts/seed-cases.js` writes them through the same validation the
+admin form uses.
+
+```sh
+npm --prefix backend run db:seed-cases              # insert missing cases
+npm --prefix backend run db:seed-cases -- --dry-run # show the plan, write nothing
+npm --prefix backend run db:seed-cases -- --update  # refresh rows that exist
+npm --prefix backend run db:seed-cases -- --draft   # import as drafts (not public)
+npm --prefix backend run db:seed-cases -- --file ./my-cases.json
+```
+
+It needs `DATABASE_URL`, the same Neon URL the API uses. The run is idempotent:
+a case is matched by its slug, or by case name + year so an older hand-made
+record is not duplicated, and is skipped unless `--update` is passed. Nothing is
+deleted, an existing `published_at` and view count are preserved, and every
+address is derived exactly like the admin form does (`caseSlug`), so
+`Donoghue v Stevenson [1932] AC 562` becomes `/cases/donoghue-v-stevenson-1932`.
+
+Seeded records are published but carry `verification_status = 'unverified'`.
+Verify each citation and holding in Admin Studio before students rely on it, and
+replace the seed file with your own when you have a curated list.
 
 ## Publishing and offline synchronization
 
@@ -55,15 +84,23 @@ The `/cases/files/<slug>.pdf` alias uses the same handler.
 ## Discovery
 
 `/sitemap.xml` continues to list the canonical `/cases/` entry and published case addresses.
-`robots.txt` and `llms.txt` continue to describe the portal. On Express,
-`/cases/<slug>` retains the established server-rendered title, metadata, full
-text, Scholar tags and JSON-LD. The React shell supplies the interactive listing
-and offline reader; static hosting retains its clean-URL fallback.
+`robots.txt` and `llms.txt` continue to describe the portal. One page serves the
+whole portal: `/cases/<slug>` returns the React portal shell from `cases/index.html`
+with the case title, meta description, canonical URL, Open Graph/Twitter tags,
+Google Scholar `citation_*` tags and `Article`/`BreadcrumbList` JSON-LD written
+into `<head>` by `backend/src/services/cases/portalPage.js`. The portal then opens
+that case from the address, so a shared or indexed link lands on the real case in
+the real portal rather than on a second, older page. The old server-rendered
+detail implementation (`backend/src/services/cases/render.js` and
+`cases-detail.css`) is deleted.
 
 ## Tests
 
 - `backend/test/cases.test.js`, migration, validation, API, full-text sync,
-  both PDF routes and server-rendered detail coverage (PGlite, no network).
+  both PDF routes and the `/cases/<slug>` portal page (PGlite, no network).
+- `backend/test/seed-cases.test.js`, the starter set seeds once, derives clean
+  addresses, never duplicates a case, refreshes on `--update`, writes nothing on
+  `--dry-run` and stays unpublished with `--draft` (PGlite, no network).
 - `tests/frontend/case-portal.test.mjs`, static bundle, allowlist, scoped
   worker, image paths, published-only student controls and database admin entry point.
 - `tests/browser/case-portal.spec.mjs`, authenticated admin publish/edit,
