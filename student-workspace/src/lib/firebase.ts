@@ -1,7 +1,7 @@
 // Single Fire Counsel Firebase Auth integration.
 // Students sign in ONCE via Fire Counsel's main /auth.html Google sign-in.
 // The student dashboard reads that exact same browser Firebase session on the
-// same Render origin — NO separate student-side login wall or auth gate.
+// same Render origin - NO separate student-side login wall or auth gate.
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
@@ -12,7 +12,7 @@ import {
 import { FIRE_COUNSEL_URL } from './fireCounselSite.ts';
 
 // Public web settings of Fire Counsel's Firebase project (same as
-// /firebase/firebase-config.mjs — including storageBucket, without which
+// /firebase/firebase-config.mjs, including storageBucket, without which
 // getStorage() throws storage/no-default-bucket and photo uploads fail).
 export const FIREBASE_STORAGE_BUCKET = 'fire-counsel.firebasestorage.app';
 const auth = getAuth(

@@ -52,7 +52,7 @@ function renderList() {
     return;
   }
   rows.innerHTML = courses.map((course) => `<tr>
-    <td><b>${escapeHTML(course.course_code || "—")}</b></td>
+    <td><b>${escapeHTML(course.course_code || "-")}</b></td>
     <td>${escapeHTML(course.title)}<br><small>${escapeHTML([universityName(course.university_id), course.academic_level, course.semester, course.academic_session].filter(Boolean).join(" · "))}</small></td>
     <td><span class="fc-state" data-ok="${course.is_published === true}">${course.is_published === true ? "VISIBLE TO STUDENTS" : "HIDDEN"}</span></td>
     <td><button class="button button-light" type="button" data-edit-course="${escapeHTML(course.id)}">Edit</button></td>

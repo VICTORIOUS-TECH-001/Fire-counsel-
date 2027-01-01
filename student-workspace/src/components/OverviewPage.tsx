@@ -150,14 +150,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const ringCirc = 2 * Math.PI * ringRadius;
   const ringOffset = ringCirc - (overallPct / 100) * ringCirc;
   const baseUrl = FIRE_COUNSEL_URL || '';
-  const createExamHallHref = `${baseUrl}/examiner?create=1&from=student`;
   const examHallHref = `${baseUrl}/examiner?from=student`;
 
   const flashcardsDue = dashboardStats?.flashcardsDue ?? study.reviewLoad.due;
   const authorDraftsCount = dashboardStats?.authorDrafts ?? 0;
   const aiMemoryCount = dashboardStats?.aiMemoryCount ?? study.memory.length;
 
-  // "Every Week" consistency tracker — real activity read from the student's own records.
+  // "Every Week" consistency tracker, real activity read from the student's own records.
   const [period, setPeriod] = useState<ConsistencyPeriod>(readStoredPeriod);
   const [periodOpen, setPeriodOpen] = useState(false);
   const periodRef = useRef<HTMLDivElement | null>(null);
@@ -252,16 +251,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     },
     {
       key: 'exam-hall',
-      title: 'Create Exam in Exam Hall',
+      title: 'Create Exam with AI',
       subtitle: 'Built & marked by Victorious AI',
       Icon: FileText,
-      href: createExamHallHref,
+      href: examHallHref,
     },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Student Dashboard Card — Fire Counsel neon black + flame orange */}
+      {/* Student Dashboard Card - Fire Counsel neon black + flame orange */}
       <section className="relative rounded-[26px] border-2 border-[#FF8C1A]/45 bg-white dark:border-[#FF8C1A] dark:bg-[#07070A] p-5 sm:p-7 space-y-6 shadow-[0_10px_34px_-16px_rgba(255,140,26,0.45)] dark:shadow-[0_0_58px_-12px_rgba(255,140,26,0.55),inset_0_1px_0_0_rgba(255,255,255,0.06)]">
         <div
           aria-hidden="true"
@@ -473,13 +472,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </section>
       )}
 
-      {/* Unified Fire Counsel Hub — 8 Cards */}
+      {/* Unified Fire Counsel Hub, 8 Cards */}
       <section aria-label="Fire Counsel Platform Hub" className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Study Coach & Memory', desc: `${aiMemoryCount} facts saved in Neon`, icon: Brain, action: () => onNavigate('coach') },
           { label: 'Law Library', desc: 'Cases, statutes & uploads', icon: BookOpen, action: () => onNavigate('library') },
           { label: 'Official Publications', desc: 'Legal articles & notes', icon: Scale, action: () => { window.location.href = `${baseUrl}/publications`; } },
-          { label: 'Built-in Exam Hall', desc: 'Create & sit exams with Victorious AI', icon: FileText, action: () => { window.location.href = `${baseUrl}/examiner?create=1&from=student`; } },
+          { label: 'Built-in Exam Hall', desc: 'Create & sit exams with Victorious AI', icon: FileText, action: () => { window.location.href = `${baseUrl}/examiner?from=student`; } },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -501,7 +500,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         })}
       </section>
 
-      {/* Fire Counsel Social — Direct Banner */}
+      {/* Fire Counsel Social - Direct Banner */}
       <section className="relative overflow-hidden rounded-2xl border border-[#FF8C1A]/40 bg-[#0B0B0D] text-white">
         <img
           src="./src/assets/images/fire-counsel-justice-bg.png"
@@ -516,7 +515,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FF8C1A]">Fire Counsel Social</p>
             <h2 className="font-display text-xl sm:text-2xl font-semibold mt-1">
-              Your real student community — clean, verified, in Fire Counsel orange
+              Your real student community, clean, verified, in Fire Counsel orange
             </h2>
             <p className="text-sm text-white/75 mt-1 leading-relaxed max-w-xl">
               Share legal insights, write with Victorious AI, join real Study Circles, and message fellow law students with your Fire Counsel account.
@@ -580,10 +579,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
               <div className="flex items-center gap-3 min-w-0">
                 <a
-                  href={createExamHallHref}
+                  href={examHallHref}
                   className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline whitespace-nowrap"
                 >
-                  + Create in Exam Hall
+                  + Create Exam with AI
                 </a>
                 <button
                   type="button"
@@ -641,14 +640,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               {mergedUpcoming.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-neutral-200 dark:border-white/10 p-5 text-center">
                   <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-3">
-                    No scheduled examinations yet. Create a Nigerian law examination right inside the built-in Examination Hall — Victorious AI builds and marks the entire paper.
+                    No scheduled examinations yet. Create a Nigerian law examination right inside the built-in Examination Hall - Victorious AI builds and marks the entire paper.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <a
-                      href={createExamHallHref}
+                      href={examHallHref}
                       className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]"
                     >
-                      <span>Create Exam in Exam Hall</span>
+                      <span>Create Exam with AI</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </a>
                     <a
@@ -754,7 +753,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
                     <span className="font-mono-tabular text-2xl font-bold text-neutral-900 dark:text-white">
-                      {subjectStats.length ? `${overallPct}%` : '–'}
+                      {subjectStats.length ? `${overallPct}%` : '-'}
                     </span>
                   </div>
                 </div>

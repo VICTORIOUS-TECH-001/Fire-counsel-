@@ -95,7 +95,7 @@ class PreviewTests(unittest.TestCase):
                 status, headers, body = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertIn("text/html", headers["Content-Type"])
-                self.assertIn(b"Fire Counsel Ai \xe2\x80\x94 Student Dashboard", body)
+                self.assertIn(b"Fire Counsel Ai - Student Dashboard", body)
         status, headers, body = self.request("/student-workspace/src/assets/images/fire-counsel-justice-bg.png")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "image/png")

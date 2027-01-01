@@ -1,7 +1,7 @@
 // The public Case Portal: migration, validation, repository, public API,
 // administrator API, judgment-file storage and the portal pages. `/cases/<slug>`
 // is the React portal itself, headed for the case it names.
-// Runs on PGlite (in-process PostgreSQL) — no Neon, no network.
+// Runs on PGlite (in-process PostgreSQL), no Neon, no network.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { once } from "node:events";
@@ -308,7 +308,7 @@ test("a case page serves the React portal with the case in its head", async () =
   assert.match(html, /\/cases\/assets\/case-portal\.js/);
   assert.doesNotMatch(html, /cases-detail\.css/, "the retired case page stylesheet is gone");
   // ...with the case's own metadata in the first response.
-  assert.match(html, /<title>Donoghue v Stevenson \[1932\] AC 562 — Case Summary, Facts and Ratio/);
+  assert.match(html, /<title>Donoghue v Stevenson \[1932\] AC 562 - Case Summary, Facts and Ratio/);
   assert.match(html, /<meta name="citation_title" content="Donoghue v Stevenson">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/cases\/donoghue-v-stevenson-1932">/);
   assert.match(html, /<meta property="og:url" content="https:\/\/example\.test\/cases\/donoghue-v-stevenson-1932">/);

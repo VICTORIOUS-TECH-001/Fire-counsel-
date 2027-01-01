@@ -24,7 +24,7 @@ import { formatWithRequestedDuration, resolveExamFormat, examFormatView } from "
 const RESEARCHER = `You are a meticulous legal research assistant using the configured web-search connector. Search the whole web (court and law-report websites, Nigerian legal databases, university repositories, law-firm notes, blogs and other secondary sources). Run several searches with different wording (party names, citation formats such as NWLR/SC/CA/LPELR, court, year, key phrases).
 Return concise research notes:
 1. Identity: correct name, full citation(s), court, date, judges if found.
-2. Facts, procedural history, issues, decision/holding, ratio, exceptions, later treatment — only what the sources support.
+2. Facts, procedural history, issues, decision/holding, ratio, exceptions, later treatment, only what the sources support.
 3. For EVERY statement give the source URL you actually used.
 4. Put anything from blogs, student notes, news or other secondary sources in a separate "SECONDARY SOURCES (unverified)" list.
 5. Say clearly what you could NOT find. Never invent a citation, quotation or URL.`;
@@ -39,17 +39,17 @@ Use confidence below 0.55 when the material could belong to more than one listed
 // Quick study tools that run through the chat allowance. The student's text
 // (or uploaded file) is the material; the instruction shapes the answer.
 export const CHAT_TASKS = {
-  mnemonics: { label: "Mnemonics", instruction: "TASK — MNEMONICS: Create memorable mnemonics (acronyms, rhymes or short stories) for the topic, list of elements or cases given. For each: the mnemonic in bold, what each letter/part stands for, the case or statutory authority for each element, and one line on how to use it in an exam answer. Finish with a 3-question self-test." },
-  summary: { label: "Summary", instruction: "TASK — SUMMARY: Summarise the material or judgment for exam revision. For a case use: Citation · Court · Facts · Issues · Holding · Ratio decidendi · Obiter · Significance. For notes use short headed sections with the key rules and authorities. End with 5 key takeaways." },
-  irac: { label: "IRAC answer", instruction: "TASK — PROBLEM QUESTION (IRAC): Answer the problem question like a top Nigerian law exam script: identify every Issue, state the Rule with authorities (cases and statutes), Apply them to the facts step by step (consider both sides), and Conclude for each issue. Add a short 'Marks boosters' list." },
-  flashcards: { label: "Flashcards", instruction: "TASK — FLASHCARDS: Make 10–20 question-and-answer flashcards from the material. Format each as '**Q:** …' then '**A:** …' (answers short, with the case or section). Mix definitions, elements, case facts → principle, and exceptions." },
-  compare: { label: "Compare cases", instruction: "TASK — COMPARE / DISTINGUISH: Compare the cases or doctrines given. Use a Markdown table (facts, issue, decision, ratio, court/year), then explain how they can be reconciled or distinguished and which binds a Nigerian court." },
-  statute: { label: "Explain a section", instruction: "TASK — STATUTE EXPLAINER: Explain the statutory or constitutional provision in plain English: what it says (quote it if you are sure of the wording, otherwise say so), its elements, exceptions/limits, leading Nigerian cases interpreting it, and a short exam example." },
-  essay: { label: "Essay plan", instruction: "TASK — ESSAY PLAN: Plan an essay answer: thesis, introduction points, 4–6 headed body sections each with the authorities to cite, counter-arguments, and a conclusion. Keep it in outline form the student can expand in the exam." },
-  explain: { label: "Explain simply", instruction: "TASK — EXPLAIN SIMPLY: Explain the topic or the uploaded notes/photo step by step in simple language for a law student, with one everyday example, the leading authorities, and a 3-question quick check at the end." },
-  marker: { label: "Mark my answer", instruction: "TASK — MARK MY ANSWER: You are a strict but encouraging Nigerian university law lecturer marking an exam script. The student's message (or attached photo of a handwritten script) contains the question and their answer; it may also include marking points. Respond with: 1) **Score: X / Y** — use the marks stated in the question, otherwise mark out of 20 — and the grade band (A–F); 2) **What you did well**; 3) **What was missing or wrong** — issues not spotted, rules misstated, and the cases and statutes that should have been cited; 4) **Structure and technique** (IRAC for problem questions, argument flow for essays, use of authority, time management); 5) **Model answer outline** the student can learn from; 6) **Three specific tips** for the next attempt. Be fair and specific. If no answer is given, say so and ask for it instead of inventing one." },
-  mock: { label: "Mock exam", instruction: "TASK — MOCK EXAM (JSON)." },
-  library: { label: "Course library", instruction: "TASK — COURSE LIBRARY ANSWER: Answer mainly from the FIRE COUNSEL Ai LIBRARY passages supplied, citing each point as [Library: title, p. N]. If the library does not cover something, say so clearly before adding general knowledge." }
+  mnemonics: { label: "Mnemonics", instruction: "TASK - MNEMONICS: Create memorable mnemonics (acronyms, rhymes or short stories) for the topic, list of elements or cases given. For each: the mnemonic in bold, what each letter/part stands for, the case or statutory authority for each element, and one line on how to use it in an exam answer. Finish with a 3-question self-test." },
+  summary: { label: "Summary", instruction: "TASK - SUMMARY: Summarise the material or judgment for exam revision. For a case use: Citation · Court · Facts · Issues · Holding · Ratio decidendi · Obiter · Significance. For notes use short headed sections with the key rules and authorities. End with 5 key takeaways." },
+  irac: { label: "IRAC answer", instruction: "TASK - PROBLEM QUESTION (IRAC): Answer the problem question like a top Nigerian law exam script: identify every Issue, state the Rule with authorities (cases and statutes), Apply them to the facts step by step (consider both sides), and Conclude for each issue. Add a short 'Marks boosters' list." },
+  flashcards: { label: "Flashcards", instruction: "TASK - FLASHCARDS: Make 10-20 question-and-answer flashcards from the material. Format each as '**Q:** …' then '**A:** …' (answers short, with the case or section). Mix definitions, elements, case facts → principle, and exceptions." },
+  compare: { label: "Compare cases", instruction: "TASK - COMPARE / DISTINGUISH: Compare the cases or doctrines given. Use a Markdown table (facts, issue, decision, ratio, court/year), then explain how they can be reconciled or distinguished and which binds a Nigerian court." },
+  statute: { label: "Explain a section", instruction: "TASK - STATUTE EXPLAINER: Explain the statutory or constitutional provision in plain English: what it says (quote it if you are sure of the wording, otherwise say so), its elements, exceptions/limits, leading Nigerian cases interpreting it, and a short exam example." },
+  essay: { label: "Essay plan", instruction: "TASK - ESSAY PLAN: Plan an essay answer: thesis, introduction points, 4-6 headed body sections each with the authorities to cite, counter-arguments, and a conclusion. Keep it in outline form the student can expand in the exam." },
+  explain: { label: "Explain simply", instruction: "TASK - EXPLAIN SIMPLY: Explain the topic or the uploaded notes/photo step by step in simple language for a law student, with one everyday example, the leading authorities, and a 3-question quick check at the end." },
+  marker: { label: "Mark my answer", instruction: "TASK - MARK MY ANSWER: You are a strict but encouraging Nigerian university law lecturer marking an exam script. The student's message (or attached photo of a handwritten script) contains the question and their answer; it may also include marking points. Respond with: 1) **Score: X / Y**, use the marks stated in the question, otherwise mark out of 20, and the grade band (A-F); 2) **What you did well**; 3) **What was missing or wrong**, issues not spotted, rules misstated, and the cases and statutes that should have been cited; 4) **Structure and technique** (IRAC for problem questions, argument flow for essays, use of authority, time management); 5) **Model answer outline** the student can learn from; 6) **Three specific tips** for the next attempt. Be fair and specific. If no answer is given, say so and ask for it instead of inventing one." },
+  mock: { label: "Mock exam", instruction: "TASK - MOCK EXAM (JSON)." },
+  library: { label: "Course library", instruction: "TASK - COURSE LIBRARY ANSWER: Answer mainly from the FIRE COUNSEL Ai LIBRARY passages supplied, citing each point as [Library: title, p. N]. If the library does not cover something, say so clearly before adding general knowledge." }
 };
 
 const MOCK_SETTER = `You set timed mock examinations for Nigerian law students. Use the student's notes, topic or uploaded pages (and any FIRE COUNSEL Ai LIBRARY passages supplied) to set fair, exam-standard questions. Respond with JSON only:
@@ -57,7 +57,7 @@ const MOCK_SETTER = `You set timed mock examinations for Nigerian law students. 
  {"type":"mcq","question":"...","options":["...","...","...","..."],"answer":0,"explanation":"why this is right, citing the case or section","marks":1},
  {"type":"essay","question":"essay or problem question (with facts for problem questions)","marks":10,"guide":"marking points: issues, rules and authorities a strong answer must cover"}
 ]}
-Rules: "answer" is the 0-based index of the single correct option; give exactly 4 options for MCQs, with plausible distractors; do not repeat questions; never invent case names or citations — use only well-known authorities you are sure of.`;
+Rules: "answer" is the 0-based index of the single correct option; give exactly 4 options for MCQs, with plausible distractors; do not repeat questions; never invent case names or citations, use only well-known authorities you are sure of.`;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const escapeLike = (value) => String(value || "").replace(/[\\%_]/g, "\\$&");
@@ -157,8 +157,8 @@ function quizMarkdown(quiz) {
     ? `**${i + 1}.** ${q.question} *(${q.marks} mark${q.marks === 1 ? "" : "s"})*\n\n${q.options.map((o, j) => `- ${letters[j]}. ${o}`).join("\n")}`
     : `**${i + 1}.** ${q.question} *(${q.marks} marks)*`).join("\n\n");
   const key = quiz.questions.map((q, i) => q.type === "mcq"
-    ? `${i + 1}. **${letters[q.answer]}** — ${q.explanation || ""}`
-    : `${i + 1}. Marking points: ${q.guide || "—"}`).join("\n");
+    ? `${i + 1}. **${letters[q.answer]}**, ${q.explanation || ""}`
+    : `${i + 1}. Marking points: ${q.guide || "-"}`).join("\n");
   return `## ${quiz.title}\n\n> ⏱ Time allowed: **${quiz.minutes} minutes** · Total: **${quiz.total_marks} marks**. ${quiz.instructions}\n\nOpen the **Exam Hall** to sit it with a countdown.\n\n${body}\n\n---\n\n### Answer key\n\n${key}`;
 }
 
@@ -166,7 +166,7 @@ const MAX_CASES = (env) => Math.min(Math.max(Number(env.AI_MAX_CASES_PER_RUN) ||
 const truncate = (value, max) => (String(value || "").length > max ? `${String(value).slice(0, max)}…` : String(value || ""));
 
 const STATUS_LABEL = {
-  verified: "CHECKED — page opens and mentions the case/topic",
+  verified: "CHECKED, page opens and mentions the case/topic",
   reachable: "page opens; case name not confirmed on the page",
   restricted: "site blocks automated checks; open manually to confirm"
 };
@@ -174,7 +174,7 @@ const STATUS_LABEL = {
 function sourceBlock(sources) {
   const usable = sources.filter((source) => source.status !== "broken");
   if (!usable.length) return "No checked web sources are available for this answer. Do not include any URL; state that verification links could not be obtained.";
-  return usable.map((source, index) => `[${index + 1}] ${source.title || "Untitled"} — ${source.url} (${STATUS_LABEL[source.status] || source.status})`).join("\n");
+  return usable.map((source, index) => `[${index + 1}] ${source.title || "Untitled"}, ${source.url} (${STATUS_LABEL[source.status] || source.status})`).join("\n");
 }
 
 function lengthNote(result) {
@@ -517,7 +517,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
 
   function caseBlock(excerpts) {
     if (!excerpts.length) return "";
-    return `FIRE COUNSEL Ai CASE PORTAL (cases published by the administrators from Neon). Cite them as [Case Portal: case name, citation]:\n${excerpts.map((row) => `#### ${row.case_name}${row.citation ? ` — ${row.citation}` : ""}${row.court ? ` (${row.court})` : ""}\n${row.content}`).join("\n\n")}`;
+    return `FIRE COUNSEL Ai CASE PORTAL (cases published by the administrators from Neon). Cite them as [Case Portal: case name, citation]:\n${excerpts.map((row) => `#### ${row.case_name}${row.citation ? `, ${row.citation}` : ""}${row.court ? ` (${row.court})` : ""}\n${row.content}`).join("\n\n")}`;
   }
 
   function libraryBlock(excerpts) {
@@ -546,7 +546,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
   // ---------------- modes ----------------
 
   // Chat must feel quick, but not so quick that a healthy answer is killed.
-  // Research and the writer get independent budgets, both inside the 120–180 s
+  // Research and the writer get independent budgets, both inside the 120-180 s
   // window recommended for a mobile connection to a free AI engine. The writer
   // budget is the one to raise if students still see timeouts:
   // AI_CHAT_WRITER_TIMEOUT_MS (or AI_RESPONSE_TIMEOUT_MS) on the API service.
@@ -567,9 +567,9 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     onProgress("writing");
     const saved = await instructions();
     const mockBackground = backgroundInstructions(saved, { intents: ["exam_generation"], text, json: true });
-    const answer = await gen({ json: true, system: mockBackground ? `${mockBackground}\n\nOUTPUT FOR THIS FEATURE (JSON only, exactly this shape — put any practice-question label inside the "instructions" field, not in each question):\n${MOCK_SETTER}` : MOCK_SETTER, messages: [{ role: "user", text: brief, attachments }], maxTokens: 12000, temperature: 0.5, timeoutMs: CHAT_WRITER_MS });
+    const answer = await gen({ json: true, system: mockBackground ? `${mockBackground}\n\nOUTPUT FOR THIS FEATURE (JSON only, exactly this shape, put any practice-question label inside the "instructions" field, not in each question):\n${MOCK_SETTER}` : MOCK_SETTER, messages: [{ role: "user", text: brief, attachments }], maxTokens: 12000, temperature: 0.5, timeoutMs: CHAT_WRITER_MS });
     const parsed = normalizeQuiz(parseJsonReply(answer.text), { type, count, minutes: quiz.minutes ?? null });
-    if (!parsed) throw new AiError(502, "Fire Counsel Ai could not build the mock exam this time. Please send it again — this was not counted.", "QUIZ_FAILED");
+    if (!parsed) throw new AiError(502, "Fire Counsel Ai could not build the mock exam this time. Please send it again, this was not counted.", "QUIZ_FAILED");
     return {
       content: quizMarkdown(parsed),
       sources: [],
@@ -632,7 +632,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       onProgress("reading");
       const extraction = await gen({ json: true, system: EXTRACTOR, messages: [{ role: "user", text: `Extract every case and authority from the attached pages.${query ? ` Student note: ${query}` : ""}`, attachments }], maxTokens: 6000, temperature: 0 });
       const parsed = parseJsonReply(extraction.text) || {};
-      subject = [parsed.subject, parsed.topic].filter(Boolean).join(" — ");
+      subject = [parsed.subject, parsed.topic].filter(Boolean).join(" - ");
       register = (Array.isArray(parsed.cases) ? parsed.cases : []).filter((item) => item && typeof item.name === "string" && item.name.trim()).slice(0, 60);
     }
     if (!register.length && query) register = [{ name: query, citation: "", proposition: "" }];
@@ -647,7 +647,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const perCase = await mapLimit(selected, researchParallel, async (item) => {
       const [found, r, passages] = await Promise.all([
         findCases(item.name),
-        research(`Research this case/authority for a Nigerian law student${subject ? ` (subject: ${subject})` : ""}: ${item.name}${item.citation ? ` — citation as printed: ${item.citation}` : ""}${item.proposition ? `. The textbook cites it for: ${item.proposition}` : ""}.`, [], { searchQuery: `${item.name}${item.citation ? ` ${item.citation}` : ""} case judgment ratio` }),
+        research(`Research this case/authority for a Nigerian law student${subject ? ` (subject: ${subject})` : ""}: ${item.name}${item.citation ? `, citation as printed: ${item.citation}` : ""}${item.proposition ? `. The textbook cites it for: ${item.proposition}` : ""}.`, [], { searchQuery: `${item.name}${item.citation ? ` ${item.citation}` : ""} case judgment ratio` }),
         libraryExcerpts(item.name, { limit: 3, maxChars: 6_000 })
       ]);
       finished += 1;
@@ -687,7 +687,7 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       library.length ? libraryBlock(library) : "",
       `WEB RESEARCH EXCERPTS PER CASE (provider and original retrieval time recorded below):\n${researched.map(({ item, research: r }) => `#### ${item.name}\n${r.ok ? `Provider: ${r.provider || "search"}; retrieved ${r.searchedAt}${r.cached ? " (reused)" : ""}\n${truncate(r.notes, 12000)}` : `Live web search failed (${r.error}). Mark this case UNVERIFIED and say no web source was obtained in this run.`}`).join("\n\n")}`,
       `CHECKED SOURCE LIST (server opened each link; cite only these):\n${sourceBlock(checked)}`,
-      remaining.length ? `NOT PROCESSED IN THIS RUN (daily processing limit of ${limit} cases per run): ${remaining.map((item) => item.name).join("; ")}. Keep them in the register marked "pending — run again" and tell the student to send "continue" to process them.` : ""
+      remaining.length ? `NOT PROCESSED IN THIS RUN (daily processing limit of ${limit} cases per run): ${remaining.map((item) => item.name).join("; ")}. Keep them in the register marked "pending, run again" and tell the student to send "continue" to process them.` : ""
     ].filter(Boolean).join("\n\n");
     const messages = [...history.slice(-4), { role: "user", text: brief, attachments }];
     onProgress("writing");
@@ -725,10 +725,10 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
     const brief = [
       `STUDENT REQUEST: Build exam-ready notes${options.topic ? ` on: ${options.topic}` : ""} from the supplied material.`,
       course ? `COURSE: ${courseLabel(course)}` : "COURSE: not specified (do not invent a course code).",
-      `QUESTION BANK REQUESTED: ${options.questionBank ? "YES — include it at the front" : "NO"}`,
-      `EXTERNAL RESEARCH AUTHORISED: ${options.allowResearch ? "YES — research notes below; label anything not from the student's material" : "NO — use only the supplied material"}`,
+      `QUESTION BANK REQUESTED: ${options.questionBank ? "YES, include it at the front" : "NO"}`,
+      `EXTERNAL RESEARCH AUTHORISED: ${options.allowResearch ? "YES, research notes below; label anything not from the student's material" : "NO, use only the supplied material"}`,
       text ? `STUDENT'S TYPED NOTES / LECTURER MATERIAL:\n${truncate(text, 60000)}` : "",
-      questions.length ? `PAST EXAMINATION QUESTIONS SUPPLIED (from the FIRE COUNSEL Ai database for this course):\n${formatProfile(questions).text}` : "PAST EXAMINATION PAPERS: none supplied — say so in that section; do not invent questions.",
+      questions.length ? `PAST EXAMINATION QUESTIONS SUPPLIED (from the FIRE COUNSEL Ai database for this course):\n${formatProfile(questions).text}` : "PAST EXAMINATION PAPERS: none supplied, say so in that section; do not invent questions.",
       library.length ? libraryBlock(library) : "",
       researchResult?.ok ? `RESEARCH NOTES:\n${truncate(researchResult.notes, 15000)}\n\nCHECKED SOURCES:\n${sourceBlock(checked)}` : ""
     ].filter(Boolean).join("\n\n");
@@ -813,16 +813,16 @@ export function createStudio({ db, env = process.env, generate = defaultGenerate
       profile
         ? `PAST-QUESTION FORMAT PROFILE for this course: ${profile.papers} paper(s) (${profile.years.join(", ")}); about ${profile.questionsPerPaper} question(s) per paper; marks used: ${profile.marks.join(", ") || "not recorded"}; paper duration: ${profile.durations.map((d) => `${d} min`).join(", ") || "not recorded"}.\nCopy this format exactly (rubric/instructions, numbering, marks, time, essay/problem content mix, style and length of facts). Every question is stored as type "essay" or "mcq".\n\nPAST QUESTIONS FOR THIS COURSE (verbatim):\n${profile.text}`
         : "PAST QUESTIONS: none are stored for this course yet. Say so at the top, then use a standard Nigerian university law examination format and label it as a generic format.",
-      `REQUIRED EXAM HALL FORMAT — comply exactly: Produce ${format.question_count} numbered questions. Total duration: ${Math.round(format.duration_seconds / 60)} minutes. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Students answer exactly ${format.answer_count} questions total${format.required_question_number == null ? "" : `, including Question ${format.required_question_number}`}. Total marks for the selected answers: ${format.required_question_number == null ? format.other_question_marks * format.answer_count : format.required_question_marks + format.other_question_marks * (format.answer_count - 1)}. Include a clear title, time allowed, total marks, explicit instructions, and a separate answer guide after all questions. Exam Hall institution format: ${format.institution_name}. Do not alter this allocation to match source material.`,
+      `REQUIRED EXAM HALL FORMAT, comply exactly: Produce ${format.question_count} numbered questions. Total duration: ${Math.round(format.duration_seconds / 60)} minutes. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Students answer exactly ${format.answer_count} questions total${format.required_question_number == null ? "" : `, including Question ${format.required_question_number}`}. Total marks for the selected answers: ${format.required_question_number == null ? format.other_question_marks * format.answer_count : format.required_question_marks + format.other_question_marks * (format.answer_count - 1)}. Include a clear title, time allowed, total marks, explicit instructions, and a separate answer guide after all questions. Exam Hall institution format: ${format.institution_name}. Do not alter this allocation to match source material.`,
       count && count !== format.question_count ? `The student's requested count (${count}) differs from the institution's required Exam Hall count; use ${format.question_count}.` : "",
       `STUDENT'S NOTES / SOURCE MATERIAL TO SET QUESTIONS FROM:\n${truncate(text, 60000) || "(see attached files)"}`,
       library.length ? `${libraryBlock(library)}\n(Use these course passages only to keep the questions within this course's syllabus.)` : ""
     ].filter(Boolean).join("\n\n");
     onProgress("writing");
     const system = composeSystem("question_setter", custom, "", background(saved, text, routing));
-    const examHallFormat = `EXAM HALL OUTPUT CONTRACT — return valid JSON only, with this exact shape and no markdown fences or prose outside it:
+    const examHallFormat = `EXAM HALL OUTPUT CONTRACT, return valid JSON only, with this exact shape and no markdown fences or prose outside it:
 {"title":"short paper title","instructions":"candidate instructions","questions":[{"type":"essay","question":"complete question wording","marks":${format.required_question_marks},"guide":"marking points and authorities"}]}
-Create exactly ${format.question_count} complete questions. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Candidates answer exactly ${format.answer_count} questions. Do not add/remove/subdivide numbered questions. Write essay/problem questions as JSON type "essay"; use JSON type "mcq" only when the course format clearly calls for MCQs. Every question's type MUST be exactly "essay" or "mcq" — never "problem", "theory" or "multiple-choice". For each MCQ provide exactly four options, a zero-based answer index, and a brief explanation. Include a useful marking guide for essay questions. Never invent a past-question source or case citation. The application enforces the marks, duration, institution and instructions; do not improvise these values.`;
+Create exactly ${format.question_count} complete questions. Question ${format.required_question_number} is mandatory and worth ${format.required_question_marks} marks; each other question is worth ${format.other_question_marks} marks. Candidates answer exactly ${format.answer_count} questions. Do not add/remove/subdivide numbered questions. Write essay/problem questions as JSON type "essay"; use JSON type "mcq" only when the course format clearly calls for MCQs. Every question's type MUST be exactly "essay" or "mcq", never "problem", "theory" or "multiple-choice". For each MCQ provide exactly four options, a zero-based answer index, and a brief explanation. Include a useful marking guide for essay questions. Never invent a past-question source or case citation. The application enforces the marks, duration, institution and instructions; do not improvise these values.`;
     // Keep the Exam Hall output request within a conservative `auto` engine
     // budget. The provider adapter retries malformed JSON once; this second
     // pass repairs parseable JSON that violates the Exam Hall question schema.

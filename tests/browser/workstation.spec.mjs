@@ -23,7 +23,7 @@ async function fixture(page, { user = admin, result = {}, onPoll, onSave, onDocu
     }
     if (path === "/api/v1/admin/database/catalog") return json(route, { data: catalog });
     if (path.includes("/database/options/courses")) return json(route, { data: [{ id: courseId, label: "LAW 201 · Contract" }] });
-    if (path.includes("/database/options/materials")) return json(route, { data: [{ id: materialId, label: "Original notes — keep previous versions" }] });
+    if (path.includes("/database/options/materials")) return json(route, { data: [{ id: materialId, label: "Original notes - keep previous versions" }] });
     if (path.includes("/database/options/")) return json(route, { data: [] });
     if (path === "/api/v1/admin/documents/usage") return json(route, { data: { used_bytes: 0, budget_bytes: 350 * 1048576, files: 0, max_file_bytes: 25 * 1048576, ocr: { ai: true } } });
     if (path === "/api/v1/admin/documents") return onDocuments ? onDocuments(route) : json(route, { data: [] });

@@ -1,4 +1,4 @@
-# Privacy Policy — DRAFT for review
+# Privacy Policy - DRAFT for review
 
 > **Draft of 24 December 2026. Not in force and not published on the website.**
 > Words in **[square brackets]** must be filled in or confirmed by the owner. The facts come from the code of this repository; anything decided outside it could not be checked. Please have a lawyer read it before it is published.

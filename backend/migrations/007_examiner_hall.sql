@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS exam_formats (
 );
 
 -- The owner's approved UNN default: Q1 is mandatory at 24 marks, plus any
--- two of Q2–Q5 at 23 marks each (70 marks total).
+-- two of Q2-Q5 at 23 marks each (70 marks total).
 INSERT INTO exam_formats (
   format_key, institution_name, institution_match, question_count, answer_count,
   duration_seconds, required_question_number, required_question_marks,
@@ -29,7 +29,7 @@ INSERT INTO exam_formats (
 ) VALUES (
   'unn', 'University of Nigeria, Nsukka (UNN)', 'university of nigeria|(^|[^a-z])unn([^a-z]|$)',
   5, 3, 7200, 1, 24, 23,
-  'Answer Question 1 and any TWO other questions. Each of Questions 2–5 carries 23 marks; Question 1 carries 24 marks. The examination lasts two hours.'
+  'Answer Question 1 and any TWO other questions. Each of Questions 2-5 carries 23 marks; Question 1 carries 24 marks. The examination lasts two hours.'
 ) ON CONFLICT (format_key) DO NOTHING;
 INSERT INTO exam_formats (
   format_key, institution_name, institution_match, question_count, answer_count,
@@ -37,7 +37,7 @@ INSERT INTO exam_formats (
   other_question_marks, instructions
 ) VALUES (
   'default', 'Fire Counsel Ai examination', '.*', 5, 3, 7200, 1, 24, 23,
-  'Answer Question 1 and any TWO other questions. Each of Questions 2–5 carries 23 marks; Question 1 carries 24 marks. The examination lasts two hours.'
+  'Answer Question 1 and any TWO other questions. Each of Questions 2-5 carries 23 marks; Question 1 carries 24 marks. The examination lasts two hours.'
 ) ON CONFLICT (format_key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS exams (

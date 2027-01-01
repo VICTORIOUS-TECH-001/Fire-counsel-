@@ -204,7 +204,7 @@ export function createSasRouter({
 
   // Bulk activate/deactivate every institution (optionally scoped to one
   // verification status). Lets a curator who has reviewed the directory open or
-  // close all reviewed institutions in a single action — the "Enable all
+  // close all reviewed institutions in a single action, the "Enable all
   // universities" control in the SAS portal. Never invented or silently
   // overwritten: it only flips the existing is_active flag.
   router.post("/institutions/bulk-status", (req, res) => withDb(req, res, "sas.manage_institutions", async (db, actor) => {

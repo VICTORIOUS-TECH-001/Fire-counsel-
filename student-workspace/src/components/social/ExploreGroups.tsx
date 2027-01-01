@@ -240,7 +240,7 @@ export const GroupsView: React.FC<GroupsProps> = ({ groups, meId, posts, profile
         <div className="rounded-2xl border border-[#FF8C1A]/35 bg-[#FF8C1A]/[0.05] p-4 space-y-3">
           <div>
             <label className={labelCls}>Group name</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. UNILAG Law 300 Level — Contract Sprint" className={inputCls} maxLength={120} />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. UNILAG Law 300 Level - Contract Sprint" className={inputCls} maxLength={120} />
           </div>
           <div>
             <label className={labelCls}>What is this group for?</label>
@@ -256,8 +256,8 @@ export const GroupsView: React.FC<GroupsProps> = ({ groups, meId, posts, profile
             <div>
               <label className={labelCls}>Visibility</label>
               <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'public' | 'private')} className={inputCls}>
-                <option value="public">Public — anyone can join</option>
-                <option value="private">Private — admins approve requests</option>
+                <option value="public">Public, anyone can join</option>
+                <option value="private">Private, admins approve requests</option>
               </select>
             </div>
           </div>

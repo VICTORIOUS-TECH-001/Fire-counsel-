@@ -1,4 +1,4 @@
-# FIRE COUNSEL Ai — legal learning PWA
+# FIRE COUNSEL Ai, legal learning PWA
 
 “Ignite your legal intelligence.” An AI-powered Nigerian law-student platform with a public homepage, AI legal studio, voice-guided examinations, legal library, Google-only Firebase sign-in, student profiles, and a server-authorized Neon content editor.
 
@@ -40,7 +40,7 @@ The website listens on `0.0.0.0:8080`; the API listens on `0.0.0.0:4000`. On you
 | Results Centre | `/exam-results.html` | Google sign-in required; receipts, marks and examiner reports of your own examinations |
 | Account access | `/auth.html` | Google-only sign-in; no email/password form or unsigned continuation |
 | Student profile | `/complete-profile.html` | Self-service student registration, Fire Counsel Student ID, name edits and installation status; no courses/payments required |
-| Admin studio | `/admin.html` | Website draft → preview → publish, document uploads (PDF/Word/photos), Database data, AI settings — all server-protected |
+| Admin studio | `/admin.html` | Website draft → preview → publish, document uploads (PDF/Word/photos), Database data, AI settings, all server-protected |
 | API and environment health | `/api/health` | Public readiness: `ok`, `status` and the Neon connection status. Allowlisted setting states (presence only) are admin-only at `/api/v1/admin/health` |
 
 An admin-first preview is available with `npm run dev:admin` on port 8093. Both preview servers use the same restricted file server and loopback-only API proxy. Optional port overrides:
@@ -135,7 +135,7 @@ Never paste provider keys into a static page, localStorage, site JSON, Firestore
 
 Brand artwork, photograph credits and source links are in [assets/images/README.md](assets/images/README.md). No live Firebase/Neon writes, rule deployment, account creation, admin-claim change, AI call, cloud upload/delete, payment, billing change or deployment was performed during the local status check.
 
-## Testing materials — owner supplied only
+## Testing materials, owner supplied only
 
 This rule governs test evidence, including the new online-search regressions: use synthetic provider replies or owner-supplied material, never real student work or fetched legal content. The provider adapters do not authorize copying files from other repositories or changing the existing IndexedDB/installation policies. Live provider authentication and quota checks are separate owner-operated deployment steps.
 

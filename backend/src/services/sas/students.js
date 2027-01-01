@@ -22,7 +22,7 @@ const USERNAME_RE = /^[a-zA-Z0-9._-]{3,30}$/;
 
 /**
  * Matches the migration-019 CHECK expression exactly:
- * upper(regexp_replace(username, '[^a-zA-Z0-9]+', ' ', 'g')) — so "John.Doe",
+ * upper(regexp_replace(username, '[^a-zA-Z0-9]+', ' ', 'g')), so "John.Doe",
  * "john_doe" and "JOHN-DOe" share one normalised key. Usernames are limited to
  * [a-zA-Z0-9._-]{3,30}, so this key can never gain leading or trailing spaces.
  */
@@ -33,7 +33,7 @@ export function normaliseUsername(username) {
 export function validateUsername(username, { taken } = {}) {
   const clean = String(username ?? "").trim();
   if (!USERNAME_RE.test(clean)) {
-    throw new RegistrationError(400, "Username must be 3–30 characters: letters, numbers, dot, dash or underscore.", "VALIDATION_ERROR", { username: true });
+    throw new RegistrationError(400, "Username must be 3-30 characters: letters, numbers, dot, dash or underscore.", "VALIDATION_ERROR", { username: true });
   }
   const normalised = normaliseUsername(clean);
   const folded = normalised.toLowerCase();

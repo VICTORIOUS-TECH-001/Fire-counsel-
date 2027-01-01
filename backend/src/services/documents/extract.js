@@ -315,12 +315,12 @@ export async function extractDocument({ buffer, mimeType, name = "document" }, {
     let done = 0;
     let lastAdminError;
     for (const group of groups) {
-      onProgress(`Reading scanned pages ${group[0]}–${group.at(-1)} of ${pageCount} with AI…`);
+      onProgress(`Reading scanned pages ${group[0]}-${group.at(-1)} of ${pageCount} with AI…`);
       try {
         const data = await pdfSubset(source, group);
         const read = await aiTranscribe({ data, mimeType: "application/pdf", name, firstPage: group[0], count: group.length }, { env, generate });
         provider = provider || read.provider;
-        if (read.truncated) warnings.push(`Pages ${group[0]}–${group.at(-1)} may be cut short (the AI reply hit its length limit).`);
+        if (read.truncated) warnings.push(`Pages ${group[0]}-${group.at(-1)} may be cut short (the AI reply hit its length limit).`);
         for (const page of read.pages) {
           const target = byNumber.get(page.page);
           if (target) target.text = target.text && !isEmptyPage(target) ? `${target.text}\n${page.text}` : page.text;
@@ -329,7 +329,7 @@ export async function extractDocument({ buffer, mimeType, name = "document" }, {
       } catch (error) {
         if (error.code?.startsWith("ADMIN_")) lastAdminError = error;
         if (error instanceof AiError && error.code === "AI_NOT_CONFIGURED") throw notConfigured();
-        warnings.push(`Pages ${group[0]}–${group.at(-1)} could not be read by the AI (${error.code || "error"}). Retry later to fill them in.`);
+        warnings.push(`Pages ${group[0]}-${group.at(-1)} could not be read by the AI (${error.code || "error"}). Retry later to fill them in.`);
       }
     }
     if (!done && allScanned) {

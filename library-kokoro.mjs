@@ -1,4 +1,4 @@
-// Fire Counsel Library — what the Kokoro voices need to know about text.
+// Fire Counsel Library, what the Kokoro voices need to know about text.
 //
 // Kokoro-82M (Apache-2.0, hexgrad) turns phonemes into speech. This file turns
 // a sentence into the numbers the model reads; the text rules follow kokoro-js
@@ -53,7 +53,7 @@ export const KOKORO_FILES = {
   },
   // The WebGPU engine: the same onnxruntime build with the WebGPU bindings
   // (JSEP) baked in. Only fetched when the device really offers WebGPU, and
-  // never needed for reading — WASM alone always works.
+  // never needed for reading - WASM alone always works.
   engineWebGPU: {
     url: `${CDN}onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.jsep.wasm`,
     sources: [`${CDN}onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.jsep.wasm`],
@@ -68,7 +68,7 @@ const total = (files) => files.reduce((sum, { bytes }) => sum + bytes, 0);
 /**
  * The files of the first download: the model, one engine and the voice that
  * was chosen (the first voice when none was). Other voices are fetched later,
- * only when a student picks them — half a megabyte each, never ten at once.
+ * only when a student picks them, half a megabyte each, never ten at once.
  */
 export function requiredFiles(voiceId = DEFAULT_VOICE_ID) {
   const voice = KOKORO_FILES.voices.find(({ id }) => id === voiceId) || KOKORO_FILES.voices[0];
@@ -91,7 +91,7 @@ export const KOKORO_SAMPLE_RATE = 24000;
 // Letters of the model's alphabet, in the order of its config.json; numbers
 // skip where the model has no letter.
 const VOCABULARY = new Map(Object.entries({
-  ";": 1, ":": 2, ",": 3, ".": 4, "!": 5, "?": 6, "—": 9, "…": 10, '"': 11, "(": 12, ")": 13, "“": 14, "”": 15, " ": 16, "\u0303": 17,
+  ";": 1, ":": 2, ",": 3, ".": 4, "!": 5, "?": 6, "\u2014": 9, "…": 10, '"': 11, "(": 12, ")": 13, "“": 14, "”": 15, " ": 16, "\u0303": 17,
   "ʣ": 18, "ʥ": 19, "ʦ": 20, "ʨ": 21, "ᵝ": 22, "\uab67": 23, A: 24, I: 25, O: 31, Q: 33, S: 35, T: 36, W: 39, Y: 41, "ᵊ": 42,
   a: 43, b: 44, c: 45, d: 46, e: 47, f: 48, h: 50, i: 51, j: 52, k: 53, l: 54, m: 55, n: 56, o: 57, p: 58, q: 59, r: 60, s: 61, t: 62, u: 63, v: 64, w: 65, x: 66, y: 67, z: 68,
   "ɑ": 69, "ɐ": 70, "ɒ": 71, "æ": 72, "β": 75, "ɔ": 76, "ɕ": 77, "ç": 78, "ɖ": 80, "ð": 81, "ʤ": 82, "ə": 83, "ɚ": 85, "ɛ": 86, "ɜ": 87, "ɟ": 90, "ɡ": 92, "ɥ": 99, "ɨ": 101, "ɪ": 102, "ʝ": 103,
@@ -144,7 +144,7 @@ const speakDecimal = (match) => { const [whole, part] = match.split("."); return
 export function normalizeForSpeech(text) {
   // The pronunciation dictionary speaks first, so its respellings then go
   // through every rule below exactly like the words around them. It only ever
-  // changes how a word is said — the text on the page is never touched.
+  // changes how a word is said, the text on the page is never touched.
   let out = applyPronunciation(String(text || "").replace(/\s+/g, " "));
   for (const [pattern, words] of LEGAL_WORDS) out = out.replace(pattern, words);
   return out
@@ -155,13 +155,13 @@ export function normalizeForSpeech(text) {
     .replace(/(?<=\d),(?=\d)/g, "")
     .replace(/[$£]\d+(?:\.\d+)?(?: hundred| thousand| (?:[bm]|tr)illion)*\b|[$£]\d+\.\d\d?\b/gi, speakMoney)
     .replace(/\d*\.\d+/g, speakDecimal)
-    .replace(/(?<=\d)[-–](?=\d)/g, " to ").replace(/(?<=\d)S/g, " S")
+    .replace(/(?<=\d)[-\u2013](?=\d)/g, " to ").replace(/(?<=\d)S/g, " S")
     .replace(/(?<=[BCDFGHJ-NP-TV-Z])'?s\b/g, "'S").replace(/(?<=X')S\b/g, "s")
     .replace(/(?:[A-Za-z]\.){2,} [a-z]/g, (match) => match.replace(/\./g, "-")).replace(/(?<=[A-Z])\.(?=[A-Z])/gi, "-")
     .replace(/ {2,}/g, " ").trim();
 }
 
-const PUNCTUATION = /(\s*[;:,.!?¡¿—…"«»“”(){}[\]]+\s*)+/g;
+const PUNCTUATION = /(\s*[;:,.!?¡¿\u2014…"«»“”(){}[\]]+\s*)+/g;
 /**
  * Phonemes of a sentence. `phonemize` is espeak-ng: (text, language) → words.
  * Punctuation is kept beside it, because the voice pauses there.
@@ -180,7 +180,7 @@ export async function toPhonemes(text, voice, phonemize) {
   out = out
     .replace(/kəkˈoːɹoʊ/g, "kˈoʊkəɹoʊ").replace(/kəkˈɔːɹəʊ/g, "kˈəʊkəɹəʊ")
     .replace(/ʲ/g, "j").replace(/r/g, "ɹ").replace(/x/g, "k").replace(/ɬ/g, "l")
-    .replace(/(?<=[a-zɹː])(?=hˈʌndɹɪd)/g, " ").replace(/ z(?=[;:,.!?¡¿—…"«»“” ]|$)/g, "z")
+    .replace(/(?<=[a-zɹː])(?=hˈʌndɹɪd)/g, " ").replace(/ z(?=[;:,.!?¡¿\u2014…"«»“” ]|$)/g, "z")
     .replace(/«/g, "(").replace(/»/g, ")");
   return (british ? out : out.replace(/(?<=nˈaɪn)ti(?!ː)/g, "di")).trim();
 }
@@ -191,7 +191,7 @@ export function toTokens(phonemes) {
   return [0, ...tokens.slice(0, MAX_TOKENS), 0];
 }
 
-/** How many tokens a phoneme string would become — what the voice can say. */
+/** How many tokens a phoneme string would become, what the voice can say. */
 const tokenCount = (phonemes) => [...phonemes].reduce((sum, letter) => sum + (VOCABULARY.has(letter) ? 1 : 0), 0);
 
 /**
@@ -231,7 +231,7 @@ export const styleOffset = (tokens) => 256 * Math.min(Math.max(tokens.length - 2
 
 /**
  * Tokens of the engine warm-up: pad, "A", pad. Every entry must be a BigInt
- * literal — mixing in a plain number ([0, 24n, 0n]) makes BigInt64Array.from
+ * literal, mixing in a plain number ([0, 24n, 0n]) makes BigInt64Array.from
  * throw "Cannot convert 0 to a BigInt" in V8, which stopped the engine at
  * startup, so no Kokoro voice ever read a sentence.
  */

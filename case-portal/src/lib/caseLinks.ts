@@ -1,6 +1,6 @@
 // Deep links for one case.
 //
-// Every case has exactly one public address — /cases/<slug> — and it is the
+// Every case has exactly one public address - /cases/<slug>, and it is the
 // same address the server-rendered page (backend/src/services/cases/render.js)
 // advertises as canonical. The portal therefore:
 //
@@ -140,19 +140,19 @@ function clamp(text: string, limit: number): string {
   return `${clean.slice(0, limit - 1).replace(/[\s,;:.-]+$/, '')}…`;
 }
 
-/** The title search engines show for a case — mirrors the server renderer. */
+/** The title search engines show for a case, mirrors the server renderer. */
 export function caseSeoTitle(legalCase: LegalCase): string {
   const citation = legalCase.citation ? ` ${legalCase.citation}` : '';
-  return `${legalCase.title}${citation} — Case Summary, Facts and Ratio | ${SITE_NAME}`;
+  return `${legalCase.title}${citation} - Case Summary, Facts and Ratio | ${SITE_NAME}`;
 }
 
-/** The meta description for a case — the student-facing headnote first. */
+/** The meta description for a case, the student-facing headnote first. */
 export function caseSeoDescription(legalCase: LegalCase): string {
   const source = legalCase.headlinePrinciple || legalCase.summaryHook || legalCase.ratio || legalCase.facts[0] || '';
   const description = clamp(source, 158);
   if (description) return description;
   const citation = legalCase.citation ? ` (${legalCase.citation})` : '';
-  return `${legalCase.title}${citation} — facts, legal issues, decision and ratio decidendi on the ${SITE_NAME} Case Portal.`;
+  return `${legalCase.title}${citation}, facts, legal issues, decision and ratio decidendi on the ${SITE_NAME} Case Portal.`;
 }
 
 function caseJsonLd(legalCase: LegalCase, url: string, description: string): string {

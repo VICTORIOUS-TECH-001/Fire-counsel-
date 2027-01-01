@@ -1,5 +1,5 @@
 // Every example phrase in the two intent specifications (Render Free directive
-// Parts 4–5 and Exam Intent & Synchronized Examiner v2.0 Part 2) is a test.
+// Parts 4-5 and Exam Intent & Synchronized Examiner v2.0 Part 2) is a test.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyPrompt, opensExaminerDraft } from "../src/services/intelligence/promptIntent.js";

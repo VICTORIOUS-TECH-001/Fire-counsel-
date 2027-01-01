@@ -1,4 +1,4 @@
-/* Sign-in gate (auth-gate.mjs) — extracted from integrations.css so every
+/* Sign-in gate (auth-gate.mjs), extracted from integrations.css so every
    private page can carry the same lock screen without the study shell styles.
    Backgrounds and the flame mask are resolved relative to this stylesheet.
    */

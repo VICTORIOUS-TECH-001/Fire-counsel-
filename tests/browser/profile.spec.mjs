@@ -15,7 +15,7 @@ test("complete-profile shows the Google identity and says so when registration i
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/complete-profile.html");
   // The account is recognised and shown, but no form is offered that could not
-  // be saved — and the student is told why.
+  // be saved, and the student is told why.
   await expect(page.locator("#cp-email")).toHaveText(google.email);
   await expect(page.locator("#cp-status")).toContainText("not open yet");
   await expect(page.locator("#cp-status")).toHaveAttribute("data-code", "STUDENT_PROFILES_DISABLED");

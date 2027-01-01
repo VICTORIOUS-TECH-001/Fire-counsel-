@@ -1,5 +1,5 @@
-// A student edits their own profile — on the dashboard Student Profile card and
-// on the Fire Counsel Social "My profile" page — and the edit is still there
+// A student edits their own profile, on the dashboard Student Profile card and
+// on the Fire Counsel Social "My profile" page, and the edit is still there
 // after the reload.
 //
 // Each of these failed in production:

@@ -18,7 +18,7 @@ Firestore has no fixed table schema. A collection/document is materialized by th
 
 A policy document should start inactive and unset until the administrator chooses every count and reset period. `limit: 0` can mean disabled. A blank limit must not mean unlimited. The API should reject an active policy with an unset limit or period. The admin preview has no preset quota numbers.
 
-Example shape only — this is not a database record and contains no selected values:
+Example shape only, this is not a database record and contains no selected values:
 
 ```json
 {
@@ -38,7 +38,7 @@ Example shape only — this is not a database record and contains no selected va
 
 Individual overrides should be validated on the server, clamped so an effective allowance cannot go below zero, and recorded in the audit log. Usage must be checked and incremented atomically on the server before each billable/provider request. The client must never choose its own plan, counters, or admin status. A student's account page should call a token-protected `/api/v1/me` endpoint which returns only that student's safe plan and feature usage summary.
 
-## `siteContent/public` — homepage content and slides
+## `siteContent/public`, homepage content and slides
 
 The admin studio (**Pages & JSON → Publish** and **Restore this version**) calls **POST `/api/v1/admin/site/firebase`** with a freshly checked Google/admin token. The API verifies that token (including revocation), requires `admin: true`, validates the entire shared schema, checks the requested project against its configured Admin SDK project, and writes only `siteContent/public` using the Firebase Admin SDK. It owns both metadata fields and enforces a 512 KiB UTF-8 byte cap in addition to the shared 200,000-character cap. This path does not require Neon. Full 12-slide/8-link validation exceeded Firestore's 1,000-expression limit, so the fix moves enforcement to the protected server rather than lowering limits or weakening validation. The homepage (`site.js`) reads it first and falls back to `data/site-content.json` (Neon on the API host, otherwise bundled) when Firebase is unconfigured, unreachable, or the document fails read-side validation. Required `updatedAt`/`updatedBy` metadata is removed only on reads; it is never accepted as editor input. Neon keeps drafts and version archives; a history failure never rolls back the live Firestore publish, and a Firestore failure never silently becomes a Neon-only success. Only a confirmed API acknowledgement triggers archiving. An ambiguous/network reply can follow a committed write, so the UI says publishing was not confirmed, not that nothing went live. If archive reads fail, live content remains editable.
 
@@ -46,11 +46,11 @@ Document shape (enforced by the protected API using `firebase/content-schema.mjs
 
 | Field | Rule |
 | --- | --- |
-| `brand` | Map with exactly `name` (1–80 chars), `tagline`, `markImage`, `markAlt` (≤ 200). |
-| `navigation` | 1–8 maps of exactly `label` (1–60) and `href` (site-relative, `#anchor`, or `https://`). |
+| `brand` | Map with exactly `name` (1-80 chars), `tagline`, `markImage`, `markAlt` (≤ 200). |
+| `navigation` | 1-8 maps of exactly `label` (1-60) and `href` (site-relative, `#anchor`, or `https://`). |
 | `hero.copy` | Optional map with exactly `title` (non-blank, ≤ 120), `tagline` (≤ 120) and `introduction` (≤ 600). All three are plain text without control characters; tagline/introduction may be empty. This is the single public introduction, with no image, carousel or configurable CTA. |
-| `hero.autoplayMs` | Optional number 4000–15000, retained for legacy compatibility; the public homepage does not autoplay slides. |
-| `hero.slides` | Required compatibility/archive list of 1–12 maps, each with exactly `eyebrow`, `title` (1–120), `accent`, `body` (≤ 600), `image`, `imageAlt`, `imageCredit` (≤ 200), `primaryLabel`, `primaryHref`, `secondaryLabel`, `secondaryHref`. The single public introduction never renders this list or its photos/buttons. |
+| `hero.autoplayMs` | Optional number 4000-15000, retained for legacy compatibility; the public homepage does not autoplay slides. |
+| `hero.slides` | Required compatibility/archive list of 1-12 maps, each with exactly `eyebrow`, `title` (1-120), `accent`, `body` (≤ 600), `image`, `imageAlt`, `imageCredit` (≤ 200), `primaryLabel`, `primaryHref`, `secondaryLabel`, `secondaryHref`. The single public introduction never renders this list or its photos/buttons. |
 | `quickFacts`, `learning`, `caseNotes`, `articles`, `resources`, `footer` | Present; type-checked (list/map). Deep caps are server-enforced: text ≤ 2,000 chars, lists ≤ 40 items, nesting ≤ 8 levels. |
 | `caseNotes.videoUrl` | Optional string, ≤ 2,000 chars: empty to disable, or an absolute HTTPS `.mp4`/`.webm` URL in the configured public R2 bucket. No credentials, alternate host/port, query or fragment. Absent fields display the owner's bundled clip without rewriting stored content. |
 | `aiSpotlight` | Optional map with exactly `title` (non-blank, ≤ 120), `intro` and `closing` (non-blank, ≤ 600 each), `buttonLabel` (non-blank, ≤ 60), and `chips` (six non-blank labels, ≤ 36 each; legacy five-label lists are also accepted). Plain text without control characters; no image, redirect, mode or authentication fields. |
@@ -77,17 +77,17 @@ The **CASE LIBRARY PREVIEW** picture panel uses the owner's public **`hipage%20(
 
 **Admin Studio → Pages & JSON → Introduction, learning & AI → Case-library video** edits `caseNotes.videoUrl` in the existing draft. Empty means photo only; missing means the bundled clip without a live rewrite. The renderer also replaces only the exact former Statue of Justice default URL with the new default at read time; custom URLs and explicit disabling remain honored, and stored content is never rewritten. Save, unsaved preview, import/discard, publish and version restore use the existing Google/admin workflow. Another media hostname requires an explicit code/policy update, not arbitrary pasted origins. Deploy the matching frontend and API validator before publishing the optional field; older content needs no migration.
 
-Playback is muted, inline and natively looping as a decorative, noninteractive visual. Native controls, picture-in-picture and remote playback are disabled; pointer/touch input cannot activate the player and the video stays outside keyboard navigation. The footage screen-blends against the same **#0a0820** midnight as the adjacent AI and closing sections, not against the photograph. A small contrast correction removes codec near-black residue, top/bottom masks soften the edges, and a transparent **8–18%** neutral midnight overlay keeps the original stamp readable without hiding the footage. The original judge photo remains visible until an actual `playing` event and returns as the static/error fallback, with the same media crop and rounded frame. Its previous light wash is retained in the photo-only state. The video stream starts fetching in view; offscreen/hidden/page-cache states pause it. Reduced motion, data saving, autoplay rejection and media/script/offline failures retain the photograph instead of exposing a play button or leaving a blank panel. An autoplay rejection is not retried during that mount. External video bytes are not service-worker cached. `r2.dev` is a development endpoint; a custom media domain is the production path. No Cloudflare setting, bucket permission or live content is changed here.
+Playback is muted, inline and natively looping as a decorative, noninteractive visual. Native controls, picture-in-picture and remote playback are disabled; pointer/touch input cannot activate the player and the video stays outside keyboard navigation. The footage screen-blends against the same **#0a0820** midnight as the adjacent AI and closing sections, not against the photograph. A small contrast correction removes codec near-black residue, top/bottom masks soften the edges, and a transparent **8-18%** neutral midnight overlay keeps the original stamp readable without hiding the footage. The original judge photo remains visible until an actual `playing` event and returns as the static/error fallback, with the same media crop and rounded frame. Its previous light wash is retained in the photo-only state. The video stream starts fetching in view; offscreen/hidden/page-cache states pause it. Reduced motion, data saving, autoplay rejection and media/script/offline failures retain the photograph instead of exposing a play button or leaving a blank panel. An autoplay rejection is not retried during that mount. External video bytes are not service-worker cached. `r2.dev` is a development endpoint; a custom media domain is the production path. No Cloudflare setting, bucket permission or live content is changed here.
 
 The latest public layout places a fixed **Open case desk → `./ai.html?mode=case`** link below the video and joins directly to **Make You Exam Ready Note**. This opens the existing AI case-analysis mode, not a newly built standalone desk, and retains that page's Google/offline/API gates. The old case-description/checklist/exam CTA, articles, legal-source directory, privacy block and article dialog are no longer rendered. Their `caseNotes`/`articles`/`resources` data remains valid in the same protected draft/schema; existing publishes need no migration or live rewrite, and the video URL, image and status still render from them. Navigation/footer links to only the removed same-homepage anchors are omitted (including equivalent `/` and `/index.html` paths), without mutating content or changing other-page/external destinations. Empty footer groups are omitted; the summary, remaining links, flame, disclaimer, copyright and closing/footer animations remain.
 
-## `studentPages/{uid}` — retired public page collection
+## `studentPages/{uid}`, retired public page collection
 
 The public student page UI (**`student.html`**, `student-page.mjs`, `student-page-view.mjs`) was removed. The collection and the rules below remain as deployment inputs only; no page in this repository reads or writes it. The private account profile stays in Neon behind `/api/v1/profile`.
 
 | Field | Rule |
 | --- | --- |
-| `displayName` | String, 1–120 characters. |
+| `displayName` | String, 1-120 characters. |
 | `headline` | String, ≤ 160. |
 | `bio` | String, ≤ 2000 (multi-line allowed). |
 | `links` | List of ≤ 5 `https://` strings, each ≤ 300 chars. |

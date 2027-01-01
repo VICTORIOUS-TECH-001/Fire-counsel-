@@ -60,23 +60,23 @@ You do not need a shell, a database URL or Render to get the starter set into
 the panel. In Admin Studio → **Cases**, sign in as an administrator and press
 **“Load landmark set (drafts)”**. The button calls
 `POST /api/v1/admin/cases/import-starter`, which inserts every case in
-`backend/data/case-seed.json` as a **draft** — `portal_status = 'draft'`,
-`published_at` empty, invisible to readers and to Google — with all of its
+`backend/data/case-seed.json` as a **draft** - `portal_status = 'draft'`,
+`published_at` empty, invisible to readers and to Google, with all of its
 fields filled in, including a derived SEO title and meta description.
 
 The panel switches to the **Draft** filter when the import finishes. Open a
 draft to review the citation, facts, issues, decision and ratio, attach the
 judgment PDF if you have it, then publish:
 
-* **Publish** in the row — publishes the case exactly as saved.
-* **Edit → Status → Published → Save** — publishes with changes.
+* **Publish** in the row, publishes the case exactly as saved.
+* **Edit → Status → Published → Save**, publishes with changes.
 
 Publishing is what makes the case public: the row stays in Neon, its file is
 served from R2 when R2 is configured (Supabase is skipped, then the database
 copy is the fallback), `published_at` is stamped and the case appears on
 `/cases/`, in the offline library download and at `/cases/<slug>`.
 
-The import is idempotent — pressing it twice adds nothing, and a case that is
+The import is idempotent, pressing it twice adds nothing, and a case that is
 already in the database is reported as skipped rather than duplicated. Nothing
 is ever published, updated or deleted by the import itself.
 
@@ -86,7 +86,7 @@ redeploy. On the next boot the server runs the same import once (after the
 migrations, before it accepts traffic) and logs how many drafts it added. It is
 opt-in, because it writes to the shared database; leave the variable out and
 nothing is inserted. A boot that cannot reach Neon logs a warning and starts
-anyway — press the button when the database is awake.
+anyway, press the button when the database is awake.
 
 ### Importing a judgment PDF
 
@@ -162,25 +162,25 @@ detail implementation (`backend/src/services/cases/render.js` and
 
 ## Tests
 
-- `backend/test/cases.test.js` — migration, validation, API, full-text sync,
+- `backend/test/cases.test.js`, migration, validation, API, full-text sync,
   both PDF routes and the `/cases/<slug>` portal page (PGlite, no network).
-- `backend/test/import-case.test.js` — a judgment PDF becomes a published case
+- `backend/test/import-case.test.js`, a judgment PDF becomes a published case
   with its text layer stored, the bytes kept, drafts staying private, `--update`
   replacing in place and non-PDFs being refused (PGlite, no network).
-- `backend/test/seed-cases.test.js` — the starter set seeds once, derives clean
+- `backend/test/seed-cases.test.js`, the starter set seeds once, derives clean
   addresses, never duplicates a case, refreshes on `--update`, writes nothing on
   `--dry-run` and stays unpublished with `--draft` (PGlite, no network).
-- `backend/test/import-starter.test.js` — the Admin Studio button: unauthorized
+- `backend/test/import-starter.test.js`, the Admin Studio button: unauthorized
   call refused, every bundled case arrives as a complete draft, readers see
   none of them, a second press adds nothing, the Draft filter finds them and
   publishing one moves it to the public portal (PGlite, no network).
-- `tests/frontend/case-portal.test.mjs` — static bundle, allowlist, scoped
+- `tests/frontend/case-portal.test.mjs`, static bundle, allowlist, scoped
   worker, image paths, published-only student controls and database admin entry point.
-- `tests/browser/case-portal.spec.mjs` — authenticated admin publish/edit,
+- `tests/browser/case-portal.spec.mjs`, authenticated admin publish/edit,
   automatic reload updates/removals, legacy-snapshot filtering, offline snapshot
   reuse and offline image/PDF retrieval.
 - `tests/frontend/pwa-install.test.mjs` and
-  `tests/frontend/social-footer-links.test.mjs` — install sheet and footer on
+  `tests/frontend/social-footer-links.test.mjs`, install sheet and footer on
   both the legacy alias and the React shell.
-- `tools/tests/test_dev_server.py` — canonical redirects, clean case addresses,
+- `tools/tests/test_dev_server.py`, canonical redirects, clean case addresses,
   trailing slashes and preview-server asset serving.

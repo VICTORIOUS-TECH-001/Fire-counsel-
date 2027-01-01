@@ -36,7 +36,7 @@ test("Exam Hall saved lists offer per-exam delete and clear-history to the owner
   assert.match(source, /examApi\("\/mine\/history", "DELETE"\)/);
   assert.match(source, /window\.confirm/);
   assert.match(source, /await loadSavedExamsForHall\(\)/);
-  assert.equal((page.match(/data-exam-clear-history/g) || []).length, 2, "both saved-exam sections can clear history");
+  assert.equal((page.match(/data-exam-clear-history/g) || []).length, 1, "the saved-exam section can clear history");
 });
 
 test("Results Centre can delete one take and clear all exam history", () => {

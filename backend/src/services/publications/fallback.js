@@ -30,7 +30,7 @@ export const FALLBACK_ARTICLES = [
     published_at: "2026-12-20T09:00:00.000Z",
     created_at: "2026-12-20T09:00:00.000Z",
     updated_at: "2026-12-20T09:00:00.000Z",
-    content_markdown: "## What is the Constitution?\n\nThe Constitution of the Federal Republic of Nigeria 1999 (as amended) is the supreme law of Nigeria. No other law can contradict it.\n\n## Structure\n\nThe Constitution sets out the structure of government — the Federal Republic, the States, and local government — and the powers of the President, the National Assembly and the judiciary.\n\n## Fundamental rights\n\nChapter IV guarantees fundamental rights, including life, liberty, fair hearing, privacy and freedom of expression. Courts may enforce these rights through the constitutional remedies in Chapter IV.\n\n## Conclusion\n\nUnderstanding where power comes from, and where its limits are, is the first step to reading every other area of Nigerian law with confidence."
+    content_markdown: "## What is the Constitution?\n\nThe Constitution of the Federal Republic of Nigeria 1999 (as amended) is the supreme law of Nigeria. No other law can contradict it.\n\n## Structure\n\nThe Constitution sets out the structure of government, the Federal Republic, the States, and local government, and the powers of the President, the National Assembly and the judiciary.\n\n## Fundamental rights\n\nChapter IV guarantees fundamental rights, including life, liberty, fair hearing, privacy and freedom of expression. Courts may enforce these rights through the constitutional remedies in Chapter IV.\n\n## Conclusion\n\nUnderstanding where power comes from, and where its limits are, is the first step to reading every other area of Nigerian law with confidence."
   },
   {
     id: "00000000-0000-4000-8000-000000000002",
@@ -95,7 +95,7 @@ export const FALLBACK_ARTICLES = [
   {
     id: "00000000-0000-4000-8000-000000000004",
     slug: "sample-article-delete-me",
-    title: "Sample Article — Delete Me",
+    title: "Sample Article - Delete Me",
     excerpt: "A simple sample article so you can see how a published Fire Counsel article looks. Delete this from the Publications admin tab once real articles are ready.",
     category: "General",
     author_name: "Fire Counsel AI",
@@ -106,7 +106,7 @@ export const FALLBACK_ARTICLES = [
     featured: false,
     reading_minutes: 1,
     views: 0,
-    seo_title: "Sample Article — Delete Me | Fire Counsel AI Publications",
+    seo_title: "Sample Article - Delete Me | Fire Counsel AI Publications",
     meta_description: "A simple sample article so you can see how a published Fire Counsel article looks.",
     primary_keyword: "sample article",
     hashtags: ["FireCounsel", "NigerianLaw"],
@@ -120,6 +120,6 @@ export const FALLBACK_ARTICLES = [
     published_at: "2026-12-23T09:00:00.000Z",
     created_at: "2026-12-23T09:00:00.000Z",
     updated_at: "2026-12-23T09:00:00.000Z",
-    content_markdown: "## Welcome to Fire Counsel Publications\n\nThis is a **sample article**. It exists only so you can preview what a published article looks like on the public portal — its own URL, share buttons, related articles and search listing.\n\n## What happens next\n\n1. Open the **Publications** tab in the admin panel.\n2. Write your first real article and set its status to **Published**.\n3. Delete this sample article when you are ready."
+    content_markdown: "## Welcome to Fire Counsel Publications\n\nThis is a **sample article**. It exists only so you can preview what a published article looks like on the public portal, its own URL, share buttons, related articles and search listing.\n\n## What happens next\n\n1. Open the **Publications** tab in the admin panel.\n2. Write your first real article and set its status to **Published**.\n3. Delete this sample article when you are ready."
   }
 ];

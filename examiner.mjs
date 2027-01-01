@@ -1,4 +1,4 @@
-// FIRE COUNSEL Ai EXAMINER (examiner.html) — the voice-guided theory exam hall.
+// FIRE COUNSEL Ai EXAMINER (examiner.html), the voice-guided theory exam hall.
 //
 // Fire Counsel Ai sets the paper (course, questions, marks, time, instructions)
 // and hands it over through examiner-packet.mjs. The Examiner then:
@@ -38,7 +38,6 @@ if (document.querySelector("#ex-briefing")) initExaminer();
 function initExaminer() {
   const views = {
     waiting: $("#ex-waiting"),
-    create: $("#ex-create"),
     hostWait: $("#ex-host-wait"),
     setup: $("#ex-setup"),
     invitation: $("#ex-invitation"),
@@ -94,15 +93,12 @@ function initExaminer() {
   }
 
   function isFromStudentDashboard() {
-    const params = new URLSearchParams(location.search);
-    return params.get("from") === "student" || params.get("create") === "1" || params.get("create") === "true";
+    return new URLSearchParams(location.search).get("from") === "student";
   }
 
   function show(name) {
     state = name;
     for (const [key, node] of Object.entries(views)) node.hidden = key !== name;
-    const topCreate = $("#ex-top-create");
-    if (topCreate) topCreate.hidden = !["waiting", "create", "setup", "invitation", "briefing", "result"].includes(name);
     window.scrollTo({ top: 0 });
   }
 
@@ -332,7 +328,7 @@ function initExaminer() {
   }
 
   function saveStateText(questionId) {
-    if (unsaved.has(questionId)) return saveError ? "Not saved yet — trying again" : "Waiting for server save";
+    if (unsaved.has(questionId)) return saveError ? "Not saved yet, trying again" : "Waiting for server save";
     if (refused.has(questionId)) return "Not saved";
     return savedQuestionIds.has(questionId) ? "Saved to server" : "Blank";
   }
@@ -415,7 +411,7 @@ function initExaminer() {
     // The server keeps the questions of a candidate's paper until the examination opens.
     $("#ex-brief-questions").innerHTML = packet.questions.map((question, index) => `
       <li><span class="ex-qno">${index + 1}</span><span>${escapeHTML(question.question)}</span><span class="ex-qmarks">${question.marks} mark${question.marks === 1 ? "" : "s"}</span></li>`).join("")
-      || `<li><span class="ex-qno" aria-hidden="true">–</span><span>The questions appear when your examination starts.</span></li>`;
+      || `<li><span class="ex-qno" aria-hidden="true">-</span><span>The questions appear when your examination starts.</span></li>`;
     const inviteCard = $("#ex-brief-invite-card");
     if (inviteCard) inviteCard.hidden = !serverExam.can_invite;
     void renderParticipants();
@@ -453,7 +449,7 @@ function initExaminer() {
     speak(briefingScript()).finally(() => {
       if (state === "briefing") {
         note.dataset.state = "idle";
-        note.textContent = readVoicePref().muted ? "Voice muted — tap the speaker in the header." : "Instructions read — press start when ready.";
+        note.textContent = readVoicePref().muted ? "Voice muted, tap the speaker in the header." : "Instructions read, press start when ready.";
       }
     });
   }
@@ -489,7 +485,7 @@ function initExaminer() {
     } else {
       $("#ex-paper-sub").textContent = serverExam?.schedule
         ? "Write your answer in the answer sheet, or snap handwritten pages below at any time."
-        : "Write your answer in the answer sheet — or snap your handwritten script below.";
+        : "Write your answer in the answer sheet, or snap your handwritten script below.";
       pane.hidden = false;
       options.innerHTML = "";
       if (serverMode) editor.textContent = typeof answers[qi] === "string" ? answers[qi] : "";
@@ -624,7 +620,7 @@ function initExaminer() {
   const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
   // Longest side of a page photo after conversion. A phone camera page at
   // this size stays plainly legible to handwriting OCR and the marking
-  // vision model, while shrinking a 5–10 MB photo to a size that uploads
+  // vision model, while shrinking a 5-10 MB photo to a size that uploads
   // reliably on a slow connection and fits the server's per-file limits.
   const CONVERTED_MAX_EDGE = 2048;
 
@@ -654,7 +650,7 @@ function initExaminer() {
   // A supported file chosen from storage is uploaded with its original bytes
   // untouched. A camera photo is always normalised to an upright JPEG:
   // phones save HEIC by default, embed EXIF rotation the marking model may
-  // ignore, and produce files several megabytes each — all three made
+  // ignore, and produce files several megabytes each, all three made
   // "Use camera" fail or mark sideways. The same rescue applies to any
   // upload whose type the server cannot store, or that is over the limit.
   function shouldConvertImage(mimeType, size, fromCamera) {
@@ -717,8 +713,8 @@ function initExaminer() {
 
   async function addFiles(fileList, { fromCamera = false } = {}) {
     // Files picked from storage keep their original scan/photo bytes and
-    // MIME type. Only camera photos — and uploads the server would refuse
-    // outright — are normalised above, so handwriting is never rewritten
+    // MIME type. Only camera photos, and uploads the server would refuse
+    // outright, are normalised above, so handwriting is never rewritten
     // without a reason.
     const files = [...fileList];
     if (!files.length) return;
@@ -743,7 +739,7 @@ function initExaminer() {
       let data = "";
       try { data = await readAsBase64(file); } catch { toast(`${file.name} could not be read.`); continue; }
       total += file.size;
-      if (total > MAX_TOTAL_BYTES) { toast("Photos are larger than 18 MB together — send fewer pages."); break; }
+      if (total > MAX_TOTAL_BYTES) { toast("Photos are larger than 18 MB together, send fewer pages."); break; }
       const pageNumber = Math.max(0, ...uploads.filter(item => item.question_id === questionId).map(item => Number(item.page_number) || 0)) + 1;
       $("#ex-upload-note").textContent = `Uploading page ${pageNumber} for Question ${question.number || qi + 1}…`;
       const item = { question_id: questionId, page_number: pageNumber, name: file.name.slice(0, 120), mimeType, size_bytes: file.size, data, preview: URL.createObjectURL(file) };
@@ -809,7 +805,7 @@ function initExaminer() {
     }).join("");
     $("#ex-upload-note").textContent = locked ? uploadNote() : pages.length
       ? `${pages.length} page${pages.length === 1 ? "" : "s"} for Question ${question.number || qi + 1}. Pages can be added at any time until the examination closes; scans are sent to OCR.space when configured.`
-      : "Attach handwritten pages at any time — up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; original JPG, PNG, WebP and PDF uploads are preserved. If OCR is configured, scans are sent to OCR.space; low-confidence text needs human review.";
+      : "Attach handwritten pages at any time, up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; original JPG, PNG, WebP and PDF uploads are preserved. If OCR is configured, scans are sent to OCR.space; low-confidence text needs human review.";
   }
 
   async function moveUpload(index, direction) {
@@ -869,8 +865,8 @@ function initExaminer() {
     const answered = answeredCount();
     $("#ex-confirm-text").textContent = timeUp
       ? `Time is up. You answered ${answered} of ${total} question${total === 1 ? "" : "s"}. Submit your script for marking?`
-      : hall.phase === "upload" ? `Writing time has ended. You typed answers to ${answered} of ${total} question${total === 1 ? "" : "s"} and added ${uploads.length} page${uploads.length === 1 ? "" : "s"}. No page can be added after you submit — send it now?`
-      : `You have answered ${answered} of ${total} question${total === 1 ? "" : "s"}. You can still review before submitting — send it now?`;
+      : hall.phase === "upload" ? `Writing time has ended. You typed answers to ${answered} of ${total} question${total === 1 ? "" : "s"} and added ${uploads.length} page${uploads.length === 1 ? "" : "s"}. No page can be added after you submit, send it now?`
+      : `You have answered ${answered} of ${total} question${total === 1 ? "" : "s"}. You can still review before submitting, send it now?`;
     $("#ex-confirm").hidden = false;
     $("#ex-confirm-go").focus();
   }
@@ -1001,7 +997,7 @@ function initExaminer() {
     holder.innerHTML = files.map(file => {
       const confidence = file.ocr_confidence == null ? "Not returned" : `${Number(file.ocr_confidence).toFixed(2)}% word-average`;
       const page = Number(file.page_number) || 1;
-      const questionNumber = packet.questions.find(question => question.id === file.question_id)?.number || "—";
+      const questionNumber = packet.questions.find(question => question.id === file.question_id)?.number || "-";
       const original = file.preview
         ? `<a href="${escapeHTML(file.preview)}" target="_blank" rel="noopener">Open original ${file.mimeType === "application/pdf" ? "PDF" : "scan"}</a>`
         : "Original retained";
@@ -1070,12 +1066,10 @@ function initExaminer() {
     const invite = query.get("invite");
     const messageId = query.get("message_id");
     const examId = query.get("exam_id");
-    const create = query.get("create");
     const from = query.get("from");
     if (invite && /^[A-Za-z0-9_-]{40,48}$/.test(invite)) target.searchParams.set("invite", invite);
     else if (messageId && /^\d{1,18}$/.test(messageId)) target.searchParams.set("message_id", messageId);
     else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) target.searchParams.set("exam_id", examId);
-    else if (create === "1" || create === "true") target.searchParams.set("create", "1");
     if (from === "student") target.searchParams.set("from", "student");
     const next = `${target.pathname.split("/").filter(Boolean).at(-1) || "examiner"}${target.search}`;
     const signIn = new URL("./auth", location.href);
@@ -1284,7 +1278,7 @@ function initExaminer() {
     $("#ex-grade-status").textContent = "Examiner's report ready";
     $("#ex-grade-result").hidden = false;
     $("#ex-close").hidden = false;
-    $("#ex-score").textContent = result.score == null ? "—" : `${result.score} / ${result.total}`;
+    $("#ex-score").textContent = result.score == null ? "-" : `${result.score} / ${result.total}`;
     $("#ex-score-note").textContent = result.note;
     $("#ex-feedback").innerHTML = renderMarkdown(result.content);
     $("#ex-remark").textContent = "AI-assisted feedback is advisory. Please review any legal authorities cited before relying on them.";
@@ -1316,17 +1310,6 @@ function initExaminer() {
     clearExaminerPacket();
     uploads.forEach(item => item.preview && URL.revokeObjectURL(item.preview));
     location.href = isFromStudentDashboard() ? "./student-workspace" : "./ai";
-  }
-
-  function openCreateView() {
-    serverMode = true;
-    setTopProgress("");
-    const topTitle = $("#ex-top-title");
-    if (topTitle) topTitle.textContent = "Create examination";
-    const statusNode = $("#ex-create-status");
-    if (statusNode) { statusNode.hidden = true; statusNode.textContent = ""; delete statusNode.dataset.kind; }
-    show("create");
-    void loadSavedExamsForHall();
   }
 
   function renderSavedExamRows(exams) {
@@ -1366,12 +1349,6 @@ function initExaminer() {
       if (waitSection && waitList) {
         waitList.innerHTML = html;
         waitSection.hidden = !exams.length;
-      }
-      const createSection = $("#ex-create-saved-section");
-      const createList = $("#ex-create-saved-list");
-      if (createSection && createList) {
-        createList.innerHTML = html;
-        createSection.hidden = !exams.length;
       }
     } catch {
       // Unauthenticated or isolated browser previews keep the clean waiting hall.
@@ -1416,99 +1393,6 @@ function initExaminer() {
     if (event.target.closest?.("[data-exam-clear-history]")) void clearExamHistory();
   });
 
-  async function submitCreateExam(event) {
-    event.preventDefault();
-    const button = $("#ex-create-submit");
-    const statusNode = $("#ex-create-status");
-    const courseSelect = $("#ex-create-course");
-    const customCourse = $("#ex-create-custom-course");
-    const chosenCourse = courseSelect?.value === "__custom__"
-      ? String(customCourse?.value || "").trim()
-      : String(courseSelect?.value || "").trim();
-    const title = String($("#ex-create-title")?.value || "").trim();
-    const topics = String($("#ex-create-topics")?.value || "").trim();
-    const authorities = String($("#ex-create-authorities")?.value || "").trim();
-    const studyNotes = String($("#ex-create-notes")?.value || "").trim();
-    // Text read from the student's uploaded PDF/photos (PyMuPDF/OCR), the
-    // source mode chosen on the home cards, and their own marking scheme.
-    const sourceText = String($("#ex-create-source-text")?.value || "").trim();
-    const markingScheme = String($("#ex-create-marking-scheme")?.value || "").trim();
-    const sourceMode = String($("#ex-create-source-mode")?.value || "ai").trim().toLowerCase();
-    const questionCount = Math.min(15, Math.max(1, Math.floor(Number($("#ex-create-count")?.value) || 5)));
-    const questionType = String($("#ex-create-type")?.value || "essay");
-    const durationMinutes = Math.min(180, Math.max(2, Math.round(Number($("#ex-create-duration")?.value) || 60)));
-    const totalMarks = Math.min(200, Math.max(10, Math.round(Number($("#ex-create-marks")?.value) || 100)));
-    const instructions = String($("#ex-create-instructions")?.value || "").trim();
-    const synchronized = String($("#ex-create-mode")?.value || "individual") === "hosted";
-
-    if (!chosenCourse && !title && !topics && studyNotes.length < 5 && sourceText.length < 5) {
-      if (statusNode) {
-        statusNode.hidden = false;
-        statusNode.dataset.kind = "error";
-        statusNode.textContent = "Enter a course, topic, or syllabus notes so Victorious AI can create your examination.";
-      }
-      return;
-    }
-
-    button.disabled = true;
-    if (statusNode) {
-      statusNode.hidden = false;
-      delete statusNode.dataset.kind;
-      statusNode.textContent = "Victorious AI is generating your examination questions and marking rubrics…";
-    }
-    try {
-      const created = await examApi("/create-with-ai", "POST", {
-        courseName: chosenCourse || "Nigerian Law",
-        title,
-        topics,
-        authorities,
-        studyNotes,
-        sourceText,
-        markingScheme,
-        sourceMode: ["upload", "past", "hybrid"].includes(sourceMode) ? sourceMode : "ai",
-        questionCount,
-        questionType,
-        durationMinutes,
-        totalMarks,
-        instructions,
-        synchronized
-      });
-      if (!created?.exam?.id) throw new Error("The examination could not be created. Please try again.");
-      if (statusNode) statusNode.textContent = "Examination saved — opening the built-in Examination Hall…";
-      const suffix = isFromStudentDashboard() ? "&from=student" : "";
-      history.replaceState(null, "", `${location.pathname}?exam_id=${encodeURIComponent(created.exam.id)}${suffix}`);
-      serverMode = true;
-      updateServerClock(created.server_time);
-      applyServerExam(created.exam);
-      renderBriefing();
-      if (serverExam.synchronized && !serverExam.schedule) {
-        if (serverExam.is_host) {
-          renderSetup();
-          show("setup");
-        } else {
-          renderHostWait();
-          show("hostWait");
-        }
-      } else {
-        renderInvitation();
-        show("invitation");
-      }
-    } catch (error) {
-      if (error?.status === 401 || error?.code === "auth/google-sign-in-required"
-          || /Sign in with Firebase Auth before managing your account/i.test(error?.message || "")) {
-        redirectToExamSignIn();
-        return;
-      }
-      if (statusNode) {
-        statusNode.hidden = false;
-        statusNode.dataset.kind = "error";
-        statusNode.textContent = error?.message || "Victorious AI could not create this examination right now. Please try again.";
-      }
-    } finally {
-      button.disabled = false;
-    }
-  }
-
   // --------------------------------------------------------------- voice
   function updateVoiceUi() {
     const pref = readVoicePref();
@@ -1535,8 +1419,8 @@ function initExaminer() {
       },
       onFallback: error => {
         console.warn("Kokoro voice unavailable, using the device voice:", error);
-        toast("Kokoro voice unavailable — using your device voice.");
-        $("#ex-voice-status").textContent = "Kokoro could not load — using the device voice instead.";
+        toast("Kokoro voice unavailable, using your device voice.");
+        $("#ex-voice-status").textContent = "Kokoro could not load, using the device voice instead.";
       }
     });
 
@@ -1563,7 +1447,7 @@ function initExaminer() {
     $("#ex-engine-web").addEventListener("change", () => {
       saveVoicePref({ engine: "web" });
       updateVoiceUi();
-      $("#ex-voice-status").textContent = "Using your device's built-in voice — free and unlimited.";
+      $("#ex-voice-status").textContent = "Using your device's built-in voice, free and unlimited.";
     });
 
     $("#ex-engine-kokoro").addEventListener("change", () => {
@@ -1572,7 +1456,7 @@ function initExaminer() {
       $("#ex-voice-status").textContent = kokoroReady() ? "Kokoro natural voice ready." : "Kokoro will download its voice model on first use (about 100 MB), then run offline.";
       prepareKokoro().catch(error => {
         console.warn(error);
-        $("#ex-voice-status").textContent = "Kokoro could not be downloaded here — the device voice will be used.";
+        $("#ex-voice-status").textContent = "Kokoro could not be downloaded here, the device voice will be used.";
       });
     });
 
@@ -1589,25 +1473,6 @@ function initExaminer() {
 
   // --------------------------------------------------------------- boot
   function wireEvents() {
-    $("#ex-open-create")?.addEventListener("click", () => openCreateView());
-    $("#ex-top-create")?.addEventListener("click", () => openCreateView());
-    $("#ex-create-cancel")?.addEventListener("click", () => {
-      setTopProgress("");
-      const topTitle = $("#ex-top-title");
-      if (topTitle) topTitle.textContent = "Voice-guided examination hall";
-      history.replaceState(null, "", isFromStudentDashboard() ? "./examiner.html?from=student" : "./examiner");
-      show("waiting");
-      void loadSavedExamsForHall();
-    });
-    $("#ex-create-course")?.addEventListener("change", () => {
-      const isCustom = $("#ex-create-course").value === "__custom__";
-      const customWrap = $("#ex-create-custom-wrap");
-      const titleWrap = $("#ex-create-title-wrap");
-      if (customWrap) customWrap.hidden = !isCustom;
-      if (titleWrap) titleWrap.classList.toggle("ex-create-span-2", !isCustom);
-    });
-    $("#ex-create-form")?.addEventListener("submit", submitCreateExam);
-
     $("#ex-invite-form").addEventListener("submit", async event => {
       event.preventDefault();
       const emails = $("#ex-invite-emails").value.split(/[;,\s]+/).map(value => value.trim()).filter(Boolean);
@@ -1748,7 +1613,7 @@ function initExaminer() {
     $("#ex-next").addEventListener("click", goNext);
     $("#ex-save").addEventListener("click", async () => {
       if (await saveEverything()) toast("Answer saved.");
-      else if (examWindow().writable && !refused.size) toast("Not saved yet. Fire Counsel Ai keeps trying — keep this page open.");
+      else if (examWindow().writable && !refused.size) toast("Not saved yet. Fire Counsel Ai keeps trying, keep this page open.");
     });
     $("#ex-submit").addEventListener("click", renderReview);
     $("#ex-confirm-keep").addEventListener("click", closeConfirm);
@@ -1841,7 +1706,6 @@ function initExaminer() {
     const messageId = params.get("message_id");
     const invitationToken = params.get("invite");
     const examId = params.get("exam_id");
-    const createParam = params.get("create");
     if (isFromStudentDashboard()) {
       const back = $("#ex-back");
       if (back) {
@@ -1861,10 +1725,6 @@ function initExaminer() {
     }
     if (examId && /^[0-9a-f-]{36}$/i.test(examId)) {
       void bootServerExam({ examId });
-      return;
-    }
-    if (createParam === "1" || createParam === "true") {
-      openCreateView();
       return;
     }
     show("waiting");

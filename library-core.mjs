@@ -1,4 +1,4 @@
-// Fire Counsel Library — pure helpers shared by the Library modules and tests.
+// Fire Counsel Library, pure helpers shared by the Library modules and tests.
 // No DOM, no IndexedDB: everything here is deterministic and unit-testable.
 
 // --- Formats -------------------------------------------------------------------
@@ -174,7 +174,7 @@ export function pageParagraphs(items) {
       || Math.abs(line.height - before.height) > body * 0.15
       || (line.x > before.x + body * 0.8 && line.x < left + body * 6 && ended)
       || (short && /[.!?:]["”')\]]?$/.test(before.text.trim()))
-      || /^(?:[•●▪‣–]|\(?(?:\d{1,3}|[a-z]|[ivx]{1,4})[.)])\s/i.test(text);
+      || /^(?:[•●▪‣\u2013]|\(?(?:\d{1,3}|[a-z]|[ivx]{1,4})[.)])\s/i.test(text);
     if (starts) {
       paragraphs.push({ text, heading: (line.height > body * 1.18 || isShouted(text)) && text.length < 120 });
       return;
@@ -254,7 +254,7 @@ export function splitSentences(text) {
 /**
  * Pieces of text short enough to speak one at a time: a whole sentence each,
  * so the voice never breaks one in the middle. Only an unusually long legal
- * sentence — one that would not fit the model's ear — is divided, and then at
+ * sentence, one that would not fit the model's ear, is divided, and then at
  * its punctuation (a comma, a semicolon, a bracket), never mid-thought and
  * never at a bare space when a pause can be found. The pieces a worker joins
  * back together seamlessly; the words are all spoken, in order.
@@ -265,7 +265,7 @@ export function speechUnits(text, max = 200) {
     let rest = sentence;
     while (rest.length > max) {
       const head = rest.slice(0, max);
-      const clause = Math.max(...[...head.matchAll(/[,;:—)](?=\s)/g)].map((match) => match.index + 1), 0);
+      const clause = Math.max(...[...head.matchAll(/[,;:\u2014)](?=\s)/g)].map((match) => match.index + 1), 0);
       const cut = clause > max * 0.35 ? clause : head.lastIndexOf(" ") > 0 ? head.lastIndexOf(" ") : max;
       units.push(rest.slice(0, cut).trim());
       rest = rest.slice(cut).trim();
@@ -283,7 +283,7 @@ const LEANS_FORWARD = new Set("a an the of to and or but nor in on at by for fro
 const PHRASE_LETTERS = 30;
 const PHRASE_SIZES = [Infinity, 3, 1, 0, 0, 0.8]; // how much worse a phrase of one, two … five words is
 const bareWord = (word) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const endsClause = (word) => (/[.!?…][\"”’')\]]*$/.test(word) ? !ABBREVIATION.test(` ${word}`) : /[,;:—–)\]][\"”’']*$/.test(word));
+const endsClause = (word) => (/[.!?…][\"”’')\]]*$/.test(word) ? !ABBREVIATION.test(` ${word}`) : /[,;:\u2014\u2013)\]][\"”’']*$/.test(word));
 
 /**
  * Speed reading shows a few words that belong together, so the eye takes in a

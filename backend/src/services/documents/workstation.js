@@ -126,7 +126,7 @@ export function createWorkstation({ env = process.env, generate = generateAdmin,
         characters: output.length, sections: parts, providers: [...new Map(providers.map(item => [`${item.provider}/${item.model}`, item])).values()],
         warnings: [...new Set(warnings)], truncated };
       job.status = "ready";
-      job.progress = "Ready for your review — not saved to Neon.";
+      job.progress = "Ready for your review, not saved to Neon.";
     } catch (error) {
       if (job.status !== "cancelled") {
         job.status = "failed";

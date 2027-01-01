@@ -1,7 +1,7 @@
-/* FIRE COUNSEL Ai EXAMINER — student home (create-exam landing).
+/* FIRE COUNSEL Ai EXAMINER, student home (create-exam landing).
    Rebuilt to the Examiner home design: near-black app column, glowing orange
    AI globe hero, source cards, Quick setup, shortcut cards, exam history and
-   the Home / Library / Exam / Dashboard bottom bar. Presentation only —
+   the Home / Library / Exam / Dashboard bottom bar. Presentation only.
    every id the hall logic (examiner.mjs) uses is preserved in examiner.html. */
 
 body.fc-examiner { color-scheme: dark; --ex-home-orange: #ff7d12; --ex-home-orange-2: #ff8f2e; }

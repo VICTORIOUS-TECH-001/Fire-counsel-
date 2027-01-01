@@ -207,7 +207,7 @@ export function classifyPrompt(text = "", { attachments = [] } = {}) {
   if (/\bschedule (?:my |the |an? |this )?(?:exam|examination)\b/.test(remaining)) return result("SCHEDULE_EXAM", "high", "Asks to schedule an examination");
 
   // 3. Practice questions beat a bare exam word unless formal-hall wording is
-  //    present — or the count sizes an examination the student asked to create.
+  //    present, or the count sizes an examination the student asked to create.
   if ((hasPracticeWording || (hasQuestionCount && !countSizesPaper)) && !hasHard && /\bquestions?\b/.test(remaining) && !/\bquiz\b/.test(remaining)) {
     return result("PRACTICE_QUESTION", "high", "Asks for practice or revision questions; not a timed hall");
   }

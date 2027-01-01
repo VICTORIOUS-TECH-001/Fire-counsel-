@@ -1,6 +1,6 @@
 // Firestore reads and student-owned writes (see firebase/schema.md):
-//   siteContent/public  — public reads; validated admin API publishes the page
-//   studentPages/{uid}  — a signed-in student edits their own public page
+//   siteContent/public, public reads; validated admin API publishes the page
+//   studentPages/{uid}, a signed-in student edits their own public page
 //
 // Firestore Lite keeps the public homepage light (no realtime cache). The
 // Auth SDK is imported lazily so public readers never pay for it. Student
@@ -40,7 +40,7 @@ async function requireUser({ admin = false } = {}) {
 
 export function firestoreErrorText(error) {
   if (error?.code === "permission-denied") return "Firestore refused this request. Check the deployed Firestore rules in the matching Firebase project and the document fields. Publishing needs a Google session with admin: true; a student page needs its owner or an admin.";
-  if (error?.code === "unauthenticated") return "Sign in again — Firebase did not accept the current session.";
+  if (error?.code === "unauthenticated") return "Sign in again - Firebase did not accept the current session.";
   if (["unavailable", "deadline-exceeded", "resource-exhausted"].includes(error?.code)) return "Firestore could not be reached right now. Check the connection and try again.";
   if (error?.code === "not-found") return "That Firestore document does not exist.";
   return error?.message || "Firestore could not complete the request.";
@@ -50,7 +50,7 @@ export function firestoreErrorText(error) {
 // Homepage content (slides live in hero.slides of this document)
 
 // Public read for the homepage. Returns null when Firebase is not configured,
-// the document is missing, unreadable, or fails validation — callers fall
+// the document is missing, unreadable, or fails validation, callers fall
 // back to the bundled ./data/site-content.json in those cases.
 export async function loadPublicSiteContent() {
   if (!firestoreDb) return null;

@@ -92,7 +92,7 @@ test("memory is stored once per key, refreshed when restated, and deletable", as
   const profile = await loadLearnerProfile(db, "student-a");
   assert.equal(profile.name, "Ada Nwosu");
   assert.equal(profile.firstName, "Adaeze", "what the student asked to be called wins over the account name");
-  assert.deepEqual(profile.courses, ["LAW 201 — Law of Contract"]);
+  assert.deepEqual(profile.courses, ["LAW 201 - Law of Contract"]);
   assert.match(learnerBrief(profile), /Their name is Adaeze/);
 
   assert.equal(await forgetLearnerMemory(db, "student-a", "preferred_name"), 1);

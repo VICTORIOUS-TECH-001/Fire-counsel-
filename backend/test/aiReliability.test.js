@@ -458,7 +458,7 @@ test("a student who has to wait sees their real queue position, and the job star
   assert.equal(calls, 2);
 });
 
-test("the response timeout is configurable and defaults to a mobile-friendly 120–180 s window", () => {
+test("the response timeout is configurable and defaults to a mobile-friendly 120-180 s window", () => {
   assert.ok(jobDeadline("chat") >= 4 * 60_000);
   assert.ok(jobDeadline("questions") >= 10 * 60_000, "a two-attempt Exam Hall generation gets its full ten-minute budget");
   assert.equal(jobDeadline("chat", { AI_CHAT_DEADLINE_MS: "120000" }), 120_000);

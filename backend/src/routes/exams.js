@@ -455,7 +455,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
   });
 
   // Full derived-data cleanup for deleted takes: remove each session's exam
-  // learning evidence and rebuild affected mastery. Best-effort — the exam
+  // learning evidence and rebuild affected mastery. Best-effort, the exam
   // deletion already committed, so a cleanup failure is logged, never fatal.
   async function cleanupDeletedTakeEvidence(db, sessions) {
     const byStudent = new Map();
@@ -507,7 +507,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
   // Delete one examination or one take from the Exam Hall. The host deleting
   // their own paper removes the paper and every candidate's take with it (the
   // UI confirms this). An invited candidate deleting the same screen removes
-  // only their own session — answers, uploads, submission and result — while
+  // only their own session, answers, uploads, submission and result, while
   // the paper stays available to the host and everyone else.
   router.delete("/:examId", async (req, res) => {
     try {
@@ -716,8 +716,8 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             id: `uploaded-source-${index + 1}`,
             sourceType: sourceMode === "past" ? "past question paper" : "uploaded study material",
             title: sourceMode === "past"
-              ? `${courseName} — student's past question paper`
-              : `${courseName} — student's uploaded material`,
+              ? `${courseName}, student's past question paper`
+              : `${courseName}, student's uploaded material`,
             citation: sourceMode === "past" ? "Base the new questions closely on this past paper's scope and style" : "Uploaded by the student for this examination",
             contentFull: sourceText.slice(index * 2000, index * 2000 + 2000)
           })
@@ -1367,7 +1367,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
           || (Number(a.page_number) || 1) - (Number(b.page_number) || 1));
         const visualInputs = orderedUploads
           .filter(row => String(row.mime_type).startsWith('image/'))
-          .map(row => ({ name: `Question ${questionNumbers.get(row.question_id) || "?"} — ${row.file_name} — page ${row.page_number || 1}`, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") }));
+          .map(row => ({ name: `Question ${questionNumbers.get(row.question_id) || "?"}, ${row.file_name}, page ${row.page_number || 1}`, mimeType: row.mime_type, data: Buffer.from(row.data).toString("base64") }));
         let ocrReviewReason = null;
         let visualCoverageComplete = true;
         let renderedPdfPageCount = 0;
@@ -1392,7 +1392,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
               const renderedForFile = rendered.pages || [];
               renderedPdfPageCount += renderedForFile.length;
               visualInputs.push(...renderedForFile.map(page => ({
-                name: `Question ${questionNumber} — ${upload.file_name} — page ${page.page}`,
+                name: `Question ${questionNumber}, ${upload.file_name}, page ${page.page}`,
                 mimeType: page.mimeType || "image/jpeg",
                 data: page.data
               })));
@@ -1406,7 +1406,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
               if (textPages.length) {
                 const digitalText = textPages.map(page => `[PDF page ${page.page}]\n${page.text}`).join('\n\n').slice(0, 20_000);
                 await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=NULL,ocr_status='complete',ocr_provider='pdfjs' WHERE id=$1", [upload.id, digitalText]);
-                lines.push(`\nPDF TEXT — Question ${questionNumber}. Selectable text extracted locally with PDF.js (not OCR); ${textPages.length} of ${pdfPages.length} pages contained readable text. The original page images are also sent to visual verification and remain unchanged.\n${candidateWords(digitalText)}`);
+                lines.push(`\nPDF TEXT - Question ${questionNumber}. Selectable text extracted locally with PDF.js (not OCR); ${textPages.length} of ${pdfPages.length} pages contained readable text. The original page images are also sent to visual verification and remain unchanged.\n${candidateWords(digitalText)}`);
                 uploadedText.push(digitalText);
               }
               if (renderedForFile.length < pdfPages.length || !renderedForFile.length) {
@@ -1426,7 +1426,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             // its rendered originals are still included for visual checking.
             if (pdfHasCompleteText) continue;
             if (!ocrKey || bytes.length > OCR_SPACE_MAX_BYTES) {
-              const renderedForVictorious = visualInputs.filter((img) => img.name.startsWith(`Question ${questionNumber} — ${upload.file_name} —`));
+              const renderedForVictorious = visualInputs.filter((img) => img.name.startsWith(`Question ${questionNumber}, ${upload.file_name} - `));
               if (!ocrKey && renderedForVictorious.length && isVictoriousConfigured(env)) {
                 try {
                   const transcribed = await transcribeRenderedPdfPagesWithVictorious({
@@ -1442,7 +1442,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
                     const hasUnclear = /\[\s*(?:illegible|unclear)\s*\]/i.test(storedText);
                     const ocrStatus = hasUnclear || text.length > 20_000 ? "needs_review" : "complete";
                     await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=$3,ocr_status=$4,ocr_provider='victorious' WHERE id=$1", [upload.id, storedText, 90, ocrStatus]);
-                    lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: Victorious Tech AI. Status: ${ocrStatus}. Compare with the attached original before marking; do not infer unclear handwriting.`);
+                    lines.push(`\nOCR TRANSCRIPTION - Question ${questionNumber}, page ${upload.page_number}. Provider: Victorious Tech AI. Status: ${ocrStatus}. Compare with the attached original before marking; do not infer unclear handwriting.`);
                     continue;
                   }
                 } catch {
@@ -1465,7 +1465,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
                   const hasUnclear = /\[\s*(?:illegible|unclear)\s*\]/i.test(storedText);
                   const ocrStatus = hasUnclear || text.length > 20_000 ? "needs_review" : "complete";
                   await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=$3,ocr_status=$4,ocr_provider='victorious' WHERE id=$1", [upload.id, storedText, 90, ocrStatus]);
-                  lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: Victorious Tech AI. Status: ${ocrStatus}. Compare with the attached original before marking; do not infer unclear handwriting.`);
+                  lines.push(`\nOCR TRANSCRIPTION - Question ${questionNumber}, page ${upload.page_number}. Provider: Victorious Tech AI. Status: ${ocrStatus}. Compare with the attached original before marking; do not infer unclear handwriting.`);
                   continue;
                 }
               } catch {
@@ -1492,7 +1492,7 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
             const needsReview = !text || confidence == null || confidence < OCR_REVIEW_THRESHOLD || hasUnclear || truncated;
             const ocrStatus = needsReview ? "needs_review" : "complete";
             await db.query("UPDATE exam_uploads SET ocr_text=$2,ocr_confidence=$3,ocr_status=$4,ocr_provider='ocr_space' WHERE id=$1", [upload.id, storedText || null, confidence, ocrStatus]);
-            lines.push(`\nOCR TRANSCRIPTION — Question ${questionNumber}, page ${upload.page_number}. Provider: OCR.space. Word-average confidence: ${confidence == null ? "not returned" : `${confidence}%`}${truncated ? ". Transcript truncated at 20,000 characters" : ""}. Status: ${ocrStatus}. This is a separate, fallible transcription, not a replacement for the original image. Compare it with the attached original before marking; do not infer unclear handwriting.`);
+            lines.push(`\nOCR TRANSCRIPTION - Question ${questionNumber}, page ${upload.page_number}. Provider: OCR.space. Word-average confidence: ${confidence == null ? "not returned" : `${confidence}%`}${truncated ? ". Transcript truncated at 20,000 characters" : ""}. Status: ${ocrStatus}. This is a separate, fallible transcription, not a replacement for the original image. Compare it with the attached original before marking; do not infer unclear handwriting.`);
           } catch {
             await db.query("UPDATE exam_uploads SET ocr_status='failed',ocr_confidence=NULL,ocr_provider='ocr_space' WHERE id=$1", [upload.id]);
             lines.push(`\nOCR.space supplemental transcription failed for Question ${questionNumber}, page ${upload.page_number}. The original is preserved and is sent separately for direct visual assessment.`);

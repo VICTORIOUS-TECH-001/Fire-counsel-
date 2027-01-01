@@ -62,7 +62,7 @@
 #cases .case-video::-webkit-media-controls-start-playback-button { display: none !important; }
 #cases .case-image::after {
   z-index: 1;
-  /* Only a 5–14% violet/midnight wash: blend the footage without hiding it. */
+  /* Only a 5-14% violet/midnight wash: blend the footage without hiding it. */
   background: linear-gradient(135deg, rgba(123, 108, 255, .05), rgba(10, 8, 32, .14));
   pointer-events: none;
 }

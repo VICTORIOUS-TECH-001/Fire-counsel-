@@ -179,7 +179,7 @@ const GRAMMAR_FIXES: Array<[RegExp, string, string]> = [
   [/\bmore\s+clear\b/gi, 'clearer', 'more clear → clearer'],
   [/\bshould\s+of\b/gi, 'should have', 'should of → should have'],
   [/\bto\s+much\b/gi, 'too much', 'to much → too much'],
-  [/\bthan\s*(i|we|they)\s+was\b/gi, 'than $1 were', 'subject–verb agreement'],
+  [/\bthan\s*(i|we|they)\s+was\b/gi, 'than $1 were', 'subject-verb agreement'],
   [/\b(i|we|they|you)\s+was\b/gi, '$1 were', 'was → were after plural subject'],
   [/\b(he|she|it)\s+were\b/gi, '$1 was', 'were → was after singular pronoun'],
   [/\bteh\b/gi, 'the', 'teh → the'],
@@ -217,7 +217,7 @@ export function fixGrammarLocal(input: string): GrammarResult {
   } else {
     text = trimmed;
   }
-  if (changes.length === 0) changes.push('No obvious grammar issues found — your writing is clean.');
+  if (changes.length === 0) changes.push('No obvious grammar issues found, your writing is clean.');
   return { text, changes };
 }
 
@@ -252,7 +252,7 @@ export function shortenLocal(text: string, maxChars = 280): string {
 
 export function expandLocal(text: string): string {
   const base = improveLocal(text).replace(/\.$/, '');
-  if (base.length > 220) return `${improveLocal(text)}\n\nGoing deeper, the practical lesson is to connect each point to a clear authority — a case, a statutory provision, or a well-structured argument — so a reader can verify the claim and build on it.`;
+  if (base.length > 220) return `${improveLocal(text)}\n\nGoing deeper, the practical lesson is to connect each point to a clear authority, a case, a statutory provision, or a well-structured argument, so a reader can verify the claim and build on it.`;
   return `${base}. Here is why it matters, in simple terms: understanding the rule is only the first step; applying it to facts, spotting the opposing argument, and reaching a defensible conclusion is what examiners and clients actually reward. My next step is to test this against one real case and one problem question, then share the worked answer with the group for critique.`;
 }
 
@@ -262,7 +262,7 @@ export function summarizeLocal(text: string): string {
   const lead = sentences.slice(0, 2).join(' ').trim();
   const tags = suggestHashtags(clean, 3).join(' ');
   const core = lead.length >= 60 ? lead : clean.slice(0, 220);
-  return `TL;DR — ${core}${tags ? `\nKey themes: ${tags}` : ''}`;
+  return `TL;DR, ${core}${tags ? `\nKey themes: ${tags}` : ''}`;
 }
 
 const LAW_TOPICS = ['consideration','offer and acceptance','mens rea','actus reus','fundamental rights','separation of powers','burden of proof','land use','company law','administrative law','evidence','tort of negligence','constitutional law','criminal procedure','contract remedies','equity and trusts'];
@@ -282,10 +282,10 @@ function cleanTopic(text: string): string {
 export function generateIdeasLocal(topic: string, audience = 'Nigerian law students'): string[] {
   const t = topicOf(topic);
   return [
-    `What most ${audience} get wrong about ${t} — and the one case that fixes it`,
+    `What most ${audience} get wrong about ${t}, and the one case that fixes it`,
     `Teach ${t} in 60 seconds: the rule, one example, one exam trap`,
     `Moot this: argue both sides of ${t} in a 3-minute debate thread`,
-    `“IRAC in public” — walk followers through a mini problem question on ${t}`,
+    `“IRAC in public”, walk followers through a mini problem question on ${t}`,
     `Myth vs authority:${' '}common sayings about ${t}, checked against primary sources`,
     `From lecture hall to courtroom: how ${t} shows up in real Nigerian practice`,
     `Ask the community: share your hardest ${t} question and solve it together live`,
@@ -297,7 +297,7 @@ export function generateTitlesLocal(topic: string): string[] {
   const t = topicOf(topic);
   return [
     `${cap(t)}: A Student's Guide to Getting It Right First Time`,
-    `The ${cap(t)} Problem — And How to Argue Your Way Through It`,
+    `The ${cap(t)} Problem - And How to Argue Your Way Through It`,
     `Why ${cap(t)} Still Decides Exams (and Moot Rankings)`,
     `From Confusion to Clarity: Mastering ${cap(t)}`,
     `${cap(t)} Explained Simply: Rules, Cases and Exam Traps`,
@@ -310,7 +310,7 @@ function cap(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s
 export function generateOutlineLocal(topic: string): string {
   const t = topicOf(topic);
   return [
-    `Article outline — ${cap(t)}`,
+    `Article outline, ${cap(t)}`,
     ``,
     `1. Opening hook`,
     `   • A one-sentence problem every law student recognises.`,
@@ -350,21 +350,21 @@ export function writeBioLocal(input: { name?: string; role?: string; institution
 export function explainLocal(topic: string): string {
   const t = topicOf(topic);
   return [
-    `${cap(t)} — in plain English`,
+    `${cap(t)}, in plain English`,
     ``,
     `Think of it as a three-step test you can run on any fact pattern:`,
-    `1) Spot the issue — what exactly is being asked, and who bears the burden of proving it?`,
-    `2) State the rule — name the principle and its leading authority (case or statute).`,
-    `3) Apply and conclude — connect the rule to the facts, deal with the best opposing point, then give a clear conclusion.`,
+    `1) Spot the issue, what exactly is being asked, and who bears the burden of proving it?`,
+    `2) State the rule, name the principle and its leading authority (case or statute).`,
+    `3) Apply and conclude, connect the rule to the facts, deal with the best opposing point, then give a clear conclusion.`,
     ``,
-    `That IRAC habit (Issue, Rule, Application, Conclusion) is what separates a descriptive answer from a first-class one. Try it on one past question today and post your attempt — the community will sharpen it with you.`,
+    `That IRAC habit (Issue, Rule, Application, Conclusion) is what separates a descriptive answer from a first-class one. Try it on one past question today and post your attempt, the community will sharpen it with you.`,
   ].join('\n');
 }
 
 export function draftPostLocal(topic: string, tone = 'professional'): string {
   const t = topicOf(topic);
   const opener = tone === 'friendly' ? 'Quick thought for my fellow students' : tone === 'bold' ? 'Unpopular opinion, but the law students need to hear it' : 'A point worth discussing';
-  return `${opener}: ${cap(t)} looks simple in the lecture notes, but it decides real cases. My takeaway after working through the authorities is this — learn the rule, test it on facts, and always argue the other side before you conclude. What is your hardest ${t} question right now? Drop it below and let us solve it together.`;
+  return `${opener}: ${cap(t)} looks simple in the lecture notes, but it decides real cases. My takeaway after working through the authorities is this, learn the rule, test it on facts, and always argue the other side before you conclude. What is your hardest ${t} question right now? Drop it below and let us solve it together.`;
 }
 
 export const SOCIAL_CATEGORIES = [

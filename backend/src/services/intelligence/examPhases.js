@@ -5,7 +5,7 @@
 // The default paper is 120 minutes: 100 for writing, then 20 more minutes
 // before the examination closes. Typed answers lock at minute 100, but
 // handwritten pages (camera photos and PDFs) can be added at any time from
-// the start until the examination closes — a candidate who writes on paper
+// the start until the examination closes, a candidate who writes on paper
 // snaps each page as they finish it instead of facing every photo in the
 // final minutes.
 // A paper made from a chat can carry its own total time; the same five-to-one

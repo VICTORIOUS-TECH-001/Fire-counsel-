@@ -9,15 +9,15 @@ interface Props {
 }
 
 const QUICK: Array<{ action: string; label: string; icon: React.ReactNode; needs: 'topic' | 'text' | 'both'; composerType: SocialPostType; topicPlaceholder?: string; textPlaceholder?: string }> = [
-  { action: 'ideas', label: 'Post ideas', icon: <Lightbulb className="w-4 h-4" />, needs: 'topic', composerType: 'post', topicPlaceholder: 'Topic — e.g. consideration' },
-  { action: 'outline', label: 'Article outline', icon: <ScrollText className="w-4 h-4" />, needs: 'topic', composerType: 'article', topicPlaceholder: 'Article topic — e.g. bail jurisdiction' },
+  { action: 'ideas', label: 'Post ideas', icon: <Lightbulb className="w-4 h-4" />, needs: 'topic', composerType: 'post', topicPlaceholder: 'Topic, e.g. consideration' },
+  { action: 'outline', label: 'Article outline', icon: <ScrollText className="w-4 h-4" />, needs: 'topic', composerType: 'article', topicPlaceholder: 'Article topic, e.g. bail jurisdiction' },
   { action: 'draft', label: 'Draft a post', icon: <PenLine className="w-4 h-4" />, needs: 'topic', composerType: 'post', topicPlaceholder: 'What should the post argue?' },
-  { action: 'explain', label: 'Explain simply', icon: <GraduationCap className="w-4 h-4" />, needs: 'topic', composerType: 'post', topicPlaceholder: 'Concept to explain — e.g. mens rea' },
+  { action: 'explain', label: 'Explain simply', icon: <GraduationCap className="w-4 h-4" />, needs: 'topic', composerType: 'post', topicPlaceholder: 'Concept to explain, e.g. mens rea' },
   { action: 'grammar', label: 'Fix my draft', icon: <Type className="w-4 h-4" />, needs: 'text', composerType: 'post', textPlaceholder: 'Paste the draft you want fixed…' },
   { action: 'reply', label: 'Draft a reply', icon: <MessageSquareText className="w-4 h-4" />, needs: 'text', composerType: 'post', textPlaceholder: 'Paste the post you are replying to…' },
 ];
 
-/** Floating AI companion — help alongside the user everywhere in Social. */
+/** Floating AI companion, help alongside the user everywhere in Social. */
 export const AiAssistantPanel: React.FC<Props> = ({ onAi, onUseInComposer }) => {
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState(QUICK[0]);
@@ -34,7 +34,7 @@ export const AiAssistantPanel: React.FC<Props> = ({ onAi, onUseInComposer }) => 
       const res = await onAi(action.action, { text, topic: topic || text, tone: 'professional' });
       setResult(res);
     } catch {
-      setNote('AI help could not answer right now. Your text is still here — try again in a moment.');
+      setNote('AI help could not answer right now. Your text is still here, try again in a moment.');
     } finally { setBusy(false); }
   }
 
@@ -54,8 +54,8 @@ export const AiAssistantPanel: React.FC<Props> = ({ onAi, onUseInComposer }) => 
           <div className="bg-gradient-to-r from-violet-600/[0.12] to-[#FF8C1A]/12 px-4 py-3 flex items-center gap-2 border-b border-violet-500/20">
             <Sparkles className="w-5 h-5 text-violet-500" />
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm">Fire Counsel AI — beside you</p>
-              <p className="text-[11px] text-neutral-400">Grammar, ideas, outlines, explanations — right where you write.</p>
+              <p className="font-bold text-sm">Fire Counsel AI, beside you</p>
+              <p className="text-[11px] text-neutral-400">Grammar, ideas, outlines, explanations, right where you write.</p>
             </div>
             <button type="button" aria-label="Close AI assistant" onClick={() => setOpen(false)} className="min-w-[34px] min-h-[34px] rounded-full flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-white/[0.06] text-neutral-500"><X className="w-4 h-4" /></button>
           </div>
@@ -119,7 +119,7 @@ export const AiAssistantPanel: React.FC<Props> = ({ onAi, onUseInComposer }) => 
                 </div>
               </div>
             )}
-            <p className="text-[11px] text-neutral-400 leading-relaxed">AI can make mistakes — check cases and citations against your course materials before you publish or submit.</p>
+            <p className="text-[11px] text-neutral-400 leading-relaxed">AI can make mistakes, check cases and citations against your course materials before you publish or submit.</p>
           </div>
         </div>
       )}

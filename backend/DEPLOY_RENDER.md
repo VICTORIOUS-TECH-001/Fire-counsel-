@@ -8,11 +8,11 @@ because the website only calls the API on its own address.
    Sign in with GitHub and allow access to `Fire-counsel-`. Pick the branch that
    contains this `render.yaml` (`main` once the pull request is merged).
 2. Fill the secret boxes Render asks for:
-   - `DATABASE_URL` — full Neon pooled connection string (password visible).
-   - `FIREBASE_SERVICE_ACCOUNT_JSON` — Firebase console → Project settings →
+   - `DATABASE_URL`, full Neon pooled connection string (password visible).
+   - `FIREBASE_SERVICE_ACCOUNT_JSON` - Firebase console → Project settings →
      Service accounts → Generate new private key; paste the whole file content.
 3. Click **Deploy Blueprint**. When it is live, open
-   `https://<service>.onrender.com/api/health` — it should say
+   `https://<service>.onrender.com/api/health`, it should say
    `"database":"connected"`.
 4. Firebase console → Authentication → Settings → Authorized domains → add
    `<service>.onrender.com` so sign-in works on the new address.
@@ -36,7 +36,7 @@ feature deploy cannot change a shared production database. A service that was
 created in the dashboard keeps whatever Start Command it was given: if that
 command does not contain `npm --prefix backend run db:migrate`, new migrations
 are **never** applied when the service restarts (this is how the tables of
-`014`–`018` stayed missing in December 2026). Copy the command above into the
+`014`-`018` stayed missing in December 2026). Copy the command above into the
 service settings, or run the GitHub migration workflow / the CLI command for
 each production migration. The runner applies
 pending additive migrations and checks the actual exam tables and columns: if

@@ -1,4 +1,4 @@
--- 025_publication_hashtags_source.sql — hashtags + source-file tracking for
+-- 025_publication_hashtags_source.sql: hashtags + source-file tracking for
 -- Publications. Hashtags (stored without "#", e.g. "NigerianLaw") are shown
 -- on the article page, linked as /publications?tag=..., and included in the
 -- meta keywords / JSON-LD so search engines and AI bots connect related

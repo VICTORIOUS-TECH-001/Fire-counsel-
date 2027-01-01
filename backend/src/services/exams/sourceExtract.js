@@ -2,7 +2,7 @@
 // creation into faithful, page-numbered text the AI then sets questions from.
 //
 // Engine order (first success wins):
-//   1. PyMuPDF (+ Tesseract for scans) via backend/python/exam_extract.py —
+//   1. PyMuPDF (+ Tesseract for scans) via backend/python/exam_extract.py.
 //      spawns only when python3/PyMuPDF are installed on the server
 //      (EXAM_SOURCE_PYTHON=0 disables; EXAM_PYTHON_BIN overrides the binary).
 //   2. Node pdf.js text layer (digital PDFs, no AI cost).
@@ -189,7 +189,7 @@ export async function extractExamSource(
       warnings.push("The scanned pages could not be read automatically. Ask an administrator to configure OCR (PyMuPDF + Tesseract, the vision model, or OCR_SPACE_API_KEY), or upload clearer photos of those pages.");
       return normalize(pages, pages.length, "pdf_text_partial", warnings);
     }
-    return finishOrThrow(null, "This PDF looks like a scan with no text layer, and no OCR engine is available on this server yet. Ask an administrator to install PyMuPDF + Tesseract (backend/python/requirements.txt), configure the vision model, or set OCR_SPACE_API_KEY — then upload again.");
+    return finishOrThrow(null, "This PDF looks like a scan with no text layer, and no OCR engine is available on this server yet. Ask an administrator to install PyMuPDF + Tesseract (backend/python/requirements.txt), configure the vision model, or set OCR_SPACE_API_KEY, then upload again.");
   }
 
   // Images: vision model first, then OCR.space.
@@ -207,5 +207,5 @@ export async function extractExamSource(
       return normalize(ocrPages, 1, "ocr_space", imageWarnings);
     } catch { /* fall through */ }
   }
-  return finishOrThrow(null, "This photo needs OCR, and no OCR engine is available on this server yet. Ask an administrator to install PyMuPDF + Tesseract (backend/python/requirements.txt), configure the vision model, or set OCR_SPACE_API_KEY — then upload again.");
+  return finishOrThrow(null, "This photo needs OCR, and no OCR engine is available on this server yet. Ask an administrator to install PyMuPDF + Tesseract (backend/python/requirements.txt), configure the vision model, or set OCR_SPACE_API_KEY, then upload again.");
 }

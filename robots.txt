@@ -1,4 +1,4 @@
-# FIRE COUNSEL Ai — search and AI crawler policy.
+# FIRE COUNSEL Ai, search and AI crawler policy.
 # Public marketing, informational pages, Library and Publications are open
 # to search engines and AI assistants. Private dashboards and APIs stay out.
 User-agent: *

@@ -1,16 +1,17 @@
-// FIRE COUNSEL Ai EXAMINER — student home behaviours.
+// FIRE COUNSEL Ai EXAMINER, student home behaviours.
 // The Examiner home (hero, source cards, Quick setup, shortcuts, exam
 // history, bell, bottom bar) lives here. It only drives the existing hall:
-// Quick setup fills the full create form (#ex-create-form) and submits it,
-// uploads go through POST /api/v1/exams/extract-source (PyMuPDF/OCR on the
-// server) into #ex-create-source-text, and the marking scheme goes into
-// #ex-create-marking-scheme. examiner.mjs stays the owner of the hall flow.
+// Quick setup creates the examination through POST
+// /api/v1/exams/create-with-ai, uploads go through
+// POST /api/v1/exams/extract-source (PyMuPDF/OCR on the server) into the
+// quick-setup source text, and the marking scheme is sent with it.
+// examiner.mjs stays the owner of the hall flow.
 const $ = (selector) => document.querySelector(selector);
 
 const SOURCE_MODES = {
-  ai: "AI-only is on — type a course and topic below, or tap Upload / Past Questions to set questions from your own file.",
+  ai: "AI-only is on, type a course and topic below, or tap Upload / Past Questions to set questions from your own file.",
   upload: "Upload mode: Victorious AI will set questions from your file, read exactly with PyMuPDF / OCR. A typed topic below is still welcome.",
-  past: "Past Questions mode: upload a previous paper and AI will base the new exam closely on it — its scope, style and questions.",
+  past: "Past Questions mode: upload a previous paper and AI will base the new exam closely on it, its scope, style and questions.",
   hybrid: "Hybrid · Pro: your uploaded material and the course/topic you type are combined, then AI sets the questions."
 };
 const METHOD_LABELS = {
@@ -109,23 +110,6 @@ function combinedSourceText() {
     .slice(0, 12000);
 }
 
-function syncSourceToForm() {
-  const combined = combinedSourceText();
-  const textarea = $("#ex-create-source-text");
-  const wrap = $("#ex-create-source-wrap");
-  const status = $("#ex-create-source-status");
-  if (textarea) textarea.value = combined;
-  if (wrap) wrap.hidden = !combined;
-  const modeInput = $("#ex-create-source-mode");
-  if (modeInput) modeInput.value = state.sources.length ? state.sourceMode : "ai";
-  if (status) {
-    const methods = [...new Set(state.sources.map((s) => METHOD_LABELS[s.method] || s.method))].join(", ");
-    const warnings = state.sources.flatMap((s) => s.warnings || []).slice(0, 3);
-    status.textContent = combined
-      ? `${state.sources.length} uploaded file(s) read (${methods}). Victorious AI will set questions from this material.${warnings.length ? ` ${warnings.join(" ")}` : ""}`
-      : "";
-  }
-}
 
 function renderSourceFiles() {
   const holder = $("#ex-home-files");
@@ -171,10 +155,9 @@ async function handleSourceFiles(fileList) {
     }
   }
   renderSourceFiles();
-  syncSourceToForm();
   persistSources();
   if (failures.length) sourceNote(failures.join(" "));
-  else if (state.sources.length) sourceNote(`${state.sources.length} file(s) read exactly from your upload. Check the text in full setup, then tap Generate exam — AI sets the questions from it.`);
+  else if (state.sources.length) sourceNote(`${state.sources.length} file(s) read exactly from your upload. AI will set the questions from this material.`);
 }
 
 function setSourceMode(mode, { openPicker = true } = {}) {
@@ -185,25 +168,20 @@ function setSourceMode(mode, { openPicker = true } = {}) {
     card.setAttribute("aria-pressed", String(active));
   });
   sourceNote(SOURCE_MODES[state.sourceMode]);
-  syncSourceToForm();
   persistSources();
   if (openPicker) $("#ex-home-file-input")?.click();
 }
 
 // ------------------------------------------------------------- marking scheme
-function setSchemeText(text, origin) {
+function setSchemeText(text) {
   const clean = String(text || "").slice(0, 6000);
   const home = $("#ex-create-marking-scheme-home");
-  const form = $("#ex-create-marking-scheme");
-  if (home && origin !== "home") home.value = clean;
-  if (form && origin !== "form") form.value = clean;
+  if (home) home.value = clean;
 }
 
 function schemeStatus(text) {
   const homeStatus = $("#ex-home-scheme-status");
-  const formStatus = $("#ex-create-scheme-status");
   if (homeStatus) homeStatus.textContent = text;
-  if (formStatus) formStatus.textContent = text;
 }
 
 async function handleSchemeFile(file) {
@@ -212,7 +190,7 @@ async function handleSchemeFile(file) {
   try {
     const extracted = await extractOneFile(file);
     if (!extracted.text) throw new Error("No readable text was found in that file.");
-    const existing = String($("#ex-create-marking-scheme-home")?.value || $("#ex-create-marking-scheme")?.value || "").trim();
+    const existing = String($("#ex-create-marking-scheme-home")?.value || "").trim();
     setSchemeText(existing ? `${existing}\n\n${extracted.text}` : extracted.text);
     schemeStatus(`Marking scheme read from “${file.name}” (${METHOD_LABELS[extracted.method] || extracted.method}). Rubrics will follow it and scripts will be marked against it first.`);
   } catch (error) {
@@ -237,92 +215,69 @@ function quickStatus(text) {
   node.textContent = text || "";
 }
 
-function syncQuickToCreate() {
-  const courseText = String($("#ex-home-course")?.value || "").trim();
-  const select = $("#ex-create-course");
-  const custom = $("#ex-create-custom-course");
-  const customWrap = $("#ex-create-custom-wrap");
-  const titleWrap = $("#ex-create-title-wrap");
-  if (select && courseText) {
-    const matched = [...select.options].find(
-      (option) => option.value !== "__custom__" && option.value.trim().toLowerCase() === courseText.toLowerCase()
-    );
-    if (matched) {
-      select.value = matched.value;
-      if (customWrap) customWrap.hidden = true;
-      titleWrap?.classList.add("ex-create-span-2");
-    } else {
-      select.value = "__custom__";
-      if (custom) custom.value = courseText;
-      if (customWrap) customWrap.hidden = false;
-      titleWrap?.classList.remove("ex-create-span-2");
-    }
-  }
-  const topic = String($("#ex-home-topic")?.value || "").trim();
-  if (topic) {
-    const topics = $("#ex-create-topics");
-    if (topics) topics.value = topic;
-  }
-  const setValue = (quickId, createId) => {
-    const quick = $(quickId);
-    const target = $(createId);
-    if (quick && target) target.value = quick.value;
-  };
-  setValue("#ex-home-type", "#ex-create-type");
-  setValue("#ex-home-duration", "#ex-create-duration");
-  setValue("#ex-home-count", "#ex-create-count");
-  return { courseText, topic };
-}
 
 function wireQuickForm() {
   const form = $("#ex-home-quick-form");
   const generate = $("#ex-home-generate");
   if (!form) return;
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const { courseText, topic } = syncQuickToCreate();
-    const hasFullFormMaterial = Boolean(
-      String($("#ex-create-topics")?.value || "").trim()
-      || String($("#ex-create-notes")?.value || "").trim()
-      || String($("#ex-create-title")?.value || "").trim()
-    );
-    if (!courseText && !topic && !state.sources.length && !hasFullFormMaterial) {
-      quickStatus("Type your course name and topic — or tap Upload / Past Questions and add your file — so Victorious AI can set your exam.");
+    const courseText = String($("#ex-home-course")?.value || "").trim();
+    const topic = String($("#ex-home-topic")?.value || "").trim();
+    const markingScheme = String($("#ex-create-marking-scheme-home")?.value || "").trim();
+    const sourceText = combinedSourceText();
+    const sourceMode = state.sources.length ? state.sourceMode : "ai";
+    const questionCount = Math.min(15, Math.max(1, Math.floor(Number($("#ex-home-count")?.value) || 5)));
+    const questionType = String($("#ex-home-type")?.value || "essay");
+    const durationMinutes = Math.min(180, Math.max(2, Math.round(Number($("#ex-home-duration")?.value) || 60)));
+    if (!courseText && !topic && !state.sources.length) {
+      quickStatus("Type your course name and topic, or tap Upload / Past Questions and add your file, so Victorious AI can set your exam.");
       $("#ex-home-course")?.focus();
       return;
     }
-    quickStatus("");
+    quickStatus("Victorious AI is generating your examination questions and marking rubrics…");
     if (generate) generate.disabled = true;
-    // Re-enable if the hall refuses and stays on the home screen; the status
-    // mirror below also reports the hall's own message here.
-    setTimeout(() => { if (generate) generate.disabled = false; }, 45000);
-    $("#ex-create-form")?.requestSubmit();
+    try {
+      const created = await apiJson("/api/v1/exams/create-with-ai", "POST", {
+        courseName: courseText || "Nigerian Law",
+        title: "",
+        topics: topic,
+        authorities: "",
+        studyNotes: "",
+        sourceText,
+        markingScheme,
+        sourceMode: ["upload", "past", "hybrid"].includes(sourceMode) ? sourceMode : "ai",
+        questionCount,
+        questionType,
+        durationMinutes,
+        totalMarks: 100,
+        instructions: "",
+        synchronized: false
+      });
+      const id = created?.exam?.id || created?.id;
+      if (!id) throw new Error("The examination could not be created. Please try again.");
+      quickStatus("Examination saved. Opening the Examination Hall…");
+      const from = new URLSearchParams(location.search).get("from");
+      const suffix = from === "student" ? "&from=student" : "";
+      location.href = `./examiner?exam_id=${encodeURIComponent(id)}${suffix}`;
+    } catch (error) {
+      quickStatus(error?.message || "Victorious AI could not create this examination right now. Please try again.");
+      if (generate) generate.disabled = false;
+    }
   });
-
-  // The hall writes its progress/errors into #ex-create-status (full setup).
-  // Mirror them onto Quick setup while the student is still on Home.
-  const createStatus = $("#ex-create-status");
-  if (createStatus) {
-    new MutationObserver(() => {
-      const text = String(createStatus.textContent || "").trim();
-      const waitingVisible = !$("#ex-waiting")?.hidden;
-      if (text && waitingVisible) {
-        quickStatus(text);
-        if (generate && createStatus.dataset.kind === "error") generate.disabled = false;
-      }
-    }).observe(createStatus, { childList: true, characterData: true, subtree: true });
-  }
 }
+
+const BASE_COURSES = [
+  "Nigerian Constitutional Law", "Law of Contract", "Law of Torts", "Land Law",
+  "Criminal Law", "Commercial Law", "Company Law", "Equity and Trusts",
+  "Law of Evidence", "Jurisprudence and Legal Theory", "Administrative Law",
+  "Family Law", "Oil and Gas Law"
+];
 
 function buildCourseDatalist() {
   const list = $("#ex-home-course-list");
-  const select = $("#ex-create-course");
   if (!list) return;
-  const names = new Set();
-  [...(select?.options || [])].forEach((option) => {
-    if (option.value && option.value !== "__custom__") names.add(option.value);
-  });
-  EXTRA_COURSES.forEach((name) => names.add(name));
+  const names = new Set([...BASE_COURSES, ...EXTRA_COURSES]);
   list.innerHTML = [...names].map((name) => `<option value="${escapeHtml(name)}"></option>`).join("");
 }
 
@@ -358,7 +313,7 @@ function renderInvites(invitations) {
   }
   if (!holder) return;
   if (!invitations.length) {
-    holder.innerHTML = '<p class="ex-home-bell-empty">No exam invitations right now. When a host invites you, it appears here — and on your phone if notifications are on.</p>';
+    holder.innerHTML = '<p class="ex-home-bell-empty">No exam invitations right now. When a host invites you, it appears here, and on your phone if notifications are on.</p>';
     return;
   }
   holder.innerHTML = invitations.map((invite) => {
@@ -445,7 +400,7 @@ function wirePushButton() {
   const button = $("#ex-home-push-enable");
   if (!button) return;
   if (!("Notification" in window)) { button.hidden = true; return; }
-  if (Notification.permission === "granted") button.textContent = "Phone notifications on — tap to refresh";
+  if (Notification.permission === "granted") button.textContent = "Phone notifications on, tap to refresh";
   button.addEventListener("click", () => { void enablePhoneNotifications(); });
 }
 
@@ -526,7 +481,7 @@ function wirePreview() {
   if (params.get("ui") !== "preview") return;
   document.body.classList.add("ex-ui-preview");
   const demoInvites = [
-    { id: "demo-1", title: "Constitutional Law — Moot Court Special", course: "Constitutional Law", examination_type: "Objective", expires_at: null },
+    { id: "demo-1", title: "Constitutional Law - Moot Court Special", course: "Constitutional Law", examination_type: "Objective", expires_at: null },
     { id: "demo-2", title: "Law of Contract Class Test", course: "Law of Contract", examination_type: "Theory", expires_at: null },
     { id: "demo-3", title: "Customary Law Quiz", course: "Customary Law", examination_type: "Objective", expires_at: null }
   ];
@@ -562,24 +517,15 @@ function initExaminerHome() {
     if (!remove) return;
     state.sources.splice(Number(remove.dataset.exSourceRemove), 1);
     renderSourceFiles();
-    syncSourceToForm();
-    persistSources();
+      persistSources();
     if (!state.sources.length) setSourceMode("ai", { openPicker: false });
   });
   $("#ex-home-files-clear")?.addEventListener("click", () => {
     state.sources = [];
     renderSourceFiles();
-    syncSourceToForm();
-    persistSources();
+      persistSources();
     setSourceMode("ai", { openPicker: false });
   });
-  // Full-setup upload button (same pipeline, same extracted-text field)
-  $("#ex-create-source-upload")?.addEventListener("click", () => $("#ex-create-source-input")?.click());
-  $("#ex-create-source-input")?.addEventListener("change", (event) => {
-    void handleSourceFiles(event.target.files);
-    event.target.value = "";
-  });
-
   // Marking scheme: card toggles the panel; uploads fill both textareas.
   const schemePanel = $("#ex-home-scheme-panel");
   const schemeCard = $("#ex-home-card-scheme");
@@ -594,13 +540,7 @@ function initExaminerHome() {
     void handleSchemeFile(event.target.files?.[0]);
     event.target.value = "";
   });
-  $("#ex-create-scheme-upload")?.addEventListener("click", () => $("#ex-create-scheme-input")?.click());
-  $("#ex-create-scheme-input")?.addEventListener("change", (event) => {
-    void handleSchemeFile(event.target.files?.[0]);
-    event.target.value = "";
-  });
-  $("#ex-create-marking-scheme-home")?.addEventListener("input", (event) => setSchemeText(event.target.value, "home"));
-  $("#ex-create-marking-scheme")?.addEventListener("input", (event) => setSchemeText(event.target.value, "form"));
+  $("#ex-create-marking-scheme-home")?.addEventListener("input", (event) => setSchemeText(event.target.value));
 
   $("#ex-home-start")?.addEventListener("click", () => scrollToQuickSetup());
   $("#ex-home-card-myexams")?.addEventListener("click", () => {
@@ -623,8 +563,7 @@ function initExaminerHome() {
   if (state.sources.length) {
     setSourceMode(state.sourceMode, { openPicker: false });
     renderSourceFiles();
-    syncSourceToForm();
-  }
+    }
 
   // Exam-history empty note follows the hall's own saved-list loader.
   const savedSection = $("#ex-saved-exams-section");

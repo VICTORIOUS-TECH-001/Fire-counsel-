@@ -149,7 +149,7 @@
 .pub-social-preview h3 { margin: 8px 0 2px; }
 .pub-social-preview p { color: #bbb; margin: 0; }
 
-/* Student Administration Suite entry — visually distinct from regular tabs. */
+/* Student Administration Suite entry, visually distinct from regular tabs. */
 #sas-suite-link{border:1px solid rgba(255,140,26,.5);background:linear-gradient(90deg,rgba(255,140,26,.18),rgba(255,140,26,.05));color:#f2d7a4;margin-top:12px;font-weight:800}
 #sas-suite-link span{background:#FF8C1A;color:#271d13}
 #sas-suite-link:hover{background:linear-gradient(90deg,rgba(255,140,26,.34),rgba(255,140,26,.12));color:#fff}

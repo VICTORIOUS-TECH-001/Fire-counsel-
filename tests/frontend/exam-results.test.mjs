@@ -72,7 +72,7 @@ test("the sign-in gate loads on the published result addresses, not only on the 
   const page = read("exam-results.html");
   // /exam-results/dashboard and /exam-results/<attempt id> keep the browser URL
   // (see _redirects and tools/dev_server.py), so a "./auth-gate.mjs" tag would
-  // request /exam-results/auth-gate.mjs and 404 — the page would then open with
+  // request /exam-results/auth-gate.mjs and 404, the page would then open with
   // no sign-in gate and no student-registration check at all.
   assert.match(read("_redirects"), /^\/exam-results\/\*\s+\/exam-results\.html\?attempt=:splat\s+200$/m);
   assert.match(page, /<link rel="stylesheet" href="\/auth-gate\.css">/, "the gate stylesheet is root-absolute");

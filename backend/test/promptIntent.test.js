@@ -92,7 +92,7 @@ test("a question count sizes the paper the student asked for, and stays practice
     assert.equal(plan.action, ACTIONS.EXAM_DRAFT, text);
     assert.equal(opensExaminerDraft(classifyPrompt(text)), true, text);
   }
-  // Without a stated time the planner asks first and suggests one — the days
+  // Without a stated time the planner asks first and suggests one, the days
   // of a silent 120-minute default are over.
   const asked = planRequest("Set an exam on tort law with five questions");
   assert.equal(asked.action, ACTIONS.CLARIFY, "a paper with no time is not drafted silently");
@@ -164,7 +164,7 @@ test("the planner asks for the exam time first and then decides from the student
   const merged = mergeClarificationAnswer("Set a timed exam on tort law", "for 30 minutes", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 45 } });
   assert.equal(planRequest(merged.planText).durationMinutes, 30);
 
-  // Accepting the suggestion uses the suggested time — never a silent 120.
+  // Accepting the suggestion uses the suggested time, never a silent 120.
   const accepted = mergeClarificationAnswer("Set a timed exam on tort law", "use your suggestion", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 50 } });
   assert.equal(accepted.durationMinutes, 50);
   assert.equal(planRequest(accepted.planText).durationMinutes, 50);
@@ -174,7 +174,7 @@ test("the planner asks for the exam time first and then decides from the student
   const fullPlan = planRequest(all.planText);
   assert.deepEqual([fullPlan.action, fullPlan.durationMinutes, fullPlan.requestedQuestionCount], [ACTIONS.EXAM_DRAFT, 30, 10]);
 
-  // Outside 3 minutes – 2 hours the range is asked again, not silently clamped.
+  // Outside 3 minutes - 2 hours the range is asked again, not silently clamped.
   const far = mergeClarificationAnswer("Set a timed exam on tort law", "300 minutes", { routing: { intent: "CREATE_EXAM", clarification: true, suggested_duration_minutes: 45 } });
   assert.equal(far.durationMinutes, null);
   const reasked = planRequest(far.planText);
@@ -190,7 +190,7 @@ test("the planner asks for the exam time first and then decides from the student
   assert.equal(defaulted.action, ACTIONS.EXAM_DRAFT);
   assert.equal(defaulted.durationMinutes, 45);
 
-  // The suggestion follows the questions and their format, inside 3–120.
+  // The suggestion follows the questions and their format, inside 3-120.
   assert.equal(suggestExamMinutes(5, "essay questions"), 100);
   assert.equal(suggestExamMinutes(10, "mcq"), 20);
   assert.equal(suggestExamMinutes(null), 45);

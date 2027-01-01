@@ -370,7 +370,7 @@ test("admin imports a PDF and a text file into drafts", async (t) => {
   assert.equal(photoResponse.status, 415);
 });
 
-test("AI assist reports honestly when Victorious AI is not configured — no local substitute", async (t) => {
+test("AI assist reports honestly when Victorious AI is not configured, no local substitute", async (t) => {
   const base = await serve(t);
   const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
   const response = await fetch(`${base}/api/v1/admin/publications/ai-assist`, {

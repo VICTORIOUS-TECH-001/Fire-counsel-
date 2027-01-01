@@ -1,4 +1,4 @@
-# Terms of Service — DRAFT for review
+# Terms of Service - DRAFT for review
 
 > **Draft of 24 December 2026. Not in force and not published on the website.**
 > Words in **[square brackets]** must be filled in or confirmed by the owner. Please have a lawyer read it before it is published.

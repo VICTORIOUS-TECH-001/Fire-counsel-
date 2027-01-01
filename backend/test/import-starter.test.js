@@ -4,7 +4,7 @@
 // review, and stay invisible to the public until an administrator publishes
 // one. Publishing is a plain PUT of the saved record with portal_status set, so
 // this file also proves the review-then-publish path end to end.
-// Runs on PGlite (in-process PostgreSQL) — no Neon, no network.
+// Runs on PGlite (in-process PostgreSQL), no Neon, no network.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { once } from "node:events";
@@ -13,7 +13,7 @@ import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { createCasesRouter, createAdminCasesRouter } from "../src/routes/cases.js";
 import {
-  bundledStarterCases, importStarterCases, shouldImportStarterCases, importStarterCasesOnStartup
+  bundledStarterCases, shouldImportStarterCases, importStarterCasesOnStartup
 } from "../src/services/cases/starterImport.js";
 
 const migration = readFileSync(new URL("../migrations/027_case_portal.sql", import.meta.url), "utf8");

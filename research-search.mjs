@@ -249,7 +249,7 @@ async function loadCourses() {
       if (!course?.id) continue;
       const option = document.createElement("option");
       option.value = course.id;
-      option.textContent = [course.course_code, course.title].filter(Boolean).join(" — ");
+      option.textContent = [course.course_code, course.title].filter(Boolean).join("-");
       filterCourse.append(option);
     }
   } catch {

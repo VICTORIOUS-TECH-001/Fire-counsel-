@@ -13,7 +13,7 @@ import { planPaperBatches, validatePaperReply } from "../src/services/documents/
 import { createAdminSiteRouter, createPublicSiteHandlers } from "../src/routes/siteContent.js";
 import { APPLY, EXPECTED_TABLES, escapeGithubAnnotation, runMigrations } from "../scripts/migrate.js";
 
-test("migrate.js applies 000–006 idempotently, tracks schema_migrations, and deduplicates pending assistant replies", async () => {
+test("migrate.js applies 000-006 idempotently, tracks schema_migrations, and deduplicates pending assistant replies", async () => {
   assert.ok(APPLY.includes("001_student_profiles.sql"));
   assert.ok(APPLY.includes("006_indexes_and_constraints.sql"));
   assert.ok(EXPECTED_TABLES.includes("student_account_installations"));
@@ -302,7 +302,7 @@ test("planPaperBatches strips Nigerian university/NLS rubric headers while keepi
     "NIGERIAN LAW SCHOOL",
     "BAR PART II FINAL EXAMINATIONS",
     "HARMATTAN SEMESTER 2024/2025",
-    "PUL 301 — CONSTITUTIONAL LAW",
+    "PUL 301 - CONSTITUTIONAL LAW",
     "ANSWER FOUR QUESTIONS IN ALL. TIME ALLOWED: 3 HOURS.",
     "--------------------------------------------------",
     "1. Discuss the doctrine of separation of powers under the 1999 Constitution. (20 marks)",

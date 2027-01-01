@@ -1,4 +1,4 @@
-// Fire Counsel Library — runs the Kokoro voices away from the page, so reading
+// Fire Counsel Library, runs the Kokoro voices away from the page, so reading
 // and scrolling stay smooth while speech is made. Text never leaves the device:
 // only the voice files are downloaded, once, and kept in the browser's cache.
 //
@@ -158,8 +158,8 @@ async function styleFor(voice) {
 
 /**
  * One engine, either on the device's GPU or on its processor. WebGPU is tried
- * first when it is offered and wanted — sentences are then made several times
- * faster — and any failure at all (no adapter, a driver that refuses the
+ * first when it is offered and wanted, sentences are then made several times
+ * faster, and any failure at all (no adapter, a driver that refuses the
  * model, a broken download) falls back to the plain WASM engine, which every
  * browser can run. The student waits a moment longer; the reading never stops.
  */
@@ -220,8 +220,8 @@ async function speak({ id, text, voice, speed }) {
   const started = performance.now();
   const phonemes = await toPhonemes(text, voice, phonemize);
   // The model takes a sentence of a bounded length. The reader keeps sentences
-  // whole, so one piece is usual; a phoneme stream that runs long — a very
-  // long sentence, or dense OCR text — is split at word boundaries and the
+  // whole, so one piece is usual; a phoneme stream that runs long, a very
+  // long sentence, or dense OCR text, is split at word boundaries and the
   // spoken pieces joined, so nothing is ever dropped to fit.
   const pieces = splitPhonemes(phonemes);
   const made = [];

@@ -384,7 +384,7 @@ export function createUnifiedStudentRouter({
         flashcardsDue, flashcardsTotal, flashcardDecks, authorDrafts, studyTasksOpen, socialPosts, socialGroups, aiMemoryCount, examHallCount
       ] = await Promise.all([
         // Dashboard history counts only examinations actually started (or
-        // scheduled with friends) — never wizard drafts or unstarted papers.
+        // scheduled with friends), never wizard drafts or unstarted papers.
         safeList("SELECT e.id, e.title, e.status, e.total_marks, e.duration_minutes, e.created_at FROM student_workspace.exams e WHERE e.owner_id = $1 AND NOT (e.status IN ('draft', 'awaiting_approval') AND NOT EXISTS (SELECT 1 FROM student_workspace.exam_attempts a WHERE a.exam_id = e.id)) ORDER BY e.created_at DESC LIMIT 5", [req.user.uid]),
         safeList("SELECT a.id, a.exam_id, e.title AS exam_title, a.status, a.total_awarded_marks, a.percentage, a.grade_label, a.created_at FROM student_workspace.exam_attempts a JOIN student_workspace.exams e ON e.id = a.exam_id WHERE a.student_id = $1 ORDER BY a.created_at DESC LIMIT 5", [req.user.uid]),
         safeList("SELECT e.id, e.title, e.course_name, e.status, e.created_at, s.id AS session_id, s.status AS session_status, r.score, r.total_marks AS result_total_marks, r.status AS result_status FROM exams e LEFT JOIN exam_sessions s ON s.exam_id = e.id AND s.student_uid = $1 LEFT JOIN exam_results r ON r.session_id = s.id WHERE (e.owner_uid = $1 OR s.student_uid = $1) AND e.expires_at > NOW() AND (s.started_at IS NOT NULL OR e.synchronized = true OR EXISTS (SELECT 1 FROM exam_invitations i WHERE i.exam_id = e.id AND i.status = 'accepted')) ORDER BY e.created_at DESC LIMIT 5", [req.user.uid]),

@@ -78,14 +78,14 @@ function renderRows() {
       <td><b>${escapeHTML(student.full_name || "Unnamed")}</b><small>${escapeHTML(student.email || "")}${student.preferred_name ? ` · ${escapeHTML(student.preferred_name)}` : ""}</small></td>
       <td>${student.fire_counsel_student_id ? `<b>${escapeHTML(student.fire_counsel_student_id)}</b>` : "<small>not issued yet</small>"}</td>
       <td>${[student.institution_name || student.institution_request, student.level, [student.faculty, student.department].filter(Boolean).join(" · "), student.programme].filter(Boolean).map(part => escapeHTML(part)).join("<br>") || "<small>not finished</small>"}</td>
-      <td>${escapeHTML(student.phone_number || "—")}<small>${escapeHTML([student.state_of_origin, student.local_government_area || student.lga_request].filter(Boolean).join(" · "))}</small></td>
+      <td>${escapeHTML(student.phone_number || "-")}<small>${escapeHTML([student.state_of_origin, student.local_government_area || student.lga_request].filter(Boolean).join(" · "))}</small></td>
       <td><span class="fc-state" data-ok="${student.completed === true}">${student.completed === true ? "REGISTERED" : "NOT FINISHED"}</span>${student.completed ? `<small>${escapeHTML(when(student.completed_at))}</small>` : `<small>missing ${escapeHTML(student.missing.join(", "))}</small>`}</td>
       <td><button class="button button-light" type="button" data-registration="${index}">Open</button></td>
     </tr>`).join("");
   }
   const first = students.length ? offset + 1 : 0;
   const last = offset + students.length;
-  setText("#registrations-page-status", total ? `${first}–${last} of ${total}` : "No records loaded");
+  setText("#registrations-page-status", total ? `${first}-${last} of ${total}` : "No records loaded");
   const prev = $("#registrations-prev");
   const next = $("#registrations-next");
   if (prev) prev.disabled = !verified || offset === 0;
@@ -112,10 +112,10 @@ function openDetail(index) {
     : "This student has not finished the registration form.");
   setText("#registrations-detail-eyebrow", student.fire_counsel_student_id || "REGISTRATION RECORD");
   const fields = $("#registrations-detail-fields");
-  fields.innerHTML = FIELD_LABELS.map(([label, key]) => `<p><span>${escapeHTML(label)}</span><strong>${escapeHTML(student[key] || "—")}</strong></p>`).join("")
+  fields.innerHTML = FIELD_LABELS.map(([label, key]) => `<p><span>${escapeHTML(label)}</span><strong>${escapeHTML(student[key] || "-")}</strong></p>`).join("")
     + `<p><span>Terms accepted</span><strong>${student.terms_accepted ? "Yes" : "No"}</strong></p>`
     + `<p><span>Registration</span><strong>${student.completed ? "Complete" : "Not finished"}</strong></p>`
-    + `<p><span>Account created</span><strong>${escapeHTML(when(student.created_at) || "—")}</strong></p>`;
+    + `<p><span>Account created</span><strong>${escapeHTML(when(student.created_at) || "-")}</strong></p>`;
   setText("#registrations-detail-missing", student.completed
     ? "Every required field is filled in."
     : `Still missing: ${student.missing.join(", ")}. The student is taken back to the registration form until these are filled in.`,

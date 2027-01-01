@@ -109,5 +109,5 @@ stored file or a note.
    `/` → library, `/reader` and `/reader/<id>` → the reader view.
 
 The same `library.html` also serves on Render and GitHub Pages via
-`public-files.json` — the Pages folder is an extra, standalone deployment,
+`public-files.json`, the Pages folder is an extra, standalone deployment,
 not a replacement.
