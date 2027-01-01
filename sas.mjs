@@ -1,4 +1,4 @@
-// Student Administration Suite — reads and writes exclusively through
+// Student Administration Suite, reads and writes exclusively through
 // /api/v1/sas. The server decides every permission and every number; this
 // module only renders what the server returns. No value is invented here.
 
@@ -26,11 +26,11 @@ async function api(path, { method = "GET", body, raw = false } = {}) {
 }
 
 function fmtDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
   return new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 function fmtDateTime(value) {
-  if (!value) return "—";
+  if (!value) return "-";
   return new Date(value).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 function esc(value) {
@@ -41,7 +41,7 @@ function emptyRow(cols, message) { return `<tr><td colspan="${cols}" class="sas-
 
 // ---- SVG charts (rendered only from server-provided numbers) --------------
 function barChart(items, { labelKey, valueKey, color = "#FF8C1A" } = {}) {
-  if (!items.length) return `<div class="sas-empty">No data yet — this chart fills in as students register.</div>`;
+  if (!items.length) return `<div class="sas-empty">No data yet, this chart fills in as students register.</div>`;
   const width = 520, height = 190, padL = 8, padB = 26, padT = 10;
   const max = Math.max(...items.map((item) => Number(item[valueKey]) || 0), 1);
   const step = (width - padL * 2) / items.length;
@@ -77,8 +77,8 @@ async function loadOverview() {
   const data = await api("/overview");
   state.overview = data;
   $("sas-who").textContent = data.scope === "institution"
-    ? "Signed in as institutional administrator — your institution only."
-    : "Signed in as platform administrator — server-verified.";
+    ? "Signed in as institutional administrator, your institution only."
+    : "Signed in as platform administrator, server-verified.";
   const s = data.students;
   const metrics = [
     ["Total accounts", s.total, "Every student profile"],
@@ -113,7 +113,7 @@ async function loadInstitutions() {
       <td><strong>${esc(row.name)}</strong>${row.abbreviation ? ` <span class="sas-muted">(${esc(row.abbreviation)})</span>` : ""}</td>
       <td>${esc(row.institution_type)}</td>
       <td>${esc(row.ownership_type)}</td>
-      <td>${esc(row.state || "—")}</td>
+      <td>${esc(row.state || "-")}</td>
       <td>${row.law_programme_status === "confirmed" ? pill("Confirmed", "ok") : esc(row.law_programme_status || "unconfirmed")}</td>
       <td>${row.verification_status === "verified" ? pill("Verified", "ok") : row.verification_status === "pending" ? pill("Pending", "warn") : pill("Rejected", "off")}${row.is_active === false ? pill("Inactive", "off") : ""}</td>
       <td>${esc(row.student_count ?? 0)}</td>
@@ -124,7 +124,7 @@ async function loadInstitutions() {
   $("sas-inst-next").disabled = instState.offset + instState.limit >= data.total;
 }
 
-// Bulk enable/disable every institution in one action — the "Enable all
+// Bulk enable/disable every institution in one action, the "Enable all
 // universities" control. Confirmed because it changes the registration directory
 // for every student at once.
 function setInstStatus(text, kind = "") {
@@ -139,7 +139,7 @@ async function bulkInstitutionStatus(active) {
   const scope = $("sas-inst-verification").value
     ? ` (${$("sas-inst-verification").value} only)`
     : "";
-  if (!confirm(`${active ? "Enable" : "Disable"} ALL institutions${scope}?\nThis changes which institutions students can pick when they register${count != null ? ` — ${count} institutions are in the directory` : ""}.`)) return;
+  if (!confirm(`${active ? "Enable" : "Disable"} ALL institutions${scope}?\nThis changes which institutions students can pick when they register${count != null ? `, ${count} institutions are in the directory` : ""}.`)) return;
   setInstStatus(active ? "Enabling all institutions…" : "Disabling all institutions…", "");
   try {
     const data = await api("/institutions/bulk-status", { method: "POST", body: { active, verification_status: $("sas-inst-verification").value || undefined } });
@@ -166,14 +166,14 @@ async function openInstitution(id) {
     <div class="sas-detail-grid">
       <div><span>OWNERSHIP</span><strong>${esc(inst.ownership_type)}</strong></div>
       <div><span>TYPE</span><strong>${esc(inst.institution_type)}</strong></div>
-      <div><span>WEBSITE</span><strong>${inst.website ? `<a href="${esc(inst.website)}" target="_blank" rel="noopener">${esc(inst.website)}</a>` : "—"}</strong></div>
-      <div><span>LAW PROGRAMME</span><strong>${esc(inst.law_programme_name || "—")} · ${esc(inst.law_programme_status || "unconfirmed")}</strong></div>
+      <div><span>WEBSITE</span><strong>${inst.website ? `<a href="${esc(inst.website)}" target="_blank" rel="noopener">${esc(inst.website)}</a>` : "-"}</strong></div>
+      <div><span>LAW PROGRAMME</span><strong>${esc(inst.law_programme_name || "-")} · ${esc(inst.law_programme_status || "unconfirmed")}</strong></div>
       <div><span>VERIFICATION</span><strong>${esc(inst.verification_status)}${inst.verification_source ? ` · <a href="${esc(inst.verification_source)}" target="_blank" rel="noopener">source</a>` : ""}</strong></div>
       <div><span>STUDENTS</span><strong>${esc(inst.student_count ?? 0)}</strong></div>
     </div>
     <strong style="font-size:10px">Recorded sources</strong>
     <div class="sas-table-wrap"><table class="sas-table"><thead><tr><th>Claim</th><th>Source</th><th>Retrieved</th><th>Status</th><th>Notes</th></tr></thead><tbody>
-      ${data.sources.length ? data.sources.map((src) => `<tr><td>${esc(src.claim)}</td><td><a href="${esc(src.source_url)}" target="_blank" rel="noopener">${esc(src.source_title || src.source_url)}</a></td><td>${fmtDate(src.retrieved_at)}</td><td>${esc(src.verification_status)}</td><td class="sas-muted">${esc(src.notes || "")}</td></tr>`).join("") : emptyRow(5, "No sources recorded yet — add one before approving.")}
+      ${data.sources.length ? data.sources.map((src) => `<tr><td>${esc(src.claim)}</td><td><a href="${esc(src.source_url)}" target="_blank" rel="noopener">${esc(src.source_title || src.source_url)}</a></td><td>${fmtDate(src.retrieved_at)}</td><td>${esc(src.verification_status)}</td><td class="sas-muted">${esc(src.notes || "")}</td></tr>`).join("") : emptyRow(5, "No sources recorded yet, add one before approving.")}
     </tbody></table></div>`;
   const refresh = () => { loadInstitutions(); openInstitution(id); };
   $("sas-inst-edit")?.addEventListener("click", () => openInstitutionDialog(inst));
@@ -203,8 +203,8 @@ function openInstitutionDialog(inst = null) {
   $("sas-inst-lawname").value = inst?.law_programme_name || "";
   $("sas-inst-lawstatus").value = inst?.law_programme_status || "unconfirmed";
   $("sas-inst-dialog-note").textContent = inst
-    ? "Verification status is changed through Approve/Reject — not by editing."
-    : "New institutions start as Pending. Add the source URL that proves the name — approval is a separate, deliberate step.";
+    ? "Verification status is changed through Approve/Reject, not by editing."
+    : "New institutions start as Pending. Add the source URL that proves the name, approval is a separate, deliberate step.";
   $("sas-inst-dialog").showModal();
 }
 
@@ -219,10 +219,10 @@ async function loadStudents(target = "students") {
   tbody.innerHTML = data.students.length ? data.students.map((row) => {
     const active = row.premium === true && (!row.premium_until || new Date(row.premium_until) > new Date());
     return `<tr data-uid="${esc(row.firebase_uid)}">
-      <td><strong>${esc(row.full_name || "—")}</strong><br><span class="sas-muted">${esc(row.email)}</span></td>
-      <td>${esc(row.username || "—")}</td>
-      <td>${row.institution_name || row.institution_request ? `${esc(row.institution_name || "")}${row.institution_request ? ` <em>(requested: ${esc(row.institution_request)})</em>` : ""}` : "—"}</td>
-      <td>${esc(row.academic_level || "—")}</td>
+      <td><strong>${esc(row.full_name || "-")}</strong><br><span class="sas-muted">${esc(row.email)}</span></td>
+      <td>${esc(row.username || "-")}</td>
+      <td>${row.institution_name || row.institution_request ? `${esc(row.institution_name || "")}${row.institution_request ? ` <em>(requested: ${esc(row.institution_request)})</em>` : ""}` : "-"}</td>
+      <td>${esc(row.academic_level || "-")}</td>
       <td>${active ? pill("Premium", "hot") : pill("Free", "off")}</td>
       <td>${row.profile_completed ? pill("Complete", "ok") : pill("Pending", "warn")}</td>
       <td class="sas-muted">${fmtDate(row.created_at)}</td>
@@ -240,11 +240,11 @@ function loadPremiumTable(data) {
   tbody.innerHTML = data.students.length ? data.students.map((row) => {
     const active = row.premium === true && (!row.premium_until || new Date(row.premium_until) > new Date());
     return `<tr>
-      <td><strong>${esc(row.full_name || "—")}</strong><br><span class="sas-muted">${esc(row.email)}</span></td>
+      <td><strong>${esc(row.full_name || "-")}</strong><br><span class="sas-muted">${esc(row.email)}</span></td>
       <td class="sas-muted">${esc(row.firebase_uid)}</td>
       <td>${active ? pill("Premium", "hot") : row.premium ? pill("Expired", "warn") : pill("Free", "off")}</td>
-      <td>${row.premium_until ? fmtDate(row.premium_until) : active ? "No expiry" : "—"}</td>
-      <td class="sas-muted">${esc(row.premium_source || "—")}</td>
+      <td>${row.premium_until ? fmtDate(row.premium_until) : active ? "No expiry" : "-"}</td>
+      <td class="sas-muted">${esc(row.premium_source || "-")}</td>
       <td>
         <button class="sas-mini" data-prem="grant" data-uid="${esc(row.firebase_uid)}" data-name="${esc(row.full_name || row.email)}">Grant</button>
         ${active ? `<button class="sas-mini" data-prem="extend" data-uid="${esc(row.firebase_uid)}" data-name="${esc(row.full_name || row.email)}" data-until="${esc(row.premium_until || "")}">Extend</button>
@@ -270,7 +270,7 @@ function options(values, chosen, empty) {
     `<option value="${esc(value)}"${value === chosen ? " selected" : ""}>${esc(value || empty)}</option>`).join("");
 }
 const lgaOptions = (stateName, chosen = "") => options(
-  [...(state.geo.states.find((entry) => entry.state === stateName)?.lgas || []), LGA_NOT_LISTED], chosen, "— select LGA —");
+  [...(state.geo.states.find((entry) => entry.state === stateName)?.lgas || []), LGA_NOT_LISTED], chosen, ", select LGA - ");
 
 /** Institution administrators may read a record but not change it. */
 const mayEditStudents = () => state.overview?.scope !== "institution";
@@ -290,7 +290,7 @@ function renderStudent({ student: st, browser, memberships: [m] }, message = "")
   const detail = $("sas-stu-detail");
   detail.hidden = false;
   detail.innerHTML = `<form class="sas-edit-form" id="sas-stu-form">
-    <div class="editor-toolbar"><div><strong>${esc(st.full_name || "—")}</strong><small>${esc(st.email)}</small></div>
+    <div class="editor-toolbar"><div><strong>${esc(st.full_name || "-")}</strong><small>${esc(st.email)}</small></div>
       ${editable ? `<div class="editor-actions">
         <button type="button" class="sas-mini" data-prem="grant" data-uid="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Grant premium</button>
         ${browser ? `<button type="button" class="sas-mini danger" data-reset-browser="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Reset browser</button>` : ""}
@@ -300,17 +300,17 @@ function renderStudent({ student: st, browser, memberships: [m] }, message = "")
     <div class="sas-edit-grid">
       <label>Full name<input name="full_name" value="${esc(st.full_name || "")}" maxlength="120"></label>
       <label>Phone number<input name="phone_number" type="tel" value="${esc(st.phone_number || "")}" placeholder="0803 123 4567"></label>
-      <label>State of origin<select name="state_of_origin">${options(state.geo.states.map((entry) => entry.state), st.state_of_origin || "", "— select state —")}</select></label>
+      <label>State of origin<select name="state_of_origin">${options(state.geo.states.map((entry) => entry.state), st.state_of_origin || "", ", select state - ")}</select></label>
       <label>Local government area<select name="local_government_area">${lgaOptions(st.state_of_origin, st.local_government_area || (st.lga_request ? LGA_NOT_LISTED : ""))}</select></label>
       <label>Name of the LGA that is not listed<input name="lga_request" value="${esc(st.lga_request || "")}" maxlength="200"></label>
-      <label>Academic level<select name="level">${options(state.geo.levels, level, "— select level —")}</select></label>
+      <label>Academic level<select name="level">${options(state.geo.levels, level, ", select level - ")}</select></label>
     </div>` : ""}
     <div class="sas-detail-grid">
-      ${fact("USERNAME", esc(st.username || "—"))}
-      ${editable ? "" : fact("PHONE", esc(st.phone_number || "—"))
-        + fact("STATE · LGA", `${esc(st.state_of_origin || "—")}${st.local_government_area ? ` · ${esc(st.local_government_area)}` : ""}${st.lga_request ? ` · requested: ${esc(st.lga_request)}` : ""}`)
-        + fact("LEVEL", esc(level || "—"))}
-      ${fact("INSTITUTION", `${esc(m?.institution_name || st.institution_request || "—")}${m?.membership_status === "pending" ? ` ${pill("Not confirmed", "warn")}` : ""}`)}
+      ${fact("USERNAME", esc(st.username || "-"))}
+      ${editable ? "" : fact("PHONE", esc(st.phone_number || "-"))
+        + fact("STATE · LGA", `${esc(st.state_of_origin || "-")}${st.local_government_area ? ` · ${esc(st.local_government_area)}` : ""}${st.lga_request ? ` · requested: ${esc(st.lga_request)}` : ""}`)
+        + fact("LEVEL", esc(level || "-"))}
+      ${fact("INSTITUTION", `${esc(m?.institution_name || st.institution_request || "-")}${m?.membership_status === "pending" ? ` ${pill("Not confirmed", "warn")}` : ""}`)}
       ${fact("PLAN", `${active ? pill("Premium", "hot") : pill("Free", "off")} ${st.premium_until ? `· expires ${fmtDate(st.premium_until)}` : ""}`)}
       ${fact("ACCOUNT", esc(st.account_status))}
       ${fact("JOINED", fmtDate(st.created_at))}
@@ -374,15 +374,15 @@ async function loadRequests() {
   const [rows, memberships] = await Promise.all([api("/registrations/requests"), api("/registrations/memberships")]);
   $("sas-member-table").querySelector("tbody").innerHTML = memberships.length ? memberships.map((row) => {
     const button = (status, label, kind = "") => `<button class="sas-mini ${kind}" type="button" data-member="${status}" data-uid="${esc(row.firebase_uid)}" data-university="${esc(row.university_id)}">${label}</button>`;
-    return `<tr><td><strong>${esc(row.full_name || "—")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
-    <td>${esc(row.institution_name)}</td><td>${esc(row.academic_level || "—")}</td><td class="sas-muted">${fmtDate(row.joined_at)}</td>
+    return `<tr><td><strong>${esc(row.full_name || "-")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
+    <td>${esc(row.institution_name)}</td><td>${esc(row.academic_level || "-")}</td><td class="sas-muted">${fmtDate(row.joined_at)}</td>
     <td>${state.overview?.scope === "institution" ? "" : `${button("active", "Confirm")} ${button("suspended", "Refuse", "danger")}`}</td></tr>`;
   }).join("") : emptyRow(6, "No memberships are waiting.");
   const tbody = $("sas-req-table").querySelector("tbody");
   tbody.innerHTML = rows.length ? rows.map((row) => `<tr>
-    <td><strong>${esc(row.full_name || "—")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
-    <td>${esc(row.institution_request || "—")}</td><td>${esc(row.lga_request || "—")}</td>
-    <td>${esc(row.state_of_origin || "—")}</td><td class="sas-muted">${fmtDate(row.created_at)}</td></tr>`).join("")
+    <td><strong>${esc(row.full_name || "-")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
+    <td>${esc(row.institution_request || "-")}</td><td>${esc(row.lga_request || "-")}</td>
+    <td>${esc(row.state_of_origin || "-")}</td><td class="sas-muted">${fmtDate(row.created_at)}</td></tr>`).join("")
     : emptyRow(6, "No open requests. Unlisted institutions and LGAs students type in appear here.");
 }
 
@@ -395,7 +395,7 @@ async function loadPremiumSection() {
     ["Premium active", stats.active_premium, "Flag on and unexpired"],
     ["Expired premium", stats.expired_premium, "Flag on but past the expiry"],
     ["Admin-granted", stats.admin_granted, "Granted in this suite"],
-    ["Paid", stats.paid, "From a payment provider — not revocable here"]
+    ["Paid", stats.paid, "From a payment provider, not revocable here"]
   ].map(([label, value, note], index) =>
     `<article class="quota-card"><span class="quota-label">${String(index + 1).padStart(2, "0")} · ${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></article>`).join("");
 }
@@ -422,7 +422,7 @@ function updatePremiumPreview() {
   const days = $("sas-premium-days").value === "custom"
     ? Number($("sas-premium-custom").value || 0)
     : Number($("sas-premium-days").value);
-  if (!days) { $("sas-premium-until").textContent = "—"; return; }
+  if (!days) { $("sas-premium-until").textContent = "-"; return; }
   const base = mode === "extend" && target.currentUntil && new Date(target.currentUntil) > new Date()
     ? new Date(target.currentUntil)
     : new Date();
@@ -451,7 +451,7 @@ async function loadAdmins() {
   const rows = await api("/institution-admins");
   const tbody = $("sas-admin-table").querySelector("tbody");
   tbody.innerHTML = rows.length ? rows.map((row) => `<tr>
-    <td><strong>${esc(row.full_name || "—")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
+    <td><strong>${esc(row.full_name || "-")}</strong></td><td class="sas-muted">${esc(row.email)}</td>
     <td>${esc(row.institution_name || row.university_id)}</td><td class="sas-muted">${fmtDate(row.assigned_at)}</td>
     <td><button class="sas-mini danger" data-remove-admin="${esc(row.id)}">Remove</button></td></tr>`).join("")
     : emptyRow(5, "No institutional administrators assigned yet.");
@@ -492,7 +492,7 @@ async function loadFaculties() {
   const data = await api(`/institutions/${id}`);
   const faculties = data.faculties || [];
   tbody.innerHTML = faculties.length ? faculties.map((fac) => `<tr>
-    <td><strong>${esc(fac.name)}</strong></td><td class="sas-muted">${(fac.departments || []).map((d) => esc(d.name)).join(", ") || "—"}</td></tr>`).join("")
+    <td><strong>${esc(fac.name)}</strong></td><td class="sas-muted">${(fac.departments || []).map((d) => esc(d.name)).join(", ") || "-"}</td></tr>`).join("")
     : emptyRow(2, "No faculties recorded for this institution yet.");
 }
 

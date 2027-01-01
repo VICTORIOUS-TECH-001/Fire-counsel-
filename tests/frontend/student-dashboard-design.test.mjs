@@ -21,7 +21,7 @@ test("student dashboard card follows the new black + flame-orange mobile design"
   assert.match(overview, /Fire Counsel Home/);
 
   // The four quick-launch rows, in the order the design specifies.
-  const order = ["Fire Counsel Ai Tutor", "AI Flashcards", "AI Legal Author Studio", "Create Exam in Exam Hall"];
+  const order = ["Fire Counsel Ai Tutor", "AI Flashcards", "AI Legal Author Studio", "Create Exam with AI"];
   let cursor = -1;
   for (const label of order) {
     const at = overview.indexOf(label);
@@ -72,7 +72,7 @@ test("the shipped student-workspace bundle carries the new dashboard", () => {
   assert.ok(jsMatch, "Built bundle script must exist in index.html");
   const builtJs = read(`assets/student-workspace/bundle/${jsMatch[1]}`);
   assert.ok(existsSync(resolve(root, "assets/student-workspace/bundle", jsMatch[1])));
-  for (const marker of ["Fire Counsel Student Dashboard", "Stay consistent. Excel more.", "Create Exam in Exam Hall"]) {
+  for (const marker of ["Fire Counsel Student Dashboard", "Stay consistent. Excel more.", "Create Exam with AI"]) {
     assert.ok(builtJs.includes(marker), `built bundle contains "${marker}"`);
   }
   assert.ok(!builtJs.includes("hero_law_library_"), "built bundle dropped the old photo hero");

@@ -1,4 +1,4 @@
-// Fire Counsel Social API (/api/v1/social) — Native Fire Counsel Express router
+// Fire Counsel Social API (/api/v1/social) - Native Fire Counsel Express router
 // using the SAME Firebase Auth, SAME Neon database, and SAME Victorious Tech AI
 // key already in Render.
 //
@@ -58,10 +58,10 @@ async function notify(db, targetId, actor, type, summary, target) {
 
 export const DEFAULT_SOCIAL_SETTINGS = Object.freeze({
   pageTitle: "Fire Counsel Social",
-  tagline: "Nigerian law students community — ideas, authorities, study circles and official announcements.",
+  tagline: "Nigerian law students community, ideas, authorities, study circles and official announcements.",
   guidelines: [
     "Respect every fellow law student and keep discussions constructive.",
-    "Cite verified statutes and judicial authorities — never invent case citations.",
+    "Cite verified statutes and judicial authorities, never invent case citations.",
     "Never upload confidential exam questions, copyrighted materials, or private student records.",
     "Official Fire Counsel announcements and community updates are posted by verified administrators."
   ],
@@ -569,8 +569,8 @@ export function createSocialRouter({
   /**
    * Fire Counsel Social "My profile" editor.
    *
-   * Everything the editor shows is saved here — headline, bio, faculty, role
-   * label, website, skills, interests, achievements, privacy — and the name,
+   * Everything the editor shows is saved here, headline, bio, faculty, role
+   * label, website, skills, interests, achievements, privacy, and the name,
    * photo, institution and level stay in step with the student's one Fire
    * Counsel profile. Fields the browser does not send keep their stored value,
    * so a partial save never blanks the profile.
@@ -1195,7 +1195,7 @@ export function createSocialRouter({
 
   // ---------------- People (profiles) & demo people ----------------
 
-  // List social profiles (people) with optional search — powers the Social admin "People" tab.
+  // List social profiles (people) with optional search, powers the Social admin "People" tab.
   router.get("/admin/profiles", async (req, res) => {
     try {
       const db = poolProvider();

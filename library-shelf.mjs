@@ -1,4 +1,4 @@
-// Fire Counsel Library — the shelf: the lists, adding files, and what can be
+// Fire Counsel Library, the shelf: the lists, adding files, and what can be
 // done with a document outside the reader.
 import {
   clamp, decodeText, defaultSort, escapeHtml, exportLibraryPayload, filterDocuments, formatBytes, formatFromName, formatLabel,
@@ -293,7 +293,7 @@ export const shelf = {
     const settings = SECTIONS[section];
     const narrowed = author || (format && formatLabel(format)) || (collection && library.collections.find((item) => item.id === collection)?.name);
     $("#shelf-title").textContent = narrowed || (section === "all" ? "Library" : settings.title);
-    document.title = `${narrowed || settings.title} — Fire Counsel Library`;
+    document.title = `${narrowed || settings.title} - Fire Counsel Library`;
     const list = $("#library-grid");
     const focused = document.activeElement?.closest?.(".lib-card") && { id: document.activeElement.closest(".lib-card").dataset.id, name: document.activeElement.dataset.action };
 
@@ -328,7 +328,7 @@ export const shelf = {
 
   /**
    * Covers for every document on the shelf, one at a time: the entire first
-   * page of a PDF or picture — the book's cover — and for everything with
+   * page of a PDF or picture, the book's cover, and for everything with
    * words the beginning of the text typed on a white page, the way a phone's
    * downloads list shows a file. Nothing is generated twice.
    */

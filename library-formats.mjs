@@ -1,8 +1,8 @@
-// Fire Counsel Library — readers for file types that need no page or engine:
+// Fire Counsel Library, readers for file types that need no page or engine:
 // old Word files (.doc), Rich Text (.rtf) and tables (.csv). Pure functions,
 // so they are tested with real files outside a browser.
 
-// --- Word 97–2003 (.doc) ----------------------------------------------------------
+// --- Word 97-2003 (.doc) ----------------------------------------------------------
 
 const CFB_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const END_OF_CHAIN = 0xfffffffa; // this and above are markers, not sectors
@@ -66,7 +66,7 @@ function openCompoundFile(buffer) {
   };
 }
 
-/** Text of a Word 95–2003 document: the body, then its footnotes. */
+/** Text of a Word 95-2003 document: the body, then its footnotes. */
 export function docToText(buffer) {
   const stream = openCompoundFile(buffer);
   const word = stream("WordDocument");
@@ -119,7 +119,7 @@ function cleanWordText(raw) {
 // --- Rich Text (.rtf) ------------------------------------------------------------------
 
 const RTF_SKIPPED = new Set("fonttbl colortbl stylesheet info pict object header headerl headerr headerf footer footerl footerr footerf listtable listoverridetable revtbl rsidtbl generator themedata colorschememapping latentstyles datastore xmlnstbl filetbl fldinst".split(" "));
-const RTF_SYMBOLS = { par: "\n\n", sect: "\n\n", page: "\n\n", row: "\n\n", line: "\n", tab: "\t", cell: "\t", emdash: "—", endash: "–", lquote: "‘", rquote: "’", ldblquote: "“", rdblquote: "”", bullet: "•", emspace: " ", enspace: " " };
+const RTF_SYMBOLS = { par: "\n\n", sect: "\n\n", page: "\n\n", row: "\n\n", line: "\n", tab: "\t", cell: "\t", emdash: "\u2014", endash: "\u2013", lquote: "‘", rquote: "’", ldblquote: "“", rdblquote: "”", bullet: "•", emspace: " ", enspace: " " };
 
 export function rtfToText(source) {
   const input = String(source || "");

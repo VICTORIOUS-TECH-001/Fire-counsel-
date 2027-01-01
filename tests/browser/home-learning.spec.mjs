@@ -94,7 +94,7 @@ test("the wider title and reference-style learning split fit four viewports with
     const nextWords = await page.locator("#learning .section-heading .eyebrow").boundingBox();
     const gap = nextWords.y - signup.y - signup.height;
     expect(gap).toBeGreaterThanOrEqual(100); // don't crowd Sign up
-    expect(gap).toBeLessThanOrEqual(165); // lift the old 170–214px gap
+    expect(gap).toBeLessThanOrEqual(165); // lift the old 170-214px gap
     expect(title.width).toBeGreaterThan(width * .72);
     expect(title.x).toBeGreaterThanOrEqual(16);
     expect(title.right).toBeLessThanOrEqual(width - 16);

@@ -29,7 +29,7 @@ test("a saved result keeps its own address through the registration detour", asy
   await page.route("**/api/v1/profile", route => json(route, incomplete));
   const attempt = "ee3e4567-e89b-42d3-a456-426614174001";
   // The Results Centre is published at /exam-results/<attempt id> but served by
-  // exam-results.html, so the gate must still know which page it is on — and
+  // exam-results.html, so the gate must still know which page it is on, and
   // must send the student back to the same result afterwards.
   await page.goto(`/exam-results/${attempt}`);
   await expect(page).toHaveURL(new RegExp(`/complete-profile\\.html\\?next=exam-results\\.html%3Fattempt%3D${attempt}$`), { timeout: 20000 });
@@ -120,7 +120,7 @@ test("a real registration through the real profile API ends on the student dashb
     await expect(page.locator("#cp-form")).toBeVisible();
     await page.locator("#cp-phone").fill("0803 123 4567");
     await page.locator("#cp-institution").fill("delta test");
-    await page.locator("#cp-institution-pick").selectOption({ label: "Delta Test University — Delta" });
+    await page.locator("#cp-institution-pick").selectOption({ label: "Delta Test University - Delta" });
     await page.locator("#cp-faculty").fill("Law");
     await page.locator("#cp-department").fill("Public Law");
     await page.locator("#cp-programme").fill("LL.B");

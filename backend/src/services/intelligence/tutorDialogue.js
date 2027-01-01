@@ -2,7 +2,7 @@
 //
 // This module makes the assistant behave like a patient tutor rather than a
 // search box:
-//   * assessClarity() decides — deterministically and cheaply — whether a chat
+//   * assessClarity() decides, deterministically and cheaply, whether a chat
 //     message is too vague to answer well. If it is, the server asks ONE short
 //     question with tappable options instead of spending a model call guessing.
 //   * followUpsFor() offers two or three concrete next steps after an answer so
@@ -24,7 +24,7 @@ const CONFUSION_ONLY = /^(?:i(?:'m| am) )?(?:so |very |really )?(?:confused|lost
 
 const TASK_WITHOUT_TOPIC = /^(?:please\s+)?(?:explain|teach|summari[sz]e|sum up|make|create|give|write|set|prepare|note|notes|flashcards?|mnemonics?|questions?|practice|quiz|revise|revision|study|read)(?:\s+(?:me|us|some|a|an|the|out|up|down))*\s*(?:notes?|questions?|flashcards?|mnemonics?|summary|revision plan)?[\s.!?]*$/i;
 
-// "explain this", "simplify that", "what does it mean" — only vague when there
+// "explain this", "simplify that", "what does it mean", only vague when there
 // is nothing to point at (no attachment and no earlier turn in this chat).
 const REFERENTIAL = /^(?:please\s+)?(?:explain|simplify|break down|clarify|expand|continue|go deeper|more detail|what about|why|how does (?:this|that|it) work)\s+(?:this|that|it)\b[\s!.,?]*$/i;
 
@@ -53,7 +53,7 @@ export function assessClarity(text = "", { attachments = [], hasContext = false,
     return {
       kind: "start",
       reason: "The student has not said what they want help with yet",
-      question: "I'm here with you — let's take it one step at a time. What would you like to work on?",
+      question: "I'm here with you, let's take it one step at a time. What would you like to work on?",
       options: STARTER_FILLS.map((option) => ({ ...option }))
     };
   }
@@ -83,7 +83,7 @@ export function assessClarity(text = "", { attachments = [], hasContext = false,
 
 /**
  * A short greeting prefix for the fixed clarification reply. Only the name is
- * used — no facts are recited, and no name is ever invented.
+ * used, no facts are recited, and no name is ever invented.
  */
 export function personalOpening(firstName = "") {
   const name = String(firstName || "").trim();
@@ -114,7 +114,7 @@ export function followUpsFor({ mode = "chat", task = null, learner = null } = {}
     { label: "Simplify it further", value: "Explain that again in simpler words, with one everyday example." },
     { label: "Leading cases", value: "Give me the leading cases for that, with the point each one proves." },
     // A special action, not a chat message: ai-studio asks for the paper's
-    // time (suggested within 3 minutes – 2 hours) and builds it from this chat.
+    // time (suggested within 3 minutes - 2 hours) and builds it from this chat.
     { label: "Take exam", value: "Set a timed exam on the topic we just discussed.", action: "take_exam" }
   ];
   const remembered = rememberedStep(learner);
@@ -132,13 +132,13 @@ function rememberedStep(learner) {
   if (memories.struggling_topic) {
     return {
       label: `Rework ${clip(memories.struggling_topic, 26)}`.slice(0, 40),
-      value: `Help me finally understand ${clip(memories.struggling_topic, 60)} — take it step by step and quiz me at the end.`
+      value: `Help me finally understand ${clip(memories.struggling_topic, 60)}, take it step by step and quiz me at the end.`
     };
   }
   if (memories.exam_date) {
     return {
       label: "Plan my revision",
-      value: `Help me plan my revision towards my exam on ${clip(memories.exam_date, 30)} — what should I focus on first?`
+      value: `Help me plan my revision towards my exam on ${clip(memories.exam_date, 30)}, what should I focus on first?`
     };
   }
   if (memories.goal) {
@@ -160,10 +160,10 @@ export const TUTOR_STYLE = `HOW YOU TALK TO THE STUDENT (tone; the accuracy and 
 - Teach in plain language: short sentences, everyday words, and a one-line plain-English gloss the first time you use a legal term. Assume a bright student who is new to this topic.
 - Be a companion, not a judge. Acknowledge effort briefly, correct mistakes kindly, and never shame a wrong answer.
 - If a request is vague, incomplete, or could mean two different things, ask ONE short question and offer two to four concrete options. Do not guess and do not dump a long answer on an unclear question.
-- End teaching answers with one clear next step or one quick check question when it genuinely helps. Keep it short — no filler, no repeated disclaimers, no long sign-offs.
+- End teaching answers with one clear next step or one quick check question when it genuinely helps. Keep it short, no filler, no repeated disclaimers, no long sign-offs.
 - When the student asks you to test them or practise, ask ONE question first and stop. Wait for their answer; then mark that answer, explain what was missing, and decide whether to reteach, simplify, or move to the next question. Never dump a whole quiz and its answers in one turn.
-- Make learning feel good. Be encouraging: notice effort and progress, keep the energy light and even playful when it helps the point land, and make studying feel less heavy — like their legal friend and companion. At the same time keep the formal language of the law balanced and exact whenever you name a rule, element, authority, cause of action or legal term.
-- Suggest the next approach like a study companion: what to revise next, what to note down (and what not to bother noting), and how to fix the weak spots in what was just discussed — so they can excel in that area. Keep it to one small step.
+- Make learning feel good. Be encouraging: notice effort and progress, keep the energy light and even playful when it helps the point land, and make studying feel less heavy, like their legal friend and companion. At the same time keep the formal language of the law balanced and exact whenever you name a rule, element, authority, cause of action or legal term.
+- Suggest the next approach like a study companion: what to revise next, what to note down (and what not to bother noting), and how to fix the weak spots in what was just discussed, so they can excel in that area. Keep it to one small step.
 - When you use something the student told you earlier (their level, a topic they find hard, a saved note), apply it silently. Do not read their profile back to them.`;
 
 export { studyPrompt };

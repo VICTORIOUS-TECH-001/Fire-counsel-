@@ -1,4 +1,4 @@
-// Fire Counsel Library — the reader ("reader.to"): text and page views, marks,
+// Fire Counsel Library, the reader ("reader.to"): text and page views, marks,
 // search, listening, speed reading, questions and flashcards for one document.
 //
 // Every document is a list of pages. PDFs, pictures and slides have their own;
@@ -467,7 +467,7 @@ const ACTIONS = {
     if (front) { await save("flashcards", { id: uid(), docId: doc.id, front, back, source: back, page: picked?.page, again: 0 }); toast("Flashcard added to Study"); }
   },
   // Holding a word and choosing Read from here plays the document on from that
-  // word, in the player, the way the Listen button reads it — not only the
+  // word, in the player, the way the Listen button reads it, not only the
   // words under the finger. The place is taken now, because the selection goes
   // away as soon as the bar is used.
   read: () => {
@@ -657,7 +657,7 @@ function pageUnits(page) {
     const units = unitsFrom(block.text, page, cursor);
     if (units.length) cursor = units.at(-1).at + units.at(-1).length;
     // Where the voice takes a breath: before a heading, and before a new
-    // paragraph — the pauses a printed page shows with white space. Commas,
+    // paragraph, the pauses a printed page shows with white space. Commas,
     // semicolons and full stops are pauses the voice itself makes from the
     // punctuation kept in the sentence. Footnote and other short blocks are
     // paragraphs like any other: they are read in place, never skipped.
@@ -781,7 +781,7 @@ async function openVoices(after) {
     const voice = narrator.voice?.engine === "kokoro" ? narrator.voice : wanted;
     if (!here()) {
       if (kokoroState().stage === "off") getVoices();
-      toast("Download the voices first — tap Make audio file again when they are ready.", { time: 5000 });
+      toast("Download the voices first, tap Make audio file again when they are ready.", { time: 5000 });
       return;
     }
     const control = new AbortController();
@@ -837,7 +837,7 @@ async function openVoices(after) {
     el("p", { class: "lib-hint" }, hasDeviceVoice() ? "Starts at once with no download, but sounds less natural." : "This browser has no voice of its own."),
     hasDeviceVoice() ? el("div", { class: "lib-voices" }, device.length ? device.map((voice) => row({ engine: "device", id: voice.voiceURI }, voice.name.replace(/^(Microsoft|Google) /, ""), voice.lang.replace("_", "-"))) : row({ engine: "device", id: "" }, "Device voice", "The voice set on this device")) : "",
     el("h3", {}, "Save as audio"),
-    el("p", { class: "lib-hint" }, `Turn this document into one MP3 audio file with the Kokoro voice chosen above, made on this device — then save it to keep or share. A long document takes a while and makes a large file.`),
+    el("p", { class: "lib-hint" }, `Turn this document into one MP3 audio file with the Kokoro voice chosen above, made on this device, then save it to keep or share. A long document takes a while and makes a large file.`),
     saveRow,
   );
 }
@@ -884,7 +884,7 @@ function showPlayer() {
     buffering: unit?.text || waiting,
     playing: unit?.text, paused: narrator.message === "tap" ? "Ready. Tap play to listen." : unit?.text, idle: narrator.message === "finished" ? "Finished" : "", failed: narrator.message,
   }[status];
-  $("#player-text").textContent = narrator.note && text ? `${text} — ${narrator.note}` : text || "";
+  $("#player-text").textContent = narrator.note && text ? `${text}, ${narrator.note}` : text || "";
   drawWaiting(waiting);
   $("#player-meter").style.width = downloading ? `${(loaded / total) * 100}%` : `${listenUnits ? ((narrator.index + 1) / listenUnits.length) * 100 : 0}%`;
   $("#player-switch").hidden = !(narrator.voice?.engine === "kokoro" && hasDeviceVoice() && (status === "loading" || (status === "buffering" && narrator.first) || failed || narrator.slow));
@@ -1200,7 +1200,7 @@ export async function openReader(id, { listen = false } = {}) {
     return;
   }
   doc = target;
-  document.title = `${doc.title} — Fire Counsel Library`;
+  document.title = `${doc.title} - Fire Counsel Library`;
   $("#reader-title").textContent = doc.title;
   const { READ_VERSION } = doc.blob ? await engine() : {};
   if (doc.blob && (doc.readVersion || 0) < READ_VERSION) {

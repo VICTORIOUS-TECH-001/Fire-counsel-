@@ -3,10 +3,10 @@
 -- but two kinds of derived data referenced those deleted exams and were
 -- left orphaned:
 --   1. "latest score" exam-focus memory facts (ai_learner_memory) pointing
---      at exams that no longer exist — the tutor would keep quoting stale
+--      at exams that no longer exist, the tutor would keep quoting stale
 --      scores for deleted dummy exams.
 --   2. Exam review items whose source_event_id was SET NULL when their
---      learning event was deleted — spaced-repetition cards for exams that
+--      learning event was deleted, spaced-repetition cards for exams that
 --      were never sat. Identified by the exact prompt
 --      recordExamResultEvidence creates, so genuine revision/flashcard
 --      cards are untouched.

@@ -198,7 +198,7 @@ $("#publish-site")?.addEventListener("click", async () => {
     const historyError = await publishLive(content, note, mySession);
     if (mySession !== session) return;
     if (historyError) {
-      editorStatus(`Live on Firebase now — but the Neon version history could not be saved: ${historyError.message}`, "error");
+      editorStatus(`Live on Firebase now, but the Neon version history could not be saved: ${historyError.message}`, "error");
     } else {
       if ($("#publish-note")) $("#publish-note").value = "";
       editorStatus("Published! The homepage reads this content live from Firebase, and the version is archived in Neon.", "ok");

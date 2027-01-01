@@ -32,7 +32,7 @@ export function VerifiedBadge() {
 
 export function PseudoBadge() {
   return (
-    <span className="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide" title="Demo profile seeded for this community — an admin can delete it in Social Admin">
+    <span className="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide" title="Demo profile seeded for this community, an admin can delete it in Social Admin">
       Demo
     </span>
   );

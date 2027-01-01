@@ -1,12 +1,12 @@
-// Fire Counsel Social — defensive boundary between the /api/v1/social backend
+// Fire Counsel Social, defensive boundary between the /api/v1/social backend
 // and the Social UI. The UI is written against the rich seed-world shapes in
 // socialTypes.ts (reactionsByUser, repostUserIds, readBy, …) while early backend
 // rows stored a thinner shape (likes arrays, viewCount, viewer lists). Loading
 // a thin row straight into state crashed render (Object.keys of undefined) and
 // unmounted the whole workspace to a blank screen.
 //
-// Everything the UI dereferences is filled in here, once, so no stored row —
-// however old — can blank the page. The backend is also being normalised, but
+// Everything the UI dereferences is filled in here, once, so no stored row.
+// however old, can blank the page. The backend is also being normalised, but
 // this layer keeps already-deployed backends and legacy rows safe.
 import type {
   AudienceType,

@@ -62,15 +62,15 @@ and offline reader; static hosting retains its clean-URL fallback.
 
 ## Tests
 
-- `backend/test/cases.test.js` — migration, validation, API, full-text sync,
+- `backend/test/cases.test.js`, migration, validation, API, full-text sync,
   both PDF routes and server-rendered detail coverage (PGlite, no network).
-- `tests/frontend/case-portal.test.mjs` — static bundle, allowlist, scoped
+- `tests/frontend/case-portal.test.mjs`, static bundle, allowlist, scoped
   worker, image paths, published-only student controls and database admin entry point.
-- `tests/browser/case-portal.spec.mjs` — authenticated admin publish/edit,
+- `tests/browser/case-portal.spec.mjs`, authenticated admin publish/edit,
   automatic reload updates/removals, legacy-snapshot filtering, offline snapshot
   reuse and offline image/PDF retrieval.
 - `tests/frontend/pwa-install.test.mjs` and
-  `tests/frontend/social-footer-links.test.mjs` — install sheet and footer on
+  `tests/frontend/social-footer-links.test.mjs`, install sheet and footer on
   both the legacy alias and the React shell.
-- `tools/tests/test_dev_server.py` — canonical redirects, clean case addresses,
+- `tools/tests/test_dev_server.py`, canonical redirects, clean case addresses,
   trailing slashes and preview-server asset serving.

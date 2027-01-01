@@ -1,4 +1,4 @@
-// Fire Counsel Social — shared types.
+// Fire Counsel Social, shared types.
 // Identity rule (from the build prompt + owner correction): a social profile
 // is keyed by the SAME Firebase UID the Student workspace already uses. There
 // is no second account system. Pseudo/demo profiles created by the seed world

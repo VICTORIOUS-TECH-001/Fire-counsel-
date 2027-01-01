@@ -83,7 +83,7 @@ test("the learner brief personalises tone without reciting a profile", () => {
     name: "Ada Nwosu",
     firstName: "Ada",
     memories: { preferred_name: "Ada", level: "300 level", struggling_topic: "Consideration" },
-    courses: ["LAW 201 — Law of Contract"]
+    courses: ["LAW 201 - Law of Contract"]
   });
   assert.match(brief, /Their name is Ada/);
   assert.match(brief, /300 level/);

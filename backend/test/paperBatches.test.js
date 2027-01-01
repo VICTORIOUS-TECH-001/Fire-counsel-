@@ -15,7 +15,7 @@ test("long papers split at complete top-level questions, never inside facts, pag
 });
 
 test("a paper beginning mid-question keeps its continuation with the same batch instead of inventing missing pages", () => {
-  const source = `Past Questions - Pages 21–30\n4(b) Critically examine capacity.\nSECTION C\nWale engaged Itohan. ${"Preserve the original facts. ".repeat(100)}\n\n${question(5)}\n${question(6)}`;
+  const source = `Past Questions - Pages 21-30\n4(b) Critically examine capacity.\nSECTION C\nWale engaged Itohan. ${"Preserve the original facts. ".repeat(100)}\n\n${question(5)}\n${question(6)}`;
   const plan = planPaperBatches(source);
   assert.equal(plan.batches.map(batch => batch.text).join(""), source.trim());
   assert.match(plan.batches[0].text, /4\(b\).*capacity[\s\S]*Wale engaged Itohan/);

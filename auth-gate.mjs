@@ -37,9 +37,9 @@ async function enforceRegistration(authClient, user, returnTo) {
 }
 
 const MESSAGES = {
-  locked: "This page is private. Sign in with your FIRE COUNSEL Ai Google account to open it — there is no preview without an account.",
+  locked: "This page is private. Sign in with your FIRE COUNSEL Ai Google account to open it, there is no preview without an account.",
   offlineLocked: "Sign-in is unavailable and this browser has not unlocked the app with Google before. Connect and sign in once; after that offline features work locally.",
-  offlineUnlocked: "Offline mode — previously loaded features remain available. Sign-in-only features wait for the connection."
+  offlineUnlocked: "Offline mode, previously loaded features remain available. Sign-in-only features wait for the connection."
 };
 
 // Private pages: the gate unlocks only for a verified Google sign-in.
@@ -75,13 +75,12 @@ function boot() {
     const invite = query.get("invite");
     const messageId = query.get("message_id");
     const examId = query.get("exam_id");
-    const create = query.get("create");
     const from = query.get("from");
     const fromSuffix = from === "student" ? "&from=student" : "";
     if (invite && /^[A-Za-z0-9_-]{40,48}$/.test(invite)) returnPage += `?invite=${encodeURIComponent(invite)}${fromSuffix}`;
     else if (messageId && /^\d{1,18}$/.test(messageId)) returnPage += `?message_id=${encodeURIComponent(messageId)}${fromSuffix}`;
     else if (examId && /^[0-9a-f-]{36}$/i.test(examId)) returnPage += `?exam_id=${encodeURIComponent(examId)}${fromSuffix}`;
-    else if (create === "1" || create === "true") returnPage += `?create=1${fromSuffix}`;
+    else if (from === "student") returnPage += `?from=student`;
   } else if (page === "exam-results.html") {
     // The attempt may be in the query or, on /exam-results/<id>, in the path.
     const inPath = segments.length > 1 ? lastSegment : "";

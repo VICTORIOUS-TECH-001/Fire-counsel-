@@ -1,5 +1,5 @@
 // The institution directory: Nigerian tertiary institutions whose students use
-// FIRE COUNSEL Ai. A directory listing is NOT a partnership or endorsement — the
+// FIRE COUNSEL Ai. A directory listing is NOT a partnership or endorsement, the
 // UI keeps that disclaimer visible. Records are researched with sources and
 // reviewed by a Super Admin; nothing here is ever invented or silently
 // overwritten, and an inactive listing keeps its history.
@@ -175,7 +175,7 @@ export async function updateInstitution(db, id, body, actor) {
   if (!current) throw new InstitutionError(404, "Institution not found.", "NOT_FOUND");
   const input = parseInput({ ...current, ...body });
   // parseInput speaks form names (official_name, website, ownership); the
-  // table speaks columns (name, website, ownership_type) — diff on columns so
+  // table speaks columns (name, website, ownership_type), diff on columns so
   // unchanged fields are never reported as edits.
   const COLUMN_OF = {
     official_name: "name", common_name: "common_name", abbreviation: "abbreviation",

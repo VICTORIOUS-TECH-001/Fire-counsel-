@@ -1,4 +1,4 @@
-# Fire Counsel — Cloudflare R2 Migration & Operations Guide
+# Fire Counsel - Cloudflare R2 Migration & Operations Guide
 
 ## 1. Architecture Summary
 
@@ -89,7 +89,7 @@ Every object uses a UUID-based key (`<prefix>/<uuid>.<ext>`). The original filen
 1. **Phase 1 (Complete):** Repository storage audit (`docs/r2-storage-audit.md`).
 2. **Phase 2 (Complete):** R2 config, central `StorageService` with SigV4 presigning & unit tests (`backend/src/services/storage/`, `backend/test/storageService.test.js`).
 3. **Phase 3 (Schema Ready):** Apply additive migration `backend/migrations/029_storage_objects.sql` via `npm --prefix backend run db:migrate`.
-4. **Phase 4–6 (Feature Rollout):**
+4. **Phase 4-6 (Feature Rollout):**
    - Wire student profile avatars/covers and social media posts to `StorageService`.
    - Wire publications/articles and reading-group chat attachments (verifying group membership before issuing signed GET URLs).
    - Wire legal library uploads (`adminDocuments.js`, `cases/storage.js`) and examination submissions (`exams.js`).

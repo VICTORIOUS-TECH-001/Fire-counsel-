@@ -15,7 +15,7 @@ license file inside the npm package.
 | tesseract.js | `tesseract.js` + `@tesseract.js-data/eng` | 7.0.0 / 1.0.0 | Apache-2.0 / MIT | Reading text in pictures (OCR) |
 | lamejs (LAME) | `lamejs` | 1.2.1 | LGPL-3.0 | Encoding the saved document audio as MP3 |
 
-## lamejs / LAME — LGPL-3.0
+## lamejs / LAME - LGPL-3.0
 
 `lamejs` wraps the LAME MP3 encoder and is distributed under the GNU Lesser
 General Public License v3.0. The Library loads it as a separate classic script

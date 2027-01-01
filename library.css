@@ -1,4 +1,4 @@
-/* Fire Counsel Library — black and orange, made for a phone first. */
+/* Fire Counsel Library, black and orange, made for a phone first. */
 @font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url("./assets/fonts/figtree.woff2") format("woff2"); }
 /* #FF8C1A is the root orange the brand logo is built from. */
 :root { color-scheme: dark; --fire: #FF8C1A; --fire-fill: linear-gradient(#FF8C1A, #FF8C1A); --black: #070707; --panel: #131314; --raised: #1d1d1d; --line: #2c2c2c; --text: #f5f1ea; --soft: #b8b1a6; --top: 56px; }

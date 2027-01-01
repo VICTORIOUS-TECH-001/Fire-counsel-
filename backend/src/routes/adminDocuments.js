@@ -1,7 +1,7 @@
 // Admin document uploads (PDF, Word, photos, text) into the Neon library.
 // The file is sent as the raw request body (no base64, so phones can send
 // bigger files); details go in the query string. Reading happens in the
-// background — poll GET /:id for progress.
+// background, poll GET /:id for progress.
 import { createHash } from "node:crypto";
 import express from "express";
 import { getPool } from "../config/database.js";

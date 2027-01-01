@@ -209,7 +209,7 @@ test("student workspace is served from its built bundle while source and package
     const response = await fetch(`${base}${path}`);
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get("content-type"), /text\/html/, path);
-    assert.match(await response.text(), /Fire Counsel Ai — Student Dashboard/, path);
+    assert.match(await response.text(), /Fire Counsel Ai - Student Dashboard/, path);
   }
   const asset = await fetch(`${base}/student-workspace/src/assets/images/fire-counsel-justice-bg.png`);
   assert.equal(asset.status, 200);

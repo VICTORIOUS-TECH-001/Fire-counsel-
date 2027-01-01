@@ -1,4 +1,4 @@
-// /api/v1/public/cases — the public Case Portal API, the administrator's
+// /api/v1/public/cases, the public Case Portal API, the administrator's
 // Cases management API (/api/v1/admin/cases) and the server-rendered public
 // pages (/cases/:slug, /case-files/:slug.pdf and its /cases/files alias).
 //

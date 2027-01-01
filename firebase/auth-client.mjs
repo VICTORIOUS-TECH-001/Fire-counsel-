@@ -171,7 +171,7 @@ export async function getDisplayRole() {
 // True when the current token carries the server-issued admin: true claim.
 // Firestore/Storage rules re-check this claim on every direct client write;
 // this helper only decides what the UI offers. A freshly granted claim needs
-// getIdToken(true) first — the admin page does that after /api/v1/admin/claim.
+// getIdToken(true) first, the admin page does that after /api/v1/admin/claim.
 export async function hasAdminClaim(user = firebaseAuth.currentUser) {
   if (!user) return false;
   const token = await user.getIdTokenResult();

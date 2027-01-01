@@ -3,7 +3,7 @@ import { classifyPrompt, opensExaminerDraft } from "../intelligence/promptIntent
 //
 // The instruction TEXT is private: an administrator imports the "Master
 // Prompts and Guides" .txt file (or types each instruction) in the Admin
-// Studio, and it is stored in Neon (ai_instructions) — never in this public
+// Studio, and it is stored in Neon (ai_instructions), never in this public
 // repository. This module only knows the instruction NAMES, how to read them
 // out of that file, and which ones to send to the AI for each question.
 
@@ -93,8 +93,8 @@ export async function loadInstructions(db) {
 }
 
 // ------------------------------------------------------------------ routing
-// Deterministic, allow-listed intent routing (the guide's rule: the backend —
-// not the model — decides which instructions apply). Several can apply at once.
+// Deterministic, allow-listed intent routing (the guide's rule: the backend.
+// not the model, decides which instructions apply). Several can apply at once.
 const TASK_INTENTS = {
   mnemonics: ["concept_explanation"],
   summary: ["case_analysis"],
@@ -165,12 +165,12 @@ export function backgroundInstructions(saved = {}, { intents = [], text = "", js
     parts.push(`TASK INSTRUCTIONS FOR THIS REQUEST (${specialists.map((i) => INSTRUCTION_KEYS[i].label).join(" + ")})\n` +
       specialists.map((intent) => `## ${INSTRUCTION_KEYS[intent].label}\n${saved[intent]}`).join("\n\n"));
   }
-  if (!FOREIGN.test(String(text).slice(0, 4000))) parts.push("JURISDICTION FOR THIS REQUEST: Nigeria (assumed — the student did not name another jurisdiction). Mention this assumption briefly only where it matters.");
+  if (!FOREIGN.test(String(text).slice(0, 4000))) parts.push("JURISDICTION FOR THIS REQUEST: Nigeria (assumed, the student did not name another jurisdiction). Mention this assumption briefly only where it matters.");
   return parts.filter(Boolean).join("\n\n");
 }
 
 /** Extra guidance for the web researcher, built from the saved query planner. */
 export function researchGuidance(saved = {}) {
   if (!saved?.research_query) return "";
-  return `QUERY PLANNING RULES (use them to decide which searches to run; do NOT output JSON — return research notes as instructed above):\n${saved.research_query}`;
+  return `QUERY PLANNING RULES (use them to decide which searches to run; do NOT output JSON, return research notes as instructed above):\n${saved.research_query}`;
 }

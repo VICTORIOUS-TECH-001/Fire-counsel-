@@ -1,4 +1,4 @@
-// Fire Counsel Library — starts the page: the shelf, or the reader for
+// Fire Counsel Library, starts the page: the shelf, or the reader for
 // library.html?view=reader&doc=<id>. Everything is stored in this browser's
 // IndexedDB (library-store.mjs); no document is uploaded.
 import { sha256Hex } from "./library-core.mjs";

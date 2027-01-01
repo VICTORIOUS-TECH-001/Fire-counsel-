@@ -59,7 +59,7 @@ test("a legacy thin post becomes renderable: reactions, reposts, media, views an
   assert.equal(post.updatedAt, post.createdAt);
   assert.equal(post.status, "published");
   assert.equal(post.audience, "public");
-  // rankFeedPosts does Object.keys(p.reactionsByUser) — this used to throw and blank the workspace.
+  // rankFeedPosts does Object.keys(p.reactionsByUser), this used to throw and blank the workspace.
   assert.equal(Object.keys(post.reactionsByUser).length, 1);
 });
 

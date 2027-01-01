@@ -129,11 +129,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
         <div className="p-3 space-y-2.5 border-t border-neutral-200 dark:border-white/[0.06]">
           <a
-            href={`${baseUrl}/examiner?create=1&from=student`}
+            href={`${baseUrl}/examiner?from=student`}
             className="w-full flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] hover:from-[#FF8C1A] hover:to-[#FF8C1A] text-[#171721] px-3.5 py-2.5 text-left text-xs font-bold transition-colors shadow-[0_4px_16px_rgba(255,140,26,0.3)]"
           >
             <FilePlus2 className="w-4 h-4 shrink-0" />
-            <span className="flex-1 truncate">Create Exam (Exam Hall)</span>
+            <span className="flex-1 truncate">Create Exam with AI</span>
             <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
           </a>
 
@@ -271,11 +271,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             </nav>
             <div className="p-3 border-t border-neutral-200 dark:border-white/[0.08] space-y-2">
               <a
-                href={`${baseUrl}/examiner?create=1&from=student`}
+                href={`${baseUrl}/examiner?from=student`}
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] text-[#171721] px-3.5 py-2.5 text-xs font-bold"
               >
                 <FilePlus2 className="w-4 h-4" />
-                <span>Create Exam (Exam Hall)</span>
+                <span>Create Exam with AI</span>
               </a>
               <a
                 href={`${baseUrl}/examiner?from=student`}

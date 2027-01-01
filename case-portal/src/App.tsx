@@ -315,7 +315,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#050505] text-[#F5F5F5]">
-      {/* Sticky Top Bar (3-zone contract: wordmark — concise nav links — 1 primary action) */}
+      {/* Sticky Top Bar (3-zone contract: wordmark, concise nav links, 1 primary action) */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#080809]/92 backdrop-blur-md">
         <div className="mx-auto flex h-[64px] max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           <a
@@ -513,7 +513,7 @@ export default function App() {
                 onToggleSave={handleToggleSave}
                 onToggleLike={handleToggleLike}
                 onShare={(item) => {
-                  const shareText = `${item.title} ${item.citation} — ${item.headlinePrinciple}`;
+                  const shareText = `${item.title} ${item.citation}, ${item.headlinePrinciple}`;
                   if (navigator.share) {
                     navigator
                       .share({ title: item.title, text: shareText })

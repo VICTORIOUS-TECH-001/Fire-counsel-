@@ -1,4 +1,4 @@
--- 025_unified_student_social_workspace.sql — Unified Neon database for Fire Counsel:
+-- 025_unified_student_social_workspace.sql: Unified Neon database for Fire Counsel:
 -- ONE database and ONE Firebase UID across main Fire Counsel, Student Workspace,
 -- AI Flashcards, Legal Author Studio, Fire Counsel Social, Site Pages & Footer.
 --
@@ -432,7 +432,7 @@ CREATE TABLE IF NOT EXISTS student_workspace.study_tasks (
 CREATE INDEX IF NOT EXISTS sw_tasks_user_idx ON student_workspace.study_tasks (user_id, due_on);
 
 -- AI Legal Author / Writing Studio drafts (essays, case briefs, IRAC answers,
--- legal notes, moot arguments, publication drafts — created with Victorious AI).
+-- legal notes, moot arguments, publication drafts, created with Victorious AI).
 CREATE TABLE IF NOT EXISTS student_workspace.legal_author_drafts (
   id text PRIMARY KEY,
   owner_id text NOT NULL,

@@ -234,7 +234,7 @@ ${brandHeader()}
         ${record.full_judgment_url ? `<a class="case-btn" href="${escapeHtml(record.full_judgment_url)}" target="_blank" rel="noopener nofollow">Open the official judgment ↗</a>` : ""}
         <a class="case-btn" href="/ai?mode=case&amp;topic=${encodeURIComponent(record.case_name)}">Ask the AI Case Desk ↗</a>
       </div>
-      <p class="case-free-line">This page is public — you can read it without signing in. Sign-in is only needed for the AI tools.</p>
+      <p class="case-free-line">This page is public, you can read it without signing in. Sign-in is only needed for the AI tools.</p>
     </header>
 
     <section class="case-about" aria-labelledby="case-about-title">

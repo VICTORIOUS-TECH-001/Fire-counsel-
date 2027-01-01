@@ -1,6 +1,6 @@
 // Shared, dependency-free validation for public Firestore content:
-//   siteContent/public  — browser preflight AND enforced admin API validation
-//   studentPages/{uid}  — student-owned writes, independently checked by rules
+//   siteContent/public, browser preflight AND enforced admin API validation
+//   studentPages/{uid}, student-owned writes, independently checked by rules
 //
 // Homepage browser writes are denied: full 12-slide validation exceeds the
 // Firestore rule expression budget. The protected API uses this same module,
@@ -263,7 +263,7 @@ export function cleanStudentPage(input) {
 }
 
 // Read-side check for a stored page (the public viewer uses it before render).
-// Accepts anything the security rules allow — unlike cleanStudentPage it does
+// Accepts anything the security rules allow, unlike cleanStudentPage it does
 // not require the normalized (trimmed) form.
 export function validateStudentPage(page) {
   const errors = [];

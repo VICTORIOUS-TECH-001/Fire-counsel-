@@ -133,13 +133,13 @@ async function loadConnections(mySession) {
     const models = name => p[name]?.models || (p[name]?.model ? [p[name].model] : []);
     const label = name => {
       if (p[name]?.configured) return `configured: ${models(name).join(" → ")} (not a live key test)`;
-      if (p[name]?.model_state === "invalid_format") return "not configured — invalid admin model setting; use model IDs, not URLs or keys";
+      if (p[name]?.model_state === "invalid_format") return "not configured, invalid admin model setting; use model IDs, not URLs or keys";
       if (name !== "cloudflare") {
         const state = p[name]?.setting_state, setting = `ADMIN_${name.toUpperCase()}_API_KEY`;
-        return state === "same_as_student" ? `not configured — identical student key refused; set a different ${setting}`
-          : state ? `not configured — ${setting}: ${state.replaceAll("_", " ")}` : "not configured";
+        return state === "same_as_student" ? `not configured, identical student key refused; set a different ${setting}`
+          : state ? `not configured, ${setting}: ${state.replaceAll("_", " ")}` : "not configured";
       }
-      return p.cloudflare?.account_state ? `not configured — account: ${p.cloudflare.account_state.replaceAll("_", " ")}; token: ${p.cloudflare.token_state.replaceAll("_", " ")}` : "not configured";
+      return p.cloudflare?.account_state ? `not configured, account: ${p.cloudflare.account_state.replaceAll("_", " ")}; token: ${p.cloudflare.token_state.replaceAll("_", " ")}` : "not configured";
     };
     const extraTests = $("#station-model-tests"); extraTests.replaceChildren();
     for (const name of ["gemini", "cloudflare", "groq"]) {
@@ -192,7 +192,7 @@ function acceptJob(job) {
   for (const warning of result.warnings || []) { const item = document.createElement("li"); item.textContent = warning; list.append(item); }
   list.hidden = !list.childElementCount;
   const providers = (result.providers || []).map(item => `${item.provider === "cloudflare" ? "Cloudflare" : providerLabel(item.provider)} · ${item.model}`).join(" / ");
-  const extractionLabel = /ai_ocr/.test(result.method) ? "Admin Gemini OCR — no correction pass" : /ocr_space/.test(result.method) ? "OCR.space — no correction pass" : "Local extraction — no correction AI call";
+  const extractionLabel = /ai_ocr/.test(result.method) ? "Admin Gemini OCR, no correction pass" : /ocr_space/.test(result.method) ? "OCR.space, no correction pass" : "Local extraction, no correction AI call";
   setText("#station-result-meta", `${result.characters.toLocaleString()} characters${result.pages ? ` · ${result.pages} pages` : ""} · ${providers || extractionLabel} · source: ${result.method}`);
   setText("#station-status", "Your draft is ready. Edit it below or send a follow-up instruction. Nothing has been saved to Neon.", "ok");
   setText("#station-save-status", "Review the result, choose its destination, then approve the save.");

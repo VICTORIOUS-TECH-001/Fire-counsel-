@@ -7,7 +7,7 @@
 // text is read on the server and fills this form (title, excerpt, content,
 // suggested category and hashtags) for the admin to check and complete.
 // The AI check button asks the server for grammar fixes, a corrected draft
-// and better hashtags/SEO — suggestions only, applied on the admin's click.
+// and better hashtags/SEO, suggestions only, applied on the admin's click.
 const $ = (selector) => document.querySelector(selector);
 import { escapeHTML } from "./admin-escape.mjs";
 
@@ -195,7 +195,7 @@ function updatePreview() {
   if (!$("#pub-seo-title").value.trim()) warnings.push("SEO title will be auto-generated");
   if (!$("#pub-meta-description").value.trim()) warnings.push("meta description will be auto-generated");
   if (!$("#pub-primary-keyword").value.trim()) warnings.push("no primary keyword");
-  if (!$("#pub-hashtags")?.value.trim()) warnings.push("no hashtags yet — the AI check can suggest them");
+  if (!$("#pub-hashtags")?.value.trim()) warnings.push("no hashtags yet, the AI check can suggest them");
   $("#publication-warnings").textContent = warnings.length ? `Warnings: ${warnings.join("; ")}.` : "Ready to publish.";
 }
 
@@ -305,7 +305,7 @@ $("#pub-file")?.addEventListener("change", async (event) => {
   if (!verified || !authClient) { status.textContent = "Sign in as admin first."; return; }
   if ($("#pub-content").value.trim()
     && !window.confirm("Replace the current article text with the uploaded file? Your other details stay as they are.")) {
-    status.textContent = "Upload cancelled — the current text was kept.";
+    status.textContent = "Upload cancelled, the current text was kept.";
     return;
   }
   status.textContent = `Reading “${file.name}”…`;
@@ -465,7 +465,7 @@ $("#publication-ai-results")?.addEventListener("click", (event) => {
     const content = $("#pub-content");
     const replaced = fix ? replaceFirst(content.value, fix.original, fix.suggestion) : null;
     if (replaced == null) {
-      $("#publication-ai-status").textContent = "That exact wording was not found — the text may have changed. Run AI check again.";
+      $("#publication-ai-status").textContent = "That exact wording was not found, the text may have changed. Run AI check again.";
       return;
     }
     content.value = replaced;
@@ -492,7 +492,7 @@ $("#publication-ai-apply-corrected")?.addEventListener("click", () => {
   if (!lastAssist?.corrected_content_markdown) return;
   if (!window.confirm("Replace the article text with the AI-corrected version? Your title, image and other details stay.")) return;
   $("#pub-content").value = lastAssist.corrected_content_markdown;
-  $("#publication-ai-status").textContent = "Corrected text applied — check it before saving.";
+  $("#publication-ai-status").textContent = "Corrected text applied, check it before saving.";
   updatePreview();
 });
 
@@ -508,7 +508,7 @@ $("#publication-ai-apply-seo")?.addEventListener("click", () => {
   if (data.suggested_excerpt && !$("#pub-excerpt").value.trim()) $("#pub-excerpt").value = data.suggested_excerpt;
   updateHashtagPreview();
   updatePreview();
-  $("#publication-ai-status").textContent = "Suggested hashtags & SEO applied — edit them if you like, then Save.";
+  $("#publication-ai-status").textContent = "Suggested hashtags & SEO applied, edit them if you like, then Save.";
 });
 
 // --- Save / delete -----------------------------------------------------------
@@ -526,8 +526,8 @@ $("#publication-form")?.addEventListener("submit", async (event) => {
     status.textContent = savedStatus === "published"
       ? `Saved and published. Public URL: ${body.canonical_url}`
       : savedStatus === "archived"
-        ? "Saved as archived — hidden from the public site."
-        : "Saved as DRAFT — only the admin tab can see it. Set Status to Published and save again to show it on /publications.";
+        ? "Saved as archived, hidden from the public site."
+        : "Saved as DRAFT, only the admin tab can see it. Set Status to Published and save again to show it on /publications.";
     pendingSource = null;
     $("#publication-form").hidden = true;
     await load();

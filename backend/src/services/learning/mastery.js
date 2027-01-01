@@ -226,7 +226,7 @@ export async function rebuildTopicMastery(db, uid, { topic, courseId = null } = 
 /**
  * Rebuilds one skill row from the learner's remaining assessed events for a
  * topic, mirroring upsertSkill's simple-mean math. Returns null when no
- * assessed event for that topic carries the skill any more — the caller
+ * assessed event for that topic carries the skill any more, the caller
  * then deletes the stale skill_mastery row. Used when exam evidence is
  * removed (take/history deletion) so scores never keep a deleted exam's
  * influence.

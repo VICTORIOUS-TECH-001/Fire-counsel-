@@ -1,4 +1,4 @@
--- FIRE COUNSEL Ai — Fresh-start user reset (run in the Neon SQL editor)
+-- FIRE COUNSEL Ai: Fresh-start user reset (run in the Neon SQL editor)
 -- ============================================================================
 -- Purpose: after deleting Firebase Auth users (admin kept), clear every
 -- previous student record from Neon so everybody registers again from zero.

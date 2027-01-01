@@ -151,10 +151,10 @@ test.describe("student offline publication sync", () => {
     })).toBe(true);
     await expectPortalWorker(page);
 
-    records = [publicRecord({ case_name: "Storer v Manchester City Council — revised", summary: "Revised published headnote." })];
+    records = [publicRecord({ case_name: "Storer v Manchester City Council - revised", summary: "Revised published headnote." })];
     pdfRevision = "revised";
     await page.reload();
-    await expect(page.locator('[aria-label^="Open Storer v Manchester City Council — revised"]')).toBeVisible();
+    await expect(page.locator('[aria-label^="Open Storer v Manchester City Council - revised"]')).toBeVisible();
     await expect.poll(() => page.evaluate(() => {
       const snapshot = JSON.parse(localStorage.getItem("fc_case_portal_offline_library_v1") || "null");
       return snapshot?.cases.find(item => item.id === "storer-v-manchester-city-council-1974")?.summaryHook === "Revised published headnote.";
@@ -217,7 +217,7 @@ test.describe("student offline publication sync", () => {
 
     await adminPage.locator("[data-edit-case]").click();
     await expect(adminPage.locator("#case-form-title")).toHaveText("Edit case");
-    const revisedName = "Storer v Manchester City Council — Admin revised";
+    const revisedName = "Storer v Manchester City Council - Admin revised";
     await adminPage.locator("#cc-name").fill(revisedName);
     await adminPage.locator("#cc-summary").fill("Revised by Admin Studio.");
     await adminPage.locator("#case-save").click();

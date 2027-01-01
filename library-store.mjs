@@ -1,4 +1,4 @@
-// Fire Counsel Library — documents and notes in this browser (IndexedDB).
+// Fire Counsel Library, documents and notes in this browser (IndexedDB).
 // Nothing here is sent to a server.
 const DB_NAME = "fire-counsel-library";
 const DB_VERSION = 1;

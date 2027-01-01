@@ -1,5 +1,5 @@
-// Fire Counsel Library — the MP3 file: the sentences already made become one
-// MP3 with lamejs (LAME, LGPL-3.0), loaded like the other engines — the site's
+// Fire Counsel Library, the MP3 file: the sentences already made become one
+// MP3 with lamejs (LAME, LGPL-3.0), loaded like the other engines, the site's
 // own copy first, then the package CDN where a static copy has no /vendor
 // folder. The encoding happens in this page: text never leaves the device.
 
@@ -50,7 +50,7 @@ export async function pcmOf(wav) {
 }
 
 /**
- * The PCM as one MP3: mono, the rate the voice made it at, 64 kbps — small
+ * The PCM as one MP3: mono, the rate the voice made it at, 64 kbps, small
  * enough for a phone to keep a whole book. `onprogress` runs with 0..1 between
  * chunks so the meter keeps moving; `signal` stops it between chunks too.
  */

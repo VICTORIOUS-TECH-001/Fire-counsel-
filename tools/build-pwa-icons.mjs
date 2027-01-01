@@ -1,5 +1,5 @@
 // Rebuilds the FIRE COUNSEL Ai PWA icons from the owner's own flame logo
-// (assets/images/fire-counsel-flame.png) — the same artwork used in every
+// (assets/images/fire-counsel-flame.png), the same artwork used in every
 // page header. The previous icons placed that 135x161 artwork small in the
 // middle of a mostly-empty 512px canvas, so the app looked like a tiny
 // flame on a home screen. These rebuilds centre the trimmed artwork large

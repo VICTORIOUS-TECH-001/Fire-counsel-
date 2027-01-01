@@ -1,4 +1,4 @@
-// FIRE COUNSEL Ai EXAMINER — camera/upload page wiring regressions.
+// FIRE COUNSEL Ai EXAMINER, camera/upload page wiring regressions.
 // The behaviour itself is covered end-to-end by tests/browser/examiner-hall.spec.mjs
 // against the real API; these checks pin the client/server agreement so a
 // refactor cannot silently re-lock uploads during writing or drop the

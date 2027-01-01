@@ -41,7 +41,7 @@ async function api(path, options = {}) {
 }
 
 function pdfLabel(row) {
-  if (!row.pdf_storage) return "—";
+  if (!row.pdf_storage) return "-";
   const size = row.pdf_size_bytes ? `${(Number(row.pdf_size_bytes) / (1024 * 1024)).toFixed(1)} MB` : "";
   return `${row.pdf_storage === "supabase" ? "Stored" : "Neon"}${size ? ` · ${size}` : ""}`;
 }
@@ -53,8 +53,8 @@ function renderList() {
   tbody.innerHTML = cases.length ? cases.map((row) => `<tr>
     <td><strong>${escapeHTML(row.case_name)}</strong><br><small>${escapeHTML(row.citation || "no citation")}${row.slug ? ` · /cases/${escapeHTML(row.slug)}` : ""}</small></td>
     <td>${escapeHTML(row.portal_status)}</td>
-    <td>${escapeHTML(row.court || "—")}</td>
-    <td>${escapeHTML(row.year || "—")}</td>
+    <td>${escapeHTML(row.court || "-")}</td>
+    <td>${escapeHTML(row.year || "-")}</td>
     <td>${escapeHTML(pdfLabel(row))}</td>
     <td>${Number(row.views || 0).toLocaleString()}</td>
     <td><button type="button" class="button button-light" data-edit-case="${row.id}">Edit</button>
@@ -152,10 +152,10 @@ function updatePreview() {
   const slug = $("#cc-slug").value || slugify($("#cc-name").value);
   const name = $("#cc-name").value || "Case name";
   const citation = $("#cc-citation").value;
-  const title = $("#cc-seo-title").value || `${name}${citation ? ` ${citation}` : ""} — Case Summary, Facts and Ratio | Fire Counsel Ai`;
+  const title = $("#cc-seo-title").value || `${name}${citation ? ` ${citation}` : ""} - Case Summary, Facts and Ratio | Fire Counsel Ai`;
   const description = $("#cc-meta-description").value
     || String($("#cc-summary").value || "").replace(/\s+/g, " ").slice(0, 158)
-    || `${name}${citation ? ` (${citation})` : ""} — facts, legal issues, decision and ratio decidendi on the Fire Counsel Ai Case Portal.`;
+    || `${name}${citation ? ` (${citation})` : ""}, facts, legal issues, decision and ratio decidendi on the Fire Counsel Ai Case Portal.`;
   $("#case-preview-url").textContent = `firecounselai.com.ng › cases › ${slug}`;
   $("#case-preview-title").textContent = title;
   $("#case-preview-description").textContent = description;
@@ -242,7 +242,7 @@ $("#cc-pdf")?.addEventListener("change", (event) => {
   const file = event.target.files?.[0] || null;
   pendingFile = file;
   $("#cc-pdf-status").textContent = file
-    ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB — saved when you press “Save case”.`
+    ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB, saved when you press “Save case”.`
     : "";
   updatePreview();
 });

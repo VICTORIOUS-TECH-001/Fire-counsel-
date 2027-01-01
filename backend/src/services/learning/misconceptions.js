@@ -103,7 +103,7 @@ export async function recordMisconceptionEvidence(tx, uid, evidence = {}) {
 /**
  * Undoes recordMisconceptionEvidence for removed evidence (exam take
  * deletion): decrements occurrence counts once per removed item and deletes
- * rows that reach zero. Best-effort by design — counters from other events
+ * rows that reach zero. Best-effort by design, counters from other events
  * (tutor, flashcards) keep the row alive.
  */
 export async function removeMisconceptionEvidence(tx, uid, items = []) {

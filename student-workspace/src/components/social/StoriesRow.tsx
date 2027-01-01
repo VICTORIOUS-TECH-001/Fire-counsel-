@@ -48,7 +48,7 @@ export const StoriesRow: React.FC<Props> = ({ stories, me, profileOf, onCreate, 
   }
 
   return (
-    <section aria-label="Stories — moments for 24 hours">
+    <section aria-label="Stories, moments for 24 hours">
       <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-none px-0.5">
         <button type="button" onClick={() => setCreating((v) => !v)} className="flex flex-col items-center gap-1.5 shrink-0 group" aria-label="Add your story">
           <span className="relative">
@@ -84,7 +84,7 @@ export const StoriesRow: React.FC<Props> = ({ stories, me, profileOf, onCreate, 
 
       {creating && (
         <div className="flex gap-2 mt-1 mb-2">
-          <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Moot prep, day 12 — citations before coffee…" className={inputCls} maxLength={200} aria-label="Story caption" onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} />
+          <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Moot prep, day 12, citations before coffee…" className={inputCls} maxLength={200} aria-label="Story caption" onKeyDown={(e) => { if (e.key === 'Enter') void create(); }} />
           <button type="button" disabled={!caption.trim()} onClick={() => void create()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] text-[#171721] px-3.5 min-h-[42px] text-sm font-bold disabled:opacity-40 shrink-0">
             <Send className="w-4 h-4" /> Post
           </button>

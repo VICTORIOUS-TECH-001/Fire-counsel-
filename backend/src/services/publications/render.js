@@ -74,7 +74,7 @@ ${jsonLd.map((ld) => `<script type="application/ld+json">${ld}</script>`).join("
 }
 
 // Header matches the design: hamburger, Fire Counsel logo, bell and avatar.
-// No admin link here — the admin studio lives on its own separate address.
+// No admin link here, the admin studio lives on its own separate address.
 function header() {
   return `<header class="pub-header">
   <button type="button" class="pub-menu-btn" data-menu-toggle aria-expanded="false" aria-controls="pub-menu" aria-label="Open menu"><span></span><span></span><span></span></button>
@@ -181,7 +181,7 @@ export function renderPublicationsPage({ articles, total, category, q, tag = "",
     ? `No articles match${cleanTag ? ` #${escapeHtml(cleanTag)}` : ""}. Try another word${category ? ", category" : ""}${cleanTag ? " or hashtag" : ""}.`
     : 'New Nigerian law articles from Fire Counsel Ai will appear here soon. In the meantime, <a href="/about">learn about Fire Counsel Ai</a>, <a href="/features">explore all legal study features</a>, or <a href="/">return home</a>.';
   const pageKeywords = [category, cleanTag ? `#${cleanTag}` : "", "Nigerian law", "Fire Counsel AI Publications"].filter(Boolean);
-  return `${pageHead({ title: cleanTag ? `#${cleanTag} — Fire Counsel Ai Publications` : "Fire Counsel Ai Publications | Nigerian Law Articles", description, url, noindex: total === 0, env, jsonLd, keywords: pageKeywords, hashtags: cleanTag ? [cleanTag] : [] })}
+  return `${pageHead({ title: cleanTag ? `#${cleanTag} - Fire Counsel Ai Publications` : "Fire Counsel Ai Publications | Nigerian Law Articles", description, url, noindex: total === 0, env, jsonLd, keywords: pageKeywords, hashtags: cleanTag ? [cleanTag] : [] })}
 ${header()}
 <main class="pub-main">
   <section class="pub-hero">
@@ -258,7 +258,7 @@ ${header()}
         <a href="${escapeHtml(shares.email)}" data-platform="email">Email</a>
         <button type="button" data-instagram>Instagram</button>
       </div>
-      <small>Instagram has no web share link — use Copy Link, then paste it into your post, story or message.</small>
+      <small>Instagram has no web share link, use Copy Link, then paste it into your post, story or message.</small>
     </div>
   </div>
   <div class="pub-content">${article.content_html || ""}</div>

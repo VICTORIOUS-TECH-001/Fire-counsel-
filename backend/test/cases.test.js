@@ -1,6 +1,6 @@
 // The public Case Portal: migration, validation, repository, public API,
 // administrator API, judgment-file storage and the server-rendered pages.
-// Runs on PGlite (in-process PostgreSQL) — no Neon, no network.
+// Runs on PGlite (in-process PostgreSQL), no Neon, no network.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { once } from "node:events";
@@ -300,7 +300,7 @@ test("a case page carries the case, the PDF, Scholar tags and JSON-LD", async ()
   const response = await fetch(`${base}/cases/donoghue-v-stevenson-1932`);
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>Donoghue v Stevenson \[1932\] AC 562 — Case Summary, Facts and Ratio/);
+  assert.match(html, /<title>Donoghue v Stevenson \[1932\] AC 562 - Case Summary, Facts and Ratio/);
   assert.match(html, /<meta name="citation_title" content="Donoghue v Stevenson">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/cases\/donoghue-v-stevenson-1932">/);
   assert.match(html, /Material facts/);

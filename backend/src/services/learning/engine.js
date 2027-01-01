@@ -1,4 +1,4 @@
-// FC Learning Intelligence Engine — one import surface for the routes and the
+// FC Learning Intelligence Engine, one import surface for the routes and the
 // AI/exam hooks. The individual services remain small and independently
 // testable; this file only composes them.
 export * from "./shared.js";

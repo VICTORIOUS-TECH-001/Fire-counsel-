@@ -51,7 +51,7 @@ test("student dashboard routes and built bundle are wired cleanly with Fire Coun
   assert.match(redirectsFile, /^\/dashboard\s+\/student-workspace\s+301$/m);
   assert.match(websiteJs, /trimmed === "student-workspace" \|\| trimmed === "student-workspace\/"/);
 
-  assert.match(builtHtml, /Fire Counsel Ai — Student Dashboard/);
+  assert.match(builtHtml, /Fire Counsel Ai - Student Dashboard/);
   assert.match(builtHtml, /\/student-workspace\/bundle\/index-/);
   assert.doesNotMatch(builtHtml, /<script>(?!<)/, "no inline script violates strict CSP");
 

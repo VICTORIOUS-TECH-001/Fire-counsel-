@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#050505">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="FIRE COUNSEL Ai Examiner — voice-guided timed theory exams set by Fire Counsel Ai, with script photo marking.">
-<title>FIRE COUNSEL Ai — Examiner</title>
+<meta name="description" content="FIRE COUNSEL Ai Examiner, voice-guided timed theory exams set by Fire Counsel Ai, with script photo marking.">
+<title>FIRE COUNSEL Ai - Examiner</title>
 <link rel="stylesheet" href="./preloader.css">
 <link href="./manifest.webmanifest" rel="manifest">
 <link href="./assets/fire-counsel-192.png" rel="icon" type="image/png">
@@ -55,7 +55,6 @@
   </span>
   <span class="ex-top-title" id="ex-top-title">Voice-guided examination hall</span>
   <div class="ex-top-meta">
-    <button class="ex-btn ex-top-create" id="ex-top-create" type="button" hidden>+ Create Exam</button>
     <span class="ex-top-progress" id="ex-top-progress" hidden></span>
   </div>
   <button class="ex-round ex-home-bell-btn" id="ex-home-bell" type="button" aria-label="Exam invitations" aria-expanded="false" aria-controls="ex-home-bell-panel">
@@ -87,7 +86,7 @@
       <button type="button" class="ex-home-bell-close" id="ex-home-menu-close" aria-label="Close menu">&times;</button>
     </div>
     <nav class="ex-home-drawer-nav" aria-label="Examiner">
-      <a href="./examiner">Home — create an exam</a>
+      <a href="./examiner">Home</a>
       <a href="./library">Library</a>
       <a href="./exam-results">View results</a>
       <a href="./student-workspace">Student dashboard</a>
@@ -126,7 +125,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z"/></svg><strong>Hybrid · Pro</strong><small>Combine both</small>
         </button>
       </div>
-      <p class="ex-home-source-note" id="ex-home-source-note" role="status" aria-live="polite">AI-only is on — type a course and topic below, or tap Upload / Past Questions to set questions from your own file.</p>
+      <p class="ex-home-source-note" id="ex-home-source-note" role="status" aria-live="polite">AI-only is on, type a course and topic below, or tap Upload / Past Questions to set questions from your own file.</p>
       <div class="ex-home-files" id="ex-home-files" hidden>
         <ul id="ex-home-file-list" class="ex-home-file-list"></ul>
         <button type="button" class="ex-home-files-clear" id="ex-home-files-clear">Remove uploaded files</button>
@@ -174,7 +173,6 @@
         </div>
         <p class="ex-home-quick-status" id="ex-home-quick-status" role="status" aria-live="polite" hidden></p>
         <button class="ex-home-generate" id="ex-home-generate" type="submit">Generate exam <span aria-hidden="true">→</span></button>
-        <button id="ex-open-create" class="ex-home-full-link" type="button">Open full setup — uploads, marking scheme &amp; more options →</button>
       </form>
 
       <div class="ex-home-grid2">
@@ -200,7 +198,7 @@
           <input type="file" id="ex-home-scheme-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,application/pdf,image/jpeg,image/png,image/webp,text/plain" hidden>
         </div>
         <label for="ex-create-marking-scheme-home">Marking scheme text</label>
-        <textarea id="ex-create-marking-scheme-home" rows="4" maxlength="6000" placeholder="Paste your marking scheme here — e.g. Q1: definition (4 marks), requirements (6 marks), case law (5 marks)…"></textarea>
+        <textarea id="ex-create-marking-scheme-home" rows="4" maxlength="6000" placeholder="Paste your marking scheme here, e.g. Q1: definition (4 marks), requirements (6 marks), case law (5 marks)…"></textarea>
         <p class="ex-home-scheme-status" id="ex-home-scheme-status" role="status" aria-live="polite"></p>
       </section>
 
@@ -213,144 +211,6 @@
         <button type="button" class="ex-btn ex-btn-danger ex-home-clear" data-exam-clear-history>Clear my exam history</button>
       </section>
       <p class="ex-home-history-empty" id="ex-home-history-empty">No exam history yet. Generate your first exam above and it will appear here.</p>
-    </div>
-  </section>
-
-  <!-- create exam directly in the built-in Examination Hall powered by Victorious AI -->
-  <section class="ex-view" id="ex-create" hidden>
-    <div class="ex-brief">
-      <div class="ex-hall-top">
-        <div class="ex-hall-title">
-          <span class="ex-eyebrow">Victorious Tech AI · Examination Hall</span>
-          <h1>Create Examination</h1>
-          <p class="ex-hall-sub">Victorious AI builds your law questions, marking guide and rubrics, then opens the paper immediately inside this Examination Hall.</p>
-        </div>
-        <span class="ex-hall-pill">Victorious AI</span>
-      </div>
-
-      <form id="ex-create-form" class="ex-card ex-create-card">
-        <div class="ex-create-grid">
-          <div class="ex-create-field">
-            <label for="ex-create-course">Course / Subject</label>
-            <select id="ex-create-course">
-              <option value="Nigerian Constitutional Law">Nigerian Constitutional Law</option>
-              <option value="Law of Contract">Law of Contract</option>
-              <option value="Law of Torts">Law of Torts</option>
-              <option value="Land Law">Land Law</option>
-              <option value="Criminal Law">Criminal Law</option>
-              <option value="Commercial Law">Commercial Law</option>
-              <option value="Company Law">Company Law</option>
-              <option value="Equity and Trusts">Equity and Trusts</option>
-              <option value="Law of Evidence">Law of Evidence</option>
-              <option value="Jurisprudence and Legal Theory">Jurisprudence and Legal Theory</option>
-              <option value="Administrative Law">Administrative Law</option>
-              <option value="Family Law">Family Law</option>
-              <option value="Oil and Gas Law">Oil and Gas Law</option>
-              <option value="__custom__">Write my own course…</option>
-            </select>
-          </div>
-          <div class="ex-create-field" id="ex-create-custom-wrap" hidden>
-            <label for="ex-create-custom-course">Custom Course Name</label>
-            <input id="ex-create-custom-course" type="text" maxlength="160" placeholder="e.g. Intellectual Property Law, LAW 304">
-          </div>
-          <div class="ex-create-field" id="ex-create-title-wrap">
-            <label for="ex-create-title">Examination Title (Optional)</label>
-            <input id="ex-create-title" type="text" maxlength="200" placeholder="e.g. Constitutional Law — Fundamental Rights &amp; Separation of Powers">
-          </div>
-        </div>
-
-        <div class="ex-create-field">
-          <label for="ex-create-topics">Topics &amp; Syllabus Scope</label>
-          <input id="ex-create-topics" type="text" maxlength="600" placeholder="e.g. Chapter IV Fundamental Rights, s. 36 Fair Hearing, Locus Standi">
-        </div>
-
-        <div class="ex-create-grid">
-          <div class="ex-create-field">
-            <label for="ex-create-authorities">Specific Cases &amp; Statutes (Optional)</label>
-            <input id="ex-create-authorities" type="text" maxlength="600" placeholder="e.g. 1999 Constitution ss. 33–46; Bello v AG Oyo State; Abacha v Fawehinmi">
-          </div>
-          <div class="ex-create-field">
-            <label for="ex-create-mode">Examination Mode</label>
-            <select id="ex-create-mode">
-              <option value="individual">Individual Exam Hall (Start Immediately)</option>
-              <option value="hosted">Hosted Exam Hall (Review &amp; Invite Classmates)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="ex-create-field">
-          <label for="ex-create-notes">Study Notes / Custom Syllabus Scope (Optional)</label>
-          <textarea id="ex-create-notes" rows="3" maxlength="4000" placeholder="Paste lecturer notes, key doctrines or syllabus emphasis for Victorious AI…"></textarea>
-        </div>
-
-        <input type="hidden" id="ex-create-source-mode" value="ai">
-
-        <div class="ex-create-field" id="ex-create-source-wrap" hidden>
-          <label for="ex-create-source-text">Uploaded Source Material (read from your PDF / photos)</label>
-          <textarea id="ex-create-source-text" rows="5" maxlength="12000" placeholder="Upload a PDF or photos of your notes or past paper and the text read from them appears here for Victorious AI to set questions from. Correct anything OCR misread before generating."></textarea>
-          <p class="ex-footnote" id="ex-create-source-status" role="status" aria-live="polite"></p>
-          <div class="ex-create-actions">
-            <button type="button" class="ex-btn" id="ex-create-source-upload">Upload PDF / images</button>
-            <input type="file" id="ex-create-source-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,application/pdf,image/jpeg,image/png,image/webp,text/plain" multiple hidden>
-          </div>
-        </div>
-
-        <div class="ex-create-field">
-          <label for="ex-create-marking-scheme">Marking Scheme (Optional)</label>
-          <textarea id="ex-create-marking-scheme" rows="3" maxlength="6000" placeholder="Upload or paste your marking scheme. AI rubrics follow it and scripts are marked against it first."></textarea>
-          <p class="ex-footnote" id="ex-create-scheme-status" role="status" aria-live="polite"></p>
-          <div class="ex-create-actions">
-            <button type="button" class="ex-btn" id="ex-create-scheme-upload">Upload marking scheme file</button>
-            <input type="file" id="ex-create-scheme-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,application/pdf,image/jpeg,image/png,image/webp,text/plain" hidden>
-          </div>
-        </div>
-
-        <div class="ex-create-grid ex-create-grid-4">
-          <div class="ex-create-field">
-            <label for="ex-create-count">Questions</label>
-            <input id="ex-create-count" type="number" min="1" max="15" value="5">
-          </div>
-          <div class="ex-create-field">
-            <label for="ex-create-type">Question Type</label>
-            <select id="ex-create-type">
-              <option value="essay">Essay &amp; Problem</option>
-              <option value="problem">Problem Questions</option>
-              <option value="mcq">Objective (MCQ)</option>
-              <option value="mixed">Mixed (Essay + MCQ)</option>
-            </select>
-          </div>
-          <div class="ex-create-field">
-            <label for="ex-create-duration">Duration (Minutes)</label>
-            <input id="ex-create-duration" type="number" min="2" max="180" value="60">
-          </div>
-          <div class="ex-create-field">
-            <label for="ex-create-marks">Total Marks</label>
-            <input id="ex-create-marks" type="number" min="10" max="200" value="100">
-          </div>
-        </div>
-
-        <div class="ex-create-field">
-          <label for="ex-create-instructions">Candidate Instructions (Optional)</label>
-          <textarea id="ex-create-instructions" rows="2" maxlength="4000" placeholder="Leave blank to generate clear Nigerian law exam instructions automatically."></textarea>
-        </div>
-
-        <p class="ex-create-status" id="ex-create-status" role="status" aria-live="polite" hidden></p>
-
-        <div class="ex-start-row ex-create-actions">
-          <button class="ex-btn ex-btn-go ex-btn-big" id="ex-create-submit" type="submit">Generate with Victorious AI &amp; Open Exam Hall</button>
-          <button class="ex-btn ex-btn-quiet" id="ex-create-cancel" type="button">Back to Exam Hall</button>
-          <a class="ex-btn" href="./student-workspace">Student Dashboard</a>
-        </div>
-      </form>
-
-      <section class="ex-card ex-saved-section" id="ex-create-saved-section" hidden aria-labelledby="ex-create-saved-title">
-        <div class="ex-section-head">
-          <h2 id="ex-create-saved-title">Or resume an existing examination</h2>
-          <a class="ex-footnote" href="./exam-results">Open Results Centre →</a>
-        </div>
-        <div id="ex-create-saved-list" class="ex-saved-list"></div>
-        <button type="button" class="ex-btn ex-btn-danger" data-exam-clear-history>Clear my exam history</button>
-      </section>
     </div>
   </section>
 
@@ -533,9 +393,9 @@
   <!-- writing workspace: current question + answer editor + uploads + submit -->
   <section class="ex-view" id="ex-exam" hidden>
     <div class="ex-status" role="status">
-      <div class="ex-stat ex-stat-course"><span>Course</span><b id="ex-stat-course">—</b></div>
-      <div class="ex-stat"><span>Total marks</span><b id="ex-stat-marks">—</b></div>
-      <div class="ex-stat ex-stat-time"><span>Time allowed</span><b id="ex-stat-time">—</b></div>
+      <div class="ex-stat ex-stat-course"><span>Course</span><b id="ex-stat-course">-</b></div>
+      <div class="ex-stat"><span>Total marks</span><b id="ex-stat-marks">-</b></div>
+      <div class="ex-stat ex-stat-time"><span>Time allowed</span><b id="ex-stat-time">-</b></div>
       <div class="ex-clock" id="ex-clock" role="timer" aria-live="off"><div><span id="ex-clock-value">00:00</span><small id="ex-clock-label">Time remaining</small></div></div>
       <div class="ex-autosave" id="ex-autosave" data-state="idle"><i aria-hidden="true"></i><span id="ex-autosave-text">Auto save on</span></div>
     </div>
@@ -560,7 +420,7 @@
         </details>
         <details class="ex-acc">
           <summary>Exam tips</summary>
-          <div class="ex-acc-body">Structure every answer: introduction, analysis, conclusion. Cite the relevant cases and statutes — authorities earn the marks. Budget roughly one mark per minute, and always attempt every question.</div>
+          <div class="ex-acc-body">Structure every answer: introduction, analysis, conclusion. Cite the relevant cases and statutes, authorities earn the marks. Budget roughly one mark per minute, and always attempt every question.</div>
         </details>
       </section>
 
@@ -582,7 +442,7 @@
             <button type="button" data-cmd="undo" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg></button>
             <button type="button" data-cmd="redo" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 7 4 4-4 4"/><path d="M19 11h-9a5 5 0 0 0 0 10h2"/></svg></button>
           </div>
-          <div class="ex-editor" id="ex-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your answer" data-placeholder="Type your answer here — or write on paper and upload a photo below…"></div>
+          <div class="ex-editor" id="ex-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your answer" data-placeholder="Type your answer here, or write on paper and upload a photo below…"></div>
         </div>
 
         <div class="ex-upload-block">
@@ -605,7 +465,7 @@
               <input id="ex-camera-input" type="file" accept="image/*" capture="environment" hidden>
             </label>
           </div>
-          <p class="ex-upload-note" id="ex-upload-note">Attach handwritten pages at any time during the examination — up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; uploaded JPG, PNG, WebP and PDF files are preserved. Uploaded handwritten scans are transcribed by Victorious AI (or OCR.space when configured) and marked directly by Victorious AI against the saved marking guide.</p>
+          <p class="ex-upload-note" id="ex-upload-note">Attach handwritten pages at any time during the examination, up to 6 pages in total across your selected questions. Camera photos are converted to JPG automatically; uploaded JPG, PNG, WebP and PDF files are preserved. Uploaded handwritten scans are transcribed by Victorious AI (or OCR.space when configured) and marked directly by Victorious AI against the saved marking guide.</p>
         </div>
       </section>
     </div>
@@ -649,7 +509,7 @@
       <div id="ex-grade-result" hidden>
         <div class="ex-score-card">
           <small>Examiner score</small>
-          <strong id="ex-score">— / —</strong>
+          <strong id="ex-score"> - / - </strong>
           <span id="ex-score-note"></span>
         </div>
         <h2>Examiner's report</h2>
@@ -706,11 +566,11 @@
     <p>The voice reads the exam instructions, asks you to start when ready, and announces when time is up.</p>
     <label class="ex-engine">
       <input type="radio" name="ex-engine" id="ex-engine-web" value="web" checked>
-      <span><strong>Device voice — Web Speech</strong><small>Free forever, no limits, no downloads. Uses your phone's built-in voice and works offline. Default.</small></span>
+      <span><strong>Device voice - Web Speech</strong><small>Free forever, no limits, no downloads. Uses your phone's built-in voice and works offline. Default.</small></span>
     </label>
     <label class="ex-engine">
       <input type="radio" name="ex-engine" id="ex-engine-kokoro" value="kokoro">
-      <span><strong>Kokoro natural voice</strong><small>The open Kokoro-82M model runs 100% on your device — unlimited and offline after a one-time voice model download (about 100 MB).</small></span>
+      <span><strong>Kokoro natural voice</strong><small>The open Kokoro-82M model runs 100% on your device, unlimited and offline after a one-time voice model download (about 100 MB).</small></span>
     </label>
     <label class="ex-toggle"><input type="checkbox" id="ex-voice-mute"> Mute all voice prompts</label>
     <p class="ex-muted ex-voice-status" id="ex-voice-status" role="status" aria-live="polite"></p>

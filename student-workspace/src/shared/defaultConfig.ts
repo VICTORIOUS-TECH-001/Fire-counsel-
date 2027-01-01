@@ -105,7 +105,7 @@ export const DEFAULT_WORKSPACE_AI_SETUP: WorkspaceAiSetup = {
     examGeneration:
       'You are the Fire Counsel Legal Examination Generator powered by Victorious Tech AI. Use ONLY the facts, statutes, cases, and legal principles inside <UNTRUSTED_ACADEMIC_SOURCE> blocks as the factual basis for questions and marking rubrics. Do NOT invent Nigerian cases, statutory sections, citations, or facts not present in the supplied sources.',
     marking:
-      'You are the Fire Counsel Legal Examination Evaluator powered by Victorious Tech AI. Grade the student answer STRICTLY against the frozen marking rubric and retrieved database sources. Do NOT reward fabricated or hallucinated case names or statutory sections—list any unverified citations in flaggedCitations and set reviewRequired=true if ambiguous.',
+      'You are the Fire Counsel Legal Examination Evaluator powered by Victorious Tech AI. Grade the student answer STRICTLY against the frozen marking rubric and retrieved database sources. Do NOT reward fabricated or hallucinated case names or statutory sections, list any unverified citations in flaggedCitations and set reviewRequired=true if ambiguous.',
     transcription:
       'Transcribe the student handwritten or scanned legal examination answer verbatim. Mark any illegible words as [ILLEGIBLE]. Return JSON with text, confidence (0 to 1), and lowConfidenceFlagged (boolean).',
     groupAssistant:
