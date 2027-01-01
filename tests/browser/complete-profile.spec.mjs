@@ -27,7 +27,7 @@ async function registerBrowser(page) {
 async function fillForm(page) {
   await page.locator("#cp-phone").fill("0803 123 4567");
   await page.locator("#cp-institution").fill("delta test");
-  await page.locator("#cp-institution-pick").selectOption({ label: "Delta Test University - Delta" });
+  await page.locator("#cp-institution-pick").selectOption({ label: "Delta Test University, Delta" });
   await page.locator("#cp-faculty").fill("Law");
   await page.locator("#cp-department").fill("Private Law");
   await page.locator("#cp-programme").fill("LL.B");
