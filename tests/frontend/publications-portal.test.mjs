@@ -25,6 +25,15 @@ test("the publications portal and its static bundle are publicly allowlisted", (
   assert.equal(manifest.redirects["/publications"], "/publications/");
   assert.equal(manifest.redirects["/publications/"], "/publications/index.html");
   assert.equal(manifest.redirects["/publications.html"], "/publications/");
+  const staticRedirects = read("_redirects");
+  for (const rule of [
+    "/publications /publications/ 301",
+    "/publications.html /publications/ 301",
+    "/publications/ /publications/index.html 200",
+    "/publications/* /publications/index.html 200"
+  ]) {
+    assert.ok(staticRedirects.includes(rule), `_redirects includes ${rule}`);
+  }
 });
 
 test("the portal shell loads the built bundle and declares the production canonical", () => {

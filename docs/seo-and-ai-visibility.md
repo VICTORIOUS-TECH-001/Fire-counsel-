@@ -35,11 +35,11 @@ This guide explains why **Fire Counsel Ai** can appear low on searches for `fire
   - `/about.html` (`/about`) - Official brand overview, creator, audience, and disambiguation.
   - `/features.html` (`/features`) - Detailed guide to AI Legal Study Companion, Case Desk, Examiner, Library, Study Tools, and Publications.
 - **AI crawler readiness:**
-  - `robots.txt` (static + backend) explicitly welcomes `Googlebot`, `Google-Extended`, `OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `ClaudeBot`, `Bingbot`, and `Applebot`, while keeping private app screens and APIs out.
+  - `robots.txt` (static + backend) uses one catch-all crawler group open to search and AI assistants, while keeping private app screens, dashboards and APIs out. The legacy Render Host redirects to the owned domain without dropping the original path or query.
   - `/llms.txt` (static + backend) gives AI assistants a clear, factual summary and disambiguation.
 - **Sitemap & Publications SEO fixes:**
-  - Both static and backend `/sitemap.xml` now list `/`, `/about.html`, `/features.html`, `/publications`, `/library.html`, and all published articles.
-  - Empty `/publications` now sends `noindex, follow` until real articles are published, so Google does not index an empty "No published articles yet" page. As soon as you publish your first article, it automatically switches to `index, follow`.
+  - Both static and backend `/sitemap.xml` list the canonical public pages (`/`, `/about`, `/features`, `/publications/`, `/cases/`, `/library`, `/social`, `/privacy` and `/terms`), plus published, indexable articles and cases.
+  - `/publications` and `/publications.html` redirect to the canonical `/publications/` address; article and case pages that are drafts, unavailable or marked `noindex` stay out of the sitemap.
 
 ---
 
@@ -60,9 +60,11 @@ This guide explains why **Fire Counsel Ai** can appear low on searches for `fire
 2. Confirm your `google-site-verification` tag (`8dNP0LSOve9jkbBq5GEAJjQC7475fgqn6Y0K5FQn-jg`) is verified and `sitemap.xml` is submitted.
 3. After deploying this update, use **URL Inspection → Request Indexing** on:
    - `/`
-   - `/about.html`
-   - `/features.html`
-   - `/library.html`
+   - `/about`
+   - `/features`
+   - `/library`
+   - `/publications/`
+   - `/cases/`
 4. Also submit to **Bing Webmaster Tools** (ChatGPT Search and Microsoft Copilot use Bing's index!) and submit the same `sitemap.xml`.
 
 ### Step 4 - Publish 8-15 High-Value Articles in Fire Counsel Publications

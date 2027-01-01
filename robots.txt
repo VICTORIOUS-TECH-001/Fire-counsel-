@@ -6,12 +6,18 @@ Allow: /
 Disallow: /api/
 Disallow: /admin
 Disallow: /auth
+Disallow: /login
+Disallow: /signin
+Disallow: /sign-in
 Disallow: /complete-profile
 Disallow: /ai
 Disallow: /examiner
 Disallow: /exam-results
 Disallow: /sas
+Disallow: /smas
 Disallow: /splash-preview
+Disallow: /student-workspace
+Disallow: /dashboard
 Disallow: /media/
 Disallow: /vendor/
 

@@ -8,7 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { createPublicationsRouter, createAdminPublicationsRouter, createPublicationPageHandlers } from "../src/routes/publications.js";
 import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags, publicBaseUrl, DEFAULT_BASE_URL } from "../src/services/publications/core.js";
+import { slugify, shareUrls, seoDefaults, sanitizeHtml, renderMarkdown, normalizeHashtags, toHashtag, articleHashtags, publicBaseUrl, breadcrumbJsonLd, DEFAULT_BASE_URL } from "../src/services/publications/core.js";
 import { uploadToSupabaseStorage, supabaseStorageConfig } from "../src/services/publications/storage.js";
 import { publicationAssist } from "../src/services/publications/aiAssist.js";
 
@@ -99,6 +99,12 @@ test("SEO defaults generate title and description from content", () => {
   assert.match(metaDescription, /offer and acceptance/);
 });
 
+test("publication breadcrumbs use the canonical portal slash", () => {
+  const data = JSON.parse(breadcrumbJsonLd({ category: "Land", title: "A guide", slug: "a-guide" }, ENV));
+  assert.equal(data.itemListElement[1].item, "https://example.test/publications/");
+  assert.equal(data.itemListElement[2].item, "https://example.test/publications/?category=Land");
+});
+
 test("admin creates an article with a unique slug and the public API serves it", async (t) => {
   const base = await serve(t);
   const headers = { Authorization: "Bearer admin", "Content-Type": "application/json" };
@@ -119,6 +125,34 @@ test("publicBaseUrl never falls back to the onrender staging host", () => {
   assert.equal(publicBaseUrl({ RENDER_EXTERNAL_URL: "https://preview.example.com/" }), "https://preview.example.com");
   assert.equal(publicBaseUrl({ PUBLIC_BASE_URL: "https://example.test/", RENDER_EXTERNAL_URL: "https://fire-counsel-2.onrender.com" }), "https://example.test");
   assert.equal(publicBaseUrl({}).startsWith("https://firecounselai.com.ng"), true);
+});
+
+test("crawler endpoints use canonical public URLs and exclude private areas", async (t) => {
+  const base = await serve(t);
+  const robots = await (await fetch(`${base}/robots.txt`)).text();
+  for (const path of ["/api/", "/admin", "/auth", "/login", "/signin", "/sign-in", "/complete-profile", "/ai", "/examiner", "/exam-results", "/sas", "/smas", "/splash-preview", "/student-workspace", "/dashboard"]) {
+    assert.ok(robots.includes(`Disallow: ${path}`), `robots.txt disallows ${path}`);
+  }
+  assert.ok(robots.includes("Sitemap: https://example.test/sitemap.xml"));
+  assert.ok(!robots.includes("onrender.com"));
+  const staticRules = readFileSync(path.join(REPO_ROOT, "robots.txt"), "utf8")
+    .split("\n").map(line => line.trim()).filter(line => line.startsWith("Disallow:"));
+  const generatedRules = robots.split("\n").map(line => line.trim()).filter(line => line.startsWith("Disallow:"));
+  assert.deepEqual(generatedRules, staticRules, "static and generated robots rules stay in sync");
+
+  const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
+  for (const path of ["/", "/about", "/features", "/publications/", "/cases/", "/library", "/social", "/privacy", "/terms"]) {
+    assert.ok(sitemap.includes(`<loc>https://example.test${path}</loc>`), `sitemap lists ${path}`);
+  }
+  assert.ok(!sitemap.includes("<loc>https://example.test/publications</loc>"), "the redirecting alias is not a sitemap URL");
+  for (const path of ["/admin", "/auth", "/complete-profile", "/student-workspace", "/smas"]) {
+    assert.ok(!sitemap.includes(`<loc>https://example.test${path}`), `sitemap excludes ${path}`);
+  }
+
+  const llms = await (await fetch(`${base}/llms.txt`)).text();
+  assert.ok(llms.includes("https://example.test/publications/"));
+  assert.ok(llms.includes("https://example.test/social"));
+  assert.ok(!llms.includes("onrender.com"));
 });
 
 test("changing a slug creates a permanent 301 and drafts stay private", async (t) => {

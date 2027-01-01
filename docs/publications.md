@@ -1,6 +1,6 @@
 # Fire Counsel AI Publications
 
-Public, no-sign-in legal articles at `/publications` and
+Public, no-sign-in legal articles at `/publications/` and
 `/publications/<slug>`, managed from the **Publications** tab in the main
 admin panel (`admin.html`). Publishing, sharing, SEO, sitemap and analytics
 are all server-backed; the database is the source of truth.

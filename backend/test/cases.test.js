@@ -16,6 +16,7 @@ import {
 import { renderCasePage, renderCaseNotFound } from "../src/services/cases/portalPage.js";
 import { saveCaseFile, readCaseFile, isPdfBuffer, safeFileName } from "../src/services/cases/storage.js";
 import { portalColumnsReady } from "../src/services/cases/columns.js";
+import { sampleSitemapCases, sitemapCases } from "../src/services/cases/repository.js";
 
 const migration = readFileSync(new URL("../migrations/027_case_portal.sql", import.meta.url), "utf8");
 const ENV = { PUBLIC_BASE_URL: "https://example.test" };
@@ -119,6 +120,27 @@ const DONOGHUE = {
   portal_status: "published",
   verification_status: "verified"
 };
+
+test("case sitemap fallbacks exclude noindex rows and rows without a canonical slug", () => {
+  const rows = sampleSitemapCases([
+    { slug: "visible-case", indexable: true },
+    { slug: "hidden-case", indexable: false },
+    { slug: null, indexable: true },
+    { slug: "default-visible-case" }
+  ]);
+  assert.deepEqual(rows.map(row => row.slug), ["visible-case", "default-visible-case"]);
+});
+
+test("the database case sitemap selects only published, indexable rows with slugs", async () => {
+  let statement = "";
+  const expected = [{ slug: "published-case", updated_at: null, published_at: null }];
+  const rows = await sitemapCases({
+    configured: () => true,
+    poolProvider: () => ({ query: async text => { statement = text; return { rows: expected }; } })
+  });
+  assert.match(statement, /portal_status = 'published' AND slug IS NOT NULL AND indexable/);
+  assert.deepEqual(rows, expected);
+});
 
 // ------------------------------------------------------------------ migration
 test("migration 026 is additive, idempotent and creates the portal schema", async () => {

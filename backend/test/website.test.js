@@ -86,6 +86,19 @@ test("website serves public SEO/GEO pages, llms.txt and friendly redirects", asy
   assert.equal((await fetch(`${base}/reference`, { redirect: "manual" })).status, 404);
 });
 
+test("publications aliases redirect to the canonical slash without losing the query", async t => {
+  const base = await serve(t, { SERVE_WEBSITE: "true" });
+  for (const path of ["/publications", "/publications.html"]) {
+    const response = await fetch(`${base}${path}?tag=ContractLaw`, { redirect: "manual" });
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get("location"), "/publications/?tag=ContractLaw", path);
+  }
+  const canonical = await fetch(`${base}/publications/?tag=ContractLaw`, { redirect: "manual" });
+  assert.equal(canonical.status, 200);
+  assert.equal(canonical.headers.get("location"), null);
+  assert.match(await canonical.text(), /<link rel="canonical" href="https:\/\/firecounselai\.com\.ng\/publications\/"/);
+});
+
 test("the case portal serves its canonical React entry with the case's head metadata", async t => {
   const base = await serve(t, { SERVE_WEBSITE: "true" });
   const alias = await fetch(`${base}/cases`, { redirect: "manual" });

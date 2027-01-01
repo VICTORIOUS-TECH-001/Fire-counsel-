@@ -44,6 +44,7 @@ import { createSitePagesRouter } from "./routes/sitePages.js";
 import { createStorageRouter } from "./routes/storage.js";
 import { describeAdminProviders } from "./services/documents/adminProviders.js";
 import { isStudentProfilesEnabled } from "./services/studentAccounts.js";
+import { redirectLegacyRenderHost } from "./middleware/canonicalHost.js";
 
 // Repository root (this file is backend/src/app.js). Static pages live there.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -69,6 +70,11 @@ export function proxyTrust(env = process.env) {
 
 export function createApp({ env = process.env, databaseCheck = checkDatabase, verifyToken = verifyFirebaseToken } = {}) {
   const app = express();
+  app.disable("x-powered-by");
+  // This must precede every route, including health checks, API handlers and
+  // the allowlisted static website handler. Render's legacy hostname is only
+  // an alias for the owned production domain.
+  app.use(redirectLegacyRenderHost);
   const allowedOrigins = (env.CORS_ORIGINS || "http://localhost:8080")
     .split(",")
     .map((origin) => origin.trim())
@@ -88,7 +94,6 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
 
   const websiteHeaders = createWebsiteHeaders(env);
 
-  app.disable("x-powered-by");
   app.set("trust proxy", proxyTrust(env));
   const databaseConfigured = () => Boolean(String(env.DATABASE_URL || "").trim());
   const publicMediaLimiter = rateLimit({

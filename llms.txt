@@ -29,9 +29,12 @@
 - [Fire Counsel Ai Home](https://firecounselai.com.ng/): Main platform overview and sign-in entry.
 - [About Fire Counsel Ai](https://firecounselai.com.ng/about): Official brand overview, creator, audience and brand disambiguation.
 - [Fire Counsel Ai Features](https://firecounselai.com.ng/features): Detailed guide to all legal study tools and supported law subjects.
-- [Fire Counsel Publications](https://firecounselai.com.ng/publications): Public Nigerian law articles and study guides.
+- [Fire Counsel Publications](https://firecounselai.com.ng/publications/): Public Nigerian law articles and study guides.
 - [Fire Counsel Case Portal](https://firecounselai.com.ng/cases/): Public Nigerian and Commonwealth case library, search by case name, citation or topic and read every case free.
 - [Fire Counsel Library](https://firecounselai.com.ng/library): Private local-first legal document and voice reader.
+- [Fire Counsel Social](https://firecounselai.com.ng/social): Public student community, public posts and legal articles.
+- [Privacy Policy](https://firecounselai.com.ng/privacy): How Victorious Tech Institute collects, uses and protects student data.
+- [Terms of Service](https://firecounselai.com.ng/terms): Terms governing access to and use of Fire Counsel Ai.
 
 ## Frequently Asked Questions
 
