@@ -11,7 +11,6 @@ const SITE = "https://firecounselai.com.ng";
 test("the replacement portal and its static offline bundle are publicly allowlisted", () => {
   for (const file of [
     "cases.html",
-    "cases-detail.css",
     "cases/index.html",
     "cases/assets/case-portal.js",
     "cases/assets/index.css",
@@ -23,7 +22,7 @@ test("the replacement portal and its static offline bundle are publicly allowlis
     assert.ok(manifest.files.includes(file), `${file} is served publicly`);
     assert.ok(existsSync(resolve(root, file)), `${file} exists`);
   }
-  for (const retired of ["cases.css", "cases.mjs"]) {
+  for (const retired of ["cases.css", "cases.mjs", "cases-detail.css"]) {
     assert.ok(!manifest.files.includes(retired), `${retired} is retired`);
     assert.ok(!existsSync(resolve(root, retired)), `${retired} is deleted`);
   }
@@ -201,4 +200,20 @@ test("the portal footer carries the home screen footer", () => {
   assert.match(built, /Ignite your legal intelligence/);
   assert.match(built, /Victorious Tech Institute/);
   assert.match(built, /not a law firm or a substitute for legal advice/);
+});
+
+test("the retired server-rendered case page is gone and the deep link opens the portal", () => {
+  const route = read("backend/src/routes/cases.js");
+  const portalPage = read("backend/src/services/cases/portalPage.js");
+  assert.ok(!existsSync(resolve(root, "backend/src/services/cases/render.js")), "the old case page renderer is deleted");
+  assert.ok(!existsSync(resolve(root, "cases-detail.css")), "the old case page stylesheet is deleted");
+  assert.ok(!read("public-files.json").includes("cases-detail.css"), "the old stylesheet is no longer served");
+  assert.match(route, /from "\.\.\/services\/cases\/portalPage\.js"/, "the detail route renders the portal");
+  assert.doesNotMatch(route, /services\/cases\/render\.js/, "nothing imports the deleted renderer");
+  assert.match(route, /renderCasePage\(\{ record, env \}\)/, "the detail route renders the portal for that case");
+  assert.match(portalPage, /cases\/index\.html/, "the portal shell is the page");
+  assert.match(portalPage, /setTitle\(html, title\)/, "the case title is written into the head");
+  assert.match(portalPage, /setCanonical\(html, canonical\)/, "the case address is the canonical link");
+  assert.match(portalPage, /"@type": "BreadcrumbList"/, "case structured data survives");
+  assert.match(portalPage, /citation_title/, "Google Scholar tags survive");
 });

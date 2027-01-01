@@ -10,8 +10,9 @@ Examiner, Study Center and Admin Studio retain their own authentication rules.
 /cases                    301 to /cases/ (canonical service-worker scope)
 /cases/                   React case portal shell
 /cases.html               301 to /cases/ (legacy alias)
-/cases/<slug>             server-rendered case detail on Express; static hosts
-                          can use the React clean-URL fallback
+/cases/<slug>             the React portal itself, its <head> written for that
+                          case (title, description, canonical, OG, Scholar,
+                          JSON-LD); 404 + noindex when the case is unpublished
 /case-files/<slug>.pdf    existing public judgment PDF route (retained)
 /cases/files/<slug>.pdf   same judgment PDF inside the portal worker scope
 /api/v1/public/cases      public JSON search (no token)
@@ -55,15 +56,20 @@ The `/cases/files/<slug>.pdf` alias uses the same handler.
 ## Discovery
 
 `/sitemap.xml` continues to list the canonical `/cases/` entry and published case addresses.
-`robots.txt` and `llms.txt` continue to describe the portal. On Express,
-`/cases/<slug>` retains the established server-rendered title, metadata, full
-text, Scholar tags and JSON-LD. The React shell supplies the interactive listing
-and offline reader; static hosting retains its clean-URL fallback.
+`robots.txt` and `llms.txt` continue to describe the portal. One page serves the
+whole portal: `/cases/<slug>` returns the React portal shell from `cases/index.html`
+with the case title, meta description, canonical URL, Open Graph/Twitter tags,
+Google Scholar `citation_*` tags and `Article`/`BreadcrumbList` JSON-LD written
+into `<head>` by `backend/src/services/cases/portalPage.js`. The portal then opens
+that case from the address, so a shared or indexed link lands on the real case in
+the real portal rather than on a second, older page. The old server-rendered
+detail implementation (`backend/src/services/cases/render.js` and
+`cases-detail.css`) is deleted.
 
 ## Tests
 
 - `backend/test/cases.test.js` — migration, validation, API, full-text sync,
-  both PDF routes and server-rendered detail coverage (PGlite, no network).
+  both PDF routes and the `/cases/<slug>` portal page (PGlite, no network).
 - `tests/frontend/case-portal.test.mjs` — static bundle, allowlist, scoped
   worker, image paths, published-only student controls and database admin entry point.
 - `tests/browser/case-portal.spec.mjs` — authenticated admin publish/edit,
