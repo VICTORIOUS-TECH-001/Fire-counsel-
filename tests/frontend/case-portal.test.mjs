@@ -231,3 +231,24 @@ test("the case seed file stays server-side and every seeded address is clean", (
     assert.match(record.citation, /\b(?:1[6-9]\d{2}|20\d{2})\b/, `${record.case_name} is dated, so its address gets the year`);
   }
 });
+
+test("Admin Studio loads the landmark set and publishes from the list", () => {
+  const html = read("admin.html");
+  const panel = read("admin-cases.mjs");
+  assert.match(html, /id="case-import-starter"/, "the Cases panel has the import button");
+  assert.match(html, /Load landmark set \(drafts\)/, "the button says what it does");
+  assert.match(panel, /\/api\/v1\/admin\/cases\/import-starter/, "it calls the import route");
+  assert.match(panel, /case-import-starter/, "the button is enabled once the admin is verified");
+  assert.match(panel, /case-status-filter"\)\.value = "draft"/, "the panel switches to the drafts after importing");
+  assert.match(panel, /data-publish-case/, "each draft row offers a Publish action");
+  assert.match(panel, /portal_status: "published"/, "publishing sets the status the server expects");
+  assert.doesNotMatch(panel, /portal_status: "published"[^}]*import-starter/s, "the import never publishes by itself");
+  const route = read("backend/src/routes/cases.js");
+  const starter = read("backend/src/services/cases/starterImport.js");
+  assert.match(route, /router\.post\("\/import-starter"/, "the route exists behind the admin gate");
+  assert.match(route, /importStarterCases\b/, "the route uses the shared import");
+  assert.match(starter, /status: "draft"/, "the server imports drafts only");
+  assert.match(starter, /update: false/, "the import never overwrites an existing case");
+  assert.match(starter, /FIRE_COUNSEL_IMPORT_STARTER_CASES/, "the boot import is opt-in");
+  assert.match(read("backend/src/server.js"), /importStarterCasesOnStartup\(\)/, "the server runs it once on boot");
+});

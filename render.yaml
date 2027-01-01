@@ -91,6 +91,13 @@ services:
       # Paste the full Neon pooled connection string.
       - key: DATABASE_URL
         sync: false
+      # Case Portal starter set. On each boot the bundled landmark cases are
+      # inserted as DRAFTS if they are not already there, so Admin Studio →
+      # Cases opens with cases ready to review. It only ever creates drafts —
+      # publishing stays a deliberate click — and it never updates or deletes.
+      # Set this to "false" once the set has been reviewed.
+      - key: FIRE_COUNSEL_IMPORT_STARTER_CASES
+        value: "true"
       # Paste the Firebase Admin service-account JSON (one line). Needed for
       # sign-in-protected API routes such as the admin panel.
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
