@@ -458,7 +458,11 @@ export class Narrator {
   setSpeed(speed) { this.speed = speed; setSetting("voice-speed", speed); this.#restart(); }
 
   #restart() {
-    const active = this.active || this.status === "failed";
+    // A Kokoro reading that was handed over to the device voice is restarted
+    // for real, whatever status it sat at: while an engine is starting it can
+    // stay "idle" the whole time, and a handover that played nothing left the
+    // reader waiting for ever.
+    const active = this.active || this.status === "failed" || this.autoSwitched;
     this.#halt();
     this.resumeAt = 0;
     this.decoded.clear();
@@ -478,6 +482,10 @@ export class Narrator {
     else this.#stopFallback();
     try { navigator.mediaSession.playbackState = status === "playing" ? "playing" : status === "paused" ? "paused" : "none"; } catch { /* not on this browser */ }
     this.onchange(this);
+    // The handover is complete once the other voice is actually playing: the
+    // notification has been given and the flag has done its work. Cleared
+    // after onchange, so the reader still hears why the voice changed.
+    if (status === "playing") this.autoSwitched = false;
   }
 
   /**
