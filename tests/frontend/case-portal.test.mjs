@@ -106,7 +106,9 @@ test("the portal opens with the search field and drops the intro and offline car
   assert.ok(!existsSync(resolve(root, "case-portal/src/components/OfflineLibrary.tsx")), "the offline card component is deleted");
   const main = app.slice(app.indexOf('<main id="top"'));
   assert.match(main.slice(0, 900), /case-search-input/, "the search field is the first thing in the page body");
-  assert.ok(main.indexOf("case-search-input") < main.indexOf("Quick access cases"), "search comes before the case strip");
+  assert.ok(main.indexOf("case-search-input") < main.indexOf("Filter cases by subject"), "the search field comes first");
+  assert.ok(main.indexOf("Filter cases by subject") < main.indexOf("Quick access cases"), "the subject filters sit between the search field and the cases");
+  assert.ok(main.indexOf("Filter cases by subject") < main.indexOf("Case feed"), "the subject filters sit above the case feed");
   assert.ok(!html.includes("Offline case library"), "the built portal has no offline card");
 });
 
