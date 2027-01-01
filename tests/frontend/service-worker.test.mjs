@@ -121,8 +121,8 @@ test("stylesheets revalidate so a redeployed design is never served from cache",
 });
 
 test("the shell cache version is bumped beyond the retired local-study shell", () => {
-  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v80";/);
-  assert.doesNotMatch(source, /fire-counsel-shell-v(?:75|76|77|78|79)/);});
+  assert.match(source, /const CACHE_NAME = "fire-counsel-shell-v81";/);
+  assert.doesNotMatch(source, /fire-counsel-shell-v(?:75|76|77|78|79|80)/);});
 
 test("the shell carries the registration and student dashboard modules", () => {
   for (const path of ["./registration-gate.mjs", "./auth-gate.mjs", "./complete-profile", "./auth"]) {

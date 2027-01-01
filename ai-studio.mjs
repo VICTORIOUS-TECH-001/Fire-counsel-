@@ -506,6 +506,7 @@ function initStudio() {
           const latest = messages.at(-1);
           setStatus(latest?.status === "failed" ? latest.content || "The request failed. Please try again." : "Answer ready.", latest?.status === "failed" ? "error" : "ok");
           if (autoRead() && latest?.role === "assistant" && latest.status === "done" && !resolveQuiz(latest)) speak(latest.id);
+          if (latest?.role === "assistant") announce({ state: latest.status === "failed" ? "failed" : "answer", id: latest.id, text: latest.content || "", status: latest.status, examHall: latest.meta?.exam_hall === true });
           loadMe(mySession).catch(() => {});
           return;
         }
@@ -609,8 +610,13 @@ function initStudio() {
     return result;
   }
 
+  // Lets other parts of the page (the voice conversation) follow a message.
+  function announce(detail) {
+    document.dispatchEvent(new CustomEvent("fc:ai-update", { detail }));
+  }
+
   async function send(request) {
-    if (!user || !authClient) { setStatus("Sign in first to use Fire Counsel Ai.", "error"); return; }
+    if (!user || !authClient) { setStatus("Sign in first to use Fire Counsel Ai.", "error"); announce({ state: "failed", text: "Sign in first to use Fire Counsel Ai." }); return; }
     const mySession = session;
     setBusy(true);
     setStatus(request.attachments.length ? "Uploading your files…" : "Sending…");
@@ -629,6 +635,7 @@ function initStudio() {
       if (!response.ok) {
         setBusy(false);
         setStatus(body.error || `Fire Counsel Ai could not take this request (${response.status}).`, "error");
+        announce({ state: "failed", text: body.error || `Fire Counsel Ai could not take this request (${response.status}).` });
         if (response.status === 429 || response.status === 403) loadMe(mySession).catch(() => {});
         return;
       }
@@ -646,6 +653,7 @@ function initStudio() {
       renderFiles();
       renderThread();
       setStatus("Fire Counsel Ai is working on it…");
+      announce({ state: "sent" });
       loadHistory(mySession).catch(() => {});
       loadMe(mySession).catch(() => {});
       schedulePoll(mySession, conversationId, 500);
@@ -653,6 +661,7 @@ function initStudio() {
       if (mySession !== session) return;
       setBusy(false);
       setStatus(error.message || "Could not reach Fire Counsel Ai. Check your connection and try again.", "error");
+      announce({ state: "failed", text: error.message || "Could not reach Fire Counsel Ai. Check your connection and try again." });
     }
   }
 
@@ -946,28 +955,8 @@ function initStudio() {
     } catch { /* cancelled */ }
   });
 
-  // Voice typing (Chrome on Android supports this).
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const mic = $("#fc-mic");
-  if (Recognition) {
-    mic.hidden = false;
-    let recognizer = null;
-    mic.addEventListener("click", () => {
-      if (recognizer) { recognizer.stop(); return; }
-      recognizer = new Recognition();
-      recognizer.lang = navigator.language || "en-NG";
-      recognizer.interimResults = false;
-      recognizer.onresult = (event) => {
-        const words = [...event.results].map((r) => r[0].transcript).join(" ").trim();
-        input.value = `${input.value ? `${input.value.trimEnd()} ` : ""}${words}`;
-        autosize();
-      };
-      recognizer.onerror = () => setStatus("Voice typing is not available right now. Please type instead.", "error");
-      recognizer.onend = () => { recognizer = null; mic.dataset.listening = "false"; };
-      mic.dataset.listening = "true";
-      recognizer.start();
-    });
-  }
+  // The Discuss button opens the voice conversation (ai-voice.mjs), which
+  // sends each spoken question through this composer.
 
   // ------------------------------------------------------------ read aloud
   const READ_KEY = "fire-counsel-ai-read-aloud";
