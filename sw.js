@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v80";
+const CACHE_NAME = "fire-counsel-shell-v81";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
@@ -9,7 +9,7 @@ const APP_SHELL = [
   "./site.css", "./home-hero.css", "./home-learning.css", "./home-ai.css", "./home-case-video.css", "./home-ending.css", "./public-pages.css", "./about", "./features", "./home-ending.mjs", "./branding.css", "./site.js", "./home-hero.mjs", "./home-learning-video.mjs", "./home-ai.mjs", "./home-ai-access.mjs", "./homepage-copy.mjs", "./homepage-media.mjs", "./home-case-video.mjs", "./integrations.css", "./auth-gate.css",
   "./research-search.mjs", "./installation.mjs", "./request-scope.mjs", "./auth-gate.mjs", "./registration-gate.mjs",
   "./auth", "./auth.css", "./auth-page.mjs", "./complete-profile", "./complete-profile.css", "./complete-profile.mjs",
-  "./ai-studio.css", "./ai-page.css", "./ai-studio.mjs", "./ai-markdown.mjs", "./admin-escape.mjs", "./presence.mjs", "./pdf-reader.mjs",
+  "./ai-studio.css", "./ai-page.css", "./ai-voice.css", "./ai-studio.mjs", "./ai-voice.mjs", "./ai-markdown.mjs", "./admin-escape.mjs", "./presence.mjs", "./pdf-reader.mjs",
   "./examiner.css", "./examiner-home.css", "./examiner.mjs", "./examiner-home.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
   "./assets/images/examiner-globe.jpg",
   "./preloader.css", "./preloader.js",

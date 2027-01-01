@@ -1,0 +1,611 @@
+/* FIRE COUNSEL Ai voice conversation.
+   Styling ported from the voice chat interface design in the project's Drive
+   (ai-voice-chat-interface.zip, src/index.css and its components). That project
+   is Tailwind; these are the same tokens written as plain CSS and scoped to
+   .fcv / .fcv-mini so no other Fire Counsel page changes. */
+
+:root {
+  --fcv-bg: #070709;
+  --fcv-text: #F4F4F6;
+  --fcv-muted: #8A8A99;
+  --fcv-orange: #FF5714;
+  --fcv-amber: #FFA52C;
+  --fcv-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --fcv-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* The glass surfaces from the design (.glass-surface / .glass-pill). */
+.fcv-glass,
+.fcv-dock,
+.fcv-log,
+.fcv-mini {
+  background: rgba(21, 21, 27, 0.74);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.fcv-pill {
+  background: rgba(24, 24, 31, 0.68);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 999px;
+}
+
+/* ---------------------------------------------------------------- full screen */
+.fcv[hidden],
+.fcv-mini[hidden],
+.fcv-log[hidden],
+.fcv-caption[hidden] {
+  display: none !important;
+}
+
+.fcv {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: var(--fcv-bg);
+  color: var(--fcv-text);
+  font-family: var(--fcv-font);
+  animation: fcvIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.fcv-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, rgba(255, 94, 20, 0.065) 0%, rgba(16, 12, 14, 0.25) 45%, rgba(7, 7, 9, 0.98) 80%);
+}
+
+.fcv-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 20px 8px;
+  box-sizing: border-box;
+}
+
+.fcv-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fcv-brand strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--fcv-text);
+}
+
+.fcv-brand small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--fcv-muted);
+  margin-top: 1px;
+}
+
+.fcv-emblem {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+
+.fcv-timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-family: var(--fcv-mono);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #E4E4EC;
+}
+
+.fcv-live {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #FB923C;
+}
+
+.fcv-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #FB923C;
+  opacity: 0.6;
+  animation: fcvPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* ---------------------------------------------------------------- stage */
+.fcv-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0 18px;
+  overflow-y: auto;
+  text-align: center;
+}
+
+/* Hearth: the Fire Counsel flame in the hexagon, with a state-driven glow. */
+.fcv-hearth {
+  width: min(58vw, 236px);
+  aspect-ratio: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fcv-hearth::before {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 106, 26, 0.55) 0%, transparent 70%);
+  opacity: 0.22;
+  filter: blur(18px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.fcv-hearth svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fcv-hex {
+  fill: #1B1C24;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 0.6;
+  transition: stroke 0.5s ease;
+}
+
+.fcv-flame-outer,
+.fcv-flame-inner,
+.fcv-core {
+  transform-origin: 18px 22px;
+  transition: opacity 0.5s ease, filter 0.5s ease;
+}
+
+.fcv-hearth[data-phase="listening"] .fcv-flame-outer,
+.fcv-hearth[data-phase="listening"] .fcv-flame-inner {
+  animation: fcvFlicker 2.6s ease-in-out infinite;
+}
+
+.fcv-hearth[data-phase="speaking"]::before {
+  opacity: 0.75;
+  transform: scale(1.12);
+  animation: fcvGlow 0.9s ease-in-out infinite alternate;
+}
+
+.fcv-hearth[data-phase="speaking"] .fcv-flame-outer,
+.fcv-hearth[data-phase="speaking"] .fcv-flame-inner {
+  animation: fcvFlicker 0.9s ease-in-out infinite;
+}
+
+.fcv-hearth[data-phase="thinking"]::before {
+  opacity: 0.45;
+  animation: fcvPulse 1.4s ease-in-out infinite;
+}
+
+.fcv-hearth[data-phase="thinking"] .fcv-flame-outer,
+.fcv-hearth[data-phase="thinking"] .fcv-flame-inner {
+  animation: fcvFlicker 1.4s ease-in-out infinite;
+}
+
+.fcv-hearth[data-phase="connecting"] .fcv-flame-outer,
+.fcv-hearth[data-phase="reconnecting"] .fcv-flame-outer {
+  animation: fcvPulse 1.6s ease-in-out infinite;
+}
+
+.fcv-hearth[data-phase="muted"] .fcv-flame-outer,
+.fcv-hearth[data-phase="muted"] .fcv-flame-inner,
+.fcv-hearth[data-phase="ended"] .fcv-flame-outer,
+.fcv-hearth[data-phase="ended"] .fcv-flame-inner {
+  opacity: 0.45;
+  filter: saturate(0.2);
+}
+
+.fcv-hearth[data-phase="ended"]::before {
+  opacity: 0.06;
+}
+
+/* Status pill with the five-bar level indicator (state, not a measured level). */
+.fcv-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 7px 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #E4E4EE;
+}
+
+.fcv-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+}
+
+.fcv-bars i {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.fcv[data-phase="listening"] .fcv-bars i {
+  background: #34D399;
+  animation: fcvBar 1s ease-in-out infinite alternate;
+}
+
+.fcv[data-phase="speaking"] .fcv-bars i {
+  background: linear-gradient(to top, #F97316, #FCD34D);
+  animation: fcvBar 0.55s ease-in-out infinite alternate;
+}
+
+.fcv-bars i:nth-child(2) { animation-delay: -0.2s; }
+.fcv-bars i:nth-child(3) { animation-delay: -0.4s; }
+.fcv-bars i:nth-child(4) { animation-delay: -0.1s; }
+.fcv-bars i:nth-child(5) { animation-delay: -0.3s; }
+
+.fcv[data-phase="muted"] .fcv-bars i,
+.fcv[data-phase="ended"] .fcv-bars i {
+  animation: none;
+}
+
+.fcv[data-phase="muted"] .fcv-status-pill { color: #FDA4AF; }
+.fcv[data-phase="thinking"] .fcv-status-pill { color: #D4D4DF; }
+.fcv[data-phase="speaking"] .fcv-status-pill { color: #FED7AA; }
+.fcv[data-phase="reconnecting"] .fcv-status-pill { color: #FDBA74; }
+
+/* Live caption: the latest words, in the design's two-line rhythm. */
+.fcv-caption {
+  max-width: 50ch;
+  margin: 20px auto 0;
+  min-height: 54px;
+  font-size: 16.5px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  color: #F0F0F5;
+  overflow-wrap: anywhere;
+}
+
+.fcv-caption[data-who="You"] {
+  color: #C6C6D4;
+}
+
+.fcv-caption[data-who="Fire Counsel AI"] {
+  color: #FFF7EB;
+}
+
+.fcv-note {
+  max-width: 46ch;
+  margin: 16px auto 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #6E6E7E;
+}
+
+/* Transcript panel (toggle from the dock). */
+.fcv-log {
+  width: min(92vw, 520px);
+  max-height: 34vh;
+  margin: 14px auto 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  overflow-y: auto;
+  list-style: none;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.fcv-log-item {
+  margin: 0 0 10px;
+}
+
+.fcv-log-who {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6EE7B7;
+}
+
+.fcv-log-ai .fcv-log-who {
+  color: #FDBA74;
+}
+
+.fcv-log-item p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #D6D6E2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- dock */
+.fcv-dock {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto max(18px, env(safe-area-inset-bottom));
+  padding: 8px 12px;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.fcv-btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fcv-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.fcv-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.fcv-btn:focus-visible {
+  outline: 2px solid rgba(251, 146, 60, 0.7);
+  outline-offset: 2px;
+}
+
+.fcv-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fcv-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fcv-btn[aria-pressed="false"] {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: transparent;
+  color: #6E6E7E;
+}
+
+/* Muted: rose, as in the design. */
+.fcv-btn.is-muted {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(244, 63, 94, 0.3);
+  color: #FB7185;
+}
+
+/* Interrupt: amber while the AI is speaking. */
+#fcv-interrupt:not(:disabled) {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.34);
+  color: #FDE68A;
+}
+
+.fcv-divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.fcv-end {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #F87171;
+}
+
+.fcv-end:hover {
+  background: #EF4444;
+  color: #FFFFFF;
+}
+
+/* ---------------------------------------------------------------- mini bar */
+.fcv-mini {
+  position: fixed;
+  z-index: 210;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(94vw, 520px);
+  padding: 8px 10px 8px 8px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  border-color: rgba(251, 146, 60, 0.3);
+  animation: fcvIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  color: var(--fcv-text);
+  font-family: var(--fcv-font);
+}
+
+.fcv-mini-emblem {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #1B1C24;
+  box-shadow: 0 0 18px rgba(255, 94, 20, 0.28);
+}
+
+.fcv-mini-emblem svg {
+  width: 20px;
+  height: 20px;
+}
+
+.fcv-mini-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.fcv-mini-copy strong,
+.fcv-mini-copy small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fcv-mini-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fcv-mini-copy small {
+  font-size: 11.5px;
+  color: #FDBA74;
+}
+
+.fcv-mini-time {
+  font-family: var(--fcv-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #D4D4DF;
+}
+
+.fcv-mini-btn {
+  height: 30px;
+  padding: 0 12px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: #E4E4EE;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.fcv-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.fcv-mini-end {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #F87171;
+}
+
+/* ---------------------------------------------------------------- small phones */
+@media (max-width: 400px) {
+  .fcv-dock {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .fcv-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .fcv-brand small {
+    display: none;
+  }
+}
+
+.fcv ::-webkit-scrollbar,
+.fcv-log::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.fcv ::-webkit-scrollbar-thumb,
+.fcv-log::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+/* ---------------------------------------------------------------- motion */
+@keyframes fcvIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fcvPing {
+  75%, 100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes fcvBar {
+  from { height: 4px; }
+  to { height: 16px; }
+}
+
+@keyframes fcvFlicker {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.04, 1.07); }
+}
+
+@keyframes fcvPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.9; }
+}
+
+@keyframes fcvGlow {
+  from { opacity: 0.45; }
+  to { opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fcv,
+  .fcv-mini,
+  .fcv *,
+  .fcv-mini * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

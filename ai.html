@@ -14,6 +14,7 @@
 <link href="./integrations.css" rel="stylesheet"/>
 <link href="./ai-studio.css" rel="stylesheet"/>
 <link href="./ai-page.css" rel="stylesheet"/>
+<link href="./ai-voice.css" rel="stylesheet"/>
 <link rel="stylesheet" href="./auth-gate.css">
 <link rel="stylesheet" href="./pwa-install.css">
 <link rel="stylesheet" href="./branding.css">
@@ -124,7 +125,7 @@
       </label>
       <label class="sr-only" for="ai-input">Your message</label>
       <textarea id="ai-input" maxlength="60000" rows="1" placeholder="Ask me anytime…"></textarea>
-      <button class="fc-icon-btn fc-discuss" id="fc-mic" type="button" aria-label="Discuss your question by voice" title="Discuss" hidden>
+      <button class="fc-icon-btn fc-discuss" id="fc-mic" type="button" aria-label="Start a voice conversation with Fire Counsel Ai" title="Voice conversation" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         <small>Discuss</small>
       </button>
@@ -280,6 +281,7 @@
 <footer class="fc-page-footer"><span>FIRE COUNSEL Ai · Ignite your legal intelligence</span><nav aria-label="Footer"><a href="./">Home</a><a href="/social">Fire Counsel Social</a><a href="./publications">Publications</a><a href="./library">Library</a><a href="./auth">Student Portal</a></nav></footer>
 
 <script type="module" src="./ai-studio.mjs"></script>
+<script type="module" src="./ai-voice.mjs"></script>
 <script type="module" src="./research-search.mjs"></script>
 <script type="module" src="./presence.mjs"></script>
 <script type="module" src="./pwa-install.mjs"></script>
