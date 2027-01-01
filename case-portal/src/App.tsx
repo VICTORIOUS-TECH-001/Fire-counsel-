@@ -8,7 +8,6 @@ import {
 } from './data/cases';
 import { CaseCard } from './components/CaseCard';
 import { CaseViewerModal } from './components/CaseViewerModal';
-import { OfflineLibrary } from './components/OfflineLibrary';
 import { getAvailableCases, slugifyCase, syncPublishedCases } from './lib/caseStore';
 import { fetchPublishedCaseBySlug } from './lib/publishedCases';
 import {
@@ -148,7 +147,6 @@ export default function App() {
     () => readStoredComments()
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [syncStatus, setSyncStatus] = useState('Checking for published case updates…');
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
@@ -170,20 +168,15 @@ export default function App() {
       } catch {
         // Keep the current library visible if browser storage is blocked.
       }
-      if (!navigator.onLine) {
-        if (active) setSyncStatus('Offline · showing the published cases downloaded on this device.');
-        return;
-      }
-      if (active) setSyncStatus('Updating the offline case library…');
+      // Offline: keep reading the snapshot already on this device.
+      if (!navigator.onLine) return;
       try {
         const result = await syncPublishedCases();
         if (!active) return;
         setCases(result.snapshot.cases);
         window.dispatchEvent(new CustomEvent('fire-counsel:cases-synced', { detail: { snapshot: result.snapshot } }));
-        setSyncStatus(`Offline library updated: ${result.snapshot.cases.length} published cases, ${result.pdfFilesCached} judgment PDFs cached automatically.`);
-      } catch (error) {
-        if (!active) return;
-        setSyncStatus(error instanceof Error ? `${error.message} Showing the last published library.` : 'Could not update · showing the last published library.');
+      } catch {
+        // Keep the last published library on screen if a refresh fails.
       }
     };
     const synchronize = () => {
@@ -522,55 +515,41 @@ export default function App() {
         </div>
       </header>
 
-      <main id="top" className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-        {/* Search & Intro Header */}
-        <section className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-[28px] sm:text-[36px] font-bold tracking-tight text-white leading-tight [text-wrap:balance]">
-              Landmark Case Portal
-            </h1>
-            <p className="mt-1.5 text-[14.5px] text-[#A1A1AA] max-w-xl leading-relaxed">
-              Search leading Nigerian and common law decisions, browse visual case cards, and tap any authority to read the full ratio and student notes.
-            </p>
-          </div>
-
-          {/* Search Input Bar */}
-          <div className="w-full lg:max-w-md">
-            <label htmlFor="case-search-input" className="sr-only">
-              Search legal cases by name, citation, court, or principle
-            </label>
-            <div className="relative flex items-center rounded-2xl bg-[#101012] border border-white/[0.11] px-4 py-1 focus-within:border-[#FF8A00] transition-colors">
-              <Search className="h-4.5 w-4.5 shrink-0 text-[#FFB02E]" aria-hidden="true" />
-              <input
-                ref={searchInputRef}
-                id="case-search-input"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Donoghue, Abacha, [1932], consent..."
-                className="w-full bg-transparent px-3 py-3 text-[14px] text-white placeholder:text-[#777780] focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A1A1AA] hover:bg-white/[0.08] hover:text-white transition-colors"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
+      <main id="top" className="mx-auto max-w-7xl px-4 pb-16 pt-4 sm:px-6 lg:px-8">
+        {/* Case search, first thing on the page */}
+        <section aria-label="Search legal cases" className="w-full">
+          <label htmlFor="case-search-input" className="sr-only">
+            Search legal cases by name, citation, court, or principle
+          </label>
+          <div className="relative flex items-center rounded-2xl bg-[#101012] border border-white/[0.11] px-4 py-1 focus-within:border-[#FF8A00] transition-colors">
+            <Search className="h-4.5 w-4.5 shrink-0 text-[#FFB02E]" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              id="case-search-input"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Donoghue, Abacha, [1932], consent..."
+              className="w-full bg-transparent px-3 py-3 text-[14px] text-white placeholder:text-[#777780] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A1A1AA] hover:bg-white/[0.08] hover:text-white transition-colors"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </section>
-
-        <OfflineLibrary syncStatus={syncStatus} />
 
         {/* Spotlight Square Case Strip (tap any square tile to open the case
             directly). It steps aside while a search runs so the best match is
             the first case on screen. */}
         {!searchQuery.trim() && (
-        <section aria-label="Quick access cases" className="mt-6">
+        <section aria-label="Quick access cases" className="mt-5">
           <div className="flex items-start gap-3.5 overflow-x-auto no-scrollbar pb-2">
             {cases.map((item) => {
               const saved = savedIds.has(item.id);
