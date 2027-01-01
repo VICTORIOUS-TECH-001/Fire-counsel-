@@ -19,6 +19,7 @@ import {
 import { parseCaseFilters, CaseError, caseCanonical, publicBaseUrl } from "../services/cases/core.js";
 import { renderCasePage, renderCaseNotFound, renderCaseUnavailable } from "../services/cases/portalPage.js";
 import { saveCaseFile, readCaseFile, validateCaseFile } from "../services/cases/storage.js";
+import { importStarterCases } from "../services/cases/starterImport.js";
 import { readPdfText } from "../services/documents/extract.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -129,6 +130,17 @@ export function createAdminCasesRouter({
     try {
       const record = await adminCreate({ poolProvider, input: req.body || {}, actor: String(req.user?.email || req.user?.uid || "admin") });
       return res.status(201).json({ data: record, canonical_url: record.portal_status === "published" ? caseCanonical(record.slug, env) : null });
+    } catch (error) { dbError(res, error); }
+  });
+
+  // Load the bundled landmark set into this panel as drafts. The administrator
+  // reviews each case, adds or replaces its judgment PDF, then publishes it.
+  // publishing is what writes the public record and moves the file to R2/Neon.
+  // Idempotent: a case already in the database is skipped, never duplicated.
+  router.post("/import-starter", async (req, res) => {
+    try {
+      const report = await importStarterCases({ poolProvider });
+      return res.status(201).json({ data: report });
     } catch (error) { dbError(res, error); }
   });
 

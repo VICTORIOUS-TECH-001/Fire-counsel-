@@ -20,7 +20,7 @@ function slugify(value) {
 }
 
 function setEnabled(on) {
-  for (const id of ["#case-new", "#case-search", "#case-status-filter", "#case-refresh"]) {
+  for (const id of ["#case-new", "#case-search", "#case-status-filter", "#case-refresh", "#case-import-starter"]) {
     const node = $(id);
     if (node) node.disabled = !on;
   }
@@ -58,6 +58,7 @@ function renderList() {
     <td>${escapeHTML(pdfLabel(row))}</td>
     <td>${Number(row.views || 0).toLocaleString()}</td>
     <td><button type="button" class="button button-light" data-edit-case="${row.id}">Edit</button>
+    ${row.portal_status === "published" ? "" : `<button type="button" class="button button-light" data-publish-case="${row.id}">Publish</button>`}
     ${row.portal_status === "published" && row.slug ? `<a class="button button-light" href="/cases/${escapeHTML(row.slug)}" target="_blank" rel="noopener">View ↗</a>` : ""}</td>
   </tr>`).join("") : `<tr><td colspan="7">No cases yet. Press “Post a case”.</td></tr>`;
 }
@@ -302,5 +303,49 @@ document.addEventListener("click", async (event) => {
     fillForm(record);
   } catch (error) {
     $("#cases-summary").textContent = error.message;
+  }
+});
+
+// Publish straight from the list: the case keeps everything already saved and
+// just moves from draft to published, so its page goes live at /cases/<slug>.
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-publish-case]");
+  if (!button) return;
+  const id = button.dataset.publishCase;
+  const row = cases.find((item) => String(item.id) === String(id));
+  if (!window.confirm(`Publish “${row?.case_name || "this case"}”? It becomes public and searchable.`)) return;
+  button.disabled = true;
+  button.textContent = "Publishing…";
+  try {
+    const record = (await api(`/api/v1/admin/cases/${id}`)).data;
+    const saved = (await api(`/api/v1/admin/cases/${id}`, { method: "PUT", body: JSON.stringify({ ...record, portal_status: "published" }) })).data;
+    $("#cases-summary").textContent = `Published: /cases/${saved.slug}`;
+    await load();
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = "Publish";
+    $("#cases-summary").textContent = error.message;
+  }
+});
+
+// One click loads the bundled landmark set as drafts for review. Nothing goes
+// public here; publishing is still a separate, deliberate click.
+$("#case-import-starter")?.addEventListener("click", async (event) => {
+  if (!window.confirm("Load the bundled landmark cases as drafts? Cases already in the list are skipped.")) return;
+  const button = event.currentTarget;
+  const summary = $("#cases-summary");
+  button.disabled = true;
+  const label = button.textContent;
+  button.textContent = "Loading…";
+  try {
+    const data = (await api("/api/v1/admin/cases/import-starter", { method: "POST" })).data;
+    summary.textContent = `${data.inserted} draft${data.inserted === 1 ? "" : "s"} loaded, ${data.skipped} already present. Review each draft, then press Publish.`;
+    if ($("#case-status-filter")) $("#case-status-filter").value = "draft";
+    await load();
+  } catch (error) {
+    summary.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
   }
 });

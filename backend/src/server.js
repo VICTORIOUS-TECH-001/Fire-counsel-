@@ -3,6 +3,7 @@ import { createApp } from "./app.js";
 import { closePool, getPool } from "./config/database.js";
 import { runMigrations } from "../scripts/migrate.js";
 import { startChatRetention } from "./services/ai/retention.js";
+import { importStarterCasesOnStartup } from "./services/cases/starterImport.js";
 
 // Render's proxy keeps idle connections open longer than Node's default 5 s
 // keep-alive, so Node could close a socket the proxy was about to reuse and the
@@ -127,6 +128,7 @@ if (!underTest) {
   // advisory-locked in the runner) before accepting traffic, so a plain
   // deploy is the whole fix when Neon is behind the code.
   await migrateOnStartup();
+  await importStarterCasesOnStartup();
   const server = app.listen(port, host, () => {
     console.log(`FIRE COUNSEL Ai API listening on ${host}:${port}`);
     app.locals.onServerReady?.();
