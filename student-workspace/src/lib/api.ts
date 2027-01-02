@@ -37,6 +37,9 @@ export function resolveFireCounselApiPath(input: string): string {
   if (input.startsWith('/api/study')) {
     return input.replace(/^\/api\/study/, '/api/v1/workspace/study');
   }
+  if (input.startsWith('/api/flashcards')) {
+    return input.replace(/^\/api\/flashcards/, '/api/v1/workspace/flashcards');
+  }
   if (input.startsWith('/api/student-workspace/')) {
     return input.replace(/^\/api\/student-workspace\//, '/api/v1/workspace/');
   }
