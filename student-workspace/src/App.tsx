@@ -22,7 +22,8 @@ import type {
   WorkspaceTab,
 } from './shared/types.ts';
 import { OverviewPage, type UnifiedDashboardStats } from './components/OverviewPage.tsx';
-import { FlashcardsPage } from './components/FlashcardsPage.tsx';
+import FlashcardsApp from './flashcards/App.tsx';
+import { ErrorBoundary as FlashcardsErrorBoundary } from './flashcards/components/ErrorBoundary.tsx';
 import { AuthorStudioPage } from './components/AuthorStudioPage.tsx';
 import { WorkspaceShell } from './components/WorkspaceShell.tsx';
 import { LibraryPage } from './components/LibraryPage.tsx';
@@ -395,7 +396,11 @@ export function App() {
           />
         )}
 
-        {activeTab === 'flashcards' && <FlashcardsPage />}
+        {activeTab === 'flashcards' && (
+          <FlashcardsErrorBoundary>
+            <FlashcardsApp />
+          </FlashcardsErrorBoundary>
+        )}
 
         {activeTab === 'authors' && <AuthorStudioPage />}
 
