@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 
@@ -147,4 +147,34 @@ test("the public-files allowlist serves robots.txt, sitemap.xml, llms.txt, publi
   assert.ok(keyFile, "public-files.json lists the IndexNow key file");
   const key = keyFile.replace(/\.txt$/, "");
   assert.equal(read(keyFile).trim(), key, "the key file body is exactly the key");
+});
+
+test("the root favicon Google shows in search results exists, is served, and is declared on every page", () => {
+  // Google's favicon crawler looks for /favicon.ico plus a square <link rel="icon">
+  // of at least 48px (48 or a multiple of 48). Without the root files the result
+  // keeps Google's generic globe even though the browser tab shows the flame.
+  const manifest = JSON.parse(read("public-files.json"));
+  for (const file of ["favicon.ico", "favicon-48.png"]) {
+    assert.ok(existsSync(resolve(root, file)), `${file} exists`);
+    assert.ok(manifest.files.includes(file), `public-files.json serves ${file}`);
+  }
+  const ico = readFileSync(resolve(root, "favicon.ico"));
+  assert.deepEqual([...ico.subarray(0, 4)], [0, 0, 1, 0], "favicon.ico is an ICON file");
+  assert.ok(ico.readUInt16LE(4) >= 1, "favicon.ico embeds at least one image");
+  const png = readFileSync(resolve(root, "favicon-48.png"));
+  assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47], "favicon-48.png is a PNG");
+  assert.equal(png.readUInt32BE(16), 48, "favicon-48.png is 48px wide");
+  assert.equal(png.readUInt32BE(20), 48, "favicon-48.png is 48px tall");
+
+  const pages = readdirSync(root).filter(file => file.endsWith(".html"));
+  assert.ok(pages.length > 0, "root pages were found");
+  for (const page of pages) {
+    const html = read(page);
+    assert.ok(html.includes('<link rel="icon" href="/favicon.ico"'), `${page}: declares /favicon.ico`);
+    assert.ok(html.includes('sizes="48x48" href="/favicon-48.png"'), `${page}: declares the 48px PNG icon`);
+    assert.ok(html.includes('sizes="192x192"'), `${page}: declares the 192px PNG icon`);
+  }
+  for (const shell of ["publications/index.html", "publications-app/index.html", "cases/index.html"]) {
+    assert.ok(read(shell).includes('<link rel="icon" href="/favicon.ico"'), `${shell}: declares /favicon.ico`);
+  }
 });

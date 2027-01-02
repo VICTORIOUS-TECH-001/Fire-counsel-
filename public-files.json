@@ -72,6 +72,8 @@
     "examiner.css",
     "examiner.html",
     "examiner.mjs",
+    "favicon-48.png",
+    "favicon.ico",
     "features.html",
     "firebase/auth-client.mjs",
     "firebase/auth-errors.mjs",
