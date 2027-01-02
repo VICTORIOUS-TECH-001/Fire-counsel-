@@ -12,7 +12,7 @@ import { runMigrations } from "../scripts/migrate.js";
 const UID = "student-1";
 const QUESTIONS = [1, 2, 3, 4, 5].map(number => ({ type: "essay", question: `Explain legal principle ${number} with authority and application.`, marks: number === 1 ? 24 : 23, guide: "Apply the governing Nigerian law." }));
 
-async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`, { applyMarkingMigration = true, includeResults = false, autoMarking = false, onMarkingRequest = () => {}, beforeQuery = () => {}, pdfRenderer } = {}) {
+async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@example.test`, { applyMarkingMigration = true, includeResults = false, autoMarking = false, onMarkingRequest = () => {}, beforeQuery = () => {}, pdfRenderer, invitationEmailer } = {}) {
   let activeIdentity = { uid: currentUid, email: currentEmail };
   let activeClock = () => new Date();
   const db = new PGlite();
@@ -75,6 +75,7 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
       ? { run: async (_mode, request) => { onMarkingRequest(request); return { content: "Score: 70 / 70\n\nThe saved answer applies the governing rule.", provider: "test-provider", model: "test-model", meta: {} }; } }
       : { run: async () => { throw new Error("AI marking disabled in route test"); } },
     ...(pdfRenderer ? { pdfRenderer } : {}),
+    ...(invitationEmailer ? { invitationEmailer } : {}),
     scheduleMarking: autoMarking ? null : () => {},
     clock: () => activeClock()
   });
@@ -461,6 +462,37 @@ test("invitation codes are single-use and bound to the invited, verified Firebas
   assert.equal(read.body.data.exam.can_invite, false);
   assert.equal(read.body.data.exam.session.status, "instructions");
   assert.equal((await call("/invitations/accept", "POST", { token })).status, 200, "the accepting Firebase UID may safely resume its own session");
+});
+
+test("issued invitation links are emailed to each candidate, and a mail failure never fails the invites", async t => {
+  const sent = [];
+  const { call } = await fixture(t, UID, undefined, {
+    invitationEmailer: async (args) => { sent.push(args); return { delivered: args.invitations.length }; }
+  });
+  const created = await call("/from-ai-message", "POST", { message_id: "1" });
+  const examId = created.body.data.exam.id;
+  const issued = await call(`/${examId}/invitations`, "POST", { emails: ["candidate@example.test", "second@example.test"] });
+  assert.equal(issued.status, 201);
+  assert.equal(issued.body.data.invitations.length, 2);
+  // Emailing is fire-and-forget like the phone push: wait for it to run.
+  for (let i = 0; i < 50 && !sent.length; i++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent.length, 1, "the emailer ran once for the issued batch");
+  assert.deepEqual(
+    sent[0].invitations.map((item) => item.invitee_email).sort(),
+    ["candidate@example.test", "second@example.test"]
+  );
+  assert.ok(sent[0].invitations.every((item) => /^.\/examiner\?invite=[A-Za-z0-9_-]{40,48}$/.test(item.invite_path)));
+  assert.equal(sent[0].title, created.body.data.exam.title);
+});
+
+test("a throwing invitation emailer cannot fail or delay invitation creation", async t => {
+  const { call } = await fixture(t, UID, undefined, {
+    invitationEmailer: async () => { throw new Error("mail transport down"); }
+  });
+  const created = await call("/from-ai-message", "POST", { message_id: "1" });
+  const issued = await call(`/${created.body.data.exam.id}/invitations`, "POST", { emails: ["candidate@example.test"] });
+  assert.equal(issued.status, 201);
+  assert.equal(issued.body.data.invitations.length, 1);
 });
 
 test("the server finalizes saved answers at deadline and rejects late answer writes", async t => {

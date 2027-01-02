@@ -20,6 +20,7 @@ import { FEEDBACK_HELD_SQL, FEEDBACK_HELD_TEXT, heldResultData } from "../servic
 import { adjudicateExamMark, createMarkingToken, examOutcome, markObjectiveAnswers, marksRecordInstruction } from "../services/exams/scoring.js";
 import { extractExamSource } from "../services/exams/sourceExtract.js";
 import { deletePushSubscription, notifyExamInvitation, pushConfigured, storePushSubscription, vapidPublicKey } from "../services/exams/pushNotify.js";
+import { sendExamInvitationEmails } from "../services/exams/invitationEmail.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ID_RE = /^\d{1,18}$/;
@@ -162,7 +163,7 @@ async function inTransaction(db, work) {
   } finally { client.release(); }
 }
 
-export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, fetchImpl = (...args) => globalThis.fetch(...args), clock = () => new Date(), scheduleMarking = null, parseBody = (_req, _res, next) => next(), sourceExtractor = extractExamSource, invitationNotifier = notifyExamInvitation } = {}) {
+export function createExamRouter({ poolProvider = getPool, verifyToken = verifyFirebaseToken, env = process.env, configured = () => Boolean(env.DATABASE_URL), studioFactory = createStudio, ocrProvider = ocrSpace, pdfRenderer = renderPdfPages, fetchImpl = (...args) => globalThis.fetch(...args), clock = () => new Date(), scheduleMarking = null, parseBody = (_req, _res, next) => next(), sourceExtractor = extractExamSource, invitationNotifier = notifyExamInvitation, invitationEmailer = sendExamInvitationEmails } = {}) {
   const router = express.Router();
   const markingJobs = new Set();
   const markingQueue = [];
@@ -390,6 +391,17 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
       void Promise.resolve()
         .then(() => invitationNotifier({ db, env, emails: invitations.map((item) => item.invitee_email), examId: req.params.examId, title: exam.rows[0].title }))
         .catch(() => {});
+      // Best-effort email: each candidate also receives their single-use link
+      // at the invited address (Resend/SMTP when configured). Never delays
+      // or fails the invites; the examiner still sees every link above.
+      if (invitations.length) {
+        void Promise.resolve()
+          .then(() => invitationEmailer({
+            env, invitations, title: exam.rows[0].title,
+            inviterName: req.user.name || req.user.email, fetchImpl
+          }))
+          .catch(() => {});
+      }
       if (!invitations.length) {
         throw httpError(409, "INVITATION_ALREADY_ACCEPTED", alreadyAccepted.length === 1
           ? `${alreadyAccepted[0]} has already accepted this examination invitation.`
