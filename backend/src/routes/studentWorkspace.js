@@ -39,7 +39,7 @@ export const DEFAULT_WORKSPACE_CONFIG = Object.freeze({
     sidebarSlogan: "Study with verified law, grounded reasoning, and AI that remembers your progress.",
     searchPlaceholder: "Search cases, statutes, topics, exams...",
     navOverview: "Dashboard",
-    navLibrary: "Law Library",
+    navLibrary: "Library",
     navExams: "Exam Centre",
     navSchedule: "Study Schedule",
     navResults: "Results & Marking",
@@ -53,7 +53,7 @@ export const DEFAULT_WORKSPACE_CONFIG = Object.freeze({
     quickActionCreateExamSubtitle: "Open the built-in Examination Hall powered by Victorious AI.",
     quickActionJoinGroupTitle: "Join a Reading Group",
     quickActionJoinGroupSubtitle: "Discuss cases and statutes with fellow law students.",
-    quickActionBrowseLibraryTitle: "Browse Law Library",
+    quickActionBrowseLibraryTitle: "Open Fire Counsel Library",
     quickActionBrowseLibrarySubtitle: "Read cases, legislation, and your saved materials.",
     quickActionViewScheduleTitle: "View Study Schedule",
     quickActionViewScheduleSubtitle: "Stay on track with revision tasks and exam dates.",
@@ -70,8 +70,8 @@ export const DEFAULT_WORKSPACE_CONFIG = Object.freeze({
     stayUpdatedHeading: "Stay Updated",
     stayUpdatedBody: "Receive exam reminders, marking updates, and reading group notices.",
     stayUpdatedButton: "Manage Preferences",
-    libraryHeading: "Legal Knowledge Base",
-    librarySubtitle: "Verified Fire Counsel cases, statutes, and your private study notes.",
+    libraryHeading: "Fire Counsel Library",
+    librarySubtitle: "Read, listen to and keep your saved cases, books and study documents on this device, even with no connection.",
     scheduleHeading: "Study Schedule & Planner",
     scheduleSubtitle: "Organise your reading, flashcard reviews, and upcoming law exams.",
     resultsHeading: "Examination Results & Rubric Feedback",
@@ -1103,19 +1103,6 @@ export function createStudentWorkspaceRouter({
 
       return res.json({ data: { correct, score, feedback, missedPoints, matchedKeywords } });
     } catch (error) { return handleError(res, error, "Could not grade spoken answer."); }
-  });
-
-  // Victorious is a text-only AI router and cannot synthesize audio. The client
-  // detects this failure and gracefully falls back to the browser's built-in
-  // speechSynthesis, so TTS still works without a new Gemini/audio endpoint.
-  router.post("/flashcards/tts", async (req, res) => {
-    try {
-      await ensureUser(req);
-      return res.status(501).json({
-        error: "Speech synthesis is not available through the Victorious text AI router. The client will use the browser's built-in speech synthesis instead.",
-        code: "TTS_NOT_AVAILABLE"
-      });
-    } catch (error) { return handleError(res, error); }
   });
 
   // ---------------- AI Legal Author / Writing Studio ("many authors") ----------------

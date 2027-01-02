@@ -340,4 +340,16 @@ input[type="range"] { accent-color: var(--fire); min-width: 0; height: 32px; }
   .lib-shelf > .lib-top { padding: 0 1.2rem; }
   .lib-search { max-width: 640px; }
 }
+/* Inside the student workspace (library?embed=1) the shelf is shown on its own:
+   the workspace already has a navigation bar, so the drawer, its shade and the
+   menu button stay out of the way. Everything else — the shelf, the reader, the
+   voices, saving and listening — is the same library. */
+.lib-body.is-embed .lib-drawer { display: none !important; }
+.lib-body.is-embed #drawer-shade, .lib-body.is-embed #lib-menu-btn { display: none !important; }
+.lib-body.is-embed .lib-shelf > .lib-top { padding-left: .7rem; }
+.lib-body.is-embed .lib-main { padding-bottom: 2rem; }
+@media (min-width: 1000px) {
+  .lib-body.is-embed .lib-app { grid-template-columns: minmax(0, 1fr); }
+  .lib-body.is-embed .lib-shelf > .lib-top { padding: 0 1.2rem; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

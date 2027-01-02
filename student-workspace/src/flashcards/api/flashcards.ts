@@ -79,20 +79,3 @@ export async function gradeSpokenAnswer(payload: {
     body: JSON.stringify(payload),
   });
 }
-
-export type TtsVoiceName = "Kore" | "Charon" | "Puck" | "Aoede";
-
-export async function synthesizeSpeech(
-  text: string,
-  voice: TtsVoiceName = "Kore",
-  signal?: AbortSignal
-): Promise<{ audioBase64: string; mimeType: string }> {
-  return apiFetch<{ audioBase64: string; mimeType: string }>(
-    "/api/flashcards/tts",
-    {
-      method: "POST",
-      body: JSON.stringify({ text, voice }),
-      signal,
-    }
-  );
-}

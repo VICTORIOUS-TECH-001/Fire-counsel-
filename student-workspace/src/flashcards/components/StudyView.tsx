@@ -21,11 +21,10 @@ import {
 import {
   gradeSpokenAnswer,
   refineFlashcard,
-  synthesizeSpeech,
   type GeneratedCardPayload,
-  type TtsVoiceName,
   type VoiceGradeResponse,
 } from "../api/flashcards";
+import { FLASHCARD_VOICES, flashcardVoice, type VoiceStatus } from "../voice/kokoro";
 import type {
   AudioPreferences,
   CardFlag,
@@ -229,12 +228,8 @@ const MODE_LABELS: Record<StudyMode, string> = {
   flagged: "Flagged",
 };
 
-const AI_VOICES: Array<{ id: TtsVoiceName; label: string }> = [
-  { id: "Kore", label: "Kore (Clear)" },
-  { id: "Charon", label: "Charon (Calm)" },
-  { id: "Aoede", label: "Aoede (Warm)" },
-  { id: "Puck", label: "Puck (Crisp)" },
-];
+/** The voices are the Library's own: British first, the closest to Nigerian English. */
+const AI_VOICES = FLASHCARD_VOICES.map((voice) => ({ id: voice.id, label: `${voice.name}` }));
 
 export function StudyView({
   deck,
@@ -278,6 +273,7 @@ export function StudyView({
 
   const [audioPrefs, setAudioPrefs] = useState<AudioPreferences>(() => loadAudioPrefs());
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>(() => flashcardVoice.status);
 
   const [voiceActive, setVoiceActive] = useState(false);
   const [autoPlayActive, setAutoPlayActive] = useState(false);
@@ -345,6 +341,7 @@ export function StudyView({
   };
 
   const stopSpeechOutput = useCallback(() => {
+    flashcardVoice.stop();
     if (ttsAbortRef.current) {
       ttsAbortRef.current.abort();
       ttsAbortRef.current = null;
@@ -387,6 +384,8 @@ export function StudyView({
     },
     [stopSpeechOutput]
   );
+
+  useEffect(() => flashcardVoice.watch(setVoiceStatus), []);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -453,55 +452,66 @@ export function StudyView({
     });
   }, []);
 
+  /**
+   * The natural voice, made on this device by the Library's engine. Resolves
+   * true when the card was heard, false when the voice is not on the device
+   * yet, so the caller can read with the device voice instead of silence.
+   */
+  const speakNatural = useCallback(async (text: string): Promise<boolean> => {
+    const prefs = audioPrefsRef.current;
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+    try {
+      const blob = await flashcardVoice.speak(text, {
+        voice: prefs.aiVoice,
+        speed: prefs.rate,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || !isMountedRef.current) return true;
+      await new Promise<void>((resolve) => {
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        currentAudioRef.current = audio;
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          URL.revokeObjectURL(url);
+          if (currentAudioRef.current === audio) currentAudioRef.current = null;
+          resolve();
+        };
+        audio.onended = done;
+        audio.onerror = done;
+        void audio.play().catch(done);
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (ttsAbortRef.current === controller) ttsAbortRef.current = null;
+    }
+  }, []);
+
   const speak = useCallback(
     async (text: string): Promise<void> => {
       const prefs = audioPrefsRef.current;
       stopSpeechOutput();
 
-      const canUseAi =
-        prefs.engine === "ai" &&
-        typeof navigator !== "undefined" &&
-        navigator.onLine &&
-        text.length <= 1200;
-
-      if (canUseAi) {
-        const controller = new AbortController();
-        ttsAbortRef.current = controller;
-        try {
-          const { audioBase64, mimeType } = await synthesizeSpeech(
-            text,
-            prefs.aiVoice,
-            controller.signal
-          );
-          if (controller.signal.aborted || !isMountedRef.current) return;
-
-          await new Promise<void>((resolve) => {
-            const audio = new Audio(`data:${mimeType};base64,${audioBase64}`);
-            audio.playbackRate = prefs.rate;
-            currentAudioRef.current = audio;
-            let settled = false;
-            const done = () => {
-              if (settled) return;
-              settled = true;
-              if (currentAudioRef.current === audio) currentAudioRef.current = null;
-              resolve();
-            };
-            audio.onended = done;
-            audio.onerror = done;
-            void audio.play().catch(done);
-          });
-          return;
-        } catch {
-          if (controller.signal.aborted) return;
-          // Graceful fallback to browser speechSynthesis
-        } finally {
-          if (ttsAbortRef.current === controller) ttsAbortRef.current = null;
+      // "Natural voice" reads with Kokoro on the device: no account, no
+      // connection once the files are here, and no card text ever sent
+      // anywhere. The first read without the files starts the one-time
+      // download and hears the device voice meanwhile.
+      if (prefs.engine === "ai") {
+        if (flashcardVoice.ready) {
+          if (await speakNatural(text)) return;
+        } else {
+          void flashcardVoice.prepare(prefs.aiVoice).catch(() => {});
         }
       }
 
       await speakDevice(text, prefs.rate);
     },
-    [speakDevice, stopSpeechOutput]
+    [speakDevice, speakNatural, stopSpeechOutput]
   );
 
   const scrollToCard = useCallback((idx: number) => {
@@ -1237,7 +1247,7 @@ export function StudyView({
                             : "bg-[#09090B] border-white/10 text-[#A1A1AA]"
                         }`}
                       >
-                        {eng === "ai" ? "Natural AI" : "Device"}
+                        {eng === "ai" ? "Natural" : "Device"}
                       </button>
                     ))}
                   </div>
@@ -1246,13 +1256,14 @@ export function StudyView({
                 {audioPrefs.engine === "ai" && (
                   <div>
                     <span className="block text-[10.5px] uppercase tracking-wider text-[#A1A1AA] mb-1">
-                      AI Voice
+                      Voice
                     </span>
-                    <div className="grid grid-cols-2 gap-1">
+                    <div className="grid grid-cols-3 gap-1">
                       {AI_VOICES.map((v) => (
                         <button
                           key={v.id}
                           type="button"
+                          aria-label={`Read with ${v.label}`}
                           onClick={() =>
                             setAudioPrefs((p) => ({ ...p, aiVoice: v.id }))
                           }
@@ -1266,6 +1277,24 @@ export function StudyView({
                         </button>
                       ))}
                     </div>
+                    <p className="mt-1.5 text-[10px] leading-snug text-[#71717A]" data-voice-status={voiceStatus.stage}>
+                      {voiceStatus.stage === "downloading" || voiceStatus.stage === "starting"
+                        ? `Preparing the natural voice once: ${Math.round(voiceStatus.loaded / 1_000_000)} of ${Math.round(voiceStatus.total / 1_000_000)} MB — it reads offline after this.`
+                        : voiceStatus.stage === "ready"
+                          ? "Natural voice ready on this device. The British voices are the closest to a Nigerian reading."
+                          : voiceStatus.stage === "failed"
+                            ? "The natural voice could not start here; the device voice is reading while it is unavailable."
+                            : `Tap read to prepare the natural voice once (${Math.round(voiceStatus.total / 1_000_000)} MB), then it reads with no connection.`}
+                    </p>
+                    {voiceStatus.stage !== "ready" && voiceStatus.stage !== "downloading" && voiceStatus.stage !== "starting" && (
+                      <button
+                        type="button"
+                        onClick={() => void flashcardVoice.prepare(audioPrefs.aiVoice).catch(() => {})}
+                        className="mt-1.5 w-full h-7 rounded-lg border border-[#FF8A00]/45 bg-[#FF8A00]/12 text-[11px] font-semibold text-[#FFB02E] cursor-pointer"
+                      >
+                        Download the voice now
+                      </button>
+                    )}
                   </div>
                 )}
 

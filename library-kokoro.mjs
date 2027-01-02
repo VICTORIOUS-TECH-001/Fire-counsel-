@@ -6,18 +6,25 @@
 // the model. Pure functions only, so they can be tested outside a browser.
 import { applyPronunciation } from "./library-pronounce.mjs";
 
-/** The English voices with the best published quality grades. */
+/**
+ * The English voices with the best published quality grades. The British ones
+ * are listed first, and Emma is the voice a student hears before choosing: no
+ * voice model offers Nigerian English, and the non-rhotic British voices are
+ * the closest to how a Nigerian reads a judgment aloud. Every Nigerian name
+ * and place in library-pronounce.mjs is respelled for these voices, so the
+ * accent on the words that matter is Nigerian even though the voice is not.
+ */
 export const KOKORO_VOICES = [
+  { id: "bf_emma", name: "Emma", detail: "British woman · closest to Nigerian English" },
+  { id: "bm_george", name: "George", detail: "British man · closest to Nigerian English" },
+  { id: "bf_isabella", name: "Isabella", detail: "British woman, soft" },
+  { id: "bm_fable", name: "Fable", detail: "British man, storyteller" },
   { id: "af_heart", name: "Heart", detail: "American woman, warm" },
   { id: "af_bella", name: "Bella", detail: "American woman, lively" },
   { id: "af_nicole", name: "Nicole", detail: "American woman, soft" },
   { id: "am_michael", name: "Michael", detail: "American man" },
   { id: "am_fenrir", name: "Fenrir", detail: "American man, deep" },
   { id: "am_puck", name: "Puck", detail: "American man, light" },
-  { id: "bf_emma", name: "Emma", detail: "British woman" },
-  { id: "bf_isabella", name: "Isabella", detail: "British woman, soft" },
-  { id: "bm_george", name: "George", detail: "British man" },
-  { id: "bm_fable", name: "Fable", detail: "British man, storyteller" },
 ];
 
 const CDN = "https://cdn.jsdelivr.net/npm/";
@@ -100,17 +107,76 @@ const VOCABULARY = new Map(Object.entries({
 }));
 const MAX_TOKENS = 510;
 
-/** How a student reads a citation aloud: "[1975] 1 NWLR (Pt 23) 45 at 47". */
+/**
+ * How a student reads a citation aloud: "[1975] 1 NWLR (Pt 23) 45 at 47".
+ * Ordered, most specific first; every pattern is applied to the whole sentence
+ * before the numbers, money and punctuation rules below.
+ */
 const LEGAL_WORDS = [
-  [/(?<=\p{L}[)"”]?\s)vs?\.?(?=\s+["“(]?\p{Lu})/gu, "versus"],
+  // --- parties: "Storer v Manchester City Council" --------------------------
+  [/(?<=\p{L}[)"”]?\s)[Vv]s?\.?(?=\s+["“(]?\p{Lu})/gu, "versus"],
+  [/\bOrs\.(?=\s|[,)]|$)/g, "others"], [/\bAnor\.(?=\s|[,)]|$)/g, "another"], [/\bEsq\.(?=\s|,|$)/g, "Esquire"],
+  [/\bLtd\.?(?=\s|,|$)/g, "Limited"], [/\bPlc\.?(?=\s|,|$)/g, "P L C"], [/\bCo\.(?=\s+[A-Z])/g, "Company"],
+
+  // --- sections, paragraphs and instruments ---------------------------------
+  [/\bsub-?ss\.\s?(?=\d)/g, "subsections "], [/\bsub-?s\.\s?(?=\d)/g, "subsection "],
   [/\bss\.\s?(?=\d)/g, "sections "], [/\bs\.\s?(?=\d)/g, "section "],
-  [/\bparas?\.\s?(?=\d)/g, "paragraph "], [/\bpp?\.\s?(?=\d)/g, "page "], [/\bart\.\s?(?=\d)/gi, "article "],
-  [/\bnos?\b\.?\s?(?=\d)/gi, "number "],
-  [/\bpts?\b\.?\s?(?=\d)/gi, "part "], [/\bsch(ed)?\b\.?\s?(?=\d)/gi, "schedule "],
+  [/\bparas?\.\s?(?=\d)/g, "paragraph "], [/\bpp?\.\s?(?=\d)/g, "page "],
+  [/\barts?\.\s?(?=\d)/gi, "article "],
+  [/\bRegs\.\s?(?=\d)/g, "Regulations "], [/\bReg\.\s?(?=\d)/g, "Regulation "],
+  [/\bCap\.\s?(?=[A-Z0-9])/g, "Chapter "], [/\bSched\.\s?(?=\d|[A-Z])/g, "Schedule "],
+  [/\bsch(ed)?\b\.?\s?(?=\d)/gi, "schedule "], [/\bVol\.\s?(?=\d)/g, "Volume "],
+  [/\bnos?\b\.?\s?(?=\d)/gi, "number "], [/\bNo\.(?=\s*[A-Z0-9])/g, "number "], [/\bpts?\b\.?\s?(?=\d)/gi, "part "],
   [/§§?\s?(?=\d)/g, "section "], [/¶¶?\s?(?=\d)/g, "paragraph "],
   [/\bcf\.\s/gi, "compare "], [/\be\.g\.,?/gi, "for example,"], [/\bi\.e\.,?/gi, "that is,"],
+
+  // --- citation slip numbers: "CA/E/132/90", "SC/58/2002" -------------------
+  [/(?<=\b[A-Z]{1,4})\s*\/\s*(?=[A-Z0-9])/g, " "], [/(?<=\d)\s*\/\s*(?=\d)/g, " "],
+
+  // --- law reports, courts, offices: said as letters, never as a word -------
+  [/\bAll\s+NWLR\b/g, "all N W L R"], [/\bNWLR\b/g, "N W L R"], [/\bNLR\b/g, "N L R"],
+  [/\bSCC\b/g, "S C C"], [/\bSC\b/g, "S C"], [/\bCA\b/g, "C A"], [/\bFHC\b/g, "F H C"],
+  [/\bNICN\b/g, "N I C N"], [/\bACA\b/g, "A C A"], [/\bCFRN\b/g, "C F R N"],
+  [/\bCJN\b/g, "C J N"], [/\bCJ\b/g, "C J"], [/\bJSC\b/g, "J S C"], [/\bJCA\b/g, "J C A"],
+  [/\bLJ\b/g, "L J"], [/\bSAN\b/g, "S A N"], [/\bDPP\b/g, "D P P"], [/\bAG\b/g, "A G"],
+  [/\bNNPC\b/g, "N N P C"], [/\bEFCC\b/g, "E F C C"], [/\bICPC\b/g, "I C P C"],
+  [/\bINEC\b/g, "I N E C"], [/\bCBN\b/g, "C B N"], [/\bNERC\b/g, "N E R C"],
+  [/\bNBA\b/g, "N B A"], [/\bNANS\b/g, "N A N S"], [/\bNYSC\b/g, "N Y S C"],
+  [/\bASUU\b/g, "ah-soo"],
+
+  // --- symbols ---------------------------------------------------------------
+  [/\s*&\s*/g, " and "], [/%/g, " per cent"],
   [/₦\s?([\d,.]*\d)/g, "$1 naira"], [/\bN(?=\d{3}|\d{1,3},\d{3})([\d,]+)\b/g, "$1 naira"],
 ];
+
+/**
+ * The words a voice cannot read, taken out before it speaks: markdown that a
+ * card or a saved article carries, table pipes, footnote markers, links and
+ * the HTML that survives a copy and paste. Only speech is cleaned; the page,
+ * the highlights and the search still hold every original character.
+ */
+export function stripMarkup(text) {
+  return String(text || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
+    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+    .replace(/^\s*[-*+•]\s+/gm, "")
+    .replace(/^\s*\d{1,2}[.)]\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^\s*(?:---+|\*\*\*+|___+)\s*$/gm, " ")
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/\*\*|__/g, "")
+    .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,;:!?]|$)/g, "$1$2")
+    .replace(/https?:\/\/\S+/gi, " link ")
+    .replace(/\[\d{1,2}\]/g, " ") // a footnote marker, never a year: [1975] is kept
+    .replace(/[#*~^]/g, " ")
+    .replace(/\u00a0/g, " ")
+    .replace(/^\s*,\s*/, "")
+    .replace(/ {2,}/g, " ");
+}
 
 function speakNumber(match) {
   if (match.includes(".")) return match;
@@ -130,7 +196,7 @@ function speakNumber(match) {
   return `${left} ${right}${plural}`;
 }
 function speakMoney(match) {
-  const unit = match[0] === "$" ? "dollar" : "pound";
+  const unit = match[0] === "$" ? "dollar" : match[0] === "€" ? "euro" : "pound";
   const amount = match.slice(1);
   if (Number.isNaN(Number(amount))) return `${amount} ${unit}s`;
   if (!amount.includes(".")) return `${amount} ${unit}${amount === "1" ? "" : "s"}`;
@@ -142,10 +208,12 @@ function speakMoney(match) {
 const speakDecimal = (match) => { const [whole, part] = match.split("."); return `${whole} point ${part.split("").join(" ")}`; };
 
 export function normalizeForSpeech(text) {
-  // The pronunciation dictionary speaks first, so its respellings then go
-  // through every rule below exactly like the words around them. It only ever
-  // changes how a word is said, the text on the page is never touched.
-  let out = applyPronunciation(String(text || "").replace(/\s+/g, " "));
+  // The markup a card or an article carries is taken out first, then the
+  // pronunciation dictionary speaks, so its respellings go through every rule
+  // below exactly like the words around them. Only how a word is said ever
+  // changes, the text on the page, in highlights and in notes keeps every
+  // original letter, legal authorities are quoted, never rewritten.
+  let out = applyPronunciation(stripMarkup(text).replace(/\s+/g, " "));
   for (const [pattern, words] of LEGAL_WORDS) out = out.replace(pattern, words);
   return out
     .replace(/[‘’]/g, "'").replace(/«/g, "“").replace(/»/g, "”").replace(/[“”]/g, '"').replace(/[([]/g, "«").replace(/[)\]]/g, "»")
@@ -153,12 +221,35 @@ export function normalizeForSpeech(text) {
     .replace(/\betc\.(?! [A-Z])/gi, "etc").replace(/\b(y)eah?\b/gi, "$1e'a")
     .replace(/\d*\.\d+|\b\d{4}s?\b|(?<!:)\b(?:[1-9]|1[0-2]):[0-5]\d\b(?!:)/g, speakNumber)
     .replace(/(?<=\d),(?=\d)/g, "")
-    .replace(/[$£]\d+(?:\.\d+)?(?: hundred| thousand| (?:[bm]|tr)illion)*\b|[$£]\d+\.\d\d?\b/gi, speakMoney)
+    .replace(/[$£€]\d+(?:\.\d+)?(?: hundred| thousand| (?:[bm]|tr)illion)*\b|[$£€]\d+\.\d\d?\b/gi, speakMoney)
     .replace(/\d*\.\d+/g, speakDecimal)
     .replace(/(?<=\d)[-\u2013](?=\d)/g, " to ").replace(/(?<=\d)S/g, " S")
     .replace(/(?<=[BCDFGHJ-NP-TV-Z])'?s\b/g, "'S").replace(/(?<=X')S\b/g, "s")
     .replace(/(?:[A-Za-z]\.){2,} [a-z]/g, (match) => match.replace(/\./g, "-")).replace(/(?<=[A-Z])\.(?=[A-Z])/gi, "-")
     .replace(/ {2,}/g, " ").trim();
+}
+
+/**
+ * A text cut where a voice should breathe: whole sentences, and a long
+ * sentence at its last comma. The flashcard player reads one unit at a time so
+ * a card is never a single breathless run, and the reader keeps its own units.
+ */
+export function splitForSpeech(text, max = 320) {
+  const clean = stripMarkup(text).replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  const units = [];
+  for (const sentence of clean.split(/(?<=[.!?…]["'”’)\]]?)\s+/)) {
+    let rest = sentence.trim();
+    while (rest.length > max) {
+      const room = rest.slice(0, max);
+      const cut = Math.max(room.lastIndexOf(", "), room.lastIndexOf("; "), room.lastIndexOf(": "), room.lastIndexOf(" "));
+      const at = cut > max * 0.4 ? cut + 1 : max;
+      units.push(rest.slice(0, at).trim());
+      rest = rest.slice(at).trim();
+    }
+    if (rest) units.push(rest);
+  }
+  return units;
 }
 
 const PUNCTUATION = /(\s*[;:,.!?¡¿\u2014…"«»“”(){}[\]]+\s*)+/g;

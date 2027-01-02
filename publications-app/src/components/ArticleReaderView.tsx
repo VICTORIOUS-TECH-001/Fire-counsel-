@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   Check,
   Copy,
   Download,
   ExternalLink,
   FilePenLine,
   FileText,
+  Loader2,
   Printer,
   Share2,
 } from 'lucide-react';
@@ -19,6 +21,12 @@ import {
 } from '../utils/citations';
 import { buildArticleDeepLink } from '../utils/share';
 import { buildSamplePdfBlob, formatFileSize } from '../utils/pdfStore';
+import {
+  publicationInLibrary,
+  publicationLibraryReaderUrl,
+  removePublicationFromLibrary,
+  savePublicationToLibrary,
+} from '../lib/librarySync';
 import { ArticleCover } from './ArticleCover';
 
 interface ArticleReaderViewProps {
@@ -44,8 +52,56 @@ export function ArticleReaderView({
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
 
+  // The student's own library, in this browser: a saved publication appears in
+  // the Fire Counsel Library shelf and reads offline.
+  const [libraryState, setLibraryState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [libraryMessage, setLibraryMessage] = useState('');
+
   const isPdf = article.contentType === 'pdf';
   const deepLink = useMemo(() => buildArticleDeepLink(article), [article]);
+  const libraryLink = useMemo(() => publicationLibraryReaderUrl(article), [article]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLibraryState('idle');
+    setLibraryMessage('');
+    publicationInLibrary(article)
+      .then((stored) => {
+        if (!cancelled && stored) setLibraryState('saved');
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [article]);
+
+  const handleLibraryToggle = async () => {
+    if (libraryState === 'saving') return;
+    if (libraryState === 'saved') {
+      setLibraryState('saving');
+      try {
+        await removePublicationFromLibrary(article);
+        setLibraryState('idle');
+        setLibraryMessage('Removed from your Library. Anything written in it is kept in Recently Deleted.');
+      } catch {
+        setLibraryState('error');
+        setLibraryMessage('This browser did not let the publication leave your Library.');
+      }
+      return;
+    }
+    setLibraryState('saving');
+    setLibraryMessage('');
+    try {
+      await savePublicationToLibrary(article, { pdfUrl });
+      setLibraryState('saved');
+      setLibraryMessage('Saved to your Library. It opens on this device with no connection, and can be read aloud.');
+    } catch (error) {
+      setLibraryState('error');
+      setLibraryMessage(
+        error instanceof Error ? error.message : 'This publication could not be saved to your Library.',
+      );
+    }
+  };
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -279,6 +335,58 @@ export function ArticleReaderView({
             )}
           </div>
         </header>
+
+        {/* The student's own library: save it here, it reads offline. */}
+        <div className="no-print mt-5 rounded-[14px] border border-[rgba(255,140,26,0.25)] bg-[#12100C] px-3.5 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void handleLibraryToggle()}
+              disabled={libraryState === 'saving'}
+              aria-pressed={libraryState === 'saved'}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-[12px] font-bold transition-colors cursor-pointer disabled:opacity-60 ${
+                libraryState === 'saved'
+                  ? 'border border-[#FF8A00]/60 bg-[#1D1509] text-[#FFB02E]'
+                  : 'fc-btn-primary text-[#140A00]'
+              }`}
+            >
+              {libraryState === 'saving' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : libraryState === 'saved' ? (
+                <Check className="w-4 h-4" />
+              ) : (
+                <BookOpen className="w-4 h-4" />
+              )}
+              <span>
+                {libraryState === 'saving'
+                  ? 'Saving to Library…'
+                  : libraryState === 'saved'
+                    ? 'In your Library'
+                    : 'Save to Library'}
+              </span>
+            </button>
+            {libraryState === 'saved' && (
+              <a
+                href={libraryLink}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-[rgba(255,255,255,0.12)] bg-[#151518] text-[12px] font-medium text-[#F5F5F5] hover:border-[#FF8A00]/50"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Read &amp; listen offline</span>
+              </a>
+            )}
+            <p className="text-[11px] leading-relaxed text-[#A1A1AA]">
+              Kept in this browser only, in the Fire Counsel Library.
+            </p>
+          </div>
+          {libraryMessage && (
+            <p
+              role="status"
+              className={`mt-2 text-[11.5px] ${libraryState === 'error' ? 'text-[#EF4444]' : 'text-[#22C55E]'}`}
+            >
+              {libraryMessage}
+            </p>
+          )}
+        </div>
 
         {/* Deep Link Strip */}
         <div className="no-print mt-5 flex flex-col sm:flex-row sm:items-center gap-2.5 rounded-[14px] border border-[rgba(255,255,255,0.08)] bg-[#0B0B0D] px-3.5 py-2.5">

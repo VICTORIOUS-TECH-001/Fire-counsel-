@@ -95,6 +95,7 @@
     "index.html",
     "installation.mjs",
     "integrations.css",
+    "library-bridge.mjs",
     "library-core.mjs",
     "library-dom.mjs",
     "library-extract.mjs",

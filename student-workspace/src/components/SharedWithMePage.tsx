@@ -52,7 +52,7 @@ export const SharedWithMePage: React.FC<SharedWithMePageProps> = ({
           <div className="rounded-2xl border border-dashed border-neutral-200 dark:border-white/10 bg-white dark:bg-[#14151A] p-8 text-center">
             <Share2 className="w-7 h-7 text-neutral-400 mx-auto mb-2" />
             <p className="text-xs text-neutral-500">
-              No direct shares received yet. Peers can share notes or case briefs with you from My Learning / Library.
+              No direct shares received yet. Peers can share notes or case briefs with you from the Fire Counsel Library.
             </p>
           </div>
         ) : (

@@ -1,4 +1,4 @@
-const CACHE_NAME = "fire-counsel-shell-v82";
+const CACHE_NAME = "fire-counsel-shell-v83";
 const APP_CACHE_PREFIX = "fire-counsel-shell-";
 // The engines are large, so a new version of the site keeps them. The name holds
 // their package versions: change it when backend/package.json changes one.
@@ -13,7 +13,7 @@ const APP_SHELL = [
   "./examiner.css", "./examiner-home.css", "./examiner.mjs", "./examiner-home.mjs", "./examiner-voice.mjs", "./examiner-packet.mjs",
   "./assets/images/examiner-globe.jpg",
   "./preloader.css", "./preloader.js",
-  "./library", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs", "./library-pronounce.mjs",
+  "./library", "./library.css", "./library.mjs", "./library-core.mjs", "./library-dom.mjs", "./library-store.mjs", "./library-bridge.mjs", "./library-shelf.mjs", "./library-reader.mjs", "./library-extract.mjs", "./library-formats.mjs", "./library-mp3.mjs", "./library-voice.mjs", "./library-voice-worker.mjs", "./library-kokoro.mjs", "./library-pronounce.mjs",
   "./data/site-content.json", "./manifest.webmanifest", "./pwa-install.css", "./pwa-install.mjs",
   "./assets/fire-counsel-192.png", "./assets/fire-counsel-512.png", "./assets/fire-counsel-maskable-512.png", "./assets/apple-touch-icon.png",
   "./assets/images/fire-counsel-flame.png", "./assets/images/pexels-law-judge.jpg",
@@ -45,9 +45,38 @@ self.addEventListener("activate", event => {
     .then(() => self.clients.claim()));
 });
 
+// The student workspace is the way into the Library for a signed-in student, so
+// its own shell is kept too: a phone with no connection can still open the
+// workspace and read the documents already saved in the browser's library.
+const WORKSPACE_PATH = /^\/(?:student-workspace(?:\/|$)|assets\/student-workspace\/)/;
+
+function cacheKey(request, url) {
+  // The fingerprint in a bundle name changes with every build, so the full path
+  // is safe to keep. Query strings are not.
+  return request.mode === "navigate" ? url.pathname : url.href;
+}
+
+async function workspaceResponse(request, url) {
+  const cache = await caches.open(CACHE_NAME);
+  const key = cacheKey(request, url);
+  const cached = await cache.match(key);
+  const network = fetch(request).then(async response => {
+    if (response && response.status === 200 && response.type === "basic") await cache.put(key, response.clone());
+    return response;
+  });
+  if (!cached) return network;
+  // A cached shell opens at once; the newer one is kept for the next visit.
+  network.catch(() => {});
+  return cached;
+}
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
+  if (request.method === "GET" && url.origin === self.location.origin && WORKSPACE_PATH.test(url.pathname)) {
+    event.respondWith(workspaceResponse(request, url));
+    return;
+  }
   // Never cache authenticated replies, runtime Firebase config, admin pages, or
   // arbitrary same-origin responses. Only the explicit public app shell is cached.
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/") || request.headers.has("authorization") || request.headers.has("x-fire-counsel-installation") || request.cache === "no-store" || request.headers.get("cache-control")?.includes("no-store") || !(SHELL_PATHS.has(url.pathname) || ENGINE_PATHS.has(url.pathname))) return;
