@@ -29,5 +29,10 @@ export const EXPECTED_TABLES = Object.freeze([
   // 029: Cloudflare R2 object-storage metadata layer
   "storage_objects", "storage_object_links",
   // 032: browser push subscriptions for exam-invitation phone notifications
-  "exam_push_subscriptions"
+  "exam_push_subscriptions",
+  // 034: Study Coach / Tutor community (metadata in Neon, media in R2)
+  "coach_users", "coach_tutors", "coach_tutor_applications", "coach_questions",
+  "coach_answers", "coach_votes", "coach_study_materials", "coach_subscriptions",
+  "coach_sessions", "coach_session_messages", "coach_payments", "coach_payouts",
+  "coach_checkout_tokens"
 ]);

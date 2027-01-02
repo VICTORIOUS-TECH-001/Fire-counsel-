@@ -42,6 +42,7 @@ import { createStudentWorkspaceRouter } from "./routes/studentWorkspace.js";
 import { createSocialRouter } from "./routes/social.js";
 import { createSitePagesRouter } from "./routes/sitePages.js";
 import { createStorageRouter } from "./routes/storage.js";
+import { createCoachRouter } from "./routes/coach.js";
 import { describeAdminProviders } from "./services/documents/adminProviders.js";
 import { isStudentProfilesEnabled } from "./services/studentAccounts.js";
 import { redirectLegacyRenderHost } from "./middleware/canonicalHost.js";
@@ -230,6 +231,8 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
     || /^\/api\/v1\/public\/cases(\/[a-z0-9-]+|\/filters)?\/?$/.test(req.path)
     || /^\/api\/v1\/site-pages(\/[^/]+)?\/?$/.test(req.path)
     || /^\/api\/v1\/social\/(public(?:\/posts\/[^/]+)?|ai\/status)\/?$/.test(req.path)
+    // Study Coach / Tutor community: guests may browse public content read-only.
+    || /^\/api\/v1\/coach\/(bootstrap|questions(?:\/[^/]+\/answers)?|tutors|materials(?:\/[^/]+)?|presence|checkout\/config)\/?$/.test(req.path)
     || /^\/api\/v1\/workspace\/(config|health)\/?$/.test(req.path)
   );
   app.use(createAnonymousGate({ env, skip: publicReadPaths }));
@@ -480,6 +483,7 @@ export function createApp({ env = process.env, databaseCheck = checkDatabase, ve
   app.use("/api/v1/student", createUnifiedStudentRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/workspace", createStudentWorkspaceRouter({ env, verifyToken, configured: databaseConfigured }));
   app.use("/api/v1/storage", verifyToken, createStorageRouter({ env, poolProvider: getPool, configured: databaseConfigured }));
+  app.use("/api/v1/coach", createCoachRouter({ env, poolProvider: getPool, configured: databaseConfigured }));
   app.use("/api/v1/social", createSocialRouter({ env, verifyToken, adminGate: requireAdmin, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/site-pages", createPublicReadGate({ env }), createSitePagesRouter({ env, verifyToken, adminGate: requireAdmin, requestGate: adminRequestGate, configured: databaseConfigured }));
   app.use("/api/v1/materials", createStudentMaterialsRouter(studentSetup));

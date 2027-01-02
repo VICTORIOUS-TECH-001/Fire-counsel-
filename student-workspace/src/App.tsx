@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, RefreshCw, AlertCircle } from 'lucide-react';
 import { ApiError, apiFetch, getStudentDashboardNextUrl, loadCurrentStudentProfile, redirectToCompleteRegistration, redirectToMainFireCounselSignIn, signOutOfFireCounsel } from './lib/api.ts';
-import { subscribeToFireCounselAuth } from './lib/firebase.ts';
+import { currentFirebaseUser, subscribeToFireCounselAuth } from './lib/firebase.ts';
 import { FIRE_COUNSEL_URL } from './lib/fireCounselSite.ts';
 import { openExamHallHome, openExamInBuiltInHall } from './lib/examHall.ts';
 import { WorkspaceConfigProvider } from './lib/workspaceConfig.tsx';
@@ -34,16 +34,14 @@ import { SchedulePage } from './components/SchedulePage.tsx';
 import { ReadingGroupsPage } from './components/ReadingGroupsPage.tsx';
 import { SharedWithMePage } from './components/SharedWithMePage.tsx';
 import { NotificationsPage } from './components/NotificationsPage.tsx';
-import { StudyCoachPage } from './components/StudyCoachPage.tsx';
 import { SettingsPage } from './components/SettingsPage.tsx';
-import { SocialPage } from './components/social/SocialPage.tsx';
-import { SocialErrorBoundary } from './components/social/SocialErrorBoundary.tsx';
+import { CoachApp } from './coach/CoachApp.tsx';
+import type { CoachUser } from './coach/types.ts';
 
 const VALID_TABS = new Set<WorkspaceTab>([
   'overview',
   'flashcards',
   'authors',
-  'social',
   'library',
   'exams',
   'schedule',
@@ -342,6 +340,17 @@ export function App() {
 
   if (!user) return null;
 
+  // Shared student session: the Study Coach reuses this signed-in Fire Counsel
+  // Firebase identity (no separate sign-in). Uid comes from Firebase itself.
+  const coachUser: CoachUser = {
+    uid: currentFirebaseUser()?.uid || user.id,
+    email: user.email,
+    displayName: user.fullName || user.username || user.email,
+    photoURL: user.avatarUrl || undefined,
+    emailVerified: true,
+    admin: user.role === 'admin',
+  };
+
   const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   return (
@@ -404,8 +413,6 @@ export function App() {
 
         {activeTab === 'authors' && <AuthorStudioPage />}
 
-        {activeTab === 'social' && <SocialErrorBoundary><SocialPage user={user} /></SocialErrorBoundary>}
-
         {activeTab === 'library' && (
           <LibraryPage
             subjects={subjects}
@@ -424,16 +431,10 @@ export function App() {
         )}
 
         {activeTab === 'coach' && (
-          <StudyCoachPage
-            study={study}
-            sources={sources}
-            onRefresh={async () => {
-              const updated = await apiFetch<StudyOverview>('/api/study');
-              setStudy(updated);
-              const dash = await apiFetch<UnifiedDashboardStats>('/api/v1/student/dashboard').catch(() => null);
-              if (dash) setDashboardStats(dash);
-            }}
-            onPractise={() => openCreateExamWithSource(null)}
+          <CoachApp
+            user={coachUser}
+            isAdmin={user.role === 'admin'}
+            onExitCoach={() => handleSelectTab('overview')}
           />
         )}
 
@@ -548,7 +549,7 @@ export function App() {
             onOpenTarget={(n) => {
               if (n.type.includes('exam')) handleSelectTab('exams');
               else if (n.type.includes('group')) handleSelectTab('groups');
-              else if (n.type.includes('social')) handleSelectTab('social');
+              else if (n.type.includes('social')) handleSelectTab('coach');
             }}
           />
         )}
