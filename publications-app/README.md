@@ -1,27 +1,31 @@
-# Fire Counsel Publications Portal
+# Fire Counsel Publications
 
-The public Publications portal: a self-contained React + Tailwind site that
-renders the published legal articles from the main Fire Counsel admin.
+The public Publications portal of Fire Counsel AI — a React single-page app
+backed by the same article store as the Fire Counsel admin: **Neon** keeps the
+article metadata, **R2** keeps the article bodies and featured images, and the
+server-rendered pages under `/publications/` (see
+`backend/src/services/publications/portalPage.js`) turn every published
+article into its own Google-indexable deep link.
 
-## How it fits the main repo
+The admin side of the portal lives in the Fire Counsel admin studio
+(`admin.html` → **Publications** panel). Articles are written there; this
+portal only reads the public API (`/api/v1/publications`) — nothing is
+written in the browser.
 
-- **Source** lives in `publications-app/` (this directory).
-- **Build output** lives at the repository root in `publications/` (`vite build`,
-  base `/publications/`). The same static serving chain that serves `/cases/`
-  serves this portal.
-- **Data** — the SPA reads the public JSON API (`/api/v1/publications`,
-  `/api/v1/publications/<slug>`), never localStorage, never the database or
-  the R2 object store directly.
-- **Render** links every article at `/publications/<slug>`; the backend writes
-  that article's `<head>` (title, description, canonical, OG/Twitter, article
-  tag, Scholar tags and Article + Breadcrumb JSON-LD) before serving the shell
-  (see `backend/src/services/publications/portalPage.js`).
-- **Admin** remains the existing Fire Counsel admin (`admin.html` +
-  `admin-publications.mjs`), which manages every article from the studio.
+## Layout
+
+- `index.html` — the portal shell. The SSR head injector rewrites its `<head>`
+  for each article, so a crawler reading `/publications/<slug>` sees the
+  title, canonical link, description and Open Graph/Twitter tags of that
+  article.
+- `src/` — the exact Fire Counsel Publications app code. `utils/share.ts` and
+  `App.tsx` turn a published article into a clean, server-rendered URL.
+- `../publications/` — the built output, served at `/publications/`.
 
 ## Commands
 
-```
-npm --prefix publications-app run build   # build the bundle into ../publications
-npm --prefix publications-app run lint    # type-check the portal source
+```sh
+npm ci --legacy-peer-deps
+npm run build   # type-check-free build: writes ../publications
+npm run lint    # tsc --noEmit
 ```

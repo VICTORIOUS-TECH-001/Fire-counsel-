@@ -3,11 +3,11 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "description": "Fire Counsel Publications portal — the public website of the Fire Counsel Law Review, backed by Neon (metadata) and R2 (content and images).",
   "scripts": {
     "dev": "vite --port=5173 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf ../publications",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -20,7 +20,7 @@
     "vite": "^8.3.0"
   },
   "devDependencies": {
-    "@types/node": "^22.14.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"

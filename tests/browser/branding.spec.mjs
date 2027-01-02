@@ -72,8 +72,8 @@ test("homepage and dynamic footer logos keep the original side-by-side layout at
   await expect(page.locator("#primary-nav")).toBeVisible();
   await sideLogo(page, "#brand-image", ".site-header", "#brand-name");
   await page.locator("#main-nav-links a[href='./publications']").click();
-  await expect(page).toHaveURL(/\/publications$/); // Publications replaces the old #learning anchor, so the click navigates
-  const header = await page.locator(".pub-header").boundingBox();
+  await expect(page).toHaveURL(/\/publications\/$/); // Publications replaces the old #learning anchor, so the click navigates
+  const header = await page.locator("header").first().boundingBox();
   expect(header.height, "the publications header is compact").toBeLessThanOrEqual(72);
 });
 

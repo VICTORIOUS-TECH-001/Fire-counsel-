@@ -1,274 +1,240 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Article, PortalRoute } from './types';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  fetchPublications,
-  fetchPublicationBySlug,
-  portalRouteFromPath,
-  pageUrlFor,
-  applyArticleSeo,
-  clearArticleSeo,
-  slugifyName,
-  authorsFromArticles,
-  type PublicationsPage,
-} from './lib/publications';
+  Article,
+  AuthorProfile,
+  PortalRoute,
+} from './types';
+import { SEED_ISSUES } from './data/seedData';
+import { loadArticles, loadArticleBySlug, deriveAuthors } from './utils/storage';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { Footer } from './components/Footer';
 import { HomeView } from './components/HomeView';
-import { AuthorsView } from './components/AuthorsView';
 import { ArticleReaderView } from './components/ArticleReaderView';
+import { IssuesView } from './components/IssuesView';
+import { AuthorsView } from './components/AuthorsView';
 import { ShareModal } from './components/ShareModal';
-import type { AuthorProfile } from './types';
 
-const PAGE_LIMIT = 60;
+function getRouteFromLocation(): PortalRoute {
+  const url = new URL(window.location.href);
+  const view = url.searchParams.get('view');
+  if (view === 'authors') return { name: 'authors' };
+  if (view === 'issues') return { name: 'issues' };
+  const match = url.pathname
+    .replace(/\/+$/, '')
+    .match(/^\/publications\/([a-z0-9]+(?:-[a-z0-9]+)*)$/i);
+  if (match) return { name: 'article', slug: decodeURIComponent(match[1]) };
+  return { name: 'home' };
+}
 
 export default function App() {
-  const [route, setRoute] = useState<PortalRoute>(() => portalRouteFromPath());
   const [articles, setArticles] = useState<Article[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [authors, setAuthors] = useState<AuthorProfile[]>([]);
+  const [route, setRoute] = useState<PortalRoute>(() => getRouteFromLocation());
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState('');
-  const [shareArticle, setShareArticle] = useState<Article | null>(null);
   const [authorFilter, setAuthorFilter] = useState<string | null>(null);
-  const [requestedArticle, setRequestedArticle] = useState<Article | null>(null);
-  const [articleStatus, setArticleStatus] = useState<'loading' | 'ready' | 'not-found' | 'error'>('loading');
-  const [articleError, setArticleError] = useState('');
-  const articleRequestId = useRef(0);
+  const [shareArticle, setShareArticle] = useState<Article | null>(null);
 
-  const navigate = useCallback((target: PortalRoute) => {
-    const url = pageUrlFor(target);
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (url !== current) {
-      window.history.pushState({}, '', url);
-    }
-    setRoute(target);
-    setAuthorFilter(null);
-    if (target.name !== 'article') setRequestedArticle(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await loadArticles();
+        if (cancelled) return;
+        setArticles(result.articles);
+        setAuthors(deriveAuthors(result.articles));
+        setLoadState('ready');
+      } catch (error) {
+        if (cancelled) return;
+        setLoadError(error instanceof Error ? error.message : 'Could not load publications.');
+        setLoadState('error');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Listen to browser back/forward navigation
+  // A deep link to an article outside the first page of the listing is fetched
+  // directly so the link keeps working no matter how many articles exist.
   useEffect(() => {
-    const onPop = () => {
-      setRoute(portalRouteFromPath());
-      setAuthorFilter(null);
-      setRequestedArticle(null);
+    if (route.name !== 'article') return;
+    if (articles.some((a) => a.slug === route.slug || a.id === route.slug)) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const article = await loadArticleBySlug(route.slug);
+        if (cancelled || !article) return;
+        setArticles((prev) =>
+          prev.some((a) => a.slug === article.slug)
+            ? prev.map((a) => (a.slug === article.slug ? article : a))
+            : [article, ...prev]
+        );
+      } catch {
+        // Leave the not-found state to the render below.
+      }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [route, articles]);
+
+  // Sync the address with the in-app view, and back/forward with the address.
+  useEffect(() => {
+    const onPop = () => setRoute(getRouteFromLocation());
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  // Fetch the list of published articles from the portal API
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    setStatus('loading');
-    setLoadError('');
-
-    fetchPublications({ page: 1, limit: PAGE_LIMIT, signal: controller.signal })
-      .then((page: PublicationsPage) => {
-        if (cancelled) return;
-        setArticles(page.articles);
-        setStatus('ready');
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        if (controller.signal.aborted) return;
-        const message = error?.message || 'Unable to load publications.';
-        setLoadError(message);
-        setStatus('error');
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, []);
-
-  // Fetch the article for the current route
-  useEffect(() => {
-    if (route.name !== 'article') {
-      setRequestedArticle(null);
-      setArticleStatus('ready');
-      return;
-    }
-
-    const slug = route.slug;
-    const existing = articles.find((article) => article.slug === slug);
-    if (existing) {
-      setRequestedArticle(existing);
-      setArticleStatus('ready');
-      return;
-    }
-
-    const requestId = ++articleRequestId.current;
-    setArticleStatus('loading');
-    setArticleError('');
-
-    const controller = new AbortController();
-    fetchPublicationBySlug(slug, { signal: controller.signal })
-      .then((article) => {
-        if (cancelled(requestId)) return;
-        setRequestedArticle(article);
-        setArticleStatus(article ? 'ready' : 'not-found');
-        if (!article) {
-          setArticleError('This publication could not be found.');
-        }
-      })
-      .catch((error) => {
-        if (cancelled(requestId) || error?.name === 'AbortError') return;
-        const message = error?.message || 'Unable to load this publication.';
-        setArticleError(message);
-        setArticleStatus('error');
-      });
-    return () => controller.abort();
-
-    function cancelled(id: number) {
-      return id !== articleRequestId.current;
-    }
+  const activeArticle = useMemo(() => {
+    if (route.name !== 'article') return null;
+    return (
+      articles.find((a) => a.slug === route.slug || a.id === route.slug) || null
+    );
   }, [route, articles]);
 
-  // SEO: per-page title, description, OG tags, canonical, JSON-LD
+  // Update document title & OG metadata for shared article views
   useEffect(() => {
-    const article = route.name === 'article' ? requestedArticle : null;
-    if (article) {
-      applyArticleSeo(article);
-      return () => clearArticleSeo();
+    if (activeArticle) {
+      document.title = `${activeArticle.title} — Fire Counsel Publications`;
+      const ogTitle = document.querySelector('meta[property="og:title"]');
+      const ogDesc = document.querySelector('meta[property="og:description"]');
+      if (ogTitle) ogTitle.setAttribute('content', activeArticle.title);
+      if (ogDesc) ogDesc.setAttribute('content', activeArticle.abstract.slice(0, 180));
+    } else {
+      document.title = 'Fire Counsel AI — Publications Portal';
     }
-    clearArticleSeo();
-  }, [route, requestedArticle]);
+  }, [activeArticle]);
 
-  const authors = useMemo(() => authorsFromArticles(articles), [articles]);
-
-  const handleSelectAuthor = useCallback(
-    (author: AuthorProfile) => {
-      const slug = author.id;
-      const id = `author:${slugifyName(author.name)}`;
-      setAuthorFilter(id);
-      navigate({ name: 'home' });
-    },
-    [navigate]
-  );
-
-  // Derived article for the article route
-  const article = route.name === 'article' ? requestedArticle : null;
-  const relatedArticles = useMemo(() => {
-    if (!article) return [];
-    return articles
-      .filter((entry) => entry.id !== article.id && entry.category === article.category)
-      .slice(0, 3);
-  }, [articles, article]);
-
-  const clearAuthorFilter = useCallback(() => setAuthorFilter(null), []);
-
-  const renderEmpty = (fallbackMessage?: string) => {
-    if (status === 'loading' && !articles.length) {
-      return (
-        <div className="mx-auto max-w-[1280px] px-6 pt-16 pb-24 text-center">
-          <div className="mx-auto w-12 h-12 rounded-full border-2 border-[rgba(255,138,0,0.25)] border-t-[#FF8A00] animate-spin" />
-          <p className="mt-4 text-[14px] text-[#A1A1AA]">Loading publications…</p>
-        </div>
-      );
+  const navigate = (next: PortalRoute) => {
+    if (next.name !== 'home') {
+      setAuthorFilter(null);
     }
-    if (status === 'error') {
-      return (
-        <div className="mx-auto max-w-[1280px] px-6 pt-16 pb-24 text-center">
-          <p className="text-[16px] font-semibold text-[#F5F5F5]">Unable to load publications</p>
-          <p className="mt-2 text-[14px] text-[#A1A1AA]">{loadError || fallbackMessage}</p>
-          <p className="mt-2 text-[13px] text-[#777780]">
-            If the site is temporarily unavailable, published articles are still available via the
-            Fire Counsel admin.
-          </p>
-        </div>
-      );
+    let url = '/publications/';
+    if (next.name === 'article') url = `/publications/${encodeURIComponent(next.slug)}`;
+    else if (next.name === 'issues') url = '/publications/?view=issues';
+    else if (next.name === 'authors') url = '/publications/?view=authors';
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (url !== current) {
+      window.history.pushState({}, '', url);
     }
-    return null;
+    setRoute(next);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const recentPublished = useMemo(
+    () =>
+      articles
+        .filter((a) => a.status === 'published')
+        .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()),
+    [articles]
+  );
+
+  const relatedArticles = useMemo(() => {
+    if (!activeArticle) return [];
+    return recentPublished
+      .filter((a) => a.id !== activeArticle.id)
+      .sort((a, b) => {
+        const aSame = a.practiceArea === activeArticle.practiceArea ? 1 : 0;
+        const bSame = b.practiceArea === activeArticle.practiceArea ? 1 : 0;
+        return bSame - aSame || b.citationsCount - a.citationsCount;
+      })
+      .slice(0, 3);
+  }, [activeArticle, recentPublished]);
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#080809] text-[#F5F5F5] font-primary">
+    <div className="min-h-screen flex flex-col bg-[#050505] text-[#F5F5F5]">
       <Header
         route={route}
-        recentArticles={articles.slice(0, 4)}
+        recentArticles={recentPublished}
         onNavigate={navigate}
       />
 
       <div className="flex-1">
-        {route.name === 'article' && (
+        {loadState === 'loading' && (
+          <main className="mx-auto max-w-[1280px] px-6 py-24 text-center">
+            <p className="text-[15px] text-[#A1A1AA]">Loading publications…</p>
+          </main>
+        )}
+
+        {loadState === 'error' && (
+          <main className="mx-auto max-w-[680px] px-6 py-20 text-center">
+            <h1 className="font-display text-[32px] text-[#F5F5F5]">Publications are unavailable</h1>
+            <p className="mt-3 text-[14px] text-[#A1A1AA]">
+              {loadError || 'The publications server returned an error.'} Try again in a moment.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-6 px-6 py-3 rounded-full fc-btn-primary text-[14px] font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </main>
+        )}
+
+        {loadState === 'ready' && (
           <>
-            {articleStatus === 'loading' && (
-              <div className="mx-auto max-w-[1280px] px-6 pt-16 pb-24 text-center">
-                <div className="mx-auto w-12 h-12 rounded-full border-2 border-[rgba(255,138,0,0.25)] border-t-[#FF8A00] animate-spin" />
-                <p className="mt-4 text-[14px] text-[#A1A1AA]">Loading publication…</p>
-              </div>
+            {route.name === 'home' && (
+              <HomeView
+                articles={articles}
+                initialAuthorFilter={authorFilter}
+                onClearAuthorFilter={() => setAuthorFilter(null)}
+                onShareArticle={setShareArticle}
+                onNavigate={navigate}
+              />
             )}
-            {articleStatus === 'not-found' && (
-              <div className="mx-auto max-w-[1280px] px-6 pt-16 pb-24 text-center">
-                <p className="text-[22px] font-semibold text-[#F5F5F5]">Article not found</p>
-                <p className="mt-2 text-[14px] text-[#A1A1AA]">{articleError}</p>
-                <button
-                  type="button"
-                  onClick={() => navigate({ name: 'home' })}
-                  className="mt-6 fc-btn-primary px-6 py-3 text-[14px] cursor-pointer"
-                >
-                  Back to Publications
-                </button>
-              </div>
+
+            {route.name === 'issues' && (
+              <IssuesView issues={SEED_ISSUES} articles={articles} onNavigate={navigate} />
             )}
-            {articleStatus === 'error' && (
-              <div className="mx-auto max-w-[1280px] px-6 pt-16 pb-24 text-center">
-                <p className="text-[22px] font-semibold text-[#F5F5F5]">Unable to load publication</p>
-                <p className="mt-2 text-[14px] text-[#A1A1AA]">{articleError}</p>
-                <button
-                  type="button"
-                  onClick={() => navigate({ name: 'home' })}
-                  className="mt-6 fc-btn-secondary px-6 py-3 text-[14px] cursor-pointer"
-                >
-                  Back to Publications
-                </button>
-              </div>
+
+            {route.name === 'authors' && (
+              <AuthorsView
+                authors={authors}
+                articles={articles}
+                onSelectAuthor={(authorId) => {
+                  setAuthorFilter(authorId);
+                  navigate({ name: 'home' });
+                  window.setTimeout(() => {
+                    document
+                      .getElementById('publications-feed')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }, 80);
+                }}
+              />
             )}
-            {article && articleStatus === 'ready' && (
+
+            {route.name === 'article' && activeArticle && (
               <ArticleReaderView
-                article={article}
+                article={activeArticle}
                 relatedArticles={relatedArticles}
                 onShareArticle={setShareArticle}
                 onNavigate={navigate}
               />
             )}
-          </>
-        )}
 
-        {route.name === 'home' && (
-          <>
-            {renderEmpty()}
-            {status === 'ready' && (
-              <HomeView
-                articles={articles}
-                initialAuthorFilter={authorFilter}
-                onClearAuthorFilter={clearAuthorFilter}
-                onShareArticle={setShareArticle}
-                onNavigate={navigate}
-              />
-            )}
-          </>
-        )}
-
-        {route.name === 'authors' && (
-          <>
-            {status === 'loading' ? (
-              <div className="mx-auto max-w-[1280px] px-6 pt-16 pb-24 text-center">
-                <div className="mx-auto w-12 h-12 rounded-full border-2 border-[rgba(255,138,0,0.25)] border-t-[#FF8A00] animate-spin" />
-                <p className="mt-4 text-[14px] text-[#A1A1AA]">Loading contributors…</p>
-              </div>
-            ) : (
-              <AuthorsView
-                authors={authors}
-                articles={articles}
-                onSelectAuthor={handleSelectAuthor}
-              />
+            {route.name === 'article' && !activeArticle && (
+              <main className="mx-auto max-w-[680px] px-4 py-20 text-center">
+                <h1 className="font-display text-[32px] text-[#F5F5F5]">Publication Not Found</h1>
+                <p className="mt-2 text-[14px] text-[#A1A1AA]">
+                  This link may point to an article that has been removed or not yet published.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate({ name: 'home' })}
+                  className="mt-6 px-6 py-3 rounded-full fc-btn-primary text-[14px] font-bold cursor-pointer"
+                >
+                  Browse Publications
+                </button>
+              </main>
             )}
           </>
         )}
       </div>
 
+      <Footer onNavigate={navigate} />
       <BottomNav route={route} onNavigate={navigate} />
 
       {shareArticle && (

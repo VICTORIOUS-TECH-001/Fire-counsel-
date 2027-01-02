@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import {
+  FileText,
   Filter,
   Search,
   Share2,
   X,
 } from 'lucide-react';
-import { Article, PortalRoute } from '../types';
+import { Article, ContentType, PortalRoute, PracticeArea } from '../types';
+import { PRACTICE_AREAS } from '../data/seedData';
 import { formatReadableDate } from '../utils/citations';
+import { formatFileSize } from '../utils/pdfStore';
 import { ArticleCover } from './ArticleCover';
 
 interface HomeViewProps {
@@ -17,8 +20,7 @@ interface HomeViewProps {
   onNavigate: (route: PortalRoute) => void;
 }
 
-type SortOption = 'newest' | 'views' | 'shortest';
-const ADMIN_URL = '/admin';
+type SortOption = 'newest' | 'citations' | 'shortest';
 
 export function HomeView({
   articles,
@@ -27,25 +29,22 @@ export function HomeView({
   onShareArticle,
   onNavigate,
 }: HomeViewProps) {
-  const [selectedArea, setSelectedArea] = useState<string>('All');
+  const [selectedArea, setSelectedArea] = useState<'All' | PracticeArea>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [formatFilter, setFormatFilter] = useState<'all' | ContentType>('all');
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
 
-  const published = useMemo(() => articles, [articles]);
-
-  const categories = useMemo(() => {
-    const seen = new Set<string>();
-    for (const article of articles) {
-      if (article.category) seen.add(article.category);
-    }
-    return [...seen].sort((a, b) => a.localeCompare(b));
-  }, [articles]);
+  const published = useMemo(
+    () => articles.filter((a) => a.status === 'published'),
+    [articles]
+  );
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = published.filter((art) => {
-      if (selectedArea !== 'All' && art.category !== selectedArea) return false;
+      if (selectedArea !== 'All' && art.practiceArea !== selectedArea) return false;
+      if (formatFilter !== 'all' && art.contentType !== formatFilter) return false;
       if (initialAuthorFilter && art.authorId !== initialAuthorFilter) return false;
       if (!q) return true;
       return (
@@ -53,18 +52,17 @@ export function HomeView({
         art.subtitle.toLowerCase().includes(q) ||
         art.abstract.toLowerCase().includes(q) ||
         art.authorName.toLowerCase().includes(q) ||
-        art.category.toLowerCase().includes(q) ||
-        art.keywords.some((k) => k.toLowerCase().includes(q)) ||
-        art.hashtags.some((tag) => tag.toLowerCase().includes(q))
+        art.practiceArea.toLowerCase().includes(q) ||
+        art.keywords.some((k) => k.toLowerCase().includes(q))
       );
     });
 
     return [...list].sort((a, b) => {
-      if (sortBy === 'views') return b.views - a.views;
+      if (sortBy === 'citations') return b.citationsCount - a.citationsCount;
       if (sortBy === 'shortest') return a.readTimeMinutes - b.readTimeMinutes;
       return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
     });
-  }, [published, selectedArea, initialAuthorFilter, searchQuery, sortBy]);
+  }, [published, selectedArea, formatFilter, initialAuthorFilter, searchQuery, sortBy]);
 
   const activeAuthorName = useMemo(() => {
     if (!initialAuthorFilter) return null;
@@ -73,6 +71,7 @@ export function HomeView({
 
   return (
     <main className="mx-auto max-w-[1280px] px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-16">
+      {/* Search Bar + Orange Funnel Filter Button */}
       <section aria-label="Search and filter articles">
         <div className="flex items-center gap-2.5 sm:gap-3">
           <div className="relative flex-1">
@@ -101,8 +100,33 @@ export function HomeView({
           </button>
         </div>
 
+        {/* Expandable Filter Panel */}
         {filterPanelOpen && (
           <div className="mt-3 rounded-[16px] border border-[rgba(255,255,255,0.1)] bg-[#101012] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12px] text-[#A1A1AA] mr-1">Format:</span>
+              {(
+                [
+                  { id: 'all', label: 'All Formats' },
+                  { id: 'article', label: 'Articles' },
+                  { id: 'pdf', label: 'PDF Briefs' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFormatFilter(opt.id)}
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
+                    formatFilter === opt.id
+                      ? 'fc-btn-primary !rounded-full'
+                      : 'bg-[#080809] border border-[rgba(255,255,255,0.09)] text-[#E7E7E7]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
             <div className="flex items-center gap-2">
               <label htmlFor="fc-sort-select" className="text-[12px] text-[#A1A1AA]">
                 Sort:
@@ -114,19 +138,20 @@ export function HomeView({
                 className="h-[36px] px-3 rounded-[10px] bg-[#080809] border border-[rgba(255,255,255,0.09)] text-[13px] text-[#F5F5F5] focus:border-[#FF8A00] focus:outline-none cursor-pointer"
               >
                 <option value="newest">Newest First</option>
-                <option value="views">Most Read</option>
+                <option value="citations">Most Cited</option>
                 <option value="shortest">Shortest Read</option>
               </select>
             </div>
           </div>
         )}
 
+        {/* Category Pills Row */}
         <div
           role="tablist"
           aria-label="Filter by legal topic"
           className="mt-4 flex items-center gap-2.5 overflow-x-auto pb-2 no-scrollbar"
         >
-          {(['All', ...categories] as const).map((area) => {
+          {(['All', ...PRACTICE_AREAS] as const).map((area) => {
             const active = selectedArea === area;
             return (
               <button
@@ -164,6 +189,7 @@ export function HomeView({
         )}
       </section>
 
+      {/* Articles & PDFs Publication Feed */}
       <section id="publications-feed" className="mt-6 sm:mt-8">
         <div className="flex items-center justify-between gap-3 mb-4">
           <h2 className="text-[18px] sm:text-[22px] font-bold text-[#F5F5F5]">
@@ -180,13 +206,15 @@ export function HomeView({
               No matching articles found
             </p>
             <p className="mt-1.5 text-[14px] text-[#A1A1AA]">
-              Try another category or search term — or post a new article from the Fire Counsel admin.
+              Try another category, search term, or format filter—or post a new article or PDF from
+              the Admin portal.
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedArea('All');
+                  setFormatFilter('all');
                   setSearchQuery('');
                   if (onClearAuthorFilter) onClearAuthorFilter();
                 }}
@@ -195,40 +223,55 @@ export function HomeView({
                 Reset Filters
               </button>
               <a
-                href={ADMIN_URL}
-                className="fc-btn-primary px-5 py-2.5 text-[13px] inline-flex items-center"
+                href="/admin.html#publications"
+                className="fc-btn-primary px-5 py-2.5 text-[13px] cursor-pointer"
               >
-                Fire Counsel Admin
+                Open Admin Portal
               </a>
             </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filteredArticles.map((art) => {
+              const isPdf = art.contentType === 'pdf';
+
               return (
                 <article
                   key={art.id}
                   className="group flex flex-col justify-between rounded-[18px] border border-[rgba(255,255,255,0.09)] bg-[#101012] overflow-hidden hover:border-[rgba(255,138,0,0.4)] transition-colors"
                 >
                   <div>
-                    <button
-                      type="button"
+                    <div
                       onClick={() => onNavigate({ name: 'article', slug: art.slug })}
-                      className="relative block w-full cursor-pointer"
-                      aria-label={`Open ${art.title}`}
+                      className="relative cursor-pointer"
                     >
                       <ArticleCover
-                        src={art.coverImage || undefined}
+                        src={art.coverImage}
                         alt={art.title}
-                        practiceArea={art.category}
+                        practiceArea={art.practiceArea}
                         aspectClass="aspect-[16/10]"
                       />
-                    </button>
+                      {isPdf && (
+                        <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#080809]/90 border border-[#FF8A00]/60 text-[11px] font-bold text-[#FFB02E]">
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>PDF</span>
+                          {art.pdf?.pageCount ? (
+                            <span className="text-[#D1D1D6] font-normal">
+                              · {art.pdf.pageCount}p
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
 
                     <div className="p-4 sm:p-5">
                       <div className="flex items-center justify-between gap-2 text-[12px] tabular-nums">
-                        <span className="font-semibold text-[#FF8A00]">{art.category}</span>
-                        <span className="text-[#777780]">{art.readTimeMinutes} min read</span>
+                        <span className="font-semibold text-[#FF8A00]">{art.practiceArea}</span>
+                        <span className="text-[#777780]">
+                          {isPdf && art.pdf?.fileSize
+                            ? formatFileSize(art.pdf.fileSize)
+                            : `${art.readTimeMinutes} min read`}
+                        </span>
                       </div>
 
                       <h3
@@ -258,7 +301,7 @@ export function HomeView({
                         onClick={() => onNavigate({ name: 'article', slug: art.slug })}
                         className="fc-btn-primary flex-1 h-[40px] !rounded-[12px] text-[13px] cursor-pointer"
                       >
-                        Read Article
+                        {isPdf ? 'Open PDF' : 'Read Article'}
                       </button>
 
                       <button
@@ -270,6 +313,7 @@ export function HomeView({
                       >
                         <Share2 className="w-4 h-4" />
                       </button>
+
 
                     </div>
                   </div>

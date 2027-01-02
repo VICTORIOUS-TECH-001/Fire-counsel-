@@ -907,7 +907,6 @@ export function createStudentWorkspaceRouter({
     "text/plain", "text/markdown", "text/csv", "application/pdf",
     "image/png", "image/jpeg", "image/webp", "image/gif"
   ]);
-  const ALLOWED_FLASHCARD_TTS_VOICES = new Set(["Kore", "Charon", "Puck", "Aoede"]);
 
   router.post("/flashcards/generate", async (req, res) => {
     try {

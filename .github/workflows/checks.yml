@@ -60,6 +60,14 @@ jobs:
             echo "The committed student workspace bundle is stale. Run: npm run build:student-workspace and commit the result."
             exit 1
           }
+      - run: npm --prefix publications-app ci --legacy-peer-deps
+      - name: Publications type-check and bundle is up to date
+        run: |
+          npm --prefix publications-app run lint
+          npm --prefix publications-app run build && git diff --exit-code -- publications || {
+            echo "The committed publications bundle is stale. Run: npm --prefix publications-app run build and commit the result."
+            exit 1
+          }
       - name: Browser regression tests
         run: bash tools/ci_check.sh browser npm run test:browser
       # A browser failure is only readable through the page it happened on: the
