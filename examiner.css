@@ -324,7 +324,7 @@ body.fc-examiner .ex-brand-copy small {
   display: block; margin: 0 0 8px; color: var(--text);
   font-size: 12px; font-weight: 700;
 }
-.ex-invite-form > div:first-of-type { display: flex; gap: 8px; }
+.ex-invite-form .ex-invite-email-row { display: flex; gap: 8px; }
 .ex-invite-form input {
   flex: 1; min-width: 0; padding: 11px 12px;
   border: 1px solid rgba(255, 255, 255, .13); border-radius: 10px;
@@ -340,6 +340,25 @@ body.fc-examiner .ex-brand-copy small {
 }
 .ex-invite-link strong { color: var(--text); }
 .ex-invite-link .ex-btn { margin: 6px 0; min-height: 32px; padding: 6px 10px; font-size: 11px; }
+.ex-candidate-results { display: grid; gap: 4px; margin: 6px 0 2px; }
+.ex-candidate-result {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  color: var(--text); font-size: 13px; text-align: left; cursor: pointer;
+}
+.ex-candidate-result:hover { border-color: rgba(255, 140, 26, .6); }
+.ex-candidate-result small { color: var(--faint); font-size: 11px; text-align: right; }
+.ex-candidate-selected { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.ex-candidate-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px;
+  border: 1px solid rgba(255, 140, 26, .55); border-radius: 999px;
+  background: rgba(255, 140, 26, .12); color: var(--text); font-size: 12px;
+}
+.ex-candidate-chip button {
+  display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer;
+}
+.ex-candidate-chip button:hover { color: #fff; background: rgba(255, 140, 26, .35); }
 
 /* ------------------------------------------------------------------- start */
 .ex-start-row { display: grid; gap: 9px; margin: 16px 0 4px; }

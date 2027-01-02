@@ -1473,13 +1473,82 @@ function initExaminer() {
 
   // --------------------------------------------------------------- boot
   function wireEvents() {
+    // Invite by name: search the student directory and pick people, so the
+    // examiner does not need to know a candidate's email. Their addresses are
+    // resolved by the server and never shown here.
+    const selectedCandidates = [];
+    let candidateSearchTimer = 0;
+    let candidateSearchSeq = 0;
+    let candidateResultsData = [];
+    const candidateSearchInput = $("#ex-candidate-search");
+    const candidateResults = $("#ex-candidate-results");
+    const candidateSelected = $("#ex-candidate-selected");
+    function renderSelectedCandidates() {
+      candidateSelected.innerHTML = selectedCandidates.map(candidate =>
+        `<span class="ex-candidate-chip">${escapeHTML(candidate.full_name)}<button type="button" data-remove-candidate="${escapeHTML(candidate.firebase_uid)}" aria-label="Remove ${escapeHTML(candidate.full_name)} from the invitation list">&times;</button></span>`
+      ).join("");
+    }
+    function renderCandidateResults(candidates, query) {
+      candidateResultsData = candidates;
+      if (!candidates.length) {
+        candidateResults.innerHTML = `<p class="ex-footnote">No student found for &ldquo;${escapeHTML(query)}&rdquo;. Check the spelling, or type their email below.</p>`;
+      } else {
+        candidateResults.innerHTML = candidates.map(candidate => {
+          const already = selectedCandidates.some(item => item.firebase_uid === candidate.firebase_uid);
+          const detail = [candidate.username ? `@${candidate.username}` : "", candidate.institution_name || "", already ? "added" : ""].filter(Boolean).join(" · ");
+          return `<button type="button" class="ex-candidate-result" data-candidate-uid="${escapeHTML(candidate.firebase_uid)}"${already ? " disabled" : ""}><strong>${escapeHTML(candidate.full_name)}</strong><small>${escapeHTML(detail)}</small></button>`;
+        }).join("");
+      }
+      candidateResults.hidden = false;
+    }
+    candidateSearchInput.addEventListener("input", () => {
+      clearTimeout(candidateSearchTimer);
+      const query = candidateSearchInput.value.trim();
+      if (query.length < 2) { candidateResults.hidden = true; candidateResults.innerHTML = ""; return; }
+      const seq = ++candidateSearchSeq;
+      candidateSearchTimer = setTimeout(async () => {
+        try {
+          const data = await examApi(`/candidate-search?q=${encodeURIComponent(query)}`);
+          if (seq !== candidateSearchSeq) return;
+          renderCandidateResults(data.candidates || [], query);
+        } catch (error) {
+          if (seq === candidateSearchSeq) toast(error.message);
+        }
+      }, 300);
+    });
+    candidateResults.addEventListener("click", event => {
+      const button = event.target.closest("[data-candidate-uid]");
+      if (!button || button.disabled) return;
+      const candidate = candidateResultsData.find(item => item.firebase_uid === button.dataset.candidateUid);
+      if (!candidate || selectedCandidates.some(item => item.firebase_uid === candidate.firebase_uid)) return;
+      selectedCandidates.push({ firebase_uid: candidate.firebase_uid, full_name: candidate.full_name });
+      renderSelectedCandidates();
+      candidateSearchInput.value = "";
+      candidateResults.hidden = true;
+      candidateResults.innerHTML = "";
+      candidateResultsData = [];
+      candidateSearchInput.focus();
+    });
+    candidateSelected.addEventListener("click", event => {
+      const button = event.target.closest("[data-remove-candidate]");
+      if (!button) return;
+      const index = selectedCandidates.findIndex(item => item.firebase_uid === button.dataset.removeCandidate);
+      if (index >= 0) selectedCandidates.splice(index, 1);
+      renderSelectedCandidates();
+    });
+
     $("#ex-invite-form").addEventListener("submit", async event => {
       event.preventDefault();
       const emails = $("#ex-invite-emails").value.split(/[;,\s]+/).map(value => value.trim()).filter(Boolean);
+      const studentUids = selectedCandidates.map(candidate => candidate.firebase_uid);
+      if (!emails.length && !studentUids.length) {
+        toast("Search for a student by name above, or type at least one candidate email.");
+        return;
+      }
       const button = $("#ex-invite-form button[type=submit]");
       button.disabled = true;
       try {
-        const data = await examApi(`/${serverExam.id}/invitations`, "POST", { emails });
+        const data = await examApi(`/${serverExam.id}/invitations`, "POST", { emails, student_uids: studentUids });
         const links = $("#ex-invite-links");
         links.hidden = false;
         links.innerHTML = `<p class="ex-footnote">A new link replaces the earlier link for that email; the earlier link stops working.</p>` + data.invitations.map(item => {
@@ -1489,8 +1558,10 @@ function initExaminer() {
         for (const item of data.invitations) {
           if (item?.invitee_email && !invitedEmails.includes(item.invitee_email)) invitedEmails.push(item.invitee_email);
         }
+        selectedCandidates.length = 0;
+        renderSelectedCandidates();
         void renderParticipants();
-        toast("Single-use invitation links created. Share each link with the invited email account.");
+        toast("Single-use invitation links created. Each candidate also receives their link by email when mail is configured — or share each link with the invited account.");
       } catch (error) { toast(error.message); }
       finally { button.disabled = false; }
     });
@@ -1498,6 +1569,8 @@ function initExaminer() {
     $("#ex-invite-links").addEventListener("click", event => {
       const button = event.target.closest("[data-reinvite]");
       if (!button) return;
+      selectedCandidates.length = 0;
+      renderSelectedCandidates();
       $("#ex-invite-emails").value = button.dataset.reinvite || "";
       $("#ex-invite-form").requestSubmit();
     });

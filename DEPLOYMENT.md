@@ -14,7 +14,8 @@ Owner checklist:
 2. Under **Authentication → Settings → Authorized domains**, add the actual website hostname (no scheme/path/port).
 3. Supply the public Web `apiKey` in `firebase/firebase-config.mjs`; never put a service-account/private key there. Configure the backend's matching `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON` privately.
 4. Before disabling other providers or rolling out the enforcement, confirm that the administrator can sign in with Google using the **existing Firebase UID/admin claim**. Recover/link any password-only legacy account through a trusted owner-controlled process; do not delete/recreate accounts or grant admin based only on a matching email.
-5. Disable **Email/Password** and any other unused sign-in providers in Firebase. Removing this app's form does not change Firebase Console settings.
+5. Keep **Google** and **Email/Password** enabled in Firebase. Disable any other unused sign-in providers (anonymous, custom, phone) in Firebase Console; changing providers in code does not change the Console settings.
+6. Set **one** mail transport so password-reset and exam-invitation emails actually arrive: either `RESEND_API_KEY` (recommended) with `FIRE_COUNSEL_FROM` set to a sender on a **verified Resend domain** — without a verified domain Resend only delivers to the account owner's own address — or the `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` set. With neither configured, invitations and admin password resets still work, but the links are only shown in the Examiner/Admin Studio for the examiner or administrator to pass on manually.
 
 For the full provider/domain/MFA guide, see [firebase/README.md](firebase/README.md).
 

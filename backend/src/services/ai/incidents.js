@@ -12,9 +12,11 @@
 // provider names, upstream reasons and stack traces never reach the browser.
 //
 // Email is best-effort and dependency-free: it uses the Resend HTTPS API
-// (RESEND_API_KEY) or SMTP (SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS /
-// SMTP_FROM, with optional SMTP_SECURE). With neither configured the incident is
-// still stored and logged, so nothing is lost.
+// (RESEND_API_KEY, sender FIRE_COUNSEL_FROM/MAIL_FROM/AI_ALERT_FROM) or SMTP
+// (SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / SMTP_FROM, with optional
+// SMTP_SECURE). This transport also sends student-facing mail (admin-sent
+// password resets, exam invitation links via deliverEmailTo). With neither
+// configured the incident is still stored and logged, so nothing is lost.
 
 const ORIGIN_LABELS = {
   provider: "AI/search provider",
@@ -140,7 +142,7 @@ async function sendWithResend(env, to, mail, fetchImpl) {
   const response = await fetchImpl("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.RESEND_API_KEY}` },
-    body: JSON.stringify({ from: env.AI_ALERT_FROM || "Fire Counsel Ai <onboarding@resend.dev>", to, subject: mail.subject, text: mail.text, html: mail.html })
+    body: JSON.stringify({ from: env.FIRE_COUNSEL_FROM || env.MAIL_FROM || env.AI_ALERT_FROM || "Fire Counsel Ai <onboarding@resend.dev>", to, subject: mail.subject, text: mail.text, html: mail.html })
   });
   if (!response.ok) throw new Error(`Resend rejected the alert email (HTTP ${response.status}).`);
   return true;
@@ -246,6 +248,11 @@ async function sendWithSmtp(env, to, mail) {
   } finally {
     socket.destroy();
   }
+}
+
+/** True when a mail transport (Resend or SMTP) is configured in the environment. */
+export function mailTransportConfigured(env = process.env) {
+  return Boolean(String(env.RESEND_API_KEY || "").trim() || String(env.SMTP_HOST || "").trim());
 }
 
 /** Sends an email to explicit recipients via Resend/SMTP. Returns the delivery
