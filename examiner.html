@@ -305,9 +305,13 @@
 
       <section class="ex-invite-card ex-invite-manage">
         <form id="ex-invite-form" class="ex-invite-form" hidden>
-          <label for="ex-invite-emails">Invite candidates by verified email</label>
-          <div><input id="ex-invite-emails" type="text" autocomplete="off" placeholder="student@example.com, another@example.com"><button class="ex-btn" type="submit">Create invite links</button></div>
-          <p class="ex-footnote">Links are single-use and only the matching verified Google account can accept.</p>
+          <label for="ex-candidate-search">Invite candidates by name</label>
+          <input id="ex-candidate-search" type="search" autocomplete="off" placeholder="Type a student's name, e.g. Adaeze Okafor">
+          <div id="ex-candidate-results" class="ex-candidate-results" hidden></div>
+          <div id="ex-candidate-selected" class="ex-candidate-selected"></div>
+          <label for="ex-invite-emails">…or type verified emails</label>
+          <div class="ex-invite-email-row"><input id="ex-invite-emails" type="text" autocomplete="off" placeholder="student@example.com, another@example.com"><button class="ex-btn" type="submit">Create invite links</button></div>
+          <p class="ex-footnote">Links are single-use, emailed to each candidate when mail is configured, and only the matching verified account can accept.</p>
           <div id="ex-invite-links" class="ex-invite-links" hidden></div>
         </form>
       </section>

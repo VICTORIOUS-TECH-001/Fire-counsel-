@@ -25,6 +25,13 @@ async function fixture(t, currentUid = UID, currentEmail = `${currentUid}@exampl
   await db.exec(await readFile(new URL("../migrations/011_synchronized_exam_schedule.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/012_synchronized_exam_host_start.sql", import.meta.url), "utf8"));
   if (applyMarkingMigration) await db.exec(await readFile(new URL("../migrations/013_persistent_exam_marking_jobs.sql", import.meta.url), "utf8"));
+  // Minimal student directory for candidate name search. Real deployments use
+  // the full app_users/institution_memberships schema from the migrations.
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS app_users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), firebase_uid text UNIQUE NOT NULL, email text UNIQUE NOT NULL, full_name text NOT NULL, username text, preferred_name text, account_status text NOT NULL DEFAULT 'active');
+    CREATE TABLE IF NOT EXISTS universities (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL);
+    CREATE TABLE IF NOT EXISTS institution_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE, university_id uuid REFERENCES universities(id) ON DELETE SET NULL, joined_at timestamptz NOT NULL DEFAULT NOW());
+  `);
   if (autoMarking) {
     await db.exec(`
       CREATE TABLE ai_settings (key text PRIMARY KEY, value jsonb NOT NULL);
@@ -493,6 +500,80 @@ test("a throwing invitation emailer cannot fail or delay invitation creation", a
   const issued = await call(`/${created.body.data.exam.id}/invitations`, "POST", { emails: ["candidate@example.test"] });
   assert.equal(issued.status, 201);
   assert.equal(issued.body.data.invitations.length, 1);
+});
+
+async function seedStudents(db) {
+  await db.exec(`
+    INSERT INTO universities (id, name) VALUES ('00000000-0000-4000-8000-0000000000aa', 'University of Lagos');
+    INSERT INTO app_users (firebase_uid, email, full_name, username, account_status) VALUES
+      ('student-1', 'student-1@example.test', 'Exam Owner', 'owner', 'active'),
+      ('candidate-uid', 'candidate@example.test', 'Adaeze Okafor', 'adaeze', 'active'),
+      ('second-uid', 'second@example.test', 'Bola Adeyemi', 'bola', 'active'),
+      ('suspended-uid', 'ada.suspended@example.test', 'Ada Suspended', 'ada2', 'suspended');
+    INSERT INTO institution_memberships (user_id, university_id)
+      SELECT id, '00000000-0000-4000-8000-0000000000aa' FROM app_users WHERE firebase_uid = 'candidate-uid';
+  `);
+}
+
+test("candidate search finds students by name without exposing their emails", async t => {
+  const { call, db } = await fixture(t);
+  await seedStudents(db);
+  const found = await call("/candidate-search?q=ADA");
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.body.data.candidates.map(candidate => candidate.firebase_uid), ["candidate-uid"]);
+  assert.equal(found.body.data.candidates[0].full_name, "Adaeze Okafor");
+  assert.equal(found.body.data.candidates[0].institution_name, "University of Lagos");
+  assert.doesNotMatch(JSON.stringify(found.body), /candidate@example\.test|ada\.suspended@example\.test/, "email addresses are never exposed to the searcher");
+  assert.equal((await call("/candidate-search?q=a")).body.data.candidates.length, 0, "one letter is too little to search");
+  assert.deepEqual((await call("/candidate-search?q=exam")).body.data.candidates, [], "your own account never appears in results");
+  const byUsername = await call("/candidate-search?q=bola");
+  assert.deepEqual(byUsername.body.data.candidates.map(candidate => candidate.full_name), ["Bola Adeyemi"]);
+});
+
+test("an invitation issued by searched student uid reaches that student's email and can be accepted", async t => {
+  const emailed = [];
+  const { call, db, setIdentity } = await fixture(t, UID, undefined, {
+    invitationEmailer: async ({ invitations }) => { emailed.push(...invitations.map(item => item.invitee_email)); }
+  });
+  await seedStudents(db);
+  const created = await call("/from-ai-message", "POST", { message_id: "1" });
+  const examId = created.body.data.exam.id;
+  const issued = await call(`/${examId}/invitations`, "POST", { student_uids: ["candidate-uid"] });
+  assert.equal(issued.status, 201, JSON.stringify(issued.body));
+  assert.equal(issued.body.data.invitations[0].invitee_email, "candidate@example.test");
+  for (let i = 0; i < 50 && !emailed.length; i++) await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(emailed, ["candidate@example.test"], "the link is emailed to the searched student's account address");
+  const token = new URL(issued.body.data.invitations[0].invite_path, "http://local/").searchParams.get("invite");
+  setIdentity("candidate-uid", "candidate@example.test");
+  assert.equal((await call("/invitations/accept", "POST", { token })).status, 200);
+});
+
+test("unknown, suspended, self, or empty student selections cannot be invited", async t => {
+  const { call, db } = await fixture(t);
+  await seedStudents(db);
+  const created = await call("/from-ai-message", "POST", { message_id: "1" });
+  const examId = created.body.data.exam.id;
+  const unknown = await call(`/${examId}/invitations`, "POST", { student_uids: ["nobody-uid"] });
+  assert.deepEqual([unknown.status, unknown.body.code], [400, "STUDENT_NOT_FOUND"]);
+  const suspended = await call(`/${examId}/invitations`, "POST", { student_uids: ["suspended-uid"] });
+  assert.equal(suspended.body.code, "STUDENT_NOT_FOUND");
+  const self = await call(`/${examId}/invitations`, "POST", { student_uids: [UID] });
+  assert.deepEqual([self.status, self.body.code], [400, "INVITATION_SELF_NOT_ALLOWED"]);
+  assert.equal((await call(`/${examId}/invitations`, "POST", {})).status, 400, "at least one candidate is required");
+});
+
+test("typed emails and searched students are combined once when they are the same person", async t => {
+  const { call, db } = await fixture(t);
+  await seedStudents(db);
+  const created = await call("/from-ai-message", "POST", { message_id: "1" });
+  const issued = await call(`/${created.body.data.exam.id}/invitations`, "POST", {
+    emails: ["candidate@example.test"], student_uids: ["candidate-uid", "second-uid"]
+  });
+  assert.equal(issued.status, 201, JSON.stringify(issued.body));
+  assert.deepEqual(
+    issued.body.data.invitations.map(item => item.invitee_email).sort(),
+    ["candidate@example.test", "second@example.test"]
+  );
 });
 
 test("the server finalizes saved answers at deadline and rejects late answer writes", async t => {

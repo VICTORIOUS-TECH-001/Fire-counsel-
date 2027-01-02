@@ -374,17 +374,74 @@ export function createExamRouter({ poolProvider = getPool, verifyToken = verifyF
     return { invitations, alreadyAccepted };
   }
 
+  // Find students to invite by name, so an examiner does not need to know a
+  // candidate's email address. Returns display details only (name, username,
+  // institution) — never the email address — so the directory cannot be
+  // harvested for addresses; invitations are issued by firebase_uid and the
+  // address is resolved server-side. The caller's own account never appears.
+  router.get("/candidate-search", async (req, res) => {
+    if (!req.user.emailVerified) return res.status(403).json({ error: "Verify your email before searching for candidates.", code: "EMAIL_NOT_VERIFIED" });
+    const query = String(req.query.q || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    if (query.length < 2) return res.json({ data: { candidates: [] } });
+    try {
+      const like = `%${query.replace(/[%_\\]/g, "\\$&")}%`;
+      const found = await database().query(
+        `SELECT u.firebase_uid, u.full_name, u.username, w.name AS institution_name
+           FROM app_users u
+           LEFT JOIN institution_memberships m ON m.id = (
+             SELECT m2.id FROM institution_memberships m2
+              WHERE m2.user_id = u.id ORDER BY m2.joined_at DESC LIMIT 1)
+           LEFT JOIN universities w ON w.id = m.university_id
+          WHERE u.account_status = 'active'
+            AND u.firebase_uid <> $1
+            AND (u.full_name ILIKE $2 ESCAPE '\\'
+              OR u.preferred_name ILIKE $2 ESCAPE '\\'
+              OR u.username ILIKE $2 ESCAPE '\\')
+          ORDER BY u.full_name ASC
+          LIMIT 10`, [req.user.uid, like]);
+      return res.json({ data: { candidates: found.rows } });
+    } catch (error) { return sendError(res, error); }
+  });
+
   router.post("/:examId/invitations", async (req, res) => {
     if (!req.user.emailVerified) return res.status(403).json({ error: "Verify your email before creating examination invitations.", code: "EMAIL_NOT_VERIFIED" });
-    const raw = req.body?.emails;
-    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 50) return res.status(400).json({ error: "Provide between one and fifty candidate email addresses.", code: "INVITATION_LIST_INVALID" });
-    const emails = [...new Set(raw.map(value => String(value || "").trim().toLowerCase()))];
-    if (emails.length !== raw.length || emails.some(email => email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return res.status(400).json({ error: "Invitation emails must be valid and unique.", code: "INVITATION_EMAIL_INVALID" });
+    const raw = Array.isArray(req.body?.emails) ? req.body.emails : [];
+    const rawUids = Array.isArray(req.body?.student_uids) ? req.body.student_uids : [];
+    if ((!raw.length && !rawUids.length) || raw.length + rawUids.length > 50) {
+      return res.status(400).json({ error: "Provide between one and fifty candidates, by email address or by searching for their name.", code: "INVITATION_LIST_INVALID" });
+    }
+    const typedEmails = [...new Set(raw.map(value => String(value || "").trim().toLowerCase()))];
+    if (typedEmails.length !== raw.length || typedEmails.some(email => email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return res.status(400).json({ error: "Invitation emails must be valid and unique.", code: "INVITATION_EMAIL_INVALID" });
+    const studentUids = [...new Set(rawUids.map(value => String(value || "").trim()).filter(Boolean))];
+    if (studentUids.length !== rawUids.length || studentUids.some(uid => uid.length > 255)) {
+      return res.status(400).json({ error: "The selected students are invalid. Search for them by name again.", code: "INVITATION_LIST_INVALID" });
+    }
+    if (studentUids.includes(req.user.uid)) {
+      return res.status(400).json({ error: "You cannot invite yourself. Choose the candidates you are inviting.", code: "INVITATION_SELF_NOT_ALLOWED" });
+    }
     try {
       if (!UUID_RE.test(req.params.examId)) throw httpError(404, "EXAM_NOT_FOUND", "Examination not found.");
       const db = database();
       const exam = await db.query("SELECT id, title FROM exams WHERE id=$1 AND owner_uid=$2 AND expires_at>NOW()", [req.params.examId, req.user.uid]);
       if (!exam.rowCount) throw httpError(404, "EXAM_NOT_FOUND", "Only the examination owner can invite candidates.");
+      // Students picked from the name search are resolved to their account
+      // emails here, server-side, so their addresses never reach the browser.
+      let searchedEmails = [];
+      if (studentUids.length) {
+        const found = await db.query(
+          "SELECT firebase_uid, email FROM app_users WHERE firebase_uid = ANY($1) AND account_status = 'active'",
+          [studentUids]
+        );
+        const usable = found.rows.filter(row => {
+          const email = String(row.email || "").trim().toLowerCase();
+          return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        });
+        if (usable.length !== studentUids.length) {
+          throw httpError(400, "STUDENT_NOT_FOUND", "One or more selected students could not be found. Search for them by name again and select them fresh.");
+        }
+        searchedEmails = usable.map(row => String(row.email).trim().toLowerCase());
+      }
+      const emails = [...new Set([...typedEmails, ...searchedEmails])];
       const { invitations, alreadyAccepted } = await issueInvitations(db, req.params.examId, req.user.uid, emails);
       // Best-effort phone push: invited students who enabled notifications get
       // a browser push on their device. Never delays or fails the invites.
