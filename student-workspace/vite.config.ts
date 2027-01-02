@@ -100,6 +100,8 @@ export default defineConfig({
    * relative import outside the package is bundled like any other.
    */
   server: {
+    // Arena's live preview is reached through a generated preview hostname.
+    allowedHosts: true,
     fs: {
       allow: [rootDir, repoDir],
     },

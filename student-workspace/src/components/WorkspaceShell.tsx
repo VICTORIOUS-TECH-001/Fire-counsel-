@@ -82,7 +82,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F6F5F2] dark:bg-[#040406] glass-tile-canvas text-[#141416] dark:text-[#F4F3F0] transition-colors">
+    <div className="min-h-screen flex bg-[#F6F5F2] dark:bg-[#040406] glass-tile-canvas text-[#141416] dark:text-[#F4F3F0] transition-colors max-lg:bg-[#0B0D17] max-lg:text-[#F4F3F0]">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-neutral-200 dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#08090C]/90 dark:backdrop-blur-xl sticky top-0 h-screen">
         <div className="px-5 py-5 flex items-center gap-3 border-b border-neutral-200 dark:border-white/[0.06]">
@@ -313,7 +313,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 h-14 lg:h-16 border-b border-neutral-200 dark:border-white/[0.08] bg-white/90 dark:bg-[#07080B]/85 backdrop-blur-xl px-4 lg:px-8 flex items-center justify-between gap-4">
+        <header className={`${activeTab === 'overview' ? 'hidden lg:flex' : 'flex'} sticky top-0 z-30 h-14 lg:h-16 border-b border-neutral-200 dark:border-white/[0.08] bg-white/90 dark:bg-[#07080B]/85 backdrop-blur-xl px-4 lg:px-8 items-center justify-between gap-4`}>
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               type="button"
@@ -407,13 +407,19 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-8 max-w-[1400px] w-full mx-auto">
+        <main
+          className={
+            activeTab === 'overview'
+              ? 'flex-1 w-full min-w-0 px-0 py-0 max-w-[1400px] mx-auto lg:px-8 lg:py-5 lg:pb-8'
+              : 'flex-1 px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-8 max-w-[1400px] w-full mx-auto'
+          }
+        >
           {children}
         </main>
 
         {/* Mobile Bottom Tab Bar (new Fire Counsel student dashboard concept) */}
         <nav
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-white/95 dark:bg-[#0B0B0E]/95 backdrop-blur-md border-t border-neutral-200 dark:border-white/[0.08] grid grid-cols-5 items-stretch"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-[54px] rounded-t-[22px] bg-[#24222C] border-t border-[#0B0A10] grid grid-cols-5 items-stretch"
           aria-label="Mobile quick navigation"
         >
           {[
@@ -431,8 +437,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 type="button"
                 onClick={() => handleNav(tab.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-semibold leading-[1.1] transition-colors ${
-                  active ? 'text-[#FF8C1A] dark:text-[#FF8C1A]' : 'text-neutral-500 dark:text-neutral-400'
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[9px] font-semibold leading-[1.1] transition-colors ${
+                  active ? 'text-[#F39131]' : 'text-[#8B8D98] hover:text-[#D28E4B]'
                 }`}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 2} />
