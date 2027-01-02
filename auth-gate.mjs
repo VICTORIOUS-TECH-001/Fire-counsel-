@@ -7,7 +7,7 @@ import {
 
 export const AUTH_GATE_SESSION_KEY = "fire-counsel-auth-gate-v2";
 
-/** A known non-Google session never unlocks, even with a past offline marker. */
+/** A known unsupported session never unlocks, even with a past offline marker. */
 export function resolveGateAccess({ user, googleSession = false, authReady, hadSession, allowOffline = true }) {
   if (user) return googleSession ? "unlocked" : "locked";
   if (authReady) return "locked";
@@ -16,7 +16,7 @@ export function resolveGateAccess({ user, googleSession = false, authReady, hadS
 
 const AUTH_IMPORT_TIMEOUT_MS = 8_000;
 
-// Registration completion is decided by the server. A signed-in Google student whose
+// Registration completion is decided by the server. A signed-in student whose
 // registration is unfinished is sent to /complete-profile from every private
 // student page, and comes back to the page they asked for once it is saved. An
 // unreachable, unconfigured or disabled profile API cannot answer, and never
@@ -37,12 +37,12 @@ async function enforceRegistration(authClient, user, returnTo) {
 }
 
 const MESSAGES = {
-  locked: "This page is private. Sign in with your FIRE COUNSEL Ai Google account to open it, there is no preview without an account.",
-  offlineLocked: "Sign-in is unavailable and this browser has not unlocked the app with Google before. Connect and sign in once; after that offline features work locally.",
+  locked: "This page is private. Sign in to your FIRE COUNSEL Ai account (Google or email and password) to open it, there is no preview without an account.",
+  offlineLocked: "Sign-in is unavailable and this browser has not unlocked the app before. Connect and sign in once; after that offline features work locally.",
   offlineUnlocked: "Offline mode, previously loaded features remain available. Sign-in-only features wait for the connection."
 };
 
-// Private pages: the gate unlocks only for a verified Google sign-in.
+// Private pages: the gate unlocks only for a verified Google or password sign-in.
 export const GATED_PAGES = new Set([
   "ai.html", "examiner.html", "library.html",
   "exam-results.html", "sas.html", "admin.html", "smas.html"
@@ -145,7 +145,8 @@ function boot() {
         }
         apply("pending");
         try {
-          const googleSession = await authClient.hasGoogleSession(user);
+          const checkSession = authClient.hasAccountSession ?? authClient.hasGoogleSession;
+          const googleSession = await checkSession(user);
           if (current !== revision) return; // A late token cannot undo sign-out.
           if (googleSession) remember(user); else forget();
           const access = resolveGateAccess({ user, googleSession, authReady: true, hadSession: false });

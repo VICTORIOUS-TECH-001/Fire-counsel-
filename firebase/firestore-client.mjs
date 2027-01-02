@@ -25,7 +25,7 @@ async function requireUser({ admin = false } = {}) {
   const { getAuth } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js");
   const auth = getAuth(firebaseApp);
   const user = auth.currentUser;
-  if (!user) throw new Error("Your Firebase sign-in is no longer active. Sign in again with Google, then retry.");
+  if (!user) throw new Error("Your Firebase sign-in is no longer active. Sign in again, then retry.");
   const assertSession = () => {
     if (auth.currentUser !== user) throw new Error("Your session changed. Sign in again, then retry with the current account.");
   };
@@ -33,13 +33,13 @@ async function requireUser({ admin = false } = {}) {
   // one refresh before publishing; the API independently verifies this token.
   const { claims } = await user.getIdTokenResult(admin);
   assertSession();
-  if (claims.firebase?.sign_in_provider !== "google.com") throw new Error("Sign in with Google again before saving to Firebase.");
-  if (admin && claims.admin !== true) throw new Error('This Google account has no server-issued admin claim. Use "Make this account the administrator" in Admin sign-in (the verified account must be in Render ADMIN_EMAILS), then retry. Publishing rules alone does not grant this claim.');
+  if (!["google.com", "password"].includes(claims.firebase?.sign_in_provider)) throw new Error("Sign in with Google or your email and password again before saving to Firebase.");
+  if (admin && claims.admin !== true) throw new Error('This account has no server-issued admin claim. Use "Make this account the administrator" in Admin sign-in (the verified account must be in Render ADMIN_EMAILS), then retry. Publishing rules alone does not grant this claim.');
   return { db, user, claims, assertSession };
 }
 
 export function firestoreErrorText(error) {
-  if (error?.code === "permission-denied") return "Firestore refused this request. Check the deployed Firestore rules in the matching Firebase project and the document fields. Publishing needs a Google session with admin: true; a student page needs its owner or an admin.";
+  if (error?.code === "permission-denied") return "Firestore refused this request. Check the deployed Firestore rules in the matching Firebase project and the document fields. Publishing needs a verified session with admin: true; a student page needs its owner or an admin.";
   if (error?.code === "unauthenticated") return "Sign in again - Firebase did not accept the current session.";
   if (["unavailable", "deadline-exceeded", "resource-exhausted"].includes(error?.code)) return "Firestore could not be reached right now. Check the connection and try again.";
   if (error?.code === "not-found") return "That Firestore document does not exist.";

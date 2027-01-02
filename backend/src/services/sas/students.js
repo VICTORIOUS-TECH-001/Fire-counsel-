@@ -209,6 +209,73 @@ export async function studentDetail(db, firebaseUid) {
   })) };
 }
 
+const quoteIdent = (name) => `"${String(name).replaceAll('"', '""')}"`;
+
+/**
+ * Wipe one student account from Neon so they can start a fresh sign-up.
+ * Rows owned by the student's firebase_uid are deleted across every schema,
+ * foreign keys into app_users are settled per their delete rule, and finally
+ * the app_users row itself (which cascades memberships, roles and the legacy
+ * connection-metadata row). SAS audit rows are kept: they record that an
+ * administrator performed the wipe, never the student's content.
+ * Runs on the caller's client/transaction when one is supplied.
+ */
+export async function wipeStudentAccount(db, firebaseUid) {
+  const account = (await db.query(
+    "SELECT id, email FROM app_users WHERE firebase_uid = $1", [firebaseUid]
+  )).rows[0];
+  if (!account) throw new RegistrationError(404, "Student not found.", "NOT_FOUND");
+  const deleted = {};
+
+  const owned = await db.query(
+    `SELECT table_schema, table_name, column_name FROM information_schema.columns
+      WHERE column_name = 'firebase_uid'
+        AND table_schema NOT IN ('pg_catalog', 'information_schema')
+        AND NOT (table_schema = 'public' AND table_name = 'app_users')`
+  );
+  for (const { table_schema: schema, table_name: table, column_name: column } of owned.rows) {
+    try {
+      const result = await db.query(
+        `DELETE FROM ${quoteIdent(schema)}.${quoteIdent(table)} WHERE ${quoteIdent(column)} = $1`, [firebaseUid]
+      );
+      if (result.rowCount) deleted[`${schema}.${table}`] = result.rowCount;
+    } catch (error) {
+      if (!["42P01", "42703"].includes(error?.code)) throw error;
+    }
+  }
+
+  const fks = await db.query(
+    `SELECT tc.table_schema, tc.table_name, kcu.column_name, rc.delete_rule
+       FROM information_schema.table_constraints tc
+       JOIN information_schema.key_column_usage kcu
+         ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
+       JOIN information_schema.constraint_column_usage ccu
+         ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
+       JOIN information_schema.referential_constraints rc
+         ON rc.constraint_name = tc.constraint_name AND rc.constraint_schema = tc.table_schema
+      WHERE tc.constraint_type = 'FOREIGN KEY'
+        AND ccu.table_schema = 'public' AND ccu.table_name = 'app_users' AND ccu.column_name = 'id'`
+  );
+  for (const fk of fks.rows) {
+    // ON DELETE CASCADE rows disappear with the app_users row below.
+    if (fk.delete_rule === "CASCADE") continue;
+    const target = `${quoteIdent(fk.table_schema)}.${quoteIdent(fk.table_name)}`;
+    try {
+      if (fk.delete_rule === "SET NULL") {
+        await db.query(`UPDATE ${target} SET ${quoteIdent(fk.column_name)} = NULL WHERE ${quoteIdent(fk.column_name)} = $1`, [account.id]);
+      } else {
+        const result = await db.query(`DELETE FROM ${target} WHERE ${quoteIdent(fk.column_name)} = $1`, [account.id]);
+        if (result.rowCount) deleted[target] = (deleted[target] || 0) + result.rowCount;
+      }
+    } catch (error) {
+      if (!["42P01", "42703"].includes(error?.code)) throw error;
+    }
+  }
+
+  await db.query("DELETE FROM app_users WHERE id = $1", [account.id]);
+  return { id: account.id, email: account.email, deleted };
+}
+
 /** CSV export of the permitted directory fields (never private identifiers beyond name/email). */
 export function studentsCsv(rows) {
   const header = ["full_name", "username", "email", "institution", "level", "plan", "profile_completed", "account_status", "created_at"];

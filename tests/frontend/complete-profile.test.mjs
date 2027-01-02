@@ -108,16 +108,15 @@ test("account and profile entry points link to the complete-profile registration
   assert.ok(existsSync(resolve(root, "tests/browser/sas-registration.spec.mjs")), "quick card spec still present");
 });
 
-test("an account registered to another browser is explained, never transferred", () => {
-  assert.match(mjs, /if \(profile\.body\.code === "INSTALLATION_MISMATCH"\) return explainInstallationMismatch\(profile\.body\.error\);/,
-    "the denial is recognised before any form is drawn");
-  assert.match(mjs, /function explainInstallationMismatch\(message\) \{[\s\S]*?\$\("cp-form"\)\.hidden = true;/,
-    "no form is left open that could not be saved");
-  assert.match(mjs, /ask a FIRE COUNSEL Ai administrator to reset your registered browser/,
-    "the student is told who can release the account");
-  assert.match(mjs, /"error", "INSTALLATION_MISMATCH"/, "the status carries the server's code");
+test("accounts are cloud-backed: no browser registration step and no mismatch trap", () => {
+  assert.doesNotMatch(mjs, /INSTALLATION_MISMATCH"\) return explainInstallationMismatch/, "a legacy mismatch never traps the student");
+  assert.doesNotMatch(mjs, /function explainInstallationMismatch/, "the mismatch explanation is gone");
+  assert.doesNotMatch(mjs, /askForInstallation|cp-install-save|register this browser/i, "no browser-registration step remains");
+  assert.match(mjs, /createCloudProfile\(\)/, "new students get a cloud profile automatically");
+  assert.match(mjs, /method: "POST", body: JSON\.stringify\(\{\}\)/, "profile creation sends no browser marker or policy");
+  const html = read("complete-profile.html");
+  assert.doesNotMatch(html, /cp-install|Register this browser/i, "the register-this-browser panel is removed");
   assert.match(mjs, /el\.setAttribute\("data-code", code\)/, "the code is on the page for assistive tools and tests");
-  assert.doesNotMatch(mjs, /method: "PATCH"/, "the page never rebinds an installation on its own");
 });
 
 test("student profiles are enabled for production, migration 001 is in APPLY, and Terms & Privacy pages are live", () => {

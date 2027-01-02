@@ -1,4 +1,4 @@
-// Promotional links only. The destination's existing Google/offline UI gate
+// Promotional links only. The destination's existing sign-in/offline UI gate
 // and independent server token/Premium checks remain the access boundaries.
 export const AI_DESTINATION = "./ai";
 export const AI_SIGNIN = "./auth?next=ai";
@@ -22,7 +22,7 @@ export function resolveAIEntry(client, { signal } = {}) {
       unsubscribe = client.onIdTokenChanged(client.firebaseAuth, user => {
         const current = ++revision;
         if (!user) { finish(AI_SIGNIN); return; }
-        Promise.resolve().then(() => client.hasGoogleSession(user)).then(google => {
+        Promise.resolve().then(() => (client.hasAccountSession ?? client.hasGoogleSession)(user)).then(google => {
           finish(google && current === revision && client.firebaseAuth.currentUser === user ? AI_DESTINATION : AI_SIGNIN);
         }, error => finish(null, error));
       }, error => finish(null, error));
@@ -45,7 +45,7 @@ function boot(section) {
     const controller = new AbortController();
     pending = controller;
     section.setAttribute("aria-busy", "true");
-    status.textContent = "Checking Google sign-in…";
+    status.textContent = "Checking your sign-in…";
     let destination = AI_DESTINATION;
     // Bound a stalled SDK/network read, not a delay before navigation. On any
     // unavailable check, the unchanged app gate handles its own offline policy.
@@ -62,12 +62,12 @@ function boot(section) {
           cancelled
         ]);
       }
-    } catch { /* Never unlock here; the destination checks Google/offline state. */ }
+    } catch { /* Never unlock here; the destination checks sign-in/offline state. */ }
     finally { clearTimeout(timeout); controller.signal.removeEventListener("abort", abortCheck); }
     if (pending !== controller) return; // pagehide cancelled a stale navigation
     pending = null;
     section.removeAttribute("aria-busy");
-    status.textContent = destination === AI_SIGNIN ? "Sign in with Google to open Fire Counsel Ai." : "Opening Fire Counsel Ai…";
+    status.textContent = destination === AI_SIGNIN ? "Sign in to open Fire Counsel Ai." : "Opening Fire Counsel Ai…";
     location.assign(destination);
   });
   window.addEventListener("pagehide", () => { pending?.abort(); pending = null; });

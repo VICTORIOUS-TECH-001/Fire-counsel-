@@ -1,26 +1,30 @@
 // Firebase owns all credentials; Neon owns only the editable student profile.
 // The verified `admin: true` claim is the only source of admin permission.
 import {
+  createUserWithEmailAndPassword,
   EmailAuthProvider,
   GoogleAuthProvider,
   getAuth,
   getRedirectResult,
+  linkWithCredential,
   onAuthStateChanged,
   onIdTokenChanged,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
   reload,
   sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
   TotpMultiFactorGenerator,
   getMultiFactorResolver,
   updatePassword,
+  updateProfile,
   verifyBeforeUpdateEmail
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 import { firebaseApp, firebaseSetupError } from "./client.mjs";
-import { browserInstallation, INSTALLATION_HEADER, needsStudentInstallation } from "../installation.mjs";
 
 if (!firebaseApp) {
   throw new Error(firebaseSetupError() || "Firebase Web configuration is incomplete.");
@@ -32,7 +36,6 @@ export { getRedirectResult, onAuthStateChanged, onIdTokenChanged, signOut };
 export async function updateAccountPhoto(photoURL) {
   const user = currentAccount();
   if (!photoURL) return;
-  const { updateProfile } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js");
   await updateProfile(user, { photoURL });
 }
 
@@ -72,12 +75,46 @@ export function hasPasswordProvider(user = firebaseAuth.currentUser) {
 
 // UI check only; the API and Firebase rules independently require the verified
 // token's provider. providerData is insufficient for accounts linked to both
-// Google and a legacy password: it does not say how THIS session signed in.
-export async function hasGoogleSession(user = firebaseAuth.currentUser) {
+// Google and a password: it does not say how THIS session signed in.
+const ALLOWED_SESSION_PROVIDERS = new Set(["google.com", "password"]);
+
+export async function hasAccountSession(user = firebaseAuth.currentUser) {
   if (!user) return false;
   const token = await user.getIdTokenResult();
   assertSameAccount(user);
-  return token.claims.firebase?.sign_in_provider === "google.com";
+  return ALLOWED_SESSION_PROVIDERS.has(token.claims.firebase?.sign_in_provider);
+}
+
+// Legacy name kept for older callers; both Google and password sessions pass.
+export const hasGoogleSession = hasAccountSession;
+
+export async function signUpWithEmailPassword(email, password, fullName = "") {
+  const cleanEmail = String(email || "").trim();
+  const result = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+  if (fullName) await updateProfile(result.user, { displayName: fullName.trim().slice(0, 120) });
+  try { await sendEmailVerification(result.user); } catch { /* verification email is best-effort */ }
+  return result.user;
+}
+
+export async function signInWithEmailPassword(email, password) {
+  return signInWithEmailAndPassword(firebaseAuth, String(email || "").trim(), password);
+}
+
+export async function sendPasswordReset(email) {
+  return sendPasswordResetEmail(firebaseAuth, String(email || "").trim());
+}
+
+/** Add an email/password credential to a Google-only account as a backup sign-in. */
+export async function linkPasswordToAccount(email, password) {
+  const user = currentAccount();
+  if (hasPasswordProvider(user)) throw new Error("This account already has a password. Use Change password instead.");
+  if (String(email || "").trim().toLowerCase() !== String(user.email || "").trim().toLowerCase()) {
+    throw new Error("The email must match the email on your signed-in account.");
+  }
+  const credential = EmailAuthProvider.credential(user.email, password);
+  const result = await linkWithCredential(user, credential);
+  assertSameAccount(user);
+  return result.user;
 }
 
 export async function signInWithGoogle() {
@@ -151,8 +188,8 @@ export async function getApiAuthorizationHeader(forceRefresh = false) {
   // signed-out one on the first protected request.
   await firebaseAuth.authStateReady();
   const user = currentAccount();
-  if (!(await hasGoogleSession(user))) {
-    throw Object.assign(new Error("Sign in with Google to use FIRE COUNSEL Ai."), { code: "auth/google-sign-in-required" });
+  if (!(await hasAccountSession(user))) {
+    throw Object.assign(new Error("Sign in with Google or your email and password to use FIRE COUNSEL Ai."), { code: "auth/account-session-required" });
   }
   const token = await user.getIdToken(forceRefresh);
   assertSameAccount(user);
@@ -179,8 +216,8 @@ export async function hasAdminClaim(user = firebaseAuth.currentUser) {
   return token.claims.admin === true;
 }
 
-// Same-origin only: deployment must proxy/serve /api on this origin. Neither
-// Firebase credentials nor the installation marker can be sent to another host.
+// Same-origin only: deployment must proxy/serve /api on this origin. Firebase
+// credentials can never be sent to another host, and no browser marker is sent.
 export async function apiRequest(path, options = {}) {
   const url = new URL(path, window.location.origin);
   if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/")) {
@@ -192,7 +229,6 @@ export async function apiRequest(path, options = {}) {
     const user = currentAccount();
     const authorization = await getApiAuthorizationHeader();
     headers.set("Authorization", authorization.Authorization);
-    if (needsStudentInstallation(url.pathname)) headers.set(INSTALLATION_HEADER, await browserInstallation());
     assertSameAccount(user);
   }
   const isBinaryBody = (typeof FormData !== "undefined" && options.body instanceof FormData)

@@ -81,7 +81,7 @@ const USERS = {
   "stu-2": { uid: "stu-2", email: "s2@fire.invalid", admin: false }
 };
 
-async function serve(t, { authTime } = {}) {
+async function serve(t, { authTime, firebaseAuth } = {}) {
   const app = express();
   app.use(express.json({ limit: "1mb" }));
   const verifyToken = (req, res, next) => {
@@ -90,7 +90,10 @@ async function serve(t, { authTime } = {}) {
     req.user = { ...USERS[key], authTime: authTime ?? Math.floor(Date.now() / 1000) };
     next();
   };
-  app.use("/sas", createSasRouter({ poolProvider: () => pool, verifyToken, configured: () => true }));
+  app.use("/sas", createSasRouter({
+    poolProvider: () => pool, verifyToken, configured: () => true, mailEnv: () => ({}),
+    firebaseAuthProvider: firebaseAuth ? () => firebaseAuth : () => { throw new Error("Firebase Admin not configured in test"); }
+  }));
   app.use("/profile", createStudentProfileRouter({
     poolProvider: () => pool, verifyToken, configured: () => true,
     enabled: () => true, identityProvider: async uid => ({ uid, email: USERS[uid].email, name: "Google Name", emailVerified: true })
@@ -283,10 +286,10 @@ test("an administrator edits a student's record; an empty value is refused, not 
   assert.deepEqual(log.rows, ["stu-1", "stu-3"].map(entity_id => ({ action: "student_profile_edited", entity_id })));
 });
 
-test("an administrator resets a student's browser: only that binding goes, and the reason is kept", async t => {
+test("an administrator resets a student's browser metadata: only that row goes, and the reason is kept", async t => {
   const request = await serve(t);
   const reset = (body, { user = "super", uid = "stu-1" } = {}) => request(`/sas/students/${uid}/browser-reset`, { method: "POST", user, body });
-  const register = (user, installation) => request("/profile", { method: "POST", user, installation, body: { installation_policy: "browser-installation-v1" } });
+  const register = (user, installation) => request("/profile", { method: "POST", user, installation, body: { installation_policy: "cloud-account-v1" } });
   const NEW_PHONE = "B".repeat(42) + "A";
   const reason = "Called the phone number on the record";
 
@@ -295,8 +298,10 @@ test("an administrator resets a student's browser: only that binding goes, and t
   const name = await request("/sas/students/stu-1", { method: "PATCH", body: { full_name: "Ada Obi" } });
   assert.ok(name.body.data.browser.bound_at);
   assert.deepEqual(Object.keys(name.body.data.browser).sort(), ["bound_at", "last_seen_at"], "neither the hash nor the address is shown");
-  const refused = await register("stu-1", NEW_PHONE);
-  assert.deepEqual([refused.status, refused.body.code], [403, "INSTALLATION_MISMATCH"]);
+  // Cloud accounts are not bound to a browser: the new phone just works.
+  const moved = await register("stu-1", NEW_PHONE);
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.data.full_name, "Ada Obi", "an edited name survives");
 
   for (const body of [undefined, {}, { reason: "  " }, { reason: "ok" }, { reason: "x".repeat(501) }]) {
     assert.equal((await reset(body)).status, 400, JSON.stringify(body)?.slice(0, 40));
@@ -310,26 +315,91 @@ test("an administrator resets a student's browser: only that binding goes, and t
   assert.equal(done.status, 200);
   assert.equal(done.body.data.browser, null);
   assert.deepEqual(await bindings(), ["stu-2"]);
-  const again = await reset({ reason });
-  assert.deepEqual([again.status, again.body.code], [409, "NO_REGISTERED_BROWSER"]);
-  const log = await db.query("SELECT actor_uid, entity_type, entity_id, reason FROM sas_audit_logs WHERE action = 'student_browser_reset'");
-  assert.deepEqual(log.rows, [{ actor_uid: "super-1", entity_type: "student", entity_id: "stu-1", reason }]);
-
-  // The new phone takes the place of the old one, with the same profile.
-  const moved = await register("stu-1", NEW_PHONE);
-  assert.equal(moved.status, 201);
-  assert.equal(moved.body.data.full_name, "Ada Obi", "an edited name survives");
-  assert.equal((await request("/profile", { user: "stu-1" })).body.code, "INSTALLATION_MISMATCH", "the old phone is locked out");
+  // Idempotent: clearing already-cleared metadata is fine, and the account
+  // keeps working from every browser (it is stored in Neon, not the browser).
+  assert.equal((await reset({ reason })).status, 200);
+  const log = await db.query("SELECT actor_uid, entity_type, entity_id, reason FROM sas_audit_logs WHERE action = 'student_browser_reset' ORDER BY created_at");
+  assert.deepEqual(log.rows.map(row => row.entity_id), ["stu-1", "stu-1"]);
+  assert.equal(log.rows[0].reason, reason);
+  assert.equal((await register("stu-1", NEW_PHONE)).status, 201);
+  assert.equal((await register("stu-1")).status, 200, "the old phone also keeps working");
   assert.equal((await request("/sas/students/stu-1")).body.data.memberships[0].academic_level, "300 Level");
 });
 
-test("without migration 001 a student's record still opens, and there is nothing to reset", async t => {
+test("without migration 001 a student's record still opens, and a metadata reset is a no-op", async t => {
   const request = await serve(t);
   await db.exec("ALTER TABLE student_account_installations RENAME TO set_aside");
   t.after(() => db.exec("ALTER TABLE set_aside RENAME TO student_account_installations"));
   assert.equal((await request("/sas/students/stu-1")).body.data.browser, null);
   const reset = await request("/sas/students/stu-1/browser-reset", { method: "POST", body: { reason: "Called the student" } });
-  assert.deepEqual([reset.status, reset.body.code], [409, "NO_REGISTERED_BROWSER"]);
+  assert.equal(reset.status, 200);
+  assert.equal(reset.body.data.browser, null);
+});
+
+function fakeFirebaseAuth(users) {
+  return {
+    users, deleted: [], revoked: [],
+    async getUser(uid) {
+      const user = users[uid];
+      if (!user) throw Object.assign(new Error("No such user"), { code: "auth/user-not-found" });
+      return user;
+    },
+    async generatePasswordResetLink(email) { return `https://reset.example.invalid/${encodeURIComponent(email)}`; },
+    async revokeRefreshTokens(uid) { this.revoked.push(uid); },
+    async deleteUser(uid) { this.deleted.push(uid); delete users[uid]; }
+  };
+}
+
+test("an administrator sends a password reset to a password student, and Google-only students are explained", async t => {
+  const auth = fakeFirebaseAuth({
+    "stu-1": { uid: "stu-1", email: "s1@fire.invalid", providerData: [{ providerId: "password" }] },
+    "stu-2": { uid: "stu-2", email: "s2@fire.invalid", providerData: [{ providerId: "google.com" }] }
+  });
+  const request = await serve(t, { firebaseAuth: auth });
+  const reset = (uid, body, user = "super") => request(`/sas/students/${uid}/password-reset`, { method: "POST", user, body });
+  const reason = "Called the phone number on the record";
+
+  assert.equal((await reset("stu-1", { reason: "ok" })).status, 400);
+  assert.equal((await reset("stu-1", { reason }, "inst")).status, 403);
+  const sent = await reset("stu-1", { reason });
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.data.email, "s1@fire.invalid");
+  assert.equal(sent.body.data.delivered, false, "no mail transport in tests, so the link is handed to the admin");
+  assert.match(sent.body.data.reset_link, /reset\.example\.invalid/);
+  const googleOnly = await reset("stu-2", { reason });
+  assert.deepEqual([googleOnly.status, googleOnly.body.code], [409, "GOOGLE_ONLY_ACCOUNT"]);
+  const log = await db.query("SELECT action, entity_id, reason FROM sas_audit_logs WHERE action = 'student_password_reset'");
+  assert.deepEqual(log.rows, [{ action: "student_password_reset", entity_id: "stu-1", reason }]);
+});
+
+test("an administrator wipes a student account so they can sign up fresh, with email confirmation", async t => {
+  const auth = fakeFirebaseAuth({
+    "stu-1": { uid: "stu-1", email: "s1@fire.invalid", providerData: [{ providerId: "google.com" }] }
+  });
+  const request = await serve(t, { firebaseAuth: auth });
+  await request("/profile", { method: "POST", user: "stu-1", body: { installation_policy: "cloud-account-v1" } });
+  const wipe = (uid, body, user = "super") => request(`/sas/students/${uid}`, { method: "DELETE", user, body });
+  const reason = "Student asked for a fresh start after a clash";
+
+  assert.equal((await wipe("stu-1", { reason, confirm_email: "wrong@fire.invalid" })).status, 400);
+  assert.equal((await wipe("stu-1", { reason: "ok", confirm_email: "s1@fire.invalid" })).status, 400);
+  assert.equal((await wipe("stu-1", { reason, confirm_email: "s1@fire.invalid" }, "inst")).status, 403);
+  assert.equal((await wipe("super-1", { reason, confirm_email: "super@fire.invalid" })).body.code, "CANNOT_DELETE_SELF");
+
+  const done = await wipe("stu-1", { reason, confirm_email: " S1@fire.invalid " });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.data.firebase_deleted, true);
+  assert.deepEqual(auth.deleted, ["stu-1"]);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM app_users WHERE firebase_uid = 'stu-1'")).rows[0].n, 0);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM institution_memberships m JOIN app_users u ON u.id = m.user_id WHERE u.firebase_uid = 'stu-1'")).rows[0].n, 0);
+  assert.equal((await request("/sas/students/stu-1")).status, 404);
+  const log = await db.query("SELECT action, entity_id, reason FROM sas_audit_logs WHERE action = 'student_deleted'");
+  assert.deepEqual(log.rows, [{ action: "student_deleted", entity_id: "stu-1", reason }]);
+
+  // A fresh sign-up works immediately afterwards.
+  const fresh = await request("/profile", { method: "POST", user: "stu-1", body: { installation_policy: "cloud-account-v1" } });
+  assert.equal(fresh.status, 201);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM app_users WHERE firebase_uid = 'stu-1'")).rows[0].n, 1);
 });
 
 test("premium grant, extend and revoke record reasons, expiry and append-only history", async () => {

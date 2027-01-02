@@ -1,4 +1,4 @@
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { isIP } from "node:net";
 import { getFirebaseAuth } from "../config/firebaseAdmin.js";
 import { resolveStudentAvatar } from "./studentIdentity.js";
@@ -10,7 +10,11 @@ import {
 } from "./sas/students.js";
 
 export const INSTALLATION_HEADER = "X-Fire-Counsel-Installation";
-export const INSTALLATION_POLICY = "browser-installation-v1";
+// Cloud accounts are stored in Neon and authenticated by Firebase (Google or
+// email/password), never by a browser marker. The legacy policy string is still
+// accepted on profile creation so older clients do not break during rollout.
+export const INSTALLATION_POLICY = "cloud-account-v1";
+export const SUPPORTED_INSTALLATION_POLICIES = new Set(["cloud-account-v1", "browser-installation-v1"]);
 
 /**
  * Student profiles are enabled by default in production and local setups.
@@ -35,11 +39,14 @@ export function requireProfileSetup(configured, enabled) {
   if (!enabled()) throw new StudentAccountError(503, "Student profiles are disabled on this server.", "STUDENT_PROFILES_DISABLED");
 }
 
+/**
+ * Optional, metadata-only hash of the browser marker sent by older clients.
+ * Never required and never compared for access control: student accounts are
+ * cloud-backed in Neon and authenticated solely by their Firebase credentials.
+ */
 export function installationHash(req) {
-  const value = req.get(INSTALLATION_HEADER);
-  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) {
-    throw new StudentAccountError(400, "A persistent browser installation identifier is required. Use the same browser and do not clear its saved data.", "INSTALLATION_REQUIRED");
-  }
+  const value = req.get?.(INSTALLATION_HEADER);
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) return null;
   // Per-user domain separation avoids using a shared installation to link users.
   return createHash("sha256").update(`${req.user.uid}\0${value}`).digest("hex");
 }
@@ -95,15 +102,10 @@ function assertActive(account) {
   if (account.account_status !== "active") throw new StudentAccountError(403, "This student account is not active. Signing in cannot reactivate it.", "STUDENT_ACCOUNT_DISABLED");
 }
 
-function assertBinding(account, hash) {
-  if (!account.installation_hash) throw new StudentAccountError(404, "Create your student profile on this browser first.", "PROFILE_NOT_CREATED");
-  if (!/^[0-9a-f]{64}$/.test(account.installation_hash)) throw new Error("Invalid stored installation binding.");
-  if (!timingSafeEqual(Buffer.from(account.installation_hash, "hex"), Buffer.from(hash, "hex"))) {
-    throw new StudentAccountError(403, "This account is registered to another browser installation. If you changed your phone or browser, or cleared its data, ask a FIRE COUNSEL Ai administrator to reset it, then sign in again here.", "INSTALLATION_MISMATCH");
-  }
-}
+/** Legacy export name kept for callers; no browser binding is enforced. */
+export const readStudentAccount = readBoundStudent;
 
-export async function readBoundStudent(db, uid, hash) {
+export async function readBoundStudent(db, uid, _hash = null) {
   const result = await db.query(
     `SELECT account.id, account.firebase_uid, account.email, account.full_name, account.account_status,
             binding.installation_hash, binding.bound_at, binding.last_seen_at,
@@ -113,9 +115,8 @@ export async function readBoundStudent(db, uid, hash) {
      WHERE account.firebase_uid = $1`, [uid]
   );
   const account = result.rows[0];
-  if (!account) throw new StudentAccountError(404, "Create your student profile on this browser first.", "PROFILE_NOT_CREATED");
+  if (!account) throw new StudentAccountError(404, "Create your student profile first.", "PROFILE_NOT_CREATED");
   assertActive(account);
-  assertBinding(account, hash);
   return account;
 }
 
@@ -158,11 +159,12 @@ export function profileResponse(account, identity) {
       policy: INSTALLATION_POLICY, registered: true, bound_at: account.bound_at,
       last_seen_at: account.last_seen_at, observed_ip: account.observed_ip || null,
       ip_source: account.ip_source
-    }
+    },
+    account_storage: "neon"
   };
 }
 
-export async function writeStudentProfile(pool, { user, identity, hash, name, address, create = false, now = Date.now() }) {
+export async function writeStudentProfile(pool, { user, identity, hash, name, address, create = false }) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -176,40 +178,61 @@ export async function writeStudentProfile(pool, { user, identity, hash, name, ad
       );
       inserted = result.rows.length > 0;
     }
-    // Serializes first binding and all profile edits for this UID, including
-    // concurrent requests from two different installations. No last-write wins.
+    // Serializes first creation and all profile edits for this UID. No last-write wins.
     const locked = await client.query("SELECT id, account_status FROM app_users WHERE firebase_uid = $1 FOR UPDATE", [user.uid]);
     const row = locked.rows[0];
     if (!row) throw new StudentAccountError(404, "Create your student profile first.", "PROFILE_NOT_CREATED");
     assertActive(row);
-    const existing = await client.query("SELECT installation_hash FROM student_account_installations WHERE user_id = $1", [row.id]);
-    const binding = existing.rows[0];
-    if (binding) {
-      assertBinding(binding, hash);
-    } else {
-      if (!create) throw new StudentAccountError(404, "Create your student profile first.", "PROFILE_NOT_CREATED");
-      if (!Number.isInteger(user.authTime) || user.authTime * 1000 < now - 5 * 60_000 || user.authTime * 1000 > now + 60_000) {
-        throw new StudentAccountError(401, "Sign out and sign in again before registering this browser. A recent Firebase sign-in is required.", "RECENT_SIGN_IN_REQUIRED");
-      }
-      await client.query(
-        `INSERT INTO student_account_installations (user_id, installation_hash, ip_source)
-         VALUES ($1, $2, 'unavailable')`, [row.id, hash]
-      );
-    }
+    const existing = await client.query("SELECT user_id FROM student_account_installations WHERE user_id = $1", [row.id]);
+    const hadMetadata = existing.rows.length > 0;
+    if (!hadMetadata && !create) throw new StudentAccountError(404, "Create your student profile first.", "PROFILE_NOT_CREATED");
     // Email is obtained from Firebase Admin, never from the profile request body
-    // or an old ID-token email. Existing edited names survive future Google logins.
+    // or an old ID-token email. Existing edited names survive future logins.
     await client.query(
       `UPDATE app_users SET email = $2, full_name = COALESCE($3::text, full_name), updated_at = NOW()
        WHERE id = $1`, [row.id, identity.email, name || null]
     );
-    await client.query(
-      `UPDATE student_account_installations
-       SET last_seen_at = NOW(), last_observed_ip = $2::inet, ip_source = $3 WHERE user_id = $1`,
-      [row.id, address.ip, address.source]
-    );
-    const account = await readBoundStudent(client, user.uid, hash);
+    // Last-seen connection metadata only. No browser hash is required, and a
+    // different browser never blocks access to the cloud account. A savepoint
+    // keeps a pre-035 database (old policy CHECK, or no metadata table) from
+    // aborting the profile write itself.
+    await client.query("SAVEPOINT installation_metadata");
+    try {
+      await client.query(
+        `INSERT INTO student_account_installations (user_id, installation_hash, policy_version, last_seen_at, last_observed_ip, ip_source)
+         VALUES ($1, $2, $3, NOW(), $4::inet, $5)
+         ON CONFLICT (user_id) DO UPDATE SET
+           installation_hash = COALESCE(EXCLUDED.installation_hash, student_account_installations.installation_hash),
+           policy_version = $3,
+           last_seen_at = NOW(),
+           last_observed_ip = EXCLUDED.last_observed_ip,
+           ip_source = EXCLUDED.ip_source`,
+        [row.id, hash, INSTALLATION_POLICY, address.ip, address.source]
+      );
+      await client.query("RELEASE SAVEPOINT installation_metadata");
+    } catch (error) {
+      await client.query("ROLLBACK TO SAVEPOINT installation_metadata");
+      if (!["42P01", "42703", "23514"].includes(error?.code)) throw error;
+      try {
+        await client.query(
+          `INSERT INTO student_account_installations (user_id, installation_hash, last_seen_at, last_observed_ip, ip_source)
+           VALUES ($1, $2, NOW(), $3::inet, $4)
+           ON CONFLICT (user_id) DO UPDATE SET
+             installation_hash = COALESCE(EXCLUDED.installation_hash, student_account_installations.installation_hash),
+             last_seen_at = NOW(),
+             last_observed_ip = EXCLUDED.last_observed_ip,
+             ip_source = EXCLUDED.ip_source`,
+          [row.id, hash, address.ip, address.source]
+        );
+      } catch (fallbackError) {
+        await client.query("ROLLBACK TO SAVEPOINT installation_metadata");
+        if (!["42P01", "42703", "23514"].includes(fallbackError?.code)) throw fallbackError;
+      }
+      await client.query("RELEASE SAVEPOINT installation_metadata");
+    }
+    const account = await readBoundStudent(client, user.uid);
     await client.query("COMMIT");
-    return { account, created: inserted || !binding };
+    return { account, created: inserted || !hadMetadata };
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
     throw error;

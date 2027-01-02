@@ -2,12 +2,15 @@ import { createRequestScope } from "./request-scope.mjs";
 import { authErrorText } from "./firebase/auth-errors.mjs";
 import { registrationDecision, registrationUrl } from "./registration-gate.mjs";
 
-// Google is the only sign-in option. The session's token provider is checked
-// as well, so a saved legacy password session cannot enable continuation.
-// TOTP still appears when Firebase requires an enrolled second factor.
+// Students sign in with Google or with email + password. Their account record
+// lives online (Firebase Auth + Neon), never in this browser, so clearing site
+// data or changing phone simply means signing in again. TOTP still appears
+// when Firebase requires an enrolled second factor.
 const $ = selector => document.querySelector(selector);
 const message = $("#auth-message");
 const googleButton = $("#google-signin-button");
+const emailForm = $("#email-form");
+const emailSubmit = $("#email-submit");
 const mfaForm = $("#mfa-form");
 const signedInPanel = $("#signed-in-panel");
 const continueButton = $("#continue-button");
@@ -54,18 +57,18 @@ const wantsDashboard = nextUrl.pathname.endsWith("/student-workspace");
 const wantsSocial = nextUrl.pathname.endsWith("/social.html") || nextUrl.pathname.endsWith("/social");
 let continueUrl = nextUrl;
 $("#manage-profile-link").hidden = wantsAdmin || wantsResults;
-if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account with Google. The server must verify the Firebase admin claim; Google sign-in and profile creation never grant administrator permission.";
+if (wantsAdmin) $("#auth-intro").textContent = "Sign in to an existing administrator account. The server must verify the Firebase admin claim; sign-in and profile creation never grant administrator permission.";
 
-if (wantsAI) $("#auth-intro").textContent = "Sign in with Google to open Fire Counsel Ai. Your student registration is completed once, then it opens.";
-if (wantsExaminer) $("#auth-intro").textContent = "Sign in with Google to open the FIRE COUNSEL Ai Examiner and sit the theory examination set for you. Your student registration is completed once, then this invitation opens.";
-if (wantsResults) $("#auth-intro").textContent = "Sign in with Google to securely open saved exam results for this account. Your student registration is completed once, then your results open.";
-if (wantsSocial) $("#auth-intro").textContent = "Sign in with your Fire Counsel Google account to open Fire Counsel Social. Your student registration is completed once, then it opens.";
+if (wantsAI) $("#auth-intro").textContent = "Sign in to open Fire Counsel Ai. Your student registration is completed once, then it opens.";
+if (wantsExaminer) $("#auth-intro").textContent = "Sign in to open the FIRE COUNSEL Ai Examiner and sit the theory examination set for you. Your student registration is completed once, then this invitation opens.";
+if (wantsResults) $("#auth-intro").textContent = "Sign in to securely open saved exam results for this account. Your student registration is completed once, then your results open.";
+if (wantsSocial) $("#auth-intro").textContent = "Sign in to open Fire Counsel Social. Your student registration is completed once, then it opens.";
 if (!wantsAdmin && !wantsAI && !wantsExaminer && !wantsResults && !wantsSocial) {
-  if (loginMode) $("#auth-intro").textContent = "Sign in with the Google account you already use for FIRE COUNSEL Ai. You will land directly on your student dashboard.";
+  if (loginMode) $("#auth-intro").textContent = "Sign in with the Google account or email and password you already use for FIRE COUNSEL Ai. You will land directly on your student dashboard.";
   else if (signupMode) $("#auth-intro").textContent = noAccountNotice
-    ? "No FIRE COUNSEL Ai account was found for that Google account. Create one by completing your student registration."
-    : "Create your FIRE COUNSEL Ai account with Google, then complete your student registration.";
-  else $("#auth-intro").textContent = "Sign in with your Fire Counsel Google account to open your student dashboard. Every student completes their registration once, right after signing in.";
+    ? "No FIRE COUNSEL Ai account was found for that email yet. Create one below, then complete your student registration."
+    : "Create your FIRE COUNSEL Ai account with Google, or with email and password below, then complete your student registration.";
+  else $("#auth-intro").textContent = "Sign in to open your student dashboard. Every student completes their registration once, right after signing in.";
 }
 
 function setMessage(text, kind = "") {
@@ -75,6 +78,7 @@ function setMessage(text, kind = "") {
 
 function showMfa(info) {
   googleButton.hidden = true;
+  if (emailForm) emailForm.hidden = true;
   signedInPanel.hidden = true;
   mfaForm.hidden = false;
   $("#mfa-submit").disabled = false;
@@ -164,9 +168,11 @@ async function verifyServerAccess(user) {
         : `Signed in as ${userLabel}. Complete your student registration to continue, it takes a minute and no course or payment is needed.`, "ok");
       return { label: "Complete my registration", url: destination, verified: true, redirect: true };
     }
+    // Legacy servers could answer a browser-installation mismatch. Cloud
+    // accounts are never bound to a browser, so treat any such stale answer
+    // as an unfinished registration instead of trapping the student.
     if (decision === "mismatch") {
-      setMessage(body.error || "This account is registered to another browser installation. Ask a FIRE COUNSEL Ai administrator to reset it, then sign in again here.", "error");
-      return null;
+      return { label: "Complete my registration", url: registrationUrl(nextUrl.href, location.href), verified: true, redirect: true };
     }
     if (response.ok && body.data) {
       setMessage(wantsResults
@@ -185,7 +191,7 @@ async function verifyServerAccess(user) {
       return { label: "Complete my registration", url: registrationUrl(nextUrl.href, location.href), verified: true, redirect: true };
     }
     if (response.status === 401 || response.status === 403) {
-      setMessage(body.error || "The server could not authorize this account on this browser installation.", "error");
+      setMessage(body.error || "The server could not authorize this account. Sign out and sign in again.", "error");
       return null;
     }
     setMessage(`Firebase sign-in succeeded for ${userLabel}; student profiles are not ready on this server yet.`);
@@ -199,6 +205,7 @@ async function verifyServerAccess(user) {
 function showSignedIn(user) {
   const isCurrent = sessionScope.capture();
   googleButton.hidden = true;
+  if (emailForm) emailForm.hidden = true;
   hideMfa();
   signedInPanel.hidden = false;
   $("#signed-in-email").textContent = user.email || "Signed-in Firebase account";
@@ -233,6 +240,7 @@ try {
   authClient = await import("./firebase/auth-client.mjs");
 } catch (error) {
   googleButton.hidden = true;
+  if (emailForm) emailForm.hidden = true;
   mfaForm.hidden = true;
   setMessage(error?.message || "Firebase client configuration could not load. Put the Web API key in firebase/firebase-config.mjs, then reload.", "error");
   console.warn("Firebase Auth setup unavailable:", error?.message || error);
@@ -254,24 +262,30 @@ if (authClient) {
       googleButton.disabled = false;
       if (mfaForm.hidden) {
         googleButton.hidden = false;
+        if (emailForm) emailForm.hidden = false;
         setMessage("");
       }
       return;
     }
     googleButton.hidden = true;
-    setMessage("Checking your Google sign-in…");
+    if (emailForm) emailForm.hidden = true;
+    setMessage("Checking your sign-in…");
     try {
-      const googleSession = await authClient.hasGoogleSession(user);
+      const accountSession = authClient.hasAccountSession
+        ? await authClient.hasAccountSession(user)
+        : await authClient.hasGoogleSession(user);
       if (!isCurrent()) return;
-      if (googleSession) showSignedIn(user);
+      if (accountSession) showSignedIn(user);
       else {
         hideMfa();
         googleButton.hidden = false;
-        setMessage("This saved session did not sign in with Google. Continue with Google to open FIRE COUNSEL Ai.", "error");
+        if (emailForm) emailForm.hidden = false;
+        setMessage("This saved session used a sign-in method that is no longer accepted. Sign in with Google or your email and password.", "error");
       }
     } catch (error) {
       if (!isCurrent()) return;
       googleButton.hidden = false;
+      if (emailForm) emailForm.hidden = false;
       handleAuthError(error);
     } finally {
       if (isCurrent()) googleButton.disabled = false;
@@ -308,6 +322,55 @@ mfaForm.addEventListener("submit", async event => {
     button.disabled = false;
   }
 });
+
+// ---- Email + password: sign in, create account, reset a lost password ------
+let emailSignupMode = signupMode;
+function paintEmailMode() {
+  if (!emailForm) return;
+  $("#fullname-row").hidden = !emailSignupMode;
+  $("#password-input").autocomplete = emailSignupMode ? "new-password" : "current-password";
+  emailSubmit.textContent = emailSignupMode ? "Create account with email & password" : "Sign in with email";
+  $("#toggle-signup-button").textContent = emailSignupMode
+    ? "Already have an account? Sign in with email instead"
+    : "New here? Create an account with email & password";
+}
+if (emailForm) {
+  paintEmailMode();
+  emailForm.hidden = !(authClient && !authClient.firebaseAuth.currentUser);
+  $("#toggle-signup-button").addEventListener("click", () => {
+    emailSignupMode = !emailSignupMode;
+    paintEmailMode();
+    setMessage(emailSignupMode ? "Create your account with an email and password you will remember. You can also use Continue with Google above." : "Sign in with the email and password on your FIRE COUNSEL Ai account.", "");
+  });
+  $("#forgot-password-button").addEventListener("click", async () => {
+    if (!authClient) return;
+    const email = $("#email-input").value.trim();
+    if (!email) { setMessage("Type your account email above first, then press Forgot password again.", "error"); $("#email-input").focus(); return; }
+    setMessage("Sending a password-reset email…");
+    try {
+      await authClient.sendPasswordReset(email);
+      setMessage(`If ${email} has a password account, a reset link is on its way. Check the inbox (and spam) for that email. Google-only accounts have no FIRE COUNSEL password to reset — sign in with Google instead.`, "ok");
+    } catch (error) { handleAuthError(error); }
+  });
+  emailForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!authClient || emailSubmit.disabled) return;
+    const email = $("#email-input").value.trim();
+    const password = $("#password-input").value;
+    emailSubmit.disabled = true;
+    setMessage(emailSignupMode ? "Creating your account…" : "Signing you in…");
+    try {
+      if (emailSignupMode) {
+        await authClient.signUpWithEmailPassword(email, password, $("#fullname-input").value.trim());
+        setMessage("Account created. Please verify your email when the message arrives, then complete your student registration.", "ok");
+      } else {
+        await authClient.signInWithEmailPassword(email, password);
+      }
+      // onIdTokenChanged drives the rest of the flow.
+    } catch (error) { handleAuthError(error); }
+    finally { emailSubmit.disabled = false; }
+  });
+}
 
 continueButton.addEventListener("click", () => { if (!continueButton.disabled) location.assign(continueUrl.href); });
 signOutButton.addEventListener("click", async () => {

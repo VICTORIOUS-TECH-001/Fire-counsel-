@@ -28,7 +28,9 @@ before(async () => {
     email text UNIQUE NOT NULL, full_name text NOT NULL,
     account_status text NOT NULL DEFAULT 'active', updated_at timestamptz DEFAULT NOW()
   );`);
+  await db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY);");
   await db.exec(readFileSync(new URL("../migrations/001_student_profiles.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../migrations/035_cloud_student_accounts.sql", import.meta.url), "utf8"));
   // PGlite uses one connection. This mutex models exclusive pg pool checkout
   // so simultaneous HTTP requests cannot accidentally share a transaction.
   let tail = Promise.resolve();
@@ -128,16 +130,18 @@ test("the same installation stays registered when its observed IP changes", asyn
   assert.equal(next.body.data.id, first.body.data.id);
 });
 
-test("a different installation cannot read, edit, sync, or rebind an existing profile even with the same IP", async t => {
+test("the same cloud account can be read, edited and synced from a different browser or phone", async t => {
   const request = await serve(t);
   await request("/profile", { method: "POST", body: policy });
-  for (const [method, body] of [["GET", undefined], ["POST", policy], ["PATCH", { full_name: "Must not change" }]]) {
-    const response = await request("/profile", { method, body, installation: B });
-    assert.equal(response.status, 403);
-    assert.equal(response.body.code, "INSTALLATION_MISMATCH");
-    assert.equal(response.body.data, undefined);
-  }
-  assert.equal((await request()).body.data.full_name, "Google Student A");
+  // A new phone/browser (or cleared site data) sends a different marker, or none.
+  assert.equal((await request("/profile", { installation: B })).status, 200);
+  assert.equal((await request("/profile", { installation: null })).status, 200);
+  const edited = await request("/profile", { method: "PATCH", body: { full_name: "Edited on new phone" }, installation: B });
+  assert.equal(edited.status, 200);
+  const synced = await request("/profile", { method: "POST", body: policy, installation: B });
+  assert.equal(synced.status, 200);
+  assert.equal(synced.body.data.full_name, "Edited on new phone");
+  assert.equal((await request()).body.data.full_name, "Edited on new phone");
 });
 
 test("another Firebase UID cannot access or transfer a profile by copying the installation token", async t => {
@@ -156,7 +160,7 @@ test("concurrent first registrations from different installations produce only o
     request("/profile", { method: "POST", body: policy, installation: A }),
     request("/profile", { method: "POST", body: policy, installation: B })
   ]);
-  assert.deepEqual(responses.map(response => response.status).sort(), [201, 403]);
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 201]);
   assert.equal(Number((await db.query("SELECT COUNT(*) FROM student_account_installations")).rows[0].count), 1);
 });
 
@@ -189,21 +193,24 @@ test("profile writes reject passwords, role/course/identity/status/IP fields and
   assert.equal(Number((await db.query("SELECT COUNT(*) FROM app_users")).rows[0].count), 0);
 });
 
-test("installation and explicit policy acceptance are required before creating any profile", async t => {
+test("no browser installation or policy acceptance is required to create a cloud profile", async t => {
   const request = await serve(t);
-  assert.equal((await request("/profile", { method: "POST", body: policy, installation: null })).body.code, "INSTALLATION_REQUIRED");
-  assert.equal((await request("/profile", { method: "POST", body: policy, installation: "short" })).status, 400);
-  assert.equal((await request("/profile", { method: "POST", body: {} })).body.code, "INSTALLATION_POLICY_REQUIRED");
-  assert.equal(Number((await db.query("SELECT COUNT(*) FROM app_users")).rows[0].count), 0);
+  // No installation header at all, and no body policy: the account is stored in Neon.
+  const created = await request("/profile", { method: "POST", body: {}, installation: null });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.account_storage, "neon");
+  // A malformed legacy marker is ignored, never an error.
+  assert.equal((await request("/profile", { method: "POST", body: policy, installation: "short" })).status, 200);
+  // An unsupported explicit policy string is still refused.
+  assert.equal((await request("/profile", { method: "POST", body: { installation_policy: "something-else" } })).body.code, "INSTALLATION_POLICY_REQUIRED");
+  assert.equal(Number((await db.query("SELECT COUNT(*) FROM app_users")).rows[0].count), 1);
 });
 
-test("a stale Firebase sign-in cannot claim an unbound profile and the attempted insert rolls back", async t => {
+test("a stale Firebase sign-in can still create its cloud profile (no recent-login browser claim)", async t => {
   const request = await serve(t, { authTime: Math.floor(Date.now() / 1000) - 600 });
   const response = await request("/profile", { method: "POST", body: policy });
-  assert.equal(response.status, 401);
-  assert.equal(response.body.code, "RECENT_SIGN_IN_REQUIRED");
-  assert.equal(Number((await db.query("SELECT COUNT(*) FROM app_users")).rows[0].count), 0);
-  assert.ok(queries.some(query => query.text === "ROLLBACK"));
+  assert.equal(response.status, 201);
+  assert.equal(Number((await db.query("SELECT COUNT(*) FROM app_users")).rows[0].count), 1);
 });
 
 test("suspended accounts cannot self-reactivate by signing in, syncing or changing a name", async t => {
@@ -227,16 +234,20 @@ test("email collisions roll back rather than merge profiles or change a binding"
   assert.equal(Number((await db.query("SELECT COUNT(*) FROM app_users")).rows[0].count), 1);
 });
 
-test("student materials and source-search routes enforce the binding before running any content SQL", async t => {
+test("student materials and source-search routes accept the cloud account from any browser", async t => {
   const request = await serve(t);
   await request("/profile", { method: "POST", body: policy });
-  queries = [];
-  for (const [path, method, body] of [["/materials", "GET", undefined], ["/materials/323e4567-e89b-42d3-a456-426614174000", "GET", undefined], ["/research/search", "POST", { query: "synthetic legal topic" }]]) {
+  // The shared gate passes with a different (or no) browser marker.
+  assert.equal((await request("/gate", { installation: B })).status, 200);
+  assert.equal((await request("/gate", { installation: null })).status, 200);
+  // Content routes are no longer stopped by an installation mismatch. (This
+  // minimal schema has no content tables, so they may fail later for that
+  // reason — but never with INSTALLATION_MISMATCH.)
+  for (const [path, method, body] of [["/materials", "GET", undefined], ["/research/search", "POST", { query: "synthetic legal topic" }]]) {
     const response = await request(path, { method, body, installation: B });
-    assert.equal(response.status, 403);
-    assert.equal(response.body.code, "INSTALLATION_MISMATCH");
+    assert.notEqual(response.body.code, "INSTALLATION_MISMATCH");
+    assert.notEqual(response.status, 403);
   }
-  assert.ok(queries.every(query => !/FROM materials|FROM legal_cases|FROM statutes/.test(query.text)));
 });
 
 test("unverified email can own a basic profile but cannot access protected student content", async t => {
@@ -310,7 +321,7 @@ test("a failed metadata write rolls back both the profile and first-installation
       return {
         release: () => client.release(),
         async query(text, values) {
-          if (text.includes("SET last_seen_at")) throw Object.assign(new Error("synthetic metadata outage"), { code: "SYNTHETIC_FAILURE" });
+          if (text.includes("INSERT INTO student_account_installations")) throw Object.assign(new Error("synthetic metadata outage"), { code: "SYNTHETIC_FAILURE" });
           return client.query(text, values);
         }
       };

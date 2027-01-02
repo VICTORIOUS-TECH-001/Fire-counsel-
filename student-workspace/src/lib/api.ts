@@ -4,7 +4,6 @@
 import type { UserProfile } from '../shared/types.ts';
 import { FIRE_COUNSEL_URL } from './fireCounselSite.ts';
 import { currentFirebaseUser, currentIdToken, fireCounselSignInUrl, googleIdentityFor, signOutOfGoogle } from './firebase.ts';
-import { browserInstallation, INSTALLATION_HEADER } from '../../../installation.mjs';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -69,11 +68,8 @@ export async function authorizedFetch(input: string, init: RequestInit = {}): Pr
     const token = await currentIdToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
-  // Profile endpoints are bound to the browser installation marker, exactly
-  // like the main site's own fetch client (installation.mjs).
-  if (/^\/api\/v1\/(?:profile|materials|research|search)(?:\/|$)/.test(target)) {
-    headers.set(INSTALLATION_HEADER, await browserInstallation());
-  }
+  // Cloud accounts: the verified Firebase token is the only credential.
+  // No browser-installation marker is sent or required.
   let res = await fetch(target, { ...init, headers });
   if (res.status === 401) {
     const fresh = await currentIdToken(true);

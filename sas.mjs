@@ -294,6 +294,8 @@ function renderStudent({ student: st, browser, memberships: [m] }, message = "")
       ${editable ? `<div class="editor-actions">
         <button type="button" class="sas-mini" data-prem="grant" data-uid="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Grant premium</button>
         ${browser ? `<button type="button" class="sas-mini danger" data-reset-browser="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}">Reset browser</button>` : ""}
+        <button type="button" class="sas-mini" data-password-reset="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}" data-email="${esc(st.email)}">Send password reset</button>
+        <button type="button" class="sas-mini danger" data-wipe-student="${esc(st.firebase_uid)}" data-name="${esc(st.full_name || st.email)}" data-email="${esc(st.email)}">Wipe account</button>
         <button type="submit" class="sas-mini" id="sas-stu-save">Save changes</button>
         <button type="button" class="sas-mini" id="sas-stu-refresh">Refresh</button></div>` : ""}</div>
     ${editable ? `<p class="sas-edit-status" id="sas-stu-status" role="status"></p>
@@ -674,6 +676,36 @@ $("sas-stu-detail").addEventListener("click", (event) => {
     $("sas-browser-target").textContent = reset.dataset.name;
     $("sas-browser-reason").value = "";
     $("sas-browser-dialog").showModal();
+  }
+  const resetPassword = event.target.closest("[data-password-reset]");
+  if (resetPassword) {
+    (async () => {
+      const reason = prompt(`Send a password-reset email to ${resetPassword.dataset.email}?\nWrite how you confirmed who is asking (5+ characters):`);
+      if (!reason || reason.trim().length < 5) return;
+      resetPassword.disabled = true;
+      try {
+        const result = await api(`/students/${encodeURIComponent(resetPassword.dataset.passwordReset)}/password-reset`, { method: "POST", body: { reason: reason.trim() } });
+        say(result.delivered
+          ? `Password-reset email sent to ${result.email}.`
+          : `Mail delivery is not configured on the server, so pass this reset link to the student yourself: ${result.reset_link || "(none returned)"}`, "sas-ok");
+      } catch (error) { resetPassword.disabled = false; showError(error); }
+    })();
+  }
+  const wipe = event.target.closest("[data-wipe-student]");
+  if (wipe) {
+    (async () => {
+      const reason = prompt(`WIPE ${wipe.dataset.name} (${wipe.dataset.email}) completely?\nTheir Neon record and Firebase account will be deleted so they can sign up fresh.\nWrite why (5+ characters):`);
+      if (!reason || reason.trim().length < 5) return;
+      const confirmEmail = prompt(`Type the student's email exactly to confirm the wipe:\n${wipe.dataset.email}`);
+      if (!confirmEmail || confirmEmail.trim().toLowerCase() !== String(wipe.dataset.email).trim().toLowerCase()) return;
+      wipe.disabled = true;
+      try {
+        await api(`/students/${encodeURIComponent(wipe.dataset.wipeStudent)}`, { method: "DELETE", body: { reason: reason.trim(), confirm_email: confirmEmail.trim() } });
+        $("sas-stu-detail").hidden = true;
+        say(`Student account wiped. ${wipe.dataset.email} can now sign up again from the start.`, "sas-ok");
+        loadStudents().catch(showError);
+      } catch (error) { wipe.disabled = false; showError(error); }
+    })();
   }
 });
 $("sas-browser-cancel").addEventListener("click", () => $("sas-browser-dialog").close());

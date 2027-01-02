@@ -3,7 +3,7 @@ service firebase.storage {
   match /b/{bucket}/o {
     function signedInAdmin() {
       return request.auth != null
-        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password']
         && request.auth.token.get('admin', false) == true;
     }
 
@@ -17,7 +17,7 @@ service firebase.storage {
       allow delete: if signedInAdmin();
     }
 
-    // Student profile photos: each signed-in Google account owns exactly its
+    // Student profile photos: each signed-in account owns exactly its
     // own photo object, and the download URL is displayed on their profile.
     match /users/{uid}/profile-photo.jpg {
       allow read: if true;

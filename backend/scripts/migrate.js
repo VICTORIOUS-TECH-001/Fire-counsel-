@@ -53,7 +53,8 @@ export const APPLY = [
   "031_purge_stale_exam_derived.sql",
   "032_exam_push_subscriptions.sql",
   "033_publications_r2_content.sql",
-  "034_coach_tutor_community.sql"
+  "034_coach_tutor_community.sql",
+  "035_cloud_student_accounts.sql"
 ];
 
 

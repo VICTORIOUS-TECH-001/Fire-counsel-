@@ -26,7 +26,7 @@ import {
   type ProfileGeoState,
   type StudentProfilePatch,
 } from '../lib/api.ts';
-import { changeWorkspacePassword } from '../lib/passwordChange.ts';
+import { changeWorkspacePassword, linkWorkspacePassword, workspaceHasPasswordProvider } from '../lib/passwordChange.ts';
 import { requestEmailChange, syncAccountDetails } from '../lib/accountEmail.ts';
 import { checkPhotoFile, saveProfilePhoto } from '../lib/profilePhoto.ts';
 import defaultAvatar from '../assets/images/avatar_student_hillary.jpg';
@@ -67,6 +67,7 @@ function JusticeSigil(): React.ReactElement {
 }
 
 function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
+  const [addMode] = useState(() => !workspaceHasPasswordProvider());
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -86,7 +87,8 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
     }
     setBusy(true);
     try {
-      await changeWorkspacePassword(currentPassword, newPassword);
+      if (addMode) await linkWorkspacePassword(newPassword);
+      else await changeWorkspacePassword(currentPassword, newPassword);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not change your password.');
@@ -107,7 +109,7 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
         className="w-full max-w-sm rounded-2xl border border-[#FF8C1A]/40 bg-white dark:bg-[#14151A] p-6 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">Change Password</h3>
+          <h3 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">{addMode ? 'Add a Password' : 'Change Password'}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -117,15 +119,22 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <input
-          type="password"
-          required
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          placeholder="Current password"
-          autoComplete="current-password"
-          className={plainInputClass}
-        />
+        {addMode && (
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            Your account signs in with Google. Add a FIRE COUNSEL password so you can also sign in with your email and password on any device — and reset it by email if you lose it. Google sign-in will keep working.
+          </p>
+        )}
+        {!addMode && (
+          <input
+            type="password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Current password"
+            autoComplete="current-password"
+            className={plainInputClass}
+          />
+        )}
         <input
           type="password"
           required
@@ -155,7 +164,7 @@ function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
           disabled={busy}
           className="w-full rounded-xl bg-[#FF8C1A] px-4 py-2.5 text-sm font-bold text-[#171721] disabled:opacity-60"
         >
-          {busy ? 'Saving...' : 'Save New Password'}
+          {busy ? 'Saving...' : addMode ? 'Add Password' : 'Save New Password'}
         </button>
       </form>
     </div>

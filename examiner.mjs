@@ -1186,7 +1186,7 @@ function initExaminer() {
         $("#ex-close").hidden = false;
       }
     } catch (error) {
-      if (error?.status === 401 || error?.code === "auth/google-sign-in-required"
+      if (error?.status === 401 || ["auth/google-sign-in-required", "auth/account-session-required"].includes(error?.code)
           || /Sign in with Firebase Auth before managing your account/i.test(error?.message || "")) {
         redirectToExamSignIn();
         return;

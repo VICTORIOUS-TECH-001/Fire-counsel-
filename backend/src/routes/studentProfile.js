@@ -4,7 +4,7 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import {
   applyRegistration, firebaseProfileIdentity, installationHash, isStudentProfilesEnabled, observedAddress, profileResponse,
   readBoundStudent, readRegistrationFields, registrationState, requireProfileSetup, safeGooglePhoto, studentAccountError,
-  StudentAccountError, validateProfileName, writeStudentProfile, INSTALLATION_POLICY
+  StudentAccountError, validateProfileName, writeStudentProfile, SUPPORTED_INSTALLATION_POLICIES
 } from "../services/studentAccounts.js";
 import { ensureUnifiedUser } from "../services/unifiedUsers.js";
 import { recordSasAudit } from "../services/sas/audit.js";
@@ -23,7 +23,9 @@ function profileInput(body, create) {
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => key !== "full_name" && !(create && key === "installation_policy"))) {
     throw new StudentAccountError(400, "Only full_name can be edited here. Email and passwords are managed by Firebase; IP and identity are server-controlled.", "VALIDATION_ERROR");
   }
-  if (create && body.installation_policy !== INSTALLATION_POLICY) throw new StudentAccountError(400, "Accept the browser-installation policy before creating or syncing your profile.", "INSTALLATION_POLICY_REQUIRED");
+  if (create && Object.hasOwn(body, "installation_policy") && !SUPPORTED_INSTALLATION_POLICIES.has(body.installation_policy)) {
+    throw new StudentAccountError(400, "Unsupported account storage policy.", "INSTALLATION_POLICY_REQUIRED");
+  }
   if (!create && !Object.hasOwn(body, "full_name")) throw new StudentAccountError(400, "Provide full_name to update your profile.", "VALIDATION_ERROR");
   return Object.hasOwn(body, "full_name") ? validateProfileName(body.full_name) : undefined;
 }

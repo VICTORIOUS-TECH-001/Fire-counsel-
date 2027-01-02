@@ -25,6 +25,11 @@ function client({ provider = "password", signInProvider = "google.com" } = {}) {
     async verifyBeforeUpdateEmail(account, email) { calls.push(["verify-new-email", account.uid, email]); },
     async updatePassword(account, password) { calls.push(["update-password", account.uid, password]); },
     async sendEmailVerification(account) { calls.push(["verify-email", account.uid]); },
+    async createUserWithEmailAndPassword(auth, email, password) { calls.push(["signup", email]); return { user }; },
+    async signInWithEmailAndPassword(auth, email, password) { calls.push(["signin-password", email]); return { user }; },
+    async sendPasswordResetEmail(auth, email) { calls.push(["reset-email", email]); },
+    async linkWithCredential(account, credential) { calls.push(["link-password", account.uid, credential.email]); return { user: account }; },
+    async updateProfile(account, profile) { calls.push(["update-profile", account.uid, profile.displayName]); },
     async reload(account) { calls.push(["reload", account.uid]); },
     async signInWithPopup() { calls.push(["google-popup"]); },
     async signInWithRedirect() { calls.push(["google-redirect"]); },
@@ -56,24 +61,40 @@ function client({ provider = "password", signInProvider = "google.com" } = {}) {
     .replace(/import\s*\{[\s\S]*?\}\s*from\s*"[^"]+";\s*/g, "")
     .replace(/export\s*\{[^}]*\};/g, "")
     .replace(/\bexport /g, "");
-  const exports = ["hasGoogleSession", "signInWithGoogle", "beginMfaChallenge", "completeMfaChallenge", "hasPasswordProvider", "requestAccountEmailChange", "changeAccountPassword", "requestAccountVerification", "refreshAccount", "getApiAuthorizationHeader", "apiRequest", "hasAdminClaim"];
+  const exports = ["hasGoogleSession", "hasAccountSession", "signInWithGoogle", "signUpWithEmailPassword", "signInWithEmailPassword", "sendPasswordReset", "linkPasswordToAccount", "beginMfaChallenge", "completeMfaChallenge", "hasPasswordProvider", "requestAccountEmailChange", "changeAccountPassword", "requestAccountVerification", "refreshAccount", "getApiAuthorizationHeader", "apiRequest", "hasAdminClaim"];
   vm.runInNewContext(`${executable}\nglobalThis.exports = { ${exports.join(",")} };`, context);
   return { ...context.exports, auth, user, sdk, context, calls, requests };
 }
 
-test("Google-only auth removes email registration, password sign-in and reset helpers", () => {
-  assert.doesNotMatch(source, /createUserWithEmailAndPassword|signInWithEmailAndPassword|sendPasswordResetEmail|registerWithEmail/);
+test("email registration, password sign-in and reset helpers exist and use Firebase only", async () => {
+  assert.match(source, /createUserWithEmailAndPassword/);
+  assert.match(source, /signInWithEmailAndPassword/);
+  assert.match(source, /sendPasswordResetEmail/);
+  const api = client();
+  await api.signUpWithEmailPassword(" new@example.invalid ", "synthetic-password", "New Student");
+  assert.ok(api.calls.some(call => call[0] === "signup" && call[1] === "new@example.invalid"));
+  api.calls.length = 0;
+  await api.signInWithEmailPassword("student@example.invalid", "synthetic-password");
+  assert.deepEqual(api.calls.filter(call => call[0] === "signin-password"), [["signin-password", "student@example.invalid"]]);
+  await api.sendPasswordReset("student@example.invalid");
+  assert.ok(api.calls.some(call => call[0] === "reset-email"));
+  assert.equal(api.requests.length, 0, "credentials never go through the Neon API");
 });
 
-test("Google sessions are checked from the token provider, never a linked providerData entry", async () => {
+test("account sessions are checked from the token provider, never a linked providerData entry", async () => {
   const google = client({ provider: "google.com" });
-  assert.equal(await google.hasGoogleSession(), true);
+  assert.equal(await google.hasAccountSession(), true);
+  assert.equal(await google.hasGoogleSession(), true, "legacy alias still works");
   google.auth.currentUser = null;
-  assert.equal(await google.hasGoogleSession(), false);
-  for (const signInProvider of ["password", "anonymous", "custom", ""]) {
+  assert.equal(await google.hasAccountSession(), false);
+  const password = client({ provider: "password", signInProvider: "password" });
+  assert.equal(await password.hasAccountSession(), true, "email/password sessions are accepted");
+  await password.apiRequest("/api/v1/profile");
+  assert.equal(password.requests.length, 1);
+  for (const signInProvider of ["anonymous", "custom", ""]) {
     const legacy = client({ provider: "google.com", signInProvider });
-    assert.equal(await legacy.hasGoogleSession(), false);
-    await assert.rejects(legacy.apiRequest("/api/v1/profile"), /Sign in with Google/);
+    assert.equal(await legacy.hasAccountSession(), false);
+    await assert.rejects(legacy.apiRequest("/api/v1/profile"), /Sign in with Google or your email/);
     assert.equal(legacy.requests.length, 0);
   }
 });
@@ -135,22 +156,21 @@ test("refresh reloads Firebase and forces a new token before profile email sync"
   assert.deepEqual(api.calls, [["reload", "synthetic-uid"], ["token", true]]);
 });
 
-test("student API requests use a persisted installation header and no-store while admin/identity calls do not", async () => {
+test("student API requests send only the Firebase token (no browser installation header), with no-store", async () => {
   const api = client();
   await api.apiRequest("/api/v1/profile", { method: "PATCH", body: JSON.stringify({ full_name: "Student" }) });
   await api.apiRequest("/api/v1/materials/one");
   await api.apiRequest("/api/v1/research/search", { method: "POST", body: '{"query":"synthetic"}' });
   await api.apiRequest("/api/v1/admin/me");
   await api.apiRequest("/api/v1/me");
-  for (const { options } of api.requests.slice(0, 3)) {
-    assert.equal(options.headers.get(INSTALLATION_HEADER), "a".repeat(43));
+  for (const { options } of api.requests) {
+    assert.equal(options.headers.get(INSTALLATION_HEADER), null, "no installation header is ever sent");
     assert.equal(options.headers.get("Authorization"), "Bearer synthetic-id-token");
     assert.equal(options.cache, "no-store");
     assert.equal(options.credentials, "same-origin");
     assert.equal(options.mode, "same-origin");
     assert.equal(options.redirect, "error");
   }
-  assert.ok(api.requests.slice(3).every(({ options }) => !options.headers.has(INSTALLATION_HEADER)));
 });
 
 test("the API helper refuses foreign origins/non-API paths before obtaining any token", async () => {
@@ -160,14 +180,9 @@ test("the API helper refuses foreign origins/non-API paths before obtaining any 
   assert.equal(api.requests.length, 0);
 });
 
-test("a token or installation response that arrives after sign-out cannot send a previous-session API request", async () => {
+test("a token that arrives after sign-out cannot send a previous-session API request", async () => {
   const api = client();
   api.user.getIdToken = async () => { api.auth.currentUser = null; return "old-token"; };
-  await assert.rejects(api.apiRequest("/api/v1/profile"), /session changed/);
-  assert.equal(api.requests.length, 0);
-  api.auth.currentUser = api.user;
-  api.user.getIdToken = async () => "token";
-  api.context.browserInstallation = async () => { api.auth.currentUser = null; return "a".repeat(43); };
   await assert.rejects(api.apiRequest("/api/v1/profile"), /session changed/);
   assert.equal(api.requests.length, 0);
 });

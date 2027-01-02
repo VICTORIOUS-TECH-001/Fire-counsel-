@@ -14,10 +14,13 @@ test("the Admin Studio shows the registrations students completed, and stores no
   assert.ok(html.includes('type="module" src="./admin-registrations.mjs"'), "the module is mounted");
   assert.match(mjs, /\/api\/v1\/admin\/registrations/, "records are read from the server");
   assert.match(mjs, /\/api\/v1\/admin\/registrations\/export/, "the export comes from the server");
-  for (const method of ['method: "POST"', 'method: "PATCH"', 'method: "DELETE"']) {
-    assert.ok(!mjs.includes(method), `the panel never sends ${method}: corrections stay in the audited Student Administration Suite`);
-  }
-  assert.match(html, /Student Administration Suite<\/a>, where every change is written to the audit log/);
+  // The only writes are the audited SAS password-reset and account wipe.
+  assert.ok(!mjs.includes('method: "PATCH"'), "profile corrections stay in the audited Student Administration Suite");
+  assert.match(mjs, /\/password-reset/, "the panel can send a password-reset email through SAS");
+  assert.match(mjs, /method: "DELETE"[\s\S]{0,200}confirm_email/, "wiping requires typing the student's email");
+  assert.match(html, /id="registrations-wipe"/, "the wipe control exists");
+  assert.match(html, /id="registrations-reset-password"/, "the password-reset control exists");
+  assert.match(html, /Student Administration Suite<\/a>/, "corrections still point at the audited suite");
 });
 
 test("the panel is locked until the server verifies the administrator", () => {

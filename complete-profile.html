@@ -58,12 +58,12 @@
     <div class="cp-account" id="cp-account" hidden>
       <span class="cp-account-dot" aria-hidden="true"></span>
       <img class="cp-account-photo" id="cp-photo" src="./assets/fire-counsel-192.png" alt="" width="34" height="34">
-      <span class="cp-account-text"><strong id="cp-email">Connecting…</strong><small id="cp-verified">Google account connected</small></span>
+      <span class="cp-account-text"><strong id="cp-email">Connecting…</strong><small id="cp-verified">Account connected</small></span>
       <svg class="cp-account-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
     </div>
 
     <h1 class="cp-title">Complete Your <span>Profile</span></h1>
-    <p class="cp-intro">Welcome to Fire Counsel. Tell us a little about yourself so we can create your student identity and personalise your learning experience.</p>
+    <p class="cp-intro">Welcome to Fire Counsel. Tell us a little about yourself so we can create your student identity and personalise your learning experience. Your registration is saved online with your account — you can sign in again on any phone or browser.</p>
 
     <div class="cp-progress">
       <div class="cp-progress-head"><span>Profile Completion</span><strong id="cp-progress-text">0% Complete</strong></div>
@@ -77,13 +77,6 @@
       <p>Your profile is complete. Your Fire Counsel Student ID is <strong id="cp-done-id">-</strong>.</p>
       <a class="cp-submit" id="cp-dashboard" href="./student-workspace">Open My Student Dashboard</a>
     </section>
-
-    <!-- One account belongs to one browser, so a new student agrees to that first. -->
-    <form class="cp-section" id="cp-install" hidden>
-      <h2>Register this browser</h2>
-      <label class="cp-check"><input id="cp-install-accept" type="checkbox" required><span><strong>Register this browser installation to my account.</strong> A new device, another browser, private browsing or cleared site data cannot open this profile until a FIRE COUNSEL Ai administrator resets it. Keep this browser&rsquo;s saved data: your notes and files are only there. The server stores the last observed connection IP separately; it may be a proxy address.</span></label>
-      <button class="cp-submit" id="cp-install-save" type="submit">Continue to my registration</button>
-    </form>
 
     <form id="cp-form" novalidate hidden>
       <section class="cp-section" aria-labelledby="cp-section-personal">
@@ -101,9 +94,9 @@
           <label class="cp-field"><span>Preferred Name</span>
             <span class="cp-control"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><input id="cp-preferred-name" name="preferred_name" type="text" autocomplete="nickname" maxlength="120" placeholder="e.g. Hillary"></span>
             <em class="cp-error" data-error-for="preferred_name"></em></label>
-          <label class="cp-field cp-field-wide"><span>Email (from Google) <b>*</b></span>
+          <label class="cp-field cp-field-wide"><span>Email (from your account) <b>*</b></span>
             <span class="cp-control cp-control-locked"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><input id="cp-email-field" type="email" value="" readonly tabindex="-1" aria-readonly="true"><span class="cp-verified-tag">Verified</span></span>
-            <small class="cp-hint">Your Google email is used for your account, you never type it again.</small></label>
+            <small class="cp-hint">Your account email is saved with your student record online; you never type it again.</small></label>
         </div>
       </section>
 

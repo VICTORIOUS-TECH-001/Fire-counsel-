@@ -18,8 +18,8 @@ describe("studentAccounts", () => {
       assert.equal(INSTALLATION_HEADER, "X-Fire-Counsel-Installation");
     });
 
-    it("INSTALLATION_POLICY is browser-installation-v1", () => {
-      assert.equal(INSTALLATION_POLICY, "browser-installation-v1");
+    it("INSTALLATION_POLICY is cloud-account-v1", () => {
+      assert.equal(INSTALLATION_POLICY, "cloud-account-v1");
     });
   });
 
@@ -95,20 +95,14 @@ describe("studentAccounts", () => {
   });
 
   describe("installationHash", () => {
-    it("throws when installation header is missing", () => {
+    it("returns null when installation header is missing (never required)", () => {
       const req = { get: () => undefined, user: { uid: "test-uid" } };
-      assert.throws(
-        () => installationHash(req),
-        (error) => error instanceof StudentAccountError && error.code === "INSTALLATION_REQUIRED"
-      );
+      assert.equal(installationHash(req), null);
     });
 
-    it("throws when installation header has wrong format", () => {
+    it("returns null when installation header has wrong format", () => {
       const req = { get: () => "too-short", user: { uid: "test-uid" } };
-      assert.throws(
-        () => installationHash(req),
-        (error) => error instanceof StudentAccountError && error.code === "INSTALLATION_REQUIRED"
-      );
+      assert.equal(installationHash(req), null);
     });
 
     it("returns a sha256 hex string for valid input", () => {

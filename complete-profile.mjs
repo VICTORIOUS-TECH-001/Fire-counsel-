@@ -1,5 +1,4 @@
 import * as authClient from "./firebase/auth-client.mjs";
-import { INSTALLATION_POLICY } from "./installation.mjs";
 import { STUDENT_DASHBOARD_PAGE, safeReturnUrl } from "./registration-gate.mjs";
 
 const API = "/api/v1";
@@ -295,7 +294,6 @@ function showSuccess(studentId, already) {
   submitting = false;
   clearDraftLocal();
   const destination = profileDestinationUrl();
-  $("cp-install").hidden = true;
   $("cp-form").hidden = true;
   $("cp-done").hidden = false;
   $("cp-done-id").textContent = studentId || "Issued on your dashboard";
@@ -565,21 +563,20 @@ async function boot() {
     return;
   }
   $("cp-account").hidden = false;
-  $("cp-email").textContent = user.email || "Signed in with Google";
-  $("cp-verified").textContent = user.emailVerified ? "Google account · verified" : "Google account connected";
+  $("cp-email").textContent = user.email || "Signed-in account";
+  $("cp-verified").textContent = user.emailVerified ? "Email verified" : "Account connected";
   if (user.photoURL) $("cp-photo").src = user.photoURL;
   if (user.email) $("cp-email-field").value = user.email;
 
   fillSessions();
   const [profile] = await Promise.all([readProfile(), loadGeo()]);
-  if (profile.status === 404 && profile.body.code === "PROFILE_NOT_CREATED") return askForInstallation();
+  if (profile.status === 404 && profile.body.code === "PROFILE_NOT_CREATED") return createCloudProfile();
   if (profile.status === 200 && profile.body.data?.registration) return openForm(profile.body.data);
   if (profile.body.code === "STUDENT_PROFILES_DISABLED") {
     return profileUnavailable(profile, "Student registration is not open yet. Please try again shortly.");
   }
-  // This account already belongs to another browser. Nothing is transferred,
-  // and there is no form here that could save anything.
-  if (profile.body.code === "INSTALLATION_MISMATCH") return explainInstallationMismatch(profile.body.error);
+  // Cloud accounts are never bound to a browser, so a legacy
+  // INSTALLATION_MISMATCH answer simply falls through to the sign-in retry.
   // Never draw an editable form for an answer that cannot save a registration.
   if (profile.status === 401 || profile.status === 403) {
     return profileUnavailable(profile, profile.body.error || "Please sign in again to continue.");
@@ -590,7 +587,6 @@ async function boot() {
 /** The service could not provide a savable registration, so show no form. */
 function profileUnavailable(profile = { status: 0, body: {} }, message = "") {
   serverReady = false;
-  $("cp-install").hidden = true;
   $("cp-form").hidden = true;
   $("cp-done").hidden = true;
   const code = profile.body?.code || "";
@@ -598,62 +594,27 @@ function profileUnavailable(profile = { status: 0, body: {} }, message = "") {
   setStatus(text, "error", code);
 }
 
-/** The account belongs to another browser: never transfer it, explain the way out. */
-function explainInstallationMismatch(message) {
-  serverReady = false;
-  $("cp-install").hidden = true;
-  $("cp-form").hidden = true;
-  $("cp-done").hidden = true;
-  setStatus(
-    `${message || "This account is registered to another browser installation."} `
-    + "Open this page in the browser you registered, or ask a FIRE COUNSEL Ai administrator to reset your registered browser. "
-    + "Your saved notes and files stay on the device that made them.",
-    "error", "INSTALLATION_MISMATCH"
-  );
-}
-
-/** The profile is created only after the student has accepted what it binds. */
-function askForInstallation() {
-  const form = $("cp-install");
-  let signInAgain = false;
-  form.hidden = false;
-  setStatus("First, register this browser to your account.");
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if ($("cp-install-save").disabled) return;
-    $("cp-install-save").disabled = true;
-    setStatus(signInAgain ? "Signing out…" : "Registering this browser…", "busy");
-    try {
-      if (signInAgain) {
-        await authClient.signOut(authClient.firebaseAuth);
-        return location.replace("./auth?next=complete-profile");
-      }
-      const response = await authClient.apiRequest(`${API}/profile`, {
-        method: "POST",
-        body: JSON.stringify({ installation_policy: INSTALLATION_POLICY })
-      });
-      const body = await response.json().catch(() => ({}));
-      if (body.code === "RECENT_SIGN_IN_REQUIRED") {
-        signInAgain = true;
-        $("cp-install-save").textContent = "Sign in again";
-        return setStatus("You signed in a while ago. Sign in again with the same Google account to confirm that it is you.", "error");
-      }
-      if (!response.ok) return setStatus(body.error || "This browser could not be registered. Please try again.", "error");
-      form.hidden = true;
-      // An account from before this browser may already hold registration fields.
-      // Read the registration block back; the create response alone is not a
-      // savable registration response.
-      const savedProfile = await readProfile();
-      if (savedProfile.status === 200 && savedProfile.body.data?.registration) {
-        return openForm(savedProfile.body.data);
-      }
-      return profileUnavailable(savedProfile);
-    } catch {
-      return profileUnavailable({ status: 0, body: {} }, "Could not reach the Fire Counsel service. Your entries stay on this device; reload this page to try again.");
-    } finally {
-      $("cp-install-save").disabled = false;
+/** Create the student's cloud profile row in Neon (backed by Firebase Auth) on
+ * first sign-in. No browser registration step: the record is stored online, so
+ * the student can sign in again from any phone or browser with the same account. */
+async function createCloudProfile() {
+  setStatus("Creating your student account…");
+  try {
+    const response = await authClient.apiRequest(`${API}/profile`, { method: "POST", body: JSON.stringify({}) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return profileUnavailable({ status: response.status, body }, body.error || "Your account could not be created yet. Please try again.");
     }
-  });
+    // Read the registration block back; the create response alone is not a
+    // savable registration response.
+    const savedProfile = await readProfile();
+    if (savedProfile.status === 200 && savedProfile.body.data?.registration) {
+      return openForm(savedProfile.body.data);
+    }
+    return profileUnavailable(savedProfile);
+  } catch {
+    return profileUnavailable({ status: 0, body: {} }, "Could not reach the Fire Counsel service. Please reload this page to try again.");
+  }
 }
 
 /** `data` is the profile with its server-computed registration block. */
