@@ -24,9 +24,7 @@ async function sideLogo(page, imageSelector, areaSelector, copySelector) {
   await image.scrollIntoViewIfNeeded();
   await expect(image).toBeVisible();
   await expect(image).toBeInViewport();
-  // A busy machine can serve the flame later than the global expect budget
-  // allows; the artwork must really load, but it may need a moment to do so.
-  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0), { message: `${imageSelector} loads the supplied flame artwork`, timeout: 20_000 }).toBe(true);
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0), { message: `${imageSelector} loads the supplied flame artwork` }).toBe(true);
   const [logo, region] = await Promise.all([image.boundingBox(), page.locator(areaSelector).boundingBox()]);
   expect(logo.width, "the side emblem retains the original compact, readable size").toBeGreaterThanOrEqual(40);
   expect(logo.x - region.x, "the emblem is on the leading side, not in the page center").toBeLessThanOrEqual(region.width / 3);
@@ -44,7 +42,7 @@ async function stackedEmblem(page) {
   await image.scrollIntoViewIfNeeded();
   await expect(image).toBeVisible();
   await expect(image).toBeInViewport();
-  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0), { message: "the gate loads the supplied flame artwork", timeout: 20_000 }).toBe(true);
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0), { message: "the gate loads the supplied flame artwork" }).toBe(true);
   const [logo, card, copy] = await Promise.all([
     image.boundingBox(),
     page.locator(".auth-gate-card").boundingBox(),
@@ -72,8 +70,8 @@ test("homepage and dynamic footer logos keep the original side-by-side layout at
   await expect(page.locator("#primary-nav")).toBeVisible();
   await sideLogo(page, "#brand-image", ".site-header", "#brand-name");
   await page.locator("#main-nav-links a[href='./publications']").click();
-  await expect(page).toHaveURL(/\/publications$/); // Publications replaces the old #learning anchor, so the click navigates
-  const header = await page.locator(".pub-header").boundingBox();
+  await expect(page).toHaveURL(/\/publications\/$/); // Publications replaces the old #learning anchor, so the click navigates
+  const header = await page.locator("header").first().boundingBox();
   expect(header.height, "the publications header is compact").toBeLessThanOrEqual(72);
 });
 
