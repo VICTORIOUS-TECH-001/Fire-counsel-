@@ -23,7 +23,10 @@ export const STORAGE_PREFIXES = Object.freeze({
   exam_submission: "examinations/submissions",
   audio_lesson: "audio-lessons",
   generated_document: "generated-documents",
-  processing: "processing"
+  processing: "processing",
+  coach_post_image: "coach/post-images",
+  coach_tutor_document: "coach/tutor-documents",
+  coach_study_attachment: "coach/study-attachments"
 });
 
 const IMAGE_MIMES = Object.freeze([
@@ -181,6 +184,26 @@ export const CATEGORY_RULES = Object.freeze({
     prefix: STORAGE_PREFIXES.processing,
     allowedMimeTypes: [...IMAGE_MIMES, ...DOC_MIMES, ...AUDIO_MIMES, ...VIDEO_MIMES],
     maxBytes: 100 * MB,
+    defaultVisibility: "private"
+  },
+  // Study Coach / Tutor community media: public feed images, private tutor
+  // application documents and subscriber-only study-material attachments.
+  coach_post_image: {
+    prefix: STORAGE_PREFIXES.coach_post_image,
+    allowedMimeTypes: IMAGE_MIMES,
+    maxBytes: 10 * MB,
+    defaultVisibility: "public"
+  },
+  coach_tutor_document: {
+    prefix: STORAGE_PREFIXES.coach_tutor_document,
+    allowedMimeTypes: [...DOC_MIMES, ...IMAGE_MIMES],
+    maxBytes: 25 * MB,
+    defaultVisibility: "private"
+  },
+  coach_study_attachment: {
+    prefix: STORAGE_PREFIXES.coach_study_attachment,
+    allowedMimeTypes: [...DOC_MIMES, ...IMAGE_MIMES],
+    maxBytes: 50 * MB,
     defaultVisibility: "private"
   }
 });

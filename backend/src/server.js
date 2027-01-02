@@ -4,6 +4,7 @@ import { closePool, getPool } from "./config/database.js";
 import { runMigrations } from "../scripts/migrate.js";
 import { startChatRetention } from "./services/ai/retention.js";
 import { importStarterCasesOnStartup } from "./services/cases/starterImport.js";
+import { attachCoachSignaling } from "./services/coachSignaling.js";
 
 // Render's proxy keeps idle connections open longer than Node's default 5 s
 // keep-alive, so Node could close a socket the proxy was about to reuse and the
@@ -134,6 +135,8 @@ if (!underTest) {
     app.locals.onServerReady?.();
   });
   applyServerTimeouts(server);
+  // Study Coach / Tutor live call signalling on the same Fire Counsel origin.
+  attachCoachSignaling(server);
   // Student chats are removed after AI_CHAT_RETENTION_DAYS of inactivity.
   if (process.env.DATABASE_URL) startChatRetention({ poolProvider: getPool });
   const shutdown = createShutdownHandler(server, { releaseJobs: () => app.locals.releaseJobs?.() });

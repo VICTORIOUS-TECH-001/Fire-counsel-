@@ -532,7 +532,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </a>
             <button
               type="button"
-              onClick={() => onNavigate('social')}
+              onClick={() => onNavigate('coach')}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 hover:bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors"
             >
               <span>Inside Workspace</span>
@@ -549,7 +549,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <Bell className="w-4 h-4 text-[#FF8C1A]" />
               Official Fire Counsel Announcements
             </h2>
-            <button type="button" onClick={() => onNavigate('social')} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
+            <button type="button" onClick={() => onNavigate('coach')} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
               View in Social →
             </button>
           </div>

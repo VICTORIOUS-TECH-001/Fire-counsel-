@@ -2,7 +2,6 @@ export type WorkspaceTab =
   | 'overview'
   | 'flashcards'
   | 'authors'
-  | 'social'
   | 'library'
   | 'exams'
   | 'schedule'

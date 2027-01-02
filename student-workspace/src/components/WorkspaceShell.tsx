@@ -65,14 +65,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     { id: 'overview', label: 'Dashboard', icon: Home },
     { id: 'flashcards', label: 'AI Flashcards', icon: Layers },
     { id: 'authors', label: 'Author Studio', icon: Feather },
-    { id: 'coach', label: 'Study Coach', icon: Brain },
+    { id: 'coach', label: 'Study Coach & Tutors', icon: Brain },
     { id: 'exams', label: copy.navExams, icon: Scale },
     { id: 'results', label: copy.navResults, icon: BarChart3 },
     { id: 'library', label: copy.navLibrary, icon: BookOpen },
     { id: 'schedule', label: copy.navSchedule, icon: Calendar },
     { id: 'groups', label: copy.navGroups, icon: Users },
     { id: 'shared', label: copy.navShared, icon: Share2 },
-    { id: 'social', label: 'Fire Counsel Social', icon: Flame },
     { id: 'notifications', label: copy.navNotifications, icon: Bell },
     { id: 'settings', label: 'Profile & Settings', icon: Settings },
   ];
@@ -157,15 +156,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
           <button
             type="button"
-            onClick={() => handleNav('social')}
+            onClick={() => handleNav('coach')}
             className="w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] hover:from-[#FF8C1A] hover:to-[#FF8C1A] text-[#171721] px-3.5 py-3 text-left shadow-[0_4px_16px_rgba(255,140,26,0.35)] transition-colors"
           >
             <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
               <Flame className="w-5 h-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold leading-tight">Open Fire Counsel Social</span>
-              <span className="block text-[11px] text-white/80 leading-tight mt-0.5">Real Feed · Circles · Messages</span>
+              <span className="block text-sm font-bold leading-tight">Open Study Coach &amp; Tutors</span>
+              <span className="block text-[11px] text-white/80 leading-tight mt-0.5">Feed · Spaces · Library · Tutors · Calls</span>
             </span>
             <ArrowUpRight className="w-4 h-4 shrink-0" />
           </button>
@@ -286,15 +285,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               </a>
               <button
                 type="button"
-                onClick={() => handleNav('social')}
+                onClick={() => handleNav('coach')}
                 className="w-full flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF8C1A] text-[#171721] px-3.5 py-3 text-left"
               >
                 <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                   <Flame className="w-5 h-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold leading-tight">Open Fire Counsel Social</span>
-                  <span className="block text-[11px] text-white/80 leading-tight mt-0.5">Reels · Articles · Profiles · Groups</span>
+                  <span className="block text-sm font-bold leading-tight">Open Study Coach &amp; Tutors</span>
+                  <span className="block text-[11px] text-white/80 leading-tight mt-0.5">Feed · Spaces · Library · Tutors · Calls</span>
                 </span>
                 <ChevronRight className="w-4 h-4 shrink-0" />
               </button>
@@ -353,12 +352,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => handleNav('social')}
-              aria-current={activeTab === 'social' ? 'page' : undefined}
+              onClick={() => handleNav('coach')}
+              aria-current={activeTab === 'coach' ? 'page' : undefined}
               className="hidden lg:flex items-center gap-1.5 min-h-[40px] rounded-xl px-3 text-sm font-bold text-white bg-[#FF8C1A] hover:opacity-90 transition-opacity"
             >
               <Flame className="w-4 h-4 shrink-0" />
-              <span>Fire Counsel Social</span>
+              <span>Study Coach</span>
             </button>
 
             <button
@@ -419,7 +418,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         >
           {[
             { id: 'overview' as WorkspaceTab, label: 'Home', suffix: '', icon: Home },
-            { id: 'social' as WorkspaceTab, label: 'Social', suffix: '(AI)', icon: Users },
+            { id: 'coach' as WorkspaceTab, label: 'Coach', suffix: '', icon: Brain },
             { id: 'exams' as WorkspaceTab, label: 'Exams', suffix: '(AI)', icon: Scale },
             { id: 'library' as WorkspaceTab, label: 'Library', suffix: '', icon: BookOpen },
             { id: 'settings' as WorkspaceTab, label: 'Profile', suffix: '', icon: User },
