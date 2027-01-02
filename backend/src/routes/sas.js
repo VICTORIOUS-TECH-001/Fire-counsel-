@@ -12,8 +12,10 @@ import {
 } from "../services/sas/premium.js";
 import {
   RegistrationError, searchStudents, studentDetail, studentsCsv, validateLevel,
-  validateOrigin, validatePhone
+  validateOrigin, validatePhone, wipeStudentAccount
 } from "../services/sas/students.js";
+import { getFirebaseAuth } from "../config/firebaseAdmin.js";
+import { deliverEmailTo } from "../services/ai/incidents.js";
 import { validateProfileName } from "../services/studentAccounts.js";
 import { overviewMetrics, registrationTrends } from "../services/sas/analytics.js";
 import { toCsv } from "../services/sas/csv.js";
@@ -91,7 +93,9 @@ export function createSasRouter({
   verifyToken = verifyFirebaseToken,
   requestGate = (_req, _res, next) => next(),
   configured = () => Boolean(process.env.DATABASE_URL),
-  timezone = () => process.env.AI_TIMEZONE || "Africa/Lagos"
+  timezone = () => process.env.AI_TIMEZONE || "Africa/Lagos",
+  firebaseAuthProvider = getFirebaseAuth,
+  mailEnv = () => process.env
 } = {}) {
   const router = express.Router();
   router.use(express.json({ limit: "1mb" }));
@@ -286,17 +290,22 @@ export function createSasRouter({
     }
   }));
 
-  // A profile opens in one browser only. A student with a new phone, or whose
-  // browser data was cleared, is locked out until this binding is removed; the
-  // next browser that signs in with their Google account takes its place.
+  // Legacy connection-metadata reset. Cloud accounts are NOT bound to a
+  // browser (students sign in anywhere with Google or email/password), so this
+  // only clears the last-seen metadata row. Kept for older admin workflows;
+  // it is idempotent and never locks a student out.
   router.post("/students/:uid/browser-reset", (req, res) => withDb(req, res, "sas.manage_student_profiles", async (db, actor) => {
     const reason = String((req.body || {}).reason || "").trim();
     if (reason.length < 5 || reason.length > 500) {
       throw Object.assign(new Error("Write in 5 to 500 characters how you confirmed who is asking."), { status: 400, code: "VALIDATION_ERROR", fields: { reason: true } });
     }
-    const { student, browser } = await studentInScope(db, actor, req.params.uid);
-    if (!browser) throw Object.assign(new Error("This student has no registered browser."), { status: 409, code: "NO_REGISTERED_BROWSER" });
-    await db.query("DELETE FROM student_account_installations WHERE user_id = $1", [student.id]);
+    const { student } = await studentInScope(db, actor, req.params.uid);
+    try {
+      await db.query("DELETE FROM student_account_installations WHERE user_id = $1", [student.id]);
+    } catch (error) {
+      // Databases that predate migration 001 have no metadata table to clear.
+      if (error?.code !== "42P01") throw error;
+    }
     return studentDetail(db, req.params.uid);
   }, {
     audit: {
@@ -304,6 +313,119 @@ export function createSasRouter({
       entityType: "student",
       entityId: () => req.params.uid,
       reason: () => req.body.reason.trim()
+    }
+  }));
+
+  // Send a Firebase password-reset email to a student who lost their password.
+  // Only password accounts can use it: a Google-only student signs in with
+  // Google (and can add a password from their account security page).
+  router.post("/students/:uid/password-reset", (req, res) => withDb(req, res, "sas.manage_student_profiles", async (db, actor) => {
+    const reason = String((req.body || {}).reason || "").trim();
+    if (reason.length < 5 || reason.length > 500) {
+      throw Object.assign(new Error("Write in 5 to 500 characters how you confirmed who is asking."), { status: 400, code: "VALIDATION_ERROR", fields: { reason: true } });
+    }
+    const { student } = await studentInScope(db, actor, req.params.uid);
+    let auth;
+    try {
+      auth = firebaseAuthProvider();
+    } catch {
+      throw Object.assign(new Error("Firebase Admin is not configured on the server, so a reset email cannot be sent yet."), { status: 503, code: "FIREBASE_ADMIN_NOT_READY" });
+    }
+    let record;
+    try {
+      record = await auth.getUser(req.params.uid);
+    } catch (error) {
+      if (error?.code === "auth/user-not-found") {
+        throw Object.assign(new Error("This student record exists, but there is no matching Firebase account. Wipe the student so they can sign up again."), { status: 409, code: "FIREBASE_ACCOUNT_MISSING" });
+      }
+      throw error;
+    }
+    const providers = (record.providerData || []).map((provider) => provider.providerId);
+    if (!providers.includes("password")) {
+      throw Object.assign(new Error("This student signs in with Google only, so there is no FIRE COUNSEL password to reset. Ask them to sign in with Google; they can add a password afterwards from account security."), { status: 409, code: "GOOGLE_ONLY_ACCOUNT" });
+    }
+    const email = student.email || record.email;
+    const link = await auth.generatePasswordResetLink(email);
+    let delivered = null;
+    try {
+      delivered = await deliverEmailTo(mailEnv(), [email], {
+        subject: "Reset your FIRE COUNSEL Ai password",
+        text: `Hello,\n\nUse this link to choose a new FIRE COUNSEL Ai password for ${email}:\n${link}\n\nIf an administrator sent this for you, ask them to confirm it arrived. If you did not ask for it, ignore this email.\n\nFIRE COUNSEL Ai`,
+        html: `<p>Hello,</p><p>Use this link to choose a new FIRE COUNSEL Ai password for <strong>${email}</strong>:</p><p><a href="${link}">Choose a new password</a></p><p>If an administrator sent this for you, ask them to confirm it arrived. If you did not ask for it, ignore this email.</p><p>FIRE COUNSEL Ai</p>`
+      });
+    } catch { delivered = null; }
+    return {
+      firebase_uid: req.params.uid, email, delivered: Boolean(delivered),
+      // Only an authenticated administrator sees this, and only when mail
+      // delivery is unavailable, so they can pass the link to the student.
+      ...(delivered ? {} : { reset_link: link, note: "Email delivery is not configured, so the reset link is shown here for the administrator to pass to the student." })
+    };
+  }, {
+    audit: {
+      action: () => "student_password_reset",
+      entityType: "student",
+      entityId: () => req.params.uid,
+      reason: () => req.body.reason.trim(),
+      metadata: (result) => ({ email: result.email, delivered: result.delivered })
+    }
+  }));
+
+  // Wipe a student account completely (Neon rows + Firebase Auth user) so the
+  // student can start a fresh sign-up. Requires typing the student's email as
+  // confirmation. Administrator accounts can never be wiped from here.
+  router.delete("/students/:uid", (req, res) => withDb(req, res, "sas.manage_student_profiles", async (db, actor) => {
+    const reason = String((req.body || {}).reason || "").trim();
+    if (reason.length < 5 || reason.length > 500) {
+      throw Object.assign(new Error("Write in 5 to 500 characters why this account must be wiped."), { status: 400, code: "VALIDATION_ERROR", fields: { reason: true } });
+    }
+    if (actor.uid === req.params.uid) {
+      throw Object.assign(new Error("You cannot wipe your own administrator account here."), { status: 400, code: "CANNOT_DELETE_SELF" });
+    }
+    const { student } = await studentInScope(db, actor, req.params.uid);
+    const confirmEmail = String((req.body || {}).confirm_email || "").trim().toLowerCase();
+    if (!student.email || confirmEmail !== String(student.email).trim().toLowerCase()) {
+      throw Object.assign(new Error("Type the student's email exactly to confirm the wipe."), { status: 400, code: "VALIDATION_ERROR", fields: { confirm_email: true } });
+    }
+    let auth = null;
+    let firebaseRecord = null;
+    try {
+      auth = firebaseAuthProvider();
+      firebaseRecord = await auth.getUser(req.params.uid);
+    } catch (error) {
+      if (error?.code === "auth/user-not-found") { auth = auth || null; firebaseRecord = null; }
+      else { auth = null; firebaseRecord = null; }
+    }
+    if (firebaseRecord?.customClaims?.admin === true) {
+      throw Object.assign(new Error("This is an administrator account and cannot be wiped as a student."), { status: 409, code: "ADMIN_ACCOUNT" });
+    }
+    let wiped;
+    const client = db.connect ? await db.connect() : null;
+    try {
+      if (client) await client.query("BEGIN");
+      wiped = await wipeStudentAccount(client || db, req.params.uid);
+      if (client) await client.query("COMMIT");
+    } catch (error) {
+      if (client) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } }
+      throw error;
+    } finally {
+      client?.release?.();
+    }
+    let firebaseDeleted = false;
+    if (auth && firebaseRecord) {
+      try {
+        if (typeof auth.revokeRefreshTokens === "function") await auth.revokeRefreshTokens(req.params.uid).catch(() => {});
+        await auth.deleteUser(req.params.uid);
+        firebaseDeleted = true;
+      } catch { firebaseDeleted = false; }
+    }
+    return { firebase_uid: req.params.uid, email: wiped.email, firebase_deleted: firebaseDeleted, deleted_tables: Object.keys(wiped.deleted) };
+  }, {
+    audit: {
+      action: () => "student_deleted",
+      entityType: "student",
+      entityId: () => req.params.uid,
+      reason: () => req.body.reason.trim(),
+      metadata: (result) => ({ email: result.email, firebase_deleted: result.firebase_deleted })
     }
   }));
 

@@ -8,6 +8,11 @@ function isServerCredentialError(error) {
   return code.startsWith("app/") || SERVER_CREDENTIAL_CODES.has(code);
 }
 
+// Only verified Firebase email/password and Google sessions are accepted.
+// Anonymous/custom sessions and unverified provider claims from the request
+// body or headers are still rejected, including for administrator accounts.
+const ALLOWED_SIGN_IN_PROVIDERS = new Set(["google.com", "password"]);
+
 export function createFirebaseTokenVerifier(authProvider = getFirebaseAuth) {
   return async function verifyFirebaseToken(req, res, next) {
     const authorization = req.headers.authorization || "";
@@ -35,13 +40,13 @@ export function createFirebaseTokenVerifier(authProvider = getFirebaseAuth) {
       // Revocation checking keeps disabled/revoked accounts from continuing to
       // use protected routes with an otherwise unexpired ID token.
       const decodedToken = await auth.verifyIdToken(match[1], true);
-      // A linked Google identity is not enough: this particular session must
-      // have been established through Google. Never trust a provider in a
-      // request body/header, and do not exempt administrator accounts.
-      if (decodedToken.firebase?.sign_in_provider !== "google.com") {
+      // A linked identity is not enough: this particular session must have been
+      // established with Google or an email/password account. Never trust a
+      // provider in a request body/header, and do not exempt administrator accounts.
+      if (!ALLOWED_SIGN_IN_PROVIDERS.has(decodedToken.firebase?.sign_in_provider)) {
         return res.status(403).json({
-          error: "Sign in with Google to use FIRE COUNSEL Ai. Other sign-in methods are not accepted.",
-          code: "GOOGLE_SIGN_IN_REQUIRED"
+          error: "Sign in with Google or your email and password to use FIRE COUNSEL Ai. Other sign-in methods are not accepted.",
+          code: "SIGN_IN_PROVIDER_NOT_ALLOWED"
         });
       }
       req.user = {

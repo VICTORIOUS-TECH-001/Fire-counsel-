@@ -8,10 +8,10 @@ Web key identifies the app; it is not an admin credential and does not replace
 Security Rules or the Admin SDK. Do not replace it with a provider/private key.
 
 `client.mjs` initializes the Firebase Web SDK only after that key is present.
-`auth-client.mjs` implements Google-only popup sign-in (redirect when the popup is blocked or the page is inside a frame),
+`auth-client.mjs` implements Google popup sign-in (redirect when the popup is blocked or the page is inside a frame) plus email/password sign-up, sign-in and password-reset helpers,
 sign-out, a Google Authenticator (TOTP) second step when Firebase asks for one,
 verification emails, reauthenticated security changes for existing linked accounts and verified email
-changes. Email registration/sign-in/reset helpers and the corresponding auth UI are removed. It supplies Firebase ID-token headers and a persisted installation
+changes. It supplies Firebase ID-token headers; no browser-installation marker is sent or required
 marker for protected student same-origin `/api/...` calls. `auth.html` is
 the shared sign-in page; the admin page requests `/api/v1/admin/me` and treats
 the backend response, not a browser claim, as authoritative. Its one-time admin
@@ -97,8 +97,7 @@ unreachable; no extra Google API call or separate profile is needed for identity
 display. Missing/unavailable photos use initials, and sign-out clears the display.
 
 Separately, when enabled, the app offers a prefilled **saved student profile** at
-`/complete-profile.html`. The student confirms the details and browser-installation
-warning before that Neon profile is created. Students can then edit their saved
+`/complete-profile.html`. The student confirms the details before that Neon profile is created; there is no browser-installation step, and the record is stored online. Students can then edit their saved
 name without selecting any course, paying, obtaining membership or asking an
 administrator. Displaying Google identity never grants those permissions or
 bypasses a denied server profile/installation check.
@@ -116,20 +115,20 @@ A trusted project owner must separately grant an administrator claim to the
 reviewed Firebase UID. The API verifies Firebase tokens and the claim; a browser
 role or email address is never sufficient.
 
-### Google-only enforcement and existing accounts
+### Session-provider enforcement and existing accounts
 
-Both app pages require a Google session. The API and proposed Firestore/Storage
-rules require the token's `firebase.sign_in_provider` to equal `google.com`;
-linking Google to an account does not authorize a session signed in with a
-password or custom token. A rejected API request returns
-`403 GOOGLE_SIGN_IN_REQUIRED`, including for administrators.
+App pages require a signed-in session. The API and the Firestore/Storage rules
+require the token's `firebase.sign_in_provider` to be `google.com` or
+`password`; merely having a linked identity does not authorize a session
+established another way. A rejected API request returns
+`403 SIGN_IN_PROVIDER_NOT_ALLOWED`, including for administrators.
 
-In Firebase **Authentication → Sign-in method**, enable Google and disable
-Email/Password and other unused providers. Before rollout, verify that the
-administrator's Google sign-in preserves the intended Firebase UID/admin claim.
-Recover/link a password-only account through a trusted owner-controlled process;
-never delete/recreate an account or grant admin merely because emails match.
-No automatic linking or legacy password sign-in form is provided here.
+In Firebase **Authentication → Sign-in method**, enable both Google and
+Email/Password. Before rollout, verify that the administrator's sign-in
+preserves the intended Firebase UID/admin claim. Never grant admin merely
+because emails match. An administrator can email a password-reset link to a
+password account from SAS/Admin Studio, or wipe a student account there so
+they can sign up fresh.
 
 Explicit sign-out clears the session marker and locks private pages, without
 clearing the separate installation marker. Protected API access still requires
@@ -144,8 +143,7 @@ complete the verification link and select **Refresh account** to force a fresh
 token and sync the current Firebase Admin email into Neon. A linked Google
 account's own email/password is not changed by those Firebase contact-email
 operations. Google-only accounts have no Firebase password to display or edit.
-There is no app password-reset screen; Google-only users manage their password
-with Google. Passwords never enter Neon or profile JSON.
+The sign-in page has a Forgot-password flow that emails a Firebase reset link to password accounts; Google-only users sign in with Google (and can add a password from account security). Passwords never enter Neon or profile JSON.
 
 Firebase Web configuration is enough to attempt these client Auth actions; a
 Neon connection and Firebase Admin private key are not required for that SDK

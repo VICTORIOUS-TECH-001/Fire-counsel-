@@ -32,8 +32,19 @@
     <section class="auth-card" aria-labelledby="auth-title">
       <span class="auth-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
       <h1 id="auth-title">Welcome to <span>Fire Counsel</span></h1>
-      <p class="auth-intro" id="auth-intro">Sign in with your Google account to get started</p>
+      <p class="auth-intro" id="auth-intro">Sign in with Google or your email and password. Your account is saved online, so you can sign in on any phone or browser.</p>
       <div class="auth-state" id="auth-message" role="status" aria-live="polite">Checking Firebase setup…</div>
+      <form id="email-form" class="auth-form" hidden>
+        <label>Email<input id="email-input" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label>Password<input id="password-input" type="password" autocomplete="current-password" required minlength="6" placeholder="Your password"></label>
+        <label id="fullname-row" hidden>Full name (for a new account)<input id="fullname-input" type="text" autocomplete="name" placeholder="Your full name"></label>
+        <button class="auth-button auth-primary" id="email-submit" type="submit">Sign in with email</button>
+        <div class="auth-email-links">
+          <button class="auth-link-button" id="toggle-signup-button" type="button">New here? Create an account with email &amp; password</button>
+          <button class="auth-link-button" id="forgot-password-button" type="button">Forgot your password? Reset it by email</button>
+        </div>
+        <p class="auth-hint">Your student record is stored safely online in FIRE COUNSEL Ai — clearing this browser or changing phone does not delete it. Just sign in again.</p>
+      </form>
       <button class="auth-button auth-google" id="google-signin-button" type="button" hidden><svg class="google-logo" viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg><i class="auth-google-sep" aria-hidden="true"></i>Continue with Google</button>
       <form id="mfa-form" class="auth-form" hidden>
         <label>Google Authenticator code<input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="8" pattern="[0-9 ]{6,8}" placeholder="6-digit code"></label>

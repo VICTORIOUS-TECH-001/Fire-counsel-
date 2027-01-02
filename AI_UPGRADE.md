@@ -176,8 +176,7 @@ sections, 4. verified past questions, 5. saved wisdom.
    memory reads/writes fail silently, saved notes return 503 with a clear
    message, and the feedback inbox reports that storage is not configured.
 2. **Student search gate** - `/api/v1/search` (like materials and verified-source
-   search) requires `STUDENT_PROFILES_ENABLED=true` and the browser-installation
-   header. That is already how the library behaves, so no extra setup if the
+   search) requires `STUDENT_PROFILES_ENABLED=true` and a verified student account (no browser-installation header). That is already how the library behaves, so no extra setup if the
    study pages work today.
 3. **Optional environment variables**
    - `AI_LEARNER_MEMORY=false`, disable durable memory (clarifications, search
@@ -322,7 +321,7 @@ The new tests use PGlite, so they run with no database and no API keys.
 - `backend/src/services/ai/prompts.js`, tone contract + learner block.
 - `backend/src/app.js`, mounts `/api/v1/search`.
 - `backend/scripts/migrate.js`, applies migration 014.
-- `installation.mjs`, installation header for `/api/v1/search`.
+- `installation.mjs`, optional legacy local cache marker (never required).
 - `ai.html`, `study.html`, `research-search.mjs`, `integrations.css`, advanced
   filters, suggestions, safe snippet rendering.
 - `ai-studio.mjs`, `ai.html`, `ai-page.css`, personalised greeting, follow-up

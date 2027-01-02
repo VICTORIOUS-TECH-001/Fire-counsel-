@@ -378,23 +378,23 @@ test("an explicit Cloudflare probe bounds a stalled response body even when tran
 });
 
 
-test("provider tests use the real revoked-token/Google verifier before accepting an admin UID", async t => {
+test("provider tests use the real revoked-token verifier before accepting an admin UID", async t => {
   let providerCalls = 0;
   const checked = [];
   const verifyToken = createFirebaseTokenVerifier(() => ({ async verifyIdToken(token, revoked) {
     checked.push({ token, revoked });
-    return { uid: "verified-admin", admin: true, firebase: { sign_in_provider: token === "password-session" ? "password" : "google.com" } };
+    return { uid: "verified-admin", admin: true, firebase: { sign_in_provider: token === "custom-session" ? "custom" : "google.com" } };
   } }));
   const call = await serve(t, () => createAdminWorkstationRouter({ env, verifyToken, configured: () => false,
     poolProvider: () => assert.fail("provider tests do not need Neon"),
     fetchImpl: async () => { providerCalls++; return response(200, { success: true, result: { response: "READY" } }); } }));
-  const denied = await call("/providers/test", { provider: "cloudflare" }, "Bearer password-session");
+  const denied = await call("/providers/test", { provider: "cloudflare" }, "Bearer custom-session");
   assert.equal(denied.status, 403);
-  assert.equal((await denied.json()).code, "GOOGLE_SIGN_IN_REQUIRED");
+  assert.equal((await denied.json()).code, "SIGN_IN_PROVIDER_NOT_ALLOWED");
   assert.equal(providerCalls, 0);
   assert.equal((await call("/providers/test", { provider: "cloudflare" }, "Bearer google-session")).status, 200);
   assert.equal(providerCalls, 1);
-  assert.deepEqual(checked, [{ token: "password-session", revoked: true }, { token: "google-session", revoked: true }]);
+  assert.deepEqual(checked, [{ token: "custom-session", revoked: true }, { token: "google-session", revoked: true }]);
 });
 
 test("the protected model-test route forwards the exact allowlisted model, includes optional Groq, and never accepts client keys/URLs", async t => {

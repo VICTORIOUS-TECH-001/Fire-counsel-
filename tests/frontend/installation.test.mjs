@@ -23,19 +23,19 @@ test("the same saved installation survives reloads and sign-out without being re
   assert.equal(await browserInstallation({ storage: saved, random: noRandom }), "a".repeat(43));
 });
 
-test("corrupted installation data fails closed without replacing it or clearing other storage", async () => {
+test("corrupted installation data is ignored (null) without replacing it or clearing other storage", async () => {
   const saved = storage([[INSTALLATION_KEY, "damaged"], ["fc-unrelated-key", "7"]]);
-  await assert.rejects(browserInstallation({ storage: saved, random }), /Persistent browser storage/);
+  assert.equal(await browserInstallation({ storage: saved, random }), null);
   assert.equal(saved.data.get(INSTALLATION_KEY), "damaged");
   assert.equal(saved.data.get("fc-unrelated-key"), "7");
 });
 
-test("unavailable or unwritable storage never falls back to a temporary device marker", async () => {
+test("unavailable or unwritable storage simply yields null — local cache is optional", async () => {
   for (const saved of [
     { getItem() { throw new Error("blocked"); } },
     { getItem() { return null; }, setItem() { throw new Error("quota"); } },
     { getItem() { return null; }, setItem() {} }
-  ]) await assert.rejects(browserInstallation({ storage: saved, random }), /Persistent browser storage/);
+  ]) assert.equal(await browserInstallation({ storage: saved, random }), null);
 });
 
 test("Web Locks serialize first-installation creation across concurrent tabs when supported", async () => {
@@ -48,7 +48,6 @@ test("Web Locks serialize first-installation creation across concurrent tabs whe
   assert.deepEqual(calls, Array(8).fill(INSTALLATION_KEY));
 });
 
-test("only protected student profile/material/research API paths require installation metadata", () => {
-  for (const path of ["/api/v1/profile", "/api/v1/profile/", "/api/v1/materials", "/api/v1/materials/one", "/api/v1/research/search"]) assert.equal(needsStudentInstallation(path), true, path);
-  for (const path of ["/api/v1/me", "/api/v1/admin/me", "/api/health", "/api/v1/profiles", "/firebase/auth-client.mjs", "/auth.html"]) assert.equal(needsStudentInstallation(path), false, path);
+test("no API path requires installation metadata: accounts are cloud-backed", () => {
+  for (const path of ["/api/v1/profile", "/api/v1/profile/", "/api/v1/materials", "/api/v1/materials/one", "/api/v1/research/search", "/api/v1/me", "/api/v1/admin/me", "/api/health", "/api/v1/profiles", "/firebase/auth-client.mjs", "/auth.html"]) assert.equal(needsStudentInstallation(path), false, path);
 });

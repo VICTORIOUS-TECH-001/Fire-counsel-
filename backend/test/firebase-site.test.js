@@ -64,9 +64,9 @@ function maximumContent() {
   return content;
 }
 
-test("Firebase primary publish verifies Google/admin tokens before any storage or Neon access", async t => {
+test("Firebase primary publish verifies Google/password admin tokens before any storage or Neon access", async t => {
   const api = await serve(t);
-  for (const [token, status, code] of [[null, 401], ["student", 403], ["password", 403, "GOOGLE_SIGN_IN_REQUIRED"], ["custom", 403, "GOOGLE_SIGN_IN_REQUIRED"], ["anonymous", 403, "GOOGLE_SIGN_IN_REQUIRED"], ["revoked", 401]]) {
+  for (const [token, status, code] of [[null, 401], ["student", 403], ["custom", 403, "SIGN_IN_PROVIDER_NOT_ALLOWED"], ["anonymous", 403, "SIGN_IN_PROVIDER_NOT_ALLOWED"], ["revoked", 401]]) {
     const response = await api.request({ content: SITE, projectId: "fire-counsel", admin: true, uid }, token);
     assert.equal(response.status, status, String(token));
     if (code) assert.equal((await response.json()).code, code);

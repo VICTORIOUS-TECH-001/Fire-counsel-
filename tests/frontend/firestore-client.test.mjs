@@ -81,13 +81,17 @@ test("publishing forces a fresh admin claim and refuses a missing claim before s
   assert.equal(sentWrite(student), false);
 });
 
-test("publishing and student writes require this session's Google provider, even for an admin", async () => {
-  for (const provider of ["password", "custom", "anonymous", ""]) {
+test("publishing and student writes require this session's Google or password provider, even for an admin", async () => {
+  for (const provider of ["custom", "anonymous", ""]) {
     const api = client({ provider });
-    await assert.rejects(api.publishSiteContent(bundled), /Sign in.*Google/i);
-    await assert.rejects(api.saveStudentPage(api.user.uid, { displayName: "Student" }), /Sign in.*Google/i);
+    await assert.rejects(api.publishSiteContent(bundled), /Sign in.*Google or your email/i);
+    await assert.rejects(api.saveStudentPage(api.user.uid, { displayName: "Student" }), /Sign in.*Google or your email/i);
     assert.equal(sentWrite(api), false);
   }
+  // Email/password sessions are accepted like Google sessions.
+  const password = client({ provider: "password" });
+  await password.publishSiteContent(bundled);
+  assert.equal(password.calls[0][0], "token");
 });
 
 test("sign-out or an account switch during a token refresh cannot publish", async () => {

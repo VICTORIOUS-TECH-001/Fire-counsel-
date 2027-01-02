@@ -248,9 +248,10 @@ async function sendWithSmtp(env, to, mail) {
   }
 }
 
-/** Sends the alert email. Returns the delivery channel, or null when email is not configured. */
-export async function deliverAlertEmail(env, mail, { fetchImpl = fetch } = {}) {
-  const to = emailRecipients(env);
+/** Sends an email to explicit recipients via Resend/SMTP. Returns the delivery
+ * channel, or null when no mail transport is configured. */
+export async function deliverEmailTo(env, recipients, mail, { fetchImpl = fetch } = {}) {
+  const to = (recipients || []).map((value) => String(value || "").trim()).filter((value) => /^[^\s@]+@[^\s@]+$/.test(value));
   if (!to.length) return null;
   if (String(env.RESEND_API_KEY || "").trim()) {
     await sendWithResend(env, to, mail, fetchImpl);
@@ -261,6 +262,11 @@ export async function deliverAlertEmail(env, mail, { fetchImpl = fetch } = {}) {
     return "smtp";
   }
   return null;
+}
+
+/** Sends the alert email. Returns the delivery channel, or null when email is not configured. */
+export async function deliverAlertEmail(env, mail, { fetchImpl = fetch } = {}) {
+  return deliverEmailTo(env, emailRecipients(env), mail, { fetchImpl });
 }
 
 /**

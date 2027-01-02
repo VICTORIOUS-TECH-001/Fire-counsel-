@@ -175,6 +175,10 @@ body::before {
 .auth-form input::placeholder { color: #6d675e; letter-spacing: 0; }
 .auth-form input:focus { border-color: #FF8C1A; box-shadow: 0 0 0 3px rgba(255,140,26, 0.18); }
 .auth-hint { margin: 0; color: #8b857b; font-size: 11.5px; line-height: 1.6; }
+.auth-form input[type="email"], .auth-form input[type="text"] { letter-spacing: 0; }
+.auth-email-links { display: grid; gap: 6px; }
+.auth-link-button { background: none; border: 0; padding: 2px 0; color: #FF8C1A; font: inherit; font-size: 13px; font-weight: 650; text-align: left; cursor: pointer; }
+.auth-link-button:hover { color: #ffa64d; text-decoration: underline; }
 
 .auth-signed-in { display: grid; gap: 11px; }
 .auth-signed-in strong { display: block; color: #FF8C1A; font-size: 14px; overflow-wrap: anywhere; }

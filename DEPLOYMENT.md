@@ -2,15 +2,15 @@
 
 These are owner-operated deployment steps, not actions performed by the local tests. Keep keys, service-account JSON and database URLs out of chat and Git. Review the existing project, back up the target database and test in disposable staging first.
 
-## 1. Google-only account access
+## 1. Google and email/password account access
 
-- `/ai.html`, `/examiner.html`, `/library.html`, `/exam-results.html`, `/sas.html` and `/admin.html` require a Google session. There is no email/password sign-in, email registration or anonymous-continue option. Signing out locks private pages.
-- The API independently verifies the Firebase token (including revocation) and requires `firebase.sign_in_provider == "google.com"`. Merely having a linked Google identity is not sufficient; an old password/custom/anonymous session receives `403 GOOGLE_SIGN_IN_REQUIRED`. Administrators must also sign in with Google and still need their existing `admin: true` claim.
+- `/ai.html`, `/examiner.html`, `/library.html`, `/exam-results.html`, `/sas.html` and `/admin.html` require a signed-in session. There is no anonymous-continue option. Signing out locks private pages.
+- The API independently verifies the Firebase token (including revocation) and requires `firebase.sign_in_provider` to be `google.com` or `password`; custom/anonymous sessions receive `403 SIGN_IN_PROVIDER_NOT_ALLOWED`. Enable both Google and Email/Password in Firebase Authentication → Sign-in method. Administrators still need their existing `admin: true` claim. Student records live in Neon, not in the browser: clearing site data or changing phone only requires signing in again. An administrator can email a password reset (`POST /api/v1/sas/students/:uid/password-reset`) or wipe a student account (`DELETE /api/v1/sas/students/:uid`, email confirmation required) from Admin Studio / SAS.
 - Firestore/Storage rules apply the same Google-session requirement to private access and writes. Public homepage content, slide-image reads and published student pages remain public. Review and deploy the updated rules after the emulator gate passes; tests do not deploy them.
 
 Owner checklist:
 
-1. Firebase Console → **Authentication → Sign-in method → Google**: enable it and select a support email.
+1. Firebase Console → **Authentication → Sign-in method**: enable **Google** and **Email/Password**, and select a support email. Run migration `035_cloud_student_accounts.sql` (included in `db:migrate`) so accounts created without a browser marker are stored correctly.
 2. Under **Authentication → Settings → Authorized domains**, add the actual website hostname (no scheme/path/port).
 3. Supply the public Web `apiKey` in `firebase/firebase-config.mjs`; never put a service-account/private key there. Configure the backend's matching `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON` privately.
 4. Before disabling other providers or rolling out the enforcement, confirm that the administrator can sign in with Google using the **existing Firebase UID/admin claim**. Recover/link any password-only legacy account through a trusted owner-controlled process; do not delete/recreate accounts or grant admin based only on a matching email.

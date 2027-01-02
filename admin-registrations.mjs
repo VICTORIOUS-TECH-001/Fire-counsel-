@@ -1,8 +1,8 @@
 // Admin Studio → Student registrations. Every registration a student completes at
 // /complete-profile is stored in Neon; this panel reads those records back
 // through /api/v1/admin/registrations, which checks the Firebase admin claim on
-// every request. Read-only: corrections and browser resets stay in the Student
-// Administration Suite, where they are audited.
+// every request. Administrators can also send a password-reset email or wipe a
+// student account (audited, via /api/v1/sas) so they can sign up fresh.
 const $ = (selector) => document.querySelector(selector);
 import { escapeHTML } from "./admin-escape.mjs";
 const PAGE_SIZE = 25;
@@ -22,8 +22,10 @@ function setText(selector, text, kind = "") {
   node.dataset.kind = kind;
 }
 
-async function api(path) {
-  const response = await authClient.apiRequest(path);
+let detailStudent = null;
+
+async function api(path, options = {}) {
+  const response = await authClient.apiRequest(path, options);
   let body = {};
   try { body = await response.json(); } catch { body = {}; }
   if (!response.ok) {
@@ -106,6 +108,8 @@ function openDetail(index) {
   const student = students[index];
   const card = $("#registrations-detail");
   if (!student || !card) return;
+  detailStudent = student;
+  setText("#registrations-admin-action-status", "");
   setText("#registrations-detail-title", student.full_name || "Registration record");
   setText("#registrations-detail-note", student.completed
     ? `Completed ${when(student.completed_at) || "on file"}.`
@@ -198,7 +202,50 @@ $("#registrations-search")?.addEventListener("input", () => {
 });
 $("#registrations-prev")?.addEventListener("click", () => { offset = Math.max(0, offset - PAGE_SIZE); void load(); });
 $("#registrations-next")?.addEventListener("click", () => { offset += PAGE_SIZE; void load(); });
-$("#registrations-detail-close")?.addEventListener("click", () => { $("#registrations-detail").hidden = true; });
+$("#registrations-detail-close")?.addEventListener("click", () => { $("#registrations-detail").hidden = true; detailStudent = null; });
+
+async function sasAction(path, options) {
+  const body = await api(`/api/v1/sas${path}`, options);
+  return body.data || {};
+}
+
+$("#registrations-reset-password")?.addEventListener("click", async () => {
+  if (!verified || !detailStudent?.firebase_uid) return;
+  const reason = prompt(`Send a password-reset email to ${detailStudent.email || "this student"}?\nWrite how you confirmed who is asking (5+ characters):`);
+  if (!reason || reason.trim().length < 5) return;
+  setText("#registrations-admin-action-status", "Sending password-reset email…");
+  try {
+    const result = await sasAction(`/students/${encodeURIComponent(detailStudent.firebase_uid)}/password-reset`, {
+      method: "POST", body: JSON.stringify({ reason: reason.trim() })
+    });
+    setText("#registrations-admin-action-status", result.delivered
+      ? `Password-reset email sent to ${result.email}.`
+      : `Mail delivery is not configured on the server. Pass this reset link to the student: ${result.reset_link || ""}`, "ok");
+  } catch (error) {
+    setText("#registrations-admin-action-status", error.message, "error");
+  }
+});
+
+$("#registrations-wipe")?.addEventListener("click", async () => {
+  if (!verified || !detailStudent?.firebase_uid) return;
+  const email = detailStudent.email || "";
+  const reason = prompt(`WIPE ${detailStudent.full_name || email} (${email}) completely?\nTheir Neon record and Firebase account will be deleted so they can sign up fresh.\nWrite why (5+ characters):`);
+  if (!reason || reason.trim().length < 5) return;
+  const confirmEmail = prompt(`Type the student's email exactly to confirm the wipe:\n${email}`);
+  if (!confirmEmail || confirmEmail.trim().toLowerCase() !== email.trim().toLowerCase()) return;
+  setText("#registrations-admin-action-status", "Wiping the student account…");
+  try {
+    await sasAction(`/students/${encodeURIComponent(detailStudent.firebase_uid)}`, {
+      method: "DELETE", body: JSON.stringify({ reason: reason.trim(), confirm_email: confirmEmail.trim() })
+    });
+    $("#registrations-detail").hidden = true;
+    detailStudent = null;
+    setText("#registrations-status", `Student account wiped. ${email} can now sign up again from the start.`, "ok");
+    void load();
+  } catch (error) {
+    setText("#registrations-admin-action-status", error.message, "error");
+  }
+});
 $("#registrations-rows")?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-registration]");
   if (button) openDetail(Number(button.dataset.registration));

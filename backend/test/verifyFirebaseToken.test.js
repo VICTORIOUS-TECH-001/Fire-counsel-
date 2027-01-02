@@ -125,8 +125,24 @@ test("reports a broken server key as a setup problem, not a bad sign-in", async 
   assert.equal(expired.statusCode, 401);
 });
 
-test("only a verified Google session is accepted, even for linked accounts or admins", async () => {
-  for (const provider of ["password", "anonymous", "custom", "google", undefined]) {
+test("only verified Google or password sessions are accepted, even for admins", async () => {
+  // Accepted session providers.
+  for (const provider of ["google.com", "password"]) {
+    for (const admin of [false, true]) {
+      const decoded = { uid: "test-user", admin, email_verified: true, firebase: { sign_in_provider: provider } };
+      const auth = { async verifyIdToken() { return decoded; } };
+      const req = requestMock("Bearer example-token");
+      const res = responseMock();
+      let nextCalled = false;
+      await createFirebaseTokenVerifier(() => auth)(req, res, () => { nextCalled = true; });
+      assert.equal(res.statusCode, null, `${provider}, admin=${admin}`);
+      assert.equal(nextCalled, true, `${provider}, admin=${admin}`);
+      assert.equal(req.user.uid, "test-user");
+    }
+  }
+  // Everything else stays rejected, including a linked Google identity or a
+  // provider claimed in the request body/header.
+  for (const provider of ["anonymous", "custom", "google", undefined]) {
     for (const admin of [false, true]) {
       const decoded = { uid: "test-user", admin, firebase: { sign_in_provider: provider, identities: { "google.com": ["linked-google-id"] } } };
       const auth = { async verifyIdToken() { return decoded; } };
@@ -136,7 +152,7 @@ test("only a verified Google session is accepted, even for linked accounts or ad
       let nextCalled = false;
       await createFirebaseTokenVerifier(() => auth)(req, res, () => { nextCalled = true; });
       assert.equal(res.statusCode, 403, `${provider}, admin=${admin}`);
-      assert.equal(res.body.code, "GOOGLE_SIGN_IN_REQUIRED");
+      assert.equal(res.body.code, "SIGN_IN_PROVIDER_NOT_ALLOWED");
       assert.equal(req.user, undefined);
       assert.equal(nextCalled, false);
     }
