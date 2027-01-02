@@ -15,7 +15,7 @@ import { FIRE_COUNSEL_URL } from './fireCounselSite.ts';
 // /firebase/firebase-config.mjs, including storageBucket, without which
 // getStorage() throws storage/no-default-bucket and photo uploads fail).
 export const FIREBASE_STORAGE_BUCKET = 'fire-counsel.firebasestorage.app';
-const auth = getAuth(
+export const auth = getAuth(
   initializeApp({
     apiKey: 'AIzaSyA8dUZ2F2cMVVxN8j9DoplnOqDBaCi0-gg',
     authDomain: 'fire-counsel.firebaseapp.com',

@@ -10,9 +10,9 @@ import { verifyFirebaseToken } from "../middleware/verifyFirebaseToken.js";
 import {
   LEGAL_AUTHOR_STYLES,
   LEGAL_AUTHOR_TYPES,
+  callUnifiedVictorious,
   describeUnifiedAi,
   generateExamWithVictorious,
-  generateFlashcardsWithVictorious,
   isVictoriousConfigured,
   markExamAnswerWithVictorious,
   runGroupAssistantWithVictorious,
@@ -896,137 +896,226 @@ export function createStudentWorkspaceRouter({
     } catch (error) { return handleError(res, error, "AI marking failed."); }
   });
 
-  // ---------------- AI Flashcards & Spaced Repetition ----------------
-  router.get("/flashcards", async (req, res) => {
-    try {
-      await ensureUser(req);
-      const db = poolProvider();
-      const [decksRes, cardsRes] = await Promise.all([
-        db.query(
-          `SELECT d.*, count(c.id)::int AS card_count,
-                  count(c.id) FILTER (WHERE c.next_review_at <= now())::int AS due_count
-             FROM student_flashcard_decks d
-             LEFT JOIN student_flashcards c ON c.deck_id = d.id
-            WHERE d.firebase_uid = $1
-            GROUP BY d.id ORDER BY d.updated_at DESC`,
-          [req.user.uid]
-        ),
-        db.query("SELECT * FROM student_flashcards WHERE firebase_uid = $1 ORDER BY next_review_at ASC, created_at DESC LIMIT 300", [req.user.uid])
-      ]);
-      const cards = cardsRes.rows.map(mapCard);
-      const dueCount = cards.filter((c) => new Date(c.nextReviewAt).getTime() <= Date.now()).length;
-      return res.json({
-        data: {
-          decks: decksRes.rows.map((d) => ({
-            id: d.id, title: d.title, topic: d.topic, courseName: d.course_name, description: d.description,
-            createdByAi: d.created_by_ai, cardCount: d.card_count, dueCount: d.due_count, createdAt: d.created_at
-          })),
-          cards,
-          dueCount
-        }
-      });
-    } catch (error) { return handleError(res, error); }
-  });
+  // ---------------- AI Flashcards (Victorious AI router) ----------------
+  // The flashcards system stores decks/cards/SM-2 reviews in Firestore via the
+  // client's cloudSync service. These routes only handle the four AI functions
+  // (generate, refine, grade, tts) and return AI results without Postgres writes.
+  const FLASHCARD_CARD_TYPES = ["Principle", "Case Law", "Statute", "Scenario", "Cloze"];
+  const normalizeFlashcardCardType = (raw) =>
+    FLASHCARD_CARD_TYPES.includes(raw) ? raw : "Principle";
+  const ALLOWED_FLASHCARD_ATTACHMENT_MIME = new Set([
+    "text/plain", "text/markdown", "text/csv", "application/pdf",
+    "image/png", "image/jpeg", "image/webp", "image/gif"
+  ]);
+  const ALLOWED_FLASHCARD_TTS_VOICES = new Set(["Kore", "Charon", "Puck", "Aoede"]);
 
   router.post("/flashcards/generate", async (req, res) => {
     try {
       await ensureUser(req);
-      const db = poolProvider();
-      const topic = clean(req.body?.topic, 240);
-      const courseName = clean(req.body?.courseName, 160);
-      const sourceText = clean(req.body?.sourceText, 10_000);
-      if (!topic && !courseName && !sourceText) {
-        return res.status(400).json({ error: "Enter a topic, course, or paste notes to generate flashcards.", code: "VALIDATION_ERROR" });
-      }
-      const generated = await generateFlashcardsWithVictorious({
-        env, db, userId: req.user.uid,
-        topic: topic || courseName || "Legal Revision",
-        courseName,
-        count: Number(req.body?.count) || 8,
-        difficulty: clean(req.body?.difficulty, 40) || "intermediate",
-        sourceText,
-        style: clean(req.body?.style, 40) || "mixed"
-      });
-      const deckId = randomUUID();
-      await db.query(
-        `INSERT INTO student_flashcard_decks (id, firebase_uid, title, topic, course_name, description, created_by_ai, ai_prompt)
-         VALUES ($1,$2,$3,$4,$5,$6,true,$7)`,
-        [deckId, req.user.uid, generated.deckTitle, topic, courseName, `AI-generated with Fire Counsel Ai (Victorious Tech AI)`, topic || courseName]
+      const mode = ["notes", "upload"].includes(clean(req.body?.mode, 20)) ? clean(req.body?.mode, 20) : "topic";
+      const prompt = clean(req.body?.prompt, 24_000);
+      const course = clean(req.body?.course, 120) || "General Law";
+      const focusFormat = clean(req.body?.focusFormat, 80) || "Mixed";
+      const difficulty = clean(req.body?.difficulty, 80) || "Intermediate";
+      const jurisdiction = clean(req.body?.jurisdiction, 80) || "Nigerian Law";
+      const countRaw = Number(req.body?.count);
+      const count = Number.isFinite(countRaw) ? Math.min(20, Math.max(3, Math.round(countRaw))) : 8;
+
+      const attachment = req.body?.attachment;
+      const hasAttachment = Boolean(
+        attachment && typeof attachment.data === "string" && attachment.data.length > 0 &&
+        typeof attachment.mimeType === "string" && ALLOWED_FLASHCARD_ATTACHMENT_MIME.has(attachment.mimeType)
       );
-      const savedCards = [];
-      for (const c of generated.cards) {
-        const cid = randomUUID();
-        const { rows } = await db.query(
-          `INSERT INTO student_flashcards (id, firebase_uid, deck_id, front, back, topic, course_name, citation, created_by_ai, ai_prompt)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true,$9) RETURNING *`,
-          [cid, req.user.uid, deckId, c.front, c.back, c.topic || topic, courseName, c.citation || "", topic || courseName]
-        );
-        savedCards.push(mapCard(rows[0]));
+
+      if (!prompt && !hasAttachment) {
+        return res.status(400).json({ error: "Please enter a legal topic, paste study notes, or upload a document.", code: "VALIDATION_ERROR" });
       }
+
+      // Extract text from text attachments so it can be passed to the text-only
+      // Victorious router. Image/PDF binary content cannot be sent; the filename
+      // is noted so the model can still focus the generation.
+      let attachmentText = "";
+      if (hasAttachment && attachment) {
+        const isText = /^text\//.test(attachment.mimeType) || attachment.mimeType === "application/pdf";
+        if (isText) attachmentText = String(attachment.data).slice(0, 20_000);
+      }
+
+      const clozeInstruction = focusFormat === "Cloze Deletions"
+        ? "CRITICAL: Every card MUST have cardType set to 'Cloze' and its front MUST contain 1-3 Anki cloze deletions wrapped in {{c1::hidden phrase}} syntax so students fill in the exact rule, section number, or test element."
+        : "You may mix standard Q&A cards with occasional 'Cloze' cards using {{c1::hidden text}} syntax where verbatim statutory tests or elements are best memorized that way.";
+
+      const systemInstruction = [
+        "You are Fire Counsel's senior legal educator creating Anki-grade spaced-repetition flashcards.",
+        "Follow Anki's Minimum Information Principle: each card tests ONE crisp, unambiguous legal rule, holding, exception, statutory section, or element so reviews stay fast and sharp.",
+        `Primary jurisdiction: ${jurisdiction}. When Nigerian Law is selected, cite authentic Nigerian statutes (e.g., CFRN 1999 (as amended), Evidence Act 2011, Land Use Act 1978, CAMA 2020, ACJA 2015, Criminal Code/Penal Code) and leading Nigerian & persuasive common law decisions only when confident they are accurate. Never fabricate case citations or section numbers.`,
+        clozeInstruction,
+        "Ensure every card has a concise, non-spoiling hint and a crisp exam takeaway.",
+        `Produce exactly ${count} distinct flashcards.`
+      ].join(" ");
+
+      const userBrief = [
+        `Mode: ${mode === "topic" ? "Legal Topic / Prompt" : mode === "notes" ? "Pasted Study Notes" : "Uploaded Document / Notes"}`,
+        `Course / Subject: ${course}`,
+        `Card Focus Format: ${focusFormat}`,
+        `Difficulty Level: ${difficulty}`,
+        `Jurisdiction: ${jurisdiction}`,
+        `Requested Card Count: ${count}`,
+        prompt ? `\nSource material / prompt:\n"""\n${prompt}\n"""` : "",
+        attachmentText ? `\nAttached document text:\n"""\n${attachmentText}\n"""` : "",
+        !prompt && hasAttachment && !attachmentText ? `\nAn attachment (${clean(attachment?.name, 200)}) was provided but its binary content could not be processed by the text AI. Generate cards on the stated topic using your legal knowledge.` : ""
+      ].filter(Boolean).join("\n");
+
+      const result = await callUnifiedVictorious({
+        env,
+        system: systemInstruction,
+        userPrompt: userBrief,
+        json: true,
+        temperature: 0.25,
+        maxTokens: 4096,
+        fetchImpl
+      });
+
+      const parsed = result.data || {};
+      const rawCards = Array.isArray(parsed.cards) ? parsed.cards : [];
+      const normalizedCards = rawCards
+        .filter((c) => c && typeof c.front === "string" && typeof c.back === "string" && c.front.trim() && c.back.trim())
+        .map((c) => ({
+          cardType: normalizeFlashcardCardType(c.cardType),
+          front: String(c.front).trim(),
+          back: String(c.back).trim(),
+          authority: typeof c.authority === "string" ? c.authority.trim() : "",
+          hint: typeof c.hint === "string" ? c.hint.trim() : "",
+          takeaway: typeof c.takeaway === "string" ? c.takeaway.trim() : ""
+        }));
+
+      if (normalizedCards.length === 0) {
+        return res.status(502).json({ error: "The model did not return a valid flashcard deck. Please try again or refine your prompt.", code: "PROVIDER_INVALID_RESPONSE" });
+      }
+
       return res.status(201).json({
         data: {
-          deck: { id: deckId, title: generated.deckTitle, topic, courseName, createdByAi: true, cardCount: savedCards.length, dueCount: savedCards.length },
-          cards: savedCards,
-          provider: generated.provider
+          title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : (prompt.slice(0, 60) || "Untitled Legal Deck"),
+          course: typeof parsed.course === "string" && parsed.course.trim() ? parsed.course.trim() : course,
+          summary: typeof parsed.summary === "string" ? parsed.summary.trim() : "",
+          jurisdiction,
+          difficulty,
+          cards: normalizedCards,
+          provider: result.provider
         }
       });
     } catch (error) { return handleError(res, error, "Could not generate flashcards."); }
   });
 
-  router.post("/flashcards", async (req, res) => {
+  router.post("/flashcards/refine", async (req, res) => {
     try {
       await ensureUser(req);
-      const db = poolProvider();
-      const front = clean(req.body?.front, 800);
+      const action = clean(req.body?.action, 40);
+      const card = req.body?.card;
+      const course = clean(req.body?.course, 120) || "General Law";
+      const jurisdiction = clean(req.body?.jurisdiction, 80) || "Nigerian Law";
+
+      if (!action || !card || typeof card.front !== "string" || typeof card.back !== "string") {
+        return res.status(400).json({ error: "A valid card and refinement action are required.", code: "VALIDATION_ERROR" });
+      }
+
+      const actionDirective = {
+        simplify: "Simplify this card using Anki's Minimum Information Principle so it can be recalled in under 5 seconds while staying legally accurate.",
+        expand: "Expand the back with sharper doctrinal nuance, key elements/tests, exceptions, and any relevant authority notes.",
+        scenario: "Transform this card into a crisp exam problem scenario (Scenario type) testing the same legal rule, with a structured IRAC back.",
+        cloze: "Convert this card into an Anki Cloze deletion card (cardType: 'Cloze') with 1-2 exact key phrases wrapped in {{c1::hidden phrase}} syntax in the front field, keeping supporting explanation on the back.",
+        followup: "Create a brand-new companion follow-up flashcard testing an important exception, distinction, or next-step doctrine related to this card."
+      };
+      const directive = actionDirective[action];
+      if (!directive) return res.status(400).json({ error: "Unsupported refinement action.", code: "VALIDATION_ERROR" });
+
+      const result = await callUnifiedVictorious({
+        env,
+        system: `You are Fire Counsel's senior legal tutor specializing in ${jurisdiction} (${course}). Never fabricate case report citations.`,
+        userPrompt: `Task: ${directive}\n\nExisting Card:\nType: ${clean(card.cardType, 40) || "Principle"}\nFront: ${String(card.front).slice(0, 2000)}\nBack: ${String(card.back).slice(0, 4000)}\nAuthority: ${clean(card.authority, 500)}\nHint: ${clean(card.hint, 500)}\nTakeaway: ${clean(card.takeaway, 500)}`,
+        json: true,
+        temperature: 0.25,
+        maxTokens: 4096,
+        fetchImpl
+      });
+
+      const parsed = result.data || {};
+      if (!parsed.front || !parsed.back) {
+        return res.status(502).json({ error: "Could not refine this flashcard. Please try again.", code: "PROVIDER_INVALID_RESPONSE" });
+      }
+
+      return res.json({
+        data: {
+          cardType: normalizeFlashcardCardType(parsed.cardType),
+          front: String(parsed.front).trim(),
+          back: String(parsed.back).trim(),
+          authority: typeof parsed.authority === "string" ? parsed.authority.trim() : "",
+          hint: typeof parsed.hint === "string" ? parsed.hint.trim() : "",
+          takeaway: typeof parsed.takeaway === "string" ? parsed.takeaway.trim() : ""
+        }
+      });
+    } catch (error) { return handleError(res, error, "Could not refine flashcard."); }
+  });
+
+  router.post("/flashcards/grade", async (req, res) => {
+    try {
+      await ensureUser(req);
+      const spoken = clean(req.body?.spoken, 1500);
+      const front = clean(req.body?.front, 2000);
       const back = clean(req.body?.back, 3000);
-      if (!front || !back) return res.status(400).json({ error: "Both front and back of the flashcard are required.", code: "VALIDATION_ERROR" });
-      const { rows } = await db.query(
-        `INSERT INTO student_flashcards (firebase_uid, deck_id, front, back, topic, course_name, citation, created_by_ai)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,false) RETURNING *`,
-        [req.user.uid, req.body?.deckId || null, front, back, clean(req.body?.topic, 160), clean(req.body?.courseName, 160), clean(req.body?.citation, 200)]
-      );
-      return res.status(201).json({ data: mapCard(rows[0]) });
-    } catch (error) { return handleError(res, error); }
+      const authority = clean(req.body?.authority, 500);
+      const takeaway = clean(req.body?.takeaway, 500);
+
+      if (!spoken || !front || !back) {
+        return res.status(400).json({ error: "Spoken answer, question, and model answer are required.", code: "VALIDATION_ERROR" });
+      }
+
+      const result = await callUnifiedVictorious({
+        env,
+        system: "You are Fire Counsel's oral examiner grading a law student's spoken flashcard answer by legal meaning, NOT exact wording. Accept accurate paraphrases and ordinary speech-to-text typos of case names or legal terms. Mark correct=true if the student captured the core legal principle or outcome (score >= 65). List specific missing elements briefly so the student learns fast.",
+        userPrompt: [
+          `Question:\n${front}`,
+          `Model Answer:\n${back}`,
+          authority ? `Authority:\n${authority}` : "",
+          takeaway ? `Key Takeaway:\n${takeaway}` : "",
+          `Student's Spoken Answer:\n"${spoken}"`
+        ].filter(Boolean).join("\n\n"),
+        json: true,
+        temperature: 0.25,
+        maxTokens: 4096,
+        fetchImpl
+      });
+
+      const parsed = result.data || {};
+      if (typeof parsed.score !== "number") {
+        return res.status(502).json({ error: "Could not grade spoken answer.", code: "PROVIDER_INVALID_RESPONSE" });
+      }
+
+      const score = Math.max(0, Math.min(100, Math.round(parsed.score)));
+      const correct = typeof parsed.correct === "boolean" ? parsed.correct : score >= 65;
+      const feedback = typeof parsed.feedback === "string" && parsed.feedback.trim()
+        ? parsed.feedback.trim()
+        : correct ? "Core legal rule captured accurately." : "Missed key elements of the rule — review the card back.";
+      const missedPoints = Array.isArray(parsed.missedPoints)
+        ? parsed.missedPoints.filter((x) => typeof x === "string" && x.trim()).slice(0, 3)
+        : [];
+      const matchedKeywords = Array.isArray(parsed.matchedKeywords)
+        ? parsed.matchedKeywords.filter((x) => typeof x === "string" && x.trim()).slice(0, 4)
+        : [];
+
+      return res.json({ data: { correct, score, feedback, missedPoints, matchedKeywords } });
+    } catch (error) { return handleError(res, error, "Could not grade spoken answer."); }
   });
 
-  router.post("/flashcards/:id/review", async (req, res) => {
+  // Victorious is a text-only AI router and cannot synthesize audio. The client
+  // detects this failure and gracefully falls back to the browser's built-in
+  // speechSynthesis, so TTS still works without a new Gemini/audio endpoint.
+  router.post("/flashcards/tts", async (req, res) => {
     try {
       await ensureUser(req);
-      const db = poolProvider();
-      const rating = clean(req.body?.rating, 20);
-      if (!["again", "hard", "good", "easy"].includes(rating)) return res.status(400).json({ error: "Choose again, hard, good, or easy.", code: "VALIDATION_ERROR" });
-      const existing = await db.query("SELECT * FROM student_flashcards WHERE id = $1 AND firebase_uid = $2", [req.params.id, req.user.uid]);
-      if (!existing.rows.length) return res.status(404).json({ error: "Flashcard not found.", code: "NOT_FOUND" });
-      const card = existing.rows[0];
-      const next = sm2Next({
-        easeFactor: card.ease_factor,
-        intervalDays: card.interval_days,
-        repetitions: card.repetitions,
-        lapses: card.lapses
-      }, rating);
-      const { rows } = await db.query(
-        `UPDATE student_flashcards SET ease_factor = $1, interval_days = $2, repetitions = $3, lapses = $4,
-                next_review_at = $5, last_reviewed_at = now(), updated_at = now()
-          WHERE id = $6 AND firebase_uid = $7 RETURNING *`,
-        [next.easeFactor, next.intervalDays, next.repetitions, next.lapses, next.nextReviewAt, card.id, req.user.uid]
-      );
-      return res.json({ data: mapCard(rows[0]) });
-    } catch (error) { return handleError(res, error); }
-  });
-
-  router.delete("/flashcards/:id", async (req, res) => {
-    try {
-      await ensureUser(req);
-      await poolProvider().query("DELETE FROM student_flashcards WHERE id = $1 AND firebase_uid = $2", [req.params.id, req.user.uid]);
-      return res.status(204).end();
-    } catch (error) { return handleError(res, error); }
-  });
-
-  router.delete("/flashcards/decks/:deckId", async (req, res) => {
-    try {
-      await ensureUser(req);
-      await poolProvider().query("DELETE FROM student_flashcard_decks WHERE id = $1 AND firebase_uid = $2", [req.params.deckId, req.user.uid]);
-      return res.status(204).end();
+      return res.status(501).json({
+        error: "Speech synthesis is not available through the Victorious text AI router. The client will use the browser's built-in speech synthesis instead.",
+        code: "TTS_NOT_AVAILABLE"
+      });
     } catch (error) { return handleError(res, error); }
   });
 
@@ -1950,17 +2039,6 @@ export function createStudentWorkspaceRouter({
   });
 
   return router;
-}
-
-function mapCard(r) {
-  return {
-    id: r.id, deckId: r.deck_id, front: r.front, back: r.back, topic: r.topic,
-    courseName: r.course_name, sourceLabel: r.source_label, citation: r.citation,
-    difficulty: Number(r.difficulty), easeFactor: Number(r.ease_factor), intervalDays: Number(r.interval_days),
-    repetitions: Number(r.repetitions), lapses: Number(r.lapses),
-    nextReviewAt: r.next_review_at, lastReviewedAt: r.last_reviewed_at,
-    createdByAi: Boolean(r.created_by_ai), createdAt: r.created_at
-  };
 }
 
 function mapAuthorDraft(r) {
