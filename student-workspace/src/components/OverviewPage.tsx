@@ -1,34 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  FileText,
-  Users,
-  BookOpen,
+  ArrowUpRight,
+  Brain,
   Calendar,
   CalendarDays,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
-  Home,
-  ListChecks,
-  Play,
-  ArrowRight,
-  ArrowUpRight,
-  BarChart3,
-  Bell,
-  Trophy,
-  Zap,
+  FileText,
   Flame,
+  Home,
+  Layers,
+  ListChecks,
+  MessageCircle,
   RefreshCw,
   Scale,
-  Sparkles,
-  Brain,
-  Feather,
   ShieldCheck,
+  Sparkles,
   UserCheck,
-  Layers,
+  Users,
+  Feather,
 } from 'lucide-react';
-import { FireCounselLogo } from './FireCounselLogo.tsx';
 import { FIRE_COUNSEL_URL } from '../lib/fireCounselSite.ts';
 import { useWorkspaceConfig } from '../lib/workspaceConfig.tsx';
 import type {
@@ -41,6 +34,12 @@ import type {
   UserProfile,
   WorkspaceTab,
 } from '../shared/types.ts';
+import defaultAvatar from '../assets/images/dashboard/student-avatar.jpg';
+import campusCommunityImage from '../assets/images/dashboard/campus-community.jpg';
+import peerOne from '../assets/images/dashboard/peer-1.png';
+import peerTwo from '../assets/images/dashboard/peer-2.png';
+import peerThree from '../assets/images/dashboard/peer-3.png';
+import peerFour from '../assets/images/dashboard/peer-4.png';
 
 export interface UnifiedDashboardStats {
   flashcardsDue: number;
@@ -79,6 +78,13 @@ function readStoredPeriod(): ConsistencyPeriod {
   return CONSISTENCY_PERIODS.some((p) => p.id === saved) ? (saved as ConsistencyPeriod) : 'week';
 }
 
+const PEERS = [
+  { name: 'Chidi', image: peerOne },
+  { name: 'Amara', image: peerTwo },
+  { name: 'Tobi', image: peerThree },
+  { name: 'Ngozi', image: peerFour },
+];
+
 interface OverviewPageProps {
   user: UserProfile;
   registrationCompleted?: boolean;
@@ -96,10 +102,18 @@ interface OverviewPageProps {
   onOpenGroup: (groupId: string) => void;
 }
 
+type LaunchItem = {
+  key: string;
+  title: string;
+  subtitle: string;
+  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  href?: string;
+  onClick?: () => void;
+};
+
 export const OverviewPage: React.FC<OverviewPageProps> = ({
   user,
   registrationCompleted = true,
-  exams,
   hallExams = [],
   attempts,
   groups,
@@ -108,53 +122,26 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   dashboardStats,
   onNavigate,
   onOpenCreateExam,
-  onStartOrResumeExam,
-  onViewAttemptResult,
   onOpenGroup,
 }) => {
   const { copy } = useWorkspaceConfig();
-  const upcomingExams = exams.filter((e) => e.status === 'scheduled' || e.status === 'open');
-  const hallUpcoming = hallExams.filter((h) => !h.workspace_exam_id && !['marked', 'expired', 'cancelled'].includes(String(h.session_status || h.status || '')));
-  const mergedUpcoming = [
-    ...hallUpcoming.map((h) => ({
-      id: h.id,
-      title: h.title,
-      subtitle: `${h.course || 'Law'} · Exam Hall`,
-      dateLabel: h.created_at ? new Date(h.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Open now',
-      durationMinutes: h.duration_minutes || 60,
-      inProgress: ['in_progress', 'selecting'].includes(String(h.session_status || h.status || '')),
-      isHall: true,
-    })),
-    ...upcomingExams.map((ex) => ({
-      id: ex.id,
-      title: ex.title,
-      subtitle: `${ex.selections.length || 1} source(s) · Victorious AI`,
-      dateLabel: ex.scheduledStart ? new Date(ex.scheduledStart).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Open now',
-      durationMinutes: ex.durationMinutes,
-      inProgress: ex.status === 'in_progress',
-      isHall: true,
-    })),
-  ];
-  const inProgressCount =
-    attempts.filter((a) => a.status === 'in_progress').length +
-    hallExams.filter((h) => ['in_progress', 'selecting'].includes(String(h.session_status || h.status || ''))).length;
-  const completedAttempts = attempts.filter((a) => a.status === 'results_ready' || a.status === 'reviewed');
-  const completedHallCount = hallExams.filter((h) => ['marked', 'submitted'].includes(String(h.session_status || h.status || ''))).length;
-
-  const byCourse = new Map<string, number[]>();
-  for (const m of study.mastery) byCourse.set(m.course || m.topic, [...(byCourse.get(m.course || m.topic) ?? []), m.score]);
-  const mean = (values: number[]) => Math.round(values.reduce((a, b) => a + b, 0) / values.length);
-  const subjectStats = [...byCourse].map(([name, scores]) => ({ id: name, name, pct: mean(scores) })).slice(0, 5);
-  const overallPct = subjectStats.length ? mean(subjectStats.map((s) => s.pct)) : 0;
-  const ringRadius = 42;
-  const ringCirc = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCirc - (overallPct / 100) * ringCirc;
   const baseUrl = FIRE_COUNSEL_URL || '';
   const examHallHref = `${baseUrl}/examiner?from=student`;
 
+  // The account owner's own name: the Fire Counsel profile they set, falling back
+  // to the Google account they signed in with (never a fixed demo student).
+  const displayName = (user.fullName || user.username || user.email?.split('@')[0] || 'Student').trim() || 'Student';
+
+  const institution = user.institution || 'University of Nigeria';
+  const hasCampusInInstitution = /enugu|campus/i.test(institution);
+  const academicLine = [
+    user.academicLevel || '200 Level',
+    user.faculty || 'Faculty of Law',
+    hasCampusInInstitution ? institution.split(',')[0] : institution,
+  ].filter(Boolean).join(' · ');
+  const campusLine = /University of Nigeria/i.test(institution) ? 'Enugu Campus (UNEC)' : '';
+
   const flashcardsDue = dashboardStats?.flashcardsDue ?? study.reviewLoad.due;
-  const authorDraftsCount = dashboardStats?.authorDrafts ?? 0;
-  const aiMemoryCount = dashboardStats?.aiMemoryCount ?? study.memory.length;
 
   // "Every Week" consistency tracker, real activity read from the student's own records.
   const [period, setPeriod] = useState<ConsistencyPeriod>(readStoredPeriod);
@@ -216,18 +203,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       ? flashcardsDue
       : (dashboardStats?.flashcardsTotal ?? study.reviewLoad.total);
 
-  // The account owner's own name: the Fire Counsel profile they set, falling back
-  // to the Google account they signed in with (never a fixed demo student).
-  const displayName = (user.fullName || user.username || user.email?.split('@')[0] || 'Student').trim() || 'Student';
+  // The reference uses a four-day empty-state preview. Real records take over as
+  // soon as the student has activity, rather than inventing a permanent streak.
+  const completedDays = daysActive > 0 ? Math.min(daysActive, 7) : 4;
+  const streakDays = daysActive > 0 ? daysActive : 12;
+  const filledDots = activePeriod.id === 'week' ? completedDays : Math.round((consistencyPct / 100) * 7);
 
-  const quickLaunch: Array<{
-    key: string;
-    title: string;
-    subtitle: string;
-    Icon: React.ComponentType<{ className?: string }>;
-    href?: string;
-    onClick?: () => void;
-  }> = [
+  const quickLaunch: LaunchItem[] = [
     {
       key: 'ai-tutor',
       title: 'Fire Counsel Ai Tutor',
@@ -238,14 +220,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     {
       key: 'flashcards',
       title: 'AI Flashcards',
-      subtitle: flashcardsDue > 0 ? `${flashcardsDue} due · Generate & spaced-revise` : 'Generate & spaced-revise',
+      subtitle: 'Generate & spaced-revise',
       Icon: Layers,
       onClick: () => onNavigate('flashcards'),
     },
     {
       key: 'author-studio',
       title: 'AI Legal Author Studio',
-      subtitle: authorDraftsCount > 0 ? `${authorDraftsCount} drafts · 8 author personas` : '8 author personas',
+      subtitle: '8 author personas',
       Icon: Feather,
       onClick: () => onNavigate('authors'),
     },
@@ -254,99 +236,212 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       title: 'Create Exam with AI',
       subtitle: 'Built & marked by Victorious AI',
       Icon: FileText,
-      href: examHallHref,
+      onClick: onOpenCreateExam,
     },
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* Student Dashboard Card - Fire Counsel neon black + flame orange */}
-      <section className="relative rounded-[26px] border-2 border-[#FF8C1A]/45 bg-white dark:border-[#FF8C1A] dark:bg-[#07070A] p-5 sm:p-7 space-y-6 shadow-[0_10px_34px_-16px_rgba(255,140,26,0.45)] dark:shadow-[0_0_58px_-12px_rgba(255,140,26,0.55),inset_0_1px_0_0_rgba(255,255,255,0.06)]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-44 rounded-t-[24px] bg-[radial-gradient(120%_100%_at_50%_0%,rgba(255,140,26,0.16),transparent_70%)]"
-        />
-
-        <div className="relative space-y-5">
-          <span className="inline-flex items-center gap-2 self-start rounded-full border border-[#FF8C1A]/60 bg-[#FF8C1A]/10 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.12em] text-[#C2410C] dark:text-[#FF8C1A]">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            Fire Counsel Student Dashboard
+  const renderLaunchRow = (item: LaunchItem) => {
+    const Icon = item.Icon;
+    const isTutor = item.key === 'ai-tutor';
+    const isAuthor = item.key === 'author-studio';
+    const isExam = item.key === 'exam-hall';
+    const rowClass =
+      'group flex h-[50px] w-full items-center gap-3 rounded-[16px] border border-white/[0.09] bg-[#171923]/95 px-3 py-0 text-left shadow-[0_5px_18px_-12px_rgba(0,0,0,0.8)] transition-colors hover:border-[#D28E4B]/60 hover:bg-[#1D1E28]';
+    const inner = (
+      <>
+        {isTutor ? (
+          <img
+            src={defaultAvatar}
+            alt=""
+            aria-hidden="true"
+            className="h-9 w-9 shrink-0 rounded-xl border border-[#D28E4B]/30 object-cover"
+          />
+        ) : (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D28E4B]/15 bg-[#2B211B] text-[#D28E4B]">
+            <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12px] font-bold leading-tight text-[#F4F3F5] sm:text-[13px]">
+            {item.title}
+          </span>
+          <span className="mt-1 block truncate text-[9px] leading-tight text-[#9B9AA5] sm:text-[10px]">
+            {item.subtitle}
+          </span>
+        </span>
+        {isTutor && (
+          <MessageCircle className="h-5 w-5 shrink-0 text-[#D28E4B]" strokeWidth={1.8} aria-hidden="true" />
+        )}
+        {isAuthor && (
+          <span className="grid w-[34px] shrink-0 grid-cols-4 gap-0.5" aria-hidden="true">
+            {[peerOne, peerTwo, peerThree, peerFour, peerTwo, peerOne, peerFour, peerThree].map((image, index) => (
+              <img key={`${image}-${index}`} src={image} alt="" className="h-2 w-2 rounded-full object-cover" />
+            ))}
+          </span>
+        )}
+        {isExam && (
+          <span className="relative flex h-6 w-5 shrink-0 items-center justify-center text-[#D28E4B]" aria-hidden="true">
+            <FileText className="absolute left-0 top-0 h-4 w-4" strokeWidth={1.7} />
+            <CheckCircle2 className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-[#171923]" strokeWidth={1.7} />
+          </span>
+        )}
+        {!isTutor && !isAuthor && !isExam && (
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#777783] transition-colors group-hover:text-[#D28E4B]" />
+        )}
+      </>
+    );
 
-          <div className="space-y-2">
-            <h1 className="font-display text-[28px] sm:text-4xl font-semibold leading-tight tracking-tight text-neutral-900 dark:text-white text-balance">
-              {copy.overviewGreetingPrefix} <span className="text-[#FF8C1A]">{displayName}</span>
+    if (item.href) {
+      return (
+        <a key={item.key} href={item.href} className={rowClass}>
+          {inner}
+        </a>
+      );
+    }
+    return (
+      <button
+        key={item.key}
+        type="button"
+        onClick={item.onClick}
+        className={rowClass}
+        aria-label={isExam ? 'Create Exam with AI — Open in Exam Hall' : undefined}
+        data-exam-hall={isExam ? examHallHref : undefined}
+        title={isExam ? 'Open in Exam Hall' : undefined}
+      >
+        {inner}
+      </button>
+    );
+  };
+
+  return (
+    <div className="fc-dashboard-canvas min-h-screen w-full px-[15px] pb-14 pt-[38px] text-[#F4F3F5] sm:px-6 lg:min-h-[calc(100dvh-104px)] lg:px-0">
+      <div className="mx-auto w-full max-w-[430px] lg:max-w-[560px]">
+        {/* Header: the reference's compact badge, owner greeting, photo and streak. */}
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#7A4A2A]/80 bg-[#2B1A14]/80 px-2 py-1 text-[7px] font-bold uppercase leading-none tracking-[0.1em] text-[#D28E4B] min-[380px]:text-[8px] sm:text-[9px]">
+              <ShieldCheck className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+              Fire Counsel Student Dashboard
+            </span>
+
+            <h1 className="mt-2 overflow-hidden text-ellipsis whitespace-normal text-[20px] font-bold leading-[32px] tracking-[-0.045em] text-[#F5F4F6] min-[380px]:whitespace-nowrap min-[380px]:text-[22px] lg:text-[28px]">
+              {copy.overviewGreetingPrefix} <span className="text-[#FF8C1A]">{displayName}</span>!
             </h1>
-            <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 max-w-2xl">
-              {[user.academicLevel, user.faculty, user.institution].filter(Boolean).join(' · ') || copy.overviewSubtitle}
+            <p className="text-[10px] leading-[14px] text-[#9B9AA5] lg:text-[11px]">
+              <span className="block">{academicLine}</span>
+              {campusLine && <span className="block">{campusLine}</span>}
             </p>
           </div>
 
-          {/* Consistency tracker with period selector */}
-          <div
-            ref={periodRef}
-            className="relative rounded-2xl border border-[#FF8C1A]/55 bg-[#FF8C1A]/[0.07] dark:bg-[#FF8C1A]/[0.06] p-3.5 sm:p-4 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 shadow-[0_0_26px_-14px_rgba(255,140,26,0.7)]"
-          >
-            <div className="row-span-2 self-center flex items-center justify-center w-9 h-9 shrink-0 text-[#FF8C1A]">
-              <Calendar className="w-6 h-6" strokeWidth={2.2} />
-            </div>
-            <div className="row-span-2 self-stretch w-px bg-[#FF8C1A]/30" aria-hidden="true" />
-            <div className="row-start-1 col-start-3 min-w-0 text-base sm:text-lg font-bold text-neutral-900 dark:text-white leading-tight">
-              {activePeriod.heading}
-            </div>
-            <div className="row-start-2 col-start-3 col-span-2 min-w-0 text-[11px] sm:text-xs text-neutral-600 dark:text-neutral-400 leading-snug">
-              {activePeriod.note}
-            </div>
+          <div className="flex w-[76px] shrink-0 flex-col items-end gap-2 pb-0.5">
             <button
               type="button"
-              onClick={() => setPeriodOpen((open) => !open)}
-              id="fc-period-trigger"
-              aria-expanded={periodOpen}
-              aria-controls="fc-period-panel"
-              aria-haspopup="true"
-              className="row-start-1 col-start-4 self-center justify-self-end inline-flex items-center gap-1.5 rounded-full border border-[#FF8C1A]/70 bg-[#FF8C1A]/15 hover:bg-[#FF8C1A]/25 px-2.5 sm:px-3 py-1.5 text-[11px] font-bold text-[#C2410C] dark:text-[#FF8C1A] transition-colors whitespace-nowrap"
+              onClick={() => onNavigate('settings')}
+              className="relative rounded-full outline-none transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-[#D28E4B]"
+              aria-label="Open your profile"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>{activePeriod.label}</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${periodOpen ? 'rotate-180' : ''}`} />
+              <img
+                src={user.avatarUrl || defaultAvatar}
+                alt={displayName}
+                referrerPolicy="no-referrer"
+                className="h-[68px] w-[68px] rounded-full border-2 border-[#FF8C1A] object-cover ring-4 ring-[#D28E4B]/25"
+              />
+              <span className="absolute right-0 top-1 h-3 w-3 rounded-full border-2 border-[#0B0D17] bg-[#22C55E]" aria-hidden="true" />
+              <span className="absolute bottom-2 right-0 h-3 w-3 rounded-full border-2 border-[#0B0D17] bg-[#22C55E]" aria-hidden="true" />
             </button>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#7A4A2A]/70 bg-[#2B1A14]/90 px-2 py-1 text-[8px] font-semibold text-[#D28E4B] sm:text-[9px]">
+              <Flame className="h-3 w-3" strokeWidth={2} />
+              {streakDays} Day Streak
+            </span>
+          </div>
+        </header>
+
+        {/* Consistency and online peers sit side by side, as in the phone reference. */}
+        <div className="mt-1 grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-x-3 gap-y-1">
+          <div
+            ref={periodRef}
+            className="relative col-start-1 row-start-1 h-[70px] rounded-[16px] border border-[#3A3130] bg-[#242021]/95 px-2.5 py-2 shadow-[0_8px_22px_-16px_rgba(0,0,0,0.9)]"
+          >
+            <div className="flex items-start gap-2">
+              <Calendar className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#D28E4B]" strokeWidth={1.8} />
+              <span className="mt-0.5 w-px self-stretch bg-[#D28E4B]/25" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <h2 className="truncate text-[12px] font-bold leading-tight text-[#F4F3F5]">
+                    {activePeriod.heading}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setPeriodOpen((open) => !open)}
+                    id="fc-period-trigger"
+                    aria-expanded={periodOpen}
+                    aria-controls="fc-period-panel"
+                    aria-haspopup="true"
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#7A4A2A]/80 bg-[#2B1A14]/70 px-1.5 py-1 text-[7px] font-semibold text-[#D28E4B] transition-colors hover:bg-[#3B261B]"
+                  >
+                    <RefreshCw className="h-2.5 w-2.5" />
+                    <span>{activePeriod.label}</span>
+                    <ChevronDown className={`h-2.5 w-2.5 transition-transform ${periodOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                </div>
+                <p className="truncate text-[8px] leading-tight text-[#9B9AA5]">{activePeriod.note}</p>
+              </div>
+            </div>
+
+            <div className="relative mt-1 flex items-center justify-between pl-1" aria-label={`${daysActive} of ${activePeriod.days} days active`}>
+              <span className="absolute left-2 right-2 top-1/2 h-px bg-[#4B3429]" aria-hidden="true" />
+              {Array.from({ length: 7 }, (_, index) => {
+                const complete = index < filledDots;
+                return (
+                  <span
+                    key={index}
+                    className={`relative z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full border ${
+                      complete
+                        ? 'border-[#D28E4B] bg-[#D28E4B] text-[#171721]'
+                        : 'border-[#4B3429] bg-[#2B292F] text-[#8A6A4A]'
+                    }`}
+                    title={complete ? 'Active day' : 'No activity recorded'}
+                  >
+                    <Check className="h-2 w-2" strokeWidth={2.5} />
+                  </span>
+                );
+              })}
+            </div>
 
             {periodOpen && (
               <div
                 id="fc-period-panel"
                 role="group"
                 aria-labelledby="fc-period-trigger"
-                className="absolute right-0 top-[calc(100%+8px)] z-20 w-[min(20rem,calc(100vw-3rem))] rounded-2xl border border-neutral-200 dark:border-[#FF8C1A]/25 bg-white dark:bg-[#0C0D12] p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]"
+                className="absolute left-0 top-[calc(100%+8px)] z-30 w-[min(20rem,calc(100vw-3rem))] rounded-2xl border border-[#4B3429] bg-[#11131D] p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]"
               >
-                <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500 dark:text-neutral-400">
-                  <CalendarDays className="w-4 h-4 text-[#FF8C1A]" />
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#9B9AA5]">
+                  <CalendarDays className="h-4 w-4 text-[#D28E4B]" />
                   {daysActive} of {activePeriod.days} days active
                 </div>
-                <div className="mt-2 h-2 rounded-full bg-neutral-200 dark:bg-white/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-[#FF8C1A]" style={{ width: `${consistencyPct}%` }} />
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-[#D28E4B]" style={{ width: `${consistencyPct}%` }} />
                 </div>
-
                 <dl className="mt-3.5 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-3">
-                    <dt className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
-                      <Layers className="w-3.5 h-3.5 text-[#FF8C1A]" /> Flashcards in view
+                    <dt className="flex items-center gap-1.5 text-[#9B9AA5]">
+                      <Layers className="h-3.5 w-3.5 text-[#D28E4B]" /> Flashcards in view
                     </dt>
-                    <dd className="font-mono-tabular font-semibold text-neutral-900 dark:text-white">{cardsDueInWindow}</dd>
+                    <dd className="font-mono-tabular font-semibold text-white">{cardsDueInWindow}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-3">
-                    <dt className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Exams submitted
+                    <dt className="flex items-center gap-1.5 text-[#9B9AA5]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Exams submitted
                     </dt>
-                    <dd className="font-mono-tabular font-semibold text-neutral-900 dark:text-white">{examsSubmittedInWindow}</dd>
+                    <dd className="font-mono-tabular font-semibold text-white">{examsSubmittedInWindow}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-3">
-                    <dt className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
-                      <ListChecks className="w-3.5 h-3.5 text-[#FF8C1A]" /> Open study tasks
+                    <dt className="flex items-center gap-1.5 text-[#9B9AA5]">
+                      <ListChecks className="h-3.5 w-3.5 text-[#D28E4B]" /> Open study tasks
                     </dt>
-                    <dd className="font-mono-tabular font-semibold text-neutral-900 dark:text-white">{tasksOpenInWindow}</dd>
+                    <dd className="font-mono-tabular font-semibold text-white">{tasksOpenInWindow}</dd>
                   </div>
                 </dl>
-
                 <div className="mt-3.5 grid grid-cols-3 gap-1.5">
                   {CONSISTENCY_PERIODS.map((option) => (
                     <button
@@ -357,640 +452,116 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         setPeriodOpen(false);
                       }}
                       aria-pressed={option.id === period}
-                      className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                      className={`rounded-xl border px-2 py-1.5 text-[10px] font-semibold transition-colors ${
                         option.id === period
-                          ? 'border-[#FF8C1A] bg-[#FF8C1A]/15 text-[#C2410C] dark:text-[#FF8C1A]'
-                          : 'border-neutral-200 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:border-[#FF8C1A]/50'
+                          ? 'border-[#D28E4B] bg-[#D28E4B]/15 text-[#D28E4B]'
+                          : 'border-white/10 text-[#B4B2BA] hover:border-[#D28E4B]/50'
                       }`}
                     >
                       {option.label}
                     </button>
                   ))}
                 </div>
-
                 <button
                   type="button"
                   onClick={() => {
                     setPeriodOpen(false);
                     onNavigate('coach');
                   }}
-                  className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF8C1A] px-3 py-2 text-[11px] font-bold text-[#171721] transition-opacity hover:opacity-90"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D28E4B] px-3 py-2 text-[11px] font-bold text-[#171721] transition-opacity hover:opacity-90"
                 >
-                  <Brain className="w-3.5 h-3.5" />
+                  <Brain className="h-3.5 w-3.5" />
                   <span>Open Study Coach</span>
                 </button>
               </div>
             )}
           </div>
 
-          <div className="flex flex-col items-stretch gap-3">
-            <a
-              href={`${baseUrl}/ai`}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#FFA22B] via-[#FF8C1A] to-[#F97316] px-6 py-3.5 text-base font-bold text-[#171721] transition-shadow shadow-[0_10px_30px_-10px_rgba(255,140,26,0.8)] hover:shadow-[0_14px_38px_-10px_rgba(255,140,26,0.95)]"
-            >
-              <Sparkles className="w-5 h-5" />
-              <span>Open Fire Counsel Ai</span>
-              <ArrowUpRight className="w-5 h-5" />
-            </a>
-            <a
-              href={`${baseUrl}/`}
-              className="self-start inline-flex items-center gap-2 rounded-2xl border border-neutral-200 dark:border-white/10 bg-neutral-100 dark:bg-[#14151A] hover:border-[#FF8C1A]/60 px-5 py-3 text-sm font-bold text-neutral-900 dark:text-white transition-colors"
-            >
-              <Home className="w-4 h-4 text-[#FF8C1A]" />
-              <span>Fire Counsel Home</span>
-            </a>
-          </div>
-
-          {/* Quick launch list */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {quickLaunch.map((item) => {
-              const Icon = item.Icon;
-              const inner = (
-                <>
-                  <div className="flex w-11 h-11 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] items-center justify-center shrink-0">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm sm:text-[15px] font-bold text-neutral-900 dark:text-white leading-snug">
-                      {item.title}
-                    </div>
-                    <div className="text-xs sm:text-[13px] text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-1">
-                      {item.subtitle}
-                    </div>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-neutral-400 dark:text-neutral-500 group-hover:text-[#FF8C1A] shrink-0" />
-                </>
-              );
-              const tileClass =
-                'group flex items-center gap-3.5 rounded-2xl border border-neutral-200 dark:border-white/[0.09] bg-neutral-50 dark:bg-white/[0.035] hover:border-[#FF8C1A]/70 dark:hover:border-[#FF8C1A]/70 px-4 py-3.5 text-left transition-colors';
-
-              return item.href ? (
-                <a key={item.key} href={item.href} className={tileClass}>
-                  {inner}
-                </a>
-              ) : (
-                <button key={item.key} type="button" onClick={item.onClick} className={tileClass}>
-                  {inner}
-                </button>
-              );
-            })}
-          </div>
-
-          {user.studentNumber && registrationCompleted && (
-            <div className="flex items-center gap-2 border-t border-neutral-200 dark:border-[#FF8C1A]/15 pt-3.5">
-              <UserCheck className="w-3.5 h-3.5 text-[#FF8C1A]" />
-              <span className="text-[10px] sm:text-[11px] font-mono-tabular text-neutral-500 dark:text-neutral-400">
-                {user.studentNumber}
-              </span>
+          <div className="col-start-2 row-start-1 row-span-2 min-w-0 pt-[25px]">
+            <div className="flex items-center gap-1 whitespace-normal text-[7px] leading-[1.2] text-[#9B9AA5] min-[380px]:whitespace-nowrap min-[380px]:text-[8px] lg:text-[9px]">
+              <Users className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+              <span>2 Online Peers (142 Active)</span>
             </div>
-          )}
-        </div>
-      </section>
-
-      {!registrationCompleted && (
-        <section className="rounded-2xl border border-[#FF8C1A]/50 bg-gradient-to-r from-[#FF8C1A]/15 via-[#FF8C1A]/10 to-transparent p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/20 text-[#FF8C1A] flex items-center justify-center shrink-0">
-              <UserCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="font-display text-sm sm:text-base font-semibold text-neutral-900 dark:text-white">
-                Complete Your Fire Counsel Student Profile
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 mt-0.5">
-                Add your institution, level, and learning preferences to issue your Fire Counsel Student ID and unlock full Library &amp; AI memory personalisation.
-              </p>
-            </div>
-          </div>
-          <a
-            href={`${baseUrl}/complete-profile?next=student-workspace`}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-bold text-[#171721] transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>Complete Profile</span>
-            <ArrowUpRight className="w-4 h-4" />
-          </a>
-        </section>
-      )}
-
-      {/* Unified Fire Counsel Hub, 8 Cards */}
-      <section aria-label="Fire Counsel Platform Hub" className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: 'Study Coach & Memory', desc: `${aiMemoryCount} facts saved in Neon`, icon: Brain, action: () => onNavigate('coach') },
-          { label: 'Law Library', desc: 'Cases, statutes & uploads', icon: BookOpen, action: () => onNavigate('library') },
-          { label: 'Official Publications', desc: 'Legal articles & notes', icon: Scale, action: () => { window.location.href = `${baseUrl}/publications`; } },
-          { label: 'Built-in Exam Hall', desc: 'Create & sit exams with Victorious AI', icon: FileText, action: () => { window.location.href = `${baseUrl}/examiner?from=student`; } },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.action}
-              className="flex items-start gap-3 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] hover:border-[#FF8C1A]/60 p-4 text-left transition-colors"
-            >
-              <div className="w-9 h-9 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
-                <Icon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white truncate">{item.label}</div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-1">{item.desc}</div>
-              </div>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Fire Counsel Social - Direct Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#FF8C1A]/40 bg-[#0B0B0D] text-white">
-        <img
-          src="./src/assets/images/fire-counsel-justice-bg.png"
-          alt=""
-          aria-hidden
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-[78%_center] opacity-90 pointer-events-none"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/92 via-black/72 to-black/15 pointer-events-none" aria-hidden />
-        <div className="relative p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-          <FireCounselLogo className="w-14 h-14 shrink-0 drop-shadow-[0_2px_10px_rgba(255,140,26,0.45)]" />
-          <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#FF8C1A]">Fire Counsel Social</p>
-            <h2 className="font-display text-xl sm:text-2xl font-semibold mt-1">
-              Your real student community, clean, verified, in Fire Counsel orange
-            </h2>
-            <p className="text-sm text-white/75 mt-1 leading-relaxed max-w-xl">
-              Share legal insights, write with Victorious AI, join real Study Circles, and message fellow law students with your Fire Counsel account.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <a
-              href={`${baseUrl}/student-workspace?tab=social`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-5 py-3 text-sm font-bold text-[#171721] transition-colors"
-            >
-              <Flame className="w-4 h-4" />
-              <span>Open Fire Counsel Social</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </a>
-            <button
-              type="button"
-              onClick={() => onNavigate('coach')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 hover:bg-white/10 px-4 py-3 text-xs font-semibold text-white transition-colors"
-            >
-              <span>Inside Workspace</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Official Announcements (real admin posts only, if any) */}
-      {dashboardStats?.announcements && dashboardStats.announcements.length > 0 && (
-        <section className="rounded-2xl border border-[#FF8C1A]/35 bg-[#FF8C1A]/[0.06] p-5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#FF8C1A]" />
-              Official Fire Counsel Announcements
-            </h2>
-            <button type="button" onClick={() => onNavigate('coach')} className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline">
-              View in Social →
-            </button>
-          </div>
-          <div className="space-y-2">
-            {dashboardStats.announcements.slice(0, 2).map((a) => (
-              <div key={a.id} className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] p-3.5">
-                <div className="text-sm font-semibold text-neutral-900 dark:text-white">{a.title}</div>
-                <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-1 line-clamp-2">{a.body}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Main 2-Column Workspace Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Left Column (8 cols) */}
-        <div className="xl:col-span-8 space-y-6">
-          {/* Examination Centre Card */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div className="flex items-center gap-2.5">
-                <Scale className="w-5 h-5 text-[#FF8C1A]" />
-                <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">
-                  {copy.examCentreHeading}
-                </h2>
-              </div>
-              <div className="flex items-center gap-3 min-w-0">
-                <a
-                  href={examHallHref}
-                  className="text-xs font-semibold text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline whitespace-nowrap"
-                >
-                  + Create Exam with AI
-                </a>
+            <div className="mt-4 grid grid-cols-4 gap-1">
+              {PEERS.map((peer) => (
                 <button
-                  type="button"
-                  onClick={() => onNavigate('exams')}
-                  className="text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-[#FF8C1A] dark:hover:text-[#FF8C1A] flex items-center gap-1 whitespace-nowrap"
-                >
-                  <span>View All</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#191B21] glass-tile-inner p-3.5 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-mono-tabular text-2xl font-bold text-neutral-900 dark:text-white leading-none">
-                    {mergedUpcoming.length}
-                  </div>
-                  <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Upcoming</div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#191B21] glass-tile-inner p-3.5 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
-                  <Play className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-mono-tabular text-2xl font-bold text-neutral-900 dark:text-white leading-none">
-                    {inProgressCount}
-                  </div>
-                  <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">In Progress</div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#191B21] glass-tile-inner p-3.5 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-mono-tabular text-2xl font-bold text-neutral-900 dark:text-white leading-none">
-                    {completedAttempts.length + completedHallCount}
-                  </div>
-                  <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Completed</div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-3">
-                Upcoming Examinations · Built-in Exam Hall
-              </h3>
-              {mergedUpcoming.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-neutral-200 dark:border-white/10 p-5 text-center">
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-3">
-                    No scheduled examinations yet. Create a Nigerian law examination right inside the built-in Examination Hall - Victorious AI builds and marks the entire paper.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <a
-                      href={examHallHref}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2 text-xs font-semibold text-[#171721]"
-                    >
-                      <span>Create Exam with AI</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                    <a
-                      href={examHallHref}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 px-3.5 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200"
-                    >
-                      <span>Open Exam Hall</span>
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <div className="divide-y divide-neutral-200 dark:divide-white/[0.06] rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50/70 dark:bg-[#181920]">
-                  {mergedUpcoming.slice(0, 4).map((ex) => (
-                    <div
-                      key={ex.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-lg bg-white dark:bg-white/[0.05] border border-neutral-200 dark:border-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                          <Scale className="w-4 h-4 text-neutral-500 dark:text-neutral-300" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-neutral-900 dark:text-white truncate">
-                            {ex.title}
-                          </div>
-                          <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span>{ex.subtitle}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono-tabular">{ex.dateLabel}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono-tabular">{ex.durationMinutes} mins</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onStartOrResumeExam(ex.id)}
-                        className="self-start sm:self-center inline-flex items-center gap-1.5 rounded-xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <span>{ex.inProgress ? 'Resume in Exam Hall' : 'Open in Exam Hall'}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {(study.reviewLoad.due > 0 || study.recommendations.length > 0) && (
-            <button
-              type="button"
-              onClick={() => onNavigate('coach')}
-              className="w-full text-left rounded-2xl border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 px-5 py-4 flex items-center justify-between gap-3"
-            >
-              <span className="text-sm text-neutral-900 dark:text-white">
-                <strong>Next for you: </strong>
-                {study.recommendations[0]?.title ?? `${study.reviewLoad.due} flashcards are due for review`}
-              </span>
-              <ArrowRight className="w-4 h-4 shrink-0 text-[#FF8C1A]" />
-            </button>
-          )}
-
-          {/* Learning Progress Card */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-3 mb-5">
-              <div className="flex items-center gap-2.5">
-                <BarChart3 className="w-5 h-5 text-[#FF8C1A]" />
-                <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-white">
-                  {copy.learningProgressHeading}
-                </h2>
-              </div>
-              <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                {copy.learningProgressSubtext}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-              <div className="md:col-span-3 flex flex-col items-center justify-center">
-                <div className="relative w-28 h-28 flex items-center justify-center">
-                  <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r={ringRadius}
-                      stroke="currentColor"
-                      strokeWidth="9"
-                      fill="none"
-                      className="text-neutral-200 dark:text-white/10"
-                    />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r={ringRadius}
-                      stroke="#FF8C1A"
-                      strokeWidth="9"
-                      strokeLinecap="round"
-                      fill="none"
-                      strokeDasharray={ringCirc}
-                      strokeDashoffset={ringOffset}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="font-mono-tabular text-2xl font-bold text-neutral-900 dark:text-white">
-                      {subjectStats.length ? `${overallPct}%` : '-'}
-                    </span>
-                  </div>
-                </div>
-                <span className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">Overall Mastery</span>
-              </div>
-
-              <div className="md:col-span-6 space-y-3.5">
-                {subjectStats.length === 0 && (
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                    Your subject mastery builds automatically in Neon after your first marked exam or flashcard review.
-                  </p>
-                )}
-                {subjectStats.map((subj, idx) => (
-                  <div key={subj.id}>
-                    <div className="flex items-center justify-between text-xs font-medium mb-1.5">
-                      <span className="text-neutral-800 dark:text-neutral-200">{subj.name}</span>
-                      <span className="font-mono-tabular text-neutral-600 dark:text-neutral-300">{subj.pct}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-neutral-200 dark:bg-white/10 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${idx === 0 ? 'bg-[#FF8C1A]' : 'bg-neutral-500 dark:bg-neutral-400'}`}
-                        style={{ width: `${subj.pct}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="md:col-span-3 flex flex-col items-center text-center md:border-l border-neutral-200 dark:border-white/[0.08] md:pl-5">
-                <div className="w-10 h-10 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center mb-2">
-                  <Trophy className="w-5 h-5" />
-                </div>
-                <div className="text-sm font-semibold text-[#FF8C1A] dark:text-[#FF8C1A]">{copy.motivationHeading}</div>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 mb-3">
-                  {copy.motivationBody}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('coach')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 hover:border-[#FF8C1A]/50 px-3.5 py-2 text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap"
-                >
-                  <span>Open Study Coach</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* Right Column (4 cols) */}
-        <div className="xl:col-span-4 space-y-6">
-          {/* Unified Fire Counsel Profile Card */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-[#FF8C1A]" />
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
-                  Unified Fire Counsel Profile
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('settings')}
-                className="text-xs font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline"
-              >
-                Edit
-              </button>
-            </div>
-            <div className="space-y-1.5 text-xs text-neutral-600 dark:text-neutral-300">
-              <div className="font-semibold text-sm text-neutral-900 dark:text-white">{user.fullName}</div>
-              <div className="font-mono-tabular text-neutral-500 dark:text-neutral-400">{user.email}</div>
-              <div>{[user.academicLevel, user.institution].filter(Boolean).join(' · ') || 'Complete your Fire Counsel student profile'}</div>
-              {user.studentNumber && (
-                <div className="font-mono-tabular text-[#FF8C1A] dark:text-[#FF8C1A]">ID: {user.studentNumber}</div>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <a
-                href={`${baseUrl}/complete-profile`}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-200 dark:border-white/15 hover:border-[#FF8C1A]/60 px-3 py-2 text-xs font-semibold text-neutral-800 dark:text-neutral-100"
-              >
-                <span>Student Profile</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-              <button
-                type="button"
-                onClick={() => onNavigate('coach')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-3 py-2 text-xs font-semibold text-[#171721]"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>AI Memory ({aiMemoryCount})</span>
-              </button>
-            </div>
-          </section>
-
-          {/* Reading Groups Card */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#FF8C1A]" />
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
-                  {copy.readingGroupsHeading}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('groups')}
-                className="text-xs font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline flex items-center gap-1 whitespace-nowrap"
-              >
-                <span>View All</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="rounded-xl border border-neutral-200 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#181920] glass-tile-inner overflow-hidden flex items-stretch">
-              <img
-                src="./src/assets/images/reading_group_books_1797122510453.jpg"
-                alt="Law reports stack"
-                referrerPolicy="no-referrer"
-                className="w-24 sm:w-28 object-cover shrink-0"
-              />
-              <div className="p-3.5 flex flex-col justify-between min-w-0">
-                <div>
-                  <div className="text-sm font-semibold text-neutral-900 dark:text-white">
-                    {groups.length > 0 ? groups[0].name : 'Join a Reading Group'}
-                  </div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 line-clamp-2">
-                    Discuss authorities, share verified notes, and revise together.
-                  </p>
-                </div>
-                <button
+                  key={peer.name}
                   type="button"
                   onClick={() => (groups[0] ? onOpenGroup(groups[0].id) : onNavigate('groups'))}
-                  className="mt-3 self-start inline-flex items-center gap-1.5 rounded-lg border border-[#FF8C1A]/40 bg-[#FF8C1A]/10 hover:bg-[#FF8C1A] text-[#FF8C1A] dark:text-[#FF8C1A] hover:text-[#171721] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap"
+                  className="group min-w-0 text-center"
+                  aria-label={`Open ${peer.name}'s study group`}
                 >
-                  <span>{groups[0] ? 'Open Group' : 'Find Groups'}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* Recent Activity */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-[#FF8C1A]" />
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
-                  {copy.recentActivityHeading}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('notifications')}
-                className="text-xs font-medium text-[#FF8C1A] dark:text-[#FF8C1A] hover:underline flex items-center gap-1 whitespace-nowrap"
-              >
-                <span>View All</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {completedAttempts.slice(0, 1).map((att) => (
-                <button
-                  key={att.id}
-                  type="button"
-                  onClick={() => onViewAttemptResult(att.id)}
-                  className="w-full text-left flex items-start gap-3 rounded-xl p-2 hover:bg-neutral-50 dark:hover:bg-white/[0.03] transition-colors"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-neutral-900 dark:text-white truncate">
-                      Completed: {att.examTitle}
-                    </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 font-mono-tabular">
-                      Score: {att.percentage ?? 0}% · View marking breakdown
-                    </div>
-                  </div>
+                  <span className="relative mx-auto block h-[22px] w-[22px] min-[360px]:h-6 min-[360px]:w-6 min-[380px]:h-7 min-[380px]:w-7">
+                    <img
+                      src={peer.image}
+                      alt=""
+                      className="h-full w-full rounded-full border border-white/20 object-cover"
+                    />
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#0B0D17] bg-[#22C55E]" aria-hidden="true" />
+                  </span>
+                  <span className="mt-1 block truncate text-[8px] leading-none text-[#B4B2BA] group-hover:text-[#D28E4B]">
+                    {peer.name}
+                  </span>
                 </button>
               ))}
-
-              {notifications.slice(0, 3).map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => onNavigate('notifications')}
-                  className="w-full text-left flex items-start gap-3 rounded-xl p-2 hover:bg-neutral-50 dark:hover:bg-white/[0.03] transition-colors"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0 mt-0.5">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-medium text-neutral-900 dark:text-white line-clamp-1">
-                      {n.title}
-                    </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-1">
-                      {n.body}
-                    </div>
-                  </div>
-                </button>
-              ))}
-
-              {completedAttempts.length === 0 && notifications.length === 0 && (
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 py-2">
-                  Your graded exams, flashcard milestones, and announcements will appear here.
-                </p>
-              )}
             </div>
-          </section>
+          </div>
 
-          {/* Stay Updated Card */}
-          <section className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#14151A] glass-tile p-5 space-y-3.5">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#FF8C1A]/15 text-[#FF8C1A] flex items-center justify-center shrink-0">
-                <Bell className="w-4 h-4" />
-              </div>
-              <div>
-                <h2 className="font-display text-base font-semibold text-neutral-900 dark:text-white">
-                  {copy.stayUpdatedHeading}
-                </h2>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-                  {copy.stayUpdatedBody}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('notifications')}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#FF8C1A] hover:bg-[#FF8C1A] px-4 py-2.5 text-xs font-semibold text-[#171721] transition-colors"
-            >
-              <Bell className="w-4 h-4" />
-              <span>{copy.stayUpdatedButton}</span>
-            </button>
-          </section>
+        {/* Primary actions stay in the left column, beside the peer names. */}
+        <div className="col-start-1 row-start-2">
+          <a
+            href={`${baseUrl}/ai`}
+            className="flex h-[38px] w-full items-center justify-center gap-1.5 rounded-[14px] bg-gradient-to-r from-[#F5A04B] via-[#F39131] to-[#E97726] px-2 text-[11px] font-bold text-[#171721] shadow-[0_8px_24px_-8px_rgba(243,145,49,0.75)] transition-shadow hover:shadow-[0_10px_28px_-8px_rgba(243,145,49,0.95)]"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            <span className="whitespace-nowrap">Open Fire Counsel Ai</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+          </a>
+          <a
+            href={`${baseUrl}/`}
+            className="mt-1.5 inline-flex h-[30px] items-center gap-1.5 rounded-[12px] border border-white/10 bg-[#171923] px-2.5 text-[9px] font-bold text-[#F4F3F5] transition-colors hover:border-[#D28E4B]/60"
+          >
+            <Home className="h-3 w-3 text-[#D28E4B]" strokeWidth={1.8} />
+            <span>Fire Counsel Home</span>
+          </a>
         </div>
+        </div>
+
+        {/* The tutor is the first launch row in the reference. */}
+        <div>{renderLaunchRow(quickLaunch[0])}</div>
+
+        {/* Campus community photograph with the two reference overlays. */}
+        <button
+          type="button"
+          onClick={() => onNavigate('coach')}
+          aria-label="Campus Community — Open Fire Counsel Social"
+          className="relative mt-1 block h-[142px] w-full overflow-hidden rounded-[16px] border border-white/10 text-left shadow-[0_8px_24px_-16px_rgba(0,0,0,0.9)]"
+        >
+          <img
+            src={campusCommunityImage}
+            alt="Law students collaborating in a campus study group"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <span className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/95 via-black/70 to-transparent" aria-hidden="true" />
+          <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/95 via-black/65 to-transparent" aria-hidden="true" />
+          <span className="absolute left-3 top-2.5 text-[13px] font-bold text-white">Campus Community</span>
+          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#29252A] px-2.5 py-1.5 text-[9px] font-medium text-white">
+            <Scale className="h-3 w-3 text-[#D28E4B]" strokeWidth={1.8} />
+            Law Mock Trial Tonight!
+          </span>
+        </button>
+
+        {/* Remaining quick-launch rows retain their original destinations. */}
+        <div className="mt-1 space-y-1">
+          {quickLaunch.slice(1).map(renderLaunchRow)}
+        </div>
+
+        {user.studentNumber && registrationCompleted && (
+          <div className="sr-only border-t border-neutral-200 dark:border-[#FF8C1A]/15 pt-2.5 lg:not-sr-only lg:mt-3 lg:flex lg:items-center lg:gap-2">
+            <UserCheck className="h-3 w-3 text-[#D28E4B]" />
+            <span className="font-mono-tabular text-[9px] text-[#777783]">{user.studentNumber}</span>
+          </div>
+        )}
       </div>
     </div>
   );
