@@ -255,8 +255,14 @@ test("Student workspace creates exams, runs Victorious AI exam generation & mark
     globalThis.fetch = async (url, init) => {
       if (String(url).includes("/chat/completions")) {
         const joined = `${init?.body || ""}`;
-        if (joined.includes("Flashcard Creator")) {
-          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ deckTitle: "Consideration Flashcards", cards: [{ front: "Define valid consideration under Nigerian law.", back: "An act or forbearance at the desire of the promisee (Currie v Misa).", topic: "Consideration", citation: "Currie v Misa (1875)" }] }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (joined.includes("senior legal educator")) {
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: "Consideration Flashcards", course: "Contract Law", summary: "Core rules of consideration", cards: [{ cardType: "Principle", front: "Define valid consideration under Nigerian law.", back: "An act or forbearance at the desire of the promisee (Currie v Misa).", authority: "Currie v Misa (1875)", hint: "Act or forbearance", takeaway: "Consideration = price for the promise" }] }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (joined.includes("senior legal tutor")) {
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ cardType: "Principle", front: "Define valid consideration (simplified).", back: "An act or forbearance at the promisee's desire.", authority: "Currie v Misa (1875)", hint: "Act or forbearance", takeaway: "Consideration = price for the promise" }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (joined.includes("oral examiner")) {
+          return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ correct: true, score: 85, feedback: "Core rule captured accurately.", missedPoints: [], matchedKeywords: ["consideration", "Currie v Misa"] }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
         }
         if (joined.includes("AI Legal Author Studio")) {
           return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ title: "IRAC Answer: Consideration", summary: "Structured IRAC answer", citations: ["Currie v Misa (1875) LR 10 Ex 153"], content: "ISSUE: Whether consideration exists.\nRULE: Currie v Misa." }) } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -287,13 +293,18 @@ test("Student workspace creates exams, runs Victorious AI exam generation & mark
     assert.equal(submitted.body.data.status, "results_ready");
     assert.equal(submitted.body.data.totalAwardedMarks, 16);
 
-    // Flashcards AI generation + SM-2 review
-    const deck = await call("/api/v1/workspace/flashcards/generate", { method: "POST", body: { topic: "Consideration", courseName: "Contract Law", count: 5 } });
+    // Flashcards AI generation (Victorious) + refine + grade
+    const deck = await call("/api/v1/workspace/flashcards/generate", { method: "POST", body: { mode: "topic", prompt: "Consideration", course: "Contract Law", count: 5 } });
     assert.equal(deck.status, 201);
     assert.equal(deck.body.data.cards.length, 1);
-    const rev = await call(`/api/v1/workspace/flashcards/${deck.body.data.cards[0].id}/review`, { method: "POST", body: { rating: "good" } });
-    assert.equal(rev.status, 200);
-    assert.equal(rev.body.data.repetitions, 1);
+    assert.equal(deck.body.data.cards[0].cardType, "Principle");
+    const refined = await call("/api/v1/workspace/flashcards/refine", { method: "POST", body: { action: "simplify", course: "Contract Law", jurisdiction: "Nigerian Law", card: deck.body.data.cards[0] } });
+    assert.equal(refined.status, 200);
+    assert.equal(refined.body.data.front, "Define valid consideration (simplified).");
+    const graded = await call("/api/v1/workspace/flashcards/grade", { method: "POST", body: { spoken: "Consideration is the price for the promise (Currie v Misa).", front: deck.body.data.cards[0].front, back: deck.body.data.cards[0].back, authority: deck.body.data.cards[0].authority, takeaway: deck.body.data.cards[0].takeaway } });
+    assert.equal(graded.status, 200);
+    assert.equal(graded.body.data.correct, true);
+    assert.equal(graded.body.data.score, 85);
 
     // Legal Author Studio ("many authors")
     const opts = await call("/api/v1/workspace/authors/options");

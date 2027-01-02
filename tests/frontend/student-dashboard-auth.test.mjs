@@ -63,6 +63,6 @@ test("student dashboard routes and built bundle are wired cleanly with Fire Coun
   assert.match(overview, /\{displayName\}/);
   assert.match(overview, /Open Fire Counsel Social/);
   assert.doesNotMatch(overview, /bg-blue-/);
-  assert.doesNotMatch(read("student-workspace/src/components/FlashcardsPage.tsx"), /bg-blue-/);
+  assert.doesNotMatch(read("student-workspace/src/flashcards/App.tsx"), /bg-blue-/);
   assert.doesNotMatch(read("student-workspace/src/components/AuthorStudioPage.tsx"), /bg-blue-/);
 });
