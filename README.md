@@ -123,6 +123,13 @@ The independent `fire-counsel-installation-v1` marker persists across sign-out; 
 
 Never paste provider keys into a static page, localStorage, site JSON, Firestore documents or chat.
 
+## The Library, and where a saved case or book goes
+
+- **One library.** `library.html` (`/library`) is the Fire Counsel Library: the shelf, the reader, the Kokoro voices, highlights, notes and flashcards. Everything it holds is kept in this browser (`library-store.mjs`, IndexedDB database `fire-counsel-library`) and nothing is uploaded. It opens offline: `sw.js` caches the library page, its modules and the engines it needs.
+- **The student workspace Library tab is that library.** `student-workspace/src/components/LibraryPage.tsx` embeds `/library?embed=1` instead of showing a second list of materials; the old workspace library (backend topics/cases/legislation search, Upload Study Material, sharing) is removed. In `embed` mode the library keeps its shelf, search, Add a Document, reader and voices, and drops its own drawer and menu button because the workspace already has navigation. The workspace search box hands its words to the library's own search (`?q=`), and the full page is one tap away.
+- **Saved cases and saved books land in the library.** `library-bridge.mjs` is the one module every page saves through. The Case Portal's *Save case* stores the whole judgment as readable markdown (facts, issues, held, ratio, dicta, statutes, exam focus, full text) under a stable id, so saving again keeps the student's place, notes and highlights; un-saving moves it to Recently Deleted rather than destroying it. The Publications reader's *Save to Library* stores a written article as text and a PDF edition as the file itself. Both appear on the shelf, open in the reader, can be read aloud and work with no connection. The store name, version and object stores are pinned to `library-store.mjs` by `tests/frontend/library-bridge.test.mjs`.
+- **The way in works offline too.** `sw.js` keeps the workspace shell (`/student-workspace/`, `/assets/student-workspace/…`) so a phone with no connection can still open the workspace and read documents already saved in its library.
+
 ## Product decisions retained
 
 - Adults-only (18+) audience and Gemini were selected, but age verification and provider/privacy approval are not active. Do not use Gemini Free for student work.

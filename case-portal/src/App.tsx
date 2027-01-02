@@ -9,6 +9,7 @@ import {
 import { CaseCard } from './components/CaseCard';
 import { CaseViewerModal } from './components/CaseViewerModal';
 import { getAvailableCases, slugifyCase, syncPublishedCases } from './lib/caseStore';
+import { removeCaseFromLibrary, saveCaseToLibrary } from './lib/librarySync';
 import { fetchPublishedCaseBySlug } from './lib/publishedCases';
 import {
   applyCaseSeo,
@@ -300,17 +301,29 @@ export default function App() {
     }, 2200);
   };
 
+  // A saved case is kept twice: on the study list, and as a real document in the
+  // Fire Counsel Library, where it stays on the device and opens offline.
   const handleToggleSave = (caseId: string) => {
+    const saving = !savedIds.has(caseId);
     setSavedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(caseId)) {
-        next.delete(caseId);
-        showToast('Removed from saved cases');
-      } else {
-        next.add(caseId);
-        showToast('Saved to your study list');
-      }
+      if (saving) next.add(caseId);
+      else next.delete(caseId);
       return next;
+    });
+    const legalCase = cases.find((item) => item.id === caseId);
+    if (!legalCase) {
+      showToast(saving ? 'Saved to your study list' : 'Removed from saved cases');
+      return;
+    }
+    if (!saving) {
+      showToast('Removed from saved cases');
+      void removeCaseFromLibrary(legalCase);
+      return;
+    }
+    showToast('Saved to your study list and Library');
+    void saveCaseToLibrary(legalCase).then((stored) => {
+      if (!stored) console.warn('Saved to the study list only: the library storage refused the case.');
     });
   };
 

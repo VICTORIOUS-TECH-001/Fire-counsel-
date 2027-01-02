@@ -89,7 +89,11 @@ test("the portal ships the exact Fire Counsel Publications app and no admin or l
   assert.doesNotMatch(source, /AdminPortalView/, "no in-portal admin component");
   const built = read("publications/assets/publications.js");
   assert.doesNotMatch(built, /localStorage\./, "the built bundle never touches localStorage");
-  assert.doesNotMatch(built, /indexedDB/, "the built bundle never touches browser-local stores");
+  // Saving a publication is the one browser-local action here, and it goes
+  // through the shared Fire Counsel Library bridge (library-bridge.mjs), which
+  // is the same store the Library page owns. There is no portal-local store.
+  assert.doesNotMatch(built, /fc_publications_bookmarks_v1|sessionStorage/);
+  assert.match(built, /fire-counsel-library/, "saves go to the Fire Counsel Library, not a portal store");
 });
 
 test("the portal reads the public API and never localStorage", () => {

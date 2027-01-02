@@ -12,7 +12,7 @@ export const DEFAULT_WORKSPACE_COPY: WorkspaceCopy = {
   searchPlaceholder: 'Search cases, statutes, topics...',
 
   navOverview: 'Overview',
-  navLibrary: 'My Learning / Library',
+  navLibrary: 'Library',
   navExams: 'Examination Centre',
   navSchedule: 'My Schedule',
   navResults: 'My Results & Marking',
@@ -51,9 +51,9 @@ export const DEFAULT_WORKSPACE_COPY: WorkspaceCopy = {
     'Manage in-app and email alerts for scheduled exams, results, and reading group activity.',
   stayUpdatedButton: 'Notification Preferences',
 
-  libraryHeading: 'My Learning & Legal Library',
+  libraryHeading: 'Fire Counsel Library',
   librarySubtitle:
-    'Browse verified cases, statutory sections, core law topics, and your private study uploads.',
+    'Read, listen to and keep your saved cases, books and study documents on this device, even with no connection.',
   scheduleHeading: 'My Examination Schedule',
   scheduleSubtitle:
     'Calendar of scheduled examinations, open practice windows, and completed submissions.',

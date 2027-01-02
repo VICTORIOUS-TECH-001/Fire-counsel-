@@ -60,8 +60,23 @@ function connectDrawer() {
 
 // --- Start ------------------------------------------------------------------------------------
 
+// The library is shown in two places: its own page, and inside the student
+// workspace, which has a navigation bar of its own. ?embed=1 keeps the shelf and
+// drops the drawer, and the choice is remembered so reading a document and coming
+// back does not bring the drawer in again.
+const EMBED_KEY = "fc-library:embed";
+function embeddedHere(address) {
+  if (address.has("embed")) {
+    try { sessionStorage.setItem(EMBED_KEY, "1"); } catch { /* private mode */ }
+    return true;
+  }
+  try { return sessionStorage.getItem(EMBED_KEY) === "1"; } catch { return false; }
+}
+
 async function start() {
   const address = new URLSearchParams(location.search);
+  const embedded = embeddedHere(address);
+  document.body.classList.toggle("is-embed", embedded);
   const isReader = address.get("view") === "reader";
   $("#library-view").hidden = isReader;
   $("#reader-view").hidden = !isReader;
@@ -83,9 +98,18 @@ async function start() {
     if (listen) history.replaceState(null, "", readerUrl(id)); // a reload should not start to speak
     await openReader(id || last?.id, { listen });
   } else {
-    connectDrawer();
+    if (!embedded) connectDrawer();
     $("#backup-input").addEventListener("change", ({ target }) => { const [file] = target.files; target.value = ""; if (file) importBackup(file); });
     shelf.start(address.get("section"));
+    // The workspace search box hands its words over, so a student who searched
+    // there lands on the same results here.
+    const query = (address.get("q") || "").trim();
+    if (query) {
+      $("#search-bar").hidden = false;
+      $("#search-input").value = query;
+      shelf.query = query;
+      shelf.render();
+    }
   }
   document.body.dataset.ready = "true";
   // Documents saved here open without a connection. Static copies have no sw.js.

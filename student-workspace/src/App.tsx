@@ -413,22 +413,10 @@ export function App() {
 
         {activeTab === 'authors' && <AuthorStudioPage />}
 
-        {activeTab === 'library' && (
-          <LibraryPage
-            subjects={subjects}
-            sources={sources}
-            groups={groups}
-            students={students}
-            initialSearch={librarySearchFilter}
-            onRefreshSources={async () => {
-              const res = await apiFetch<{ sources: KnowledgeSource[] }>('/api/student-workspace/exam-sources');
-              setSources(res.sources || []);
-              const sh = await apiFetch<{ incoming: DirectSharedMaterial[]; outgoing: DirectSharedMaterial[] }>('/api/shared-materials').catch(() => null);
-              if (sh) setSharedMaterials(sh);
-            }}
-            onCreateExamFromSource={(source) => openCreateExamWithSource(source)}
-          />
-        )}
+        {/* The Library tab is the Fire Counsel Library itself: the same shelf,
+            reader and voices the /library page keeps in this browser, so saved
+            cases and publications are here and work offline. */}
+        {activeTab === 'library' && <LibraryPage initialSearch={librarySearchFilter} />}
 
         {activeTab === 'coach' && (
           <CoachApp
