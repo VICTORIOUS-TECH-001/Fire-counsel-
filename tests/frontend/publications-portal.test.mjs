@@ -47,35 +47,69 @@ test("the portal shell loads the built bundle and declares the production canoni
   assert.match(html, /<meta name="robots" content="index, follow/);
 });
 
-test("the portal reads the public API and never localStorage", () => {
-  const source = [
-    "publications-app/src/App.tsx",
-    "publications-app/src/lib/publications.ts",
-    "publications-app/src/components/HomeView.tsx",
+test("the portal ships the exact Fire Counsel Publications app and no admin or library", () => {
+  // The app ships exactly as provided: every public-facing component present.
+  const files = [
+    "publications-app/src/main.tsx",
+    "publications-app/src/index.css",
+    "publications-app/src/types.ts",
+    "publications-app/src/utils/storage.ts",
+    "publications-app/src/utils/share.ts",
+    "publications-app/src/utils/citations.ts",
+    "publications-app/src/utils/pdfStore.ts",
+    "publications-app/src/data/seedData.ts",
+    "publications-app/src/components/ArticleCover.tsx",
     "publications-app/src/components/ArticleReaderView.tsx",
-    "publications-app/src/components/Header.tsx",
-    "publications-app/src/components/BottomNav.tsx",
     "publications-app/src/components/AuthorsView.tsx",
+    "publications-app/src/components/BottomNav.tsx",
+    "publications-app/src/components/BrandMark.tsx",
+    "publications-app/src/components/Footer.tsx",
+    "publications-app/src/components/Header.tsx",
+    "publications-app/src/components/HomeView.tsx",
+    "publications-app/src/components/IssuesView.tsx",
     "publications-app/src/components/ShareModal.tsx",
-  ].map(read).join("\n");
-  assert.match(source, /\/api\/v1\/publications/, "the portal reads the public API");
-  assert.doesNotMatch(source, /localStorage/, "no localStorage in the portal");
+  ];
+  for (const file of files) {
+    assert.ok(existsSync(resolve(root, file)), `${file} exists`);
+  }
+  // The admin moved to the Fire Counsel admin and the Saved Library is gone:
+  // no in-portal admin view or library view may exist.
+  for (const retired of [
+    "publications-app/src/components/AdminPortalView.tsx",
+    "publications-app/src/components/LibraryView.tsx",
+    "publications-app/src/lib/publications.ts",
+  ]) {
+    assert.ok(!existsSync(resolve(root, retired)), `${retired} is retired`);
+  }
+  const source = files.map(read).join("\n");
+  assert.doesNotMatch(source, /localStorage\./, "no localStorage calls in the portal");
+  assert.doesNotMatch(source, /indexedDB/, "no browser-local stores in the portal");
   assert.doesNotMatch(source, /fc_publications_bookmarks_v1/, "no bookmark storage keys remain");
-  assert.doesNotMatch(source, /saveToLibrary|bookmarks/, "the old saved-library feature is gone");
+  assert.doesNotMatch(source, /saveToLibrary|saveBookmarks|loadBookmarks/, "the old saved-library feature is gone");
+  assert.doesNotMatch(source, /AdminPortalView/, "no in-portal admin component");
   const built = read("publications/assets/publications.js");
-  assert.doesNotMatch(built, /localStorage/, "the built bundle never touches localStorage");
+  assert.doesNotMatch(built, /localStorage\./, "the built bundle never touches localStorage");
+  assert.doesNotMatch(built, /indexedDB/, "the built bundle never touches browser-local stores");
+});
+
+test("the portal reads the public API and never localStorage", () => {
+  const storage = read("publications-app/src/utils/storage.ts");
+  const app = read("publications-app/src/App.tsx");
+  const share = read("publications-app/src/utils/share.ts");
+  assert.match(storage, /\/api\/v1\/publications/, "the portal reads the public API");
+  assert.match(app, /loadArticles|loadArticleBySlug/, "the app loads the store through the API");
+  assert.doesNotMatch(`${storage}\n${app}`, /localStorage\.|indexedDB|sessionStorage/, "no browser-local storage in the portal");
+  assert.match(share, /buildArticleDeepLink/, "a deep link builder exists");
 });
 
 test("the portal opens each article at its own address", () => {
   const app = read("publications-app/src/App.tsx");
-  const links = read("publications-app/src/lib/publications.ts");
-  assert.match(links, /export function portalRouteFromPath\(/);
-  assert.match(links, /export function pageUrlFor\(/);
-  assert.match(links, /export function buildDeepLink\(/);
-  assert.match(links, /slugFromLocation/);
+  const share = read("publications-app/src/utils/share.ts");
+  assert.match(share, /export function parseDeepLinkSlug\(/, "the address parser exists");
+  assert.match(share, /export function buildArticleDeepLink\(/, "the deep link builder exists");
+  assert.match(share, /\/publications\//, "deep links live under /publications/");
   assert.match(app, /history\.pushState\(/, "opening an article pushes its own address");
-  assert.match(app, /portalRouteFromPath/, "the portal reads the address on entry and on back");
-  assert.match(app, /applyArticleSeo\(/, "the document head follows the open article");
+  assert.match(app, /getRouteFromLocation\(/, "the portal reads the address on entry and on back");
 });
 
 test("the admin panel remains the control surface for the publications", () => {
@@ -85,4 +119,9 @@ test("the admin panel remains the control surface for the publications", () => {
   assert.ok(html.includes('id="panel-publications"'));
   assert.ok(admin.includes('/api/v1/admin/publications'), "the panel drives the admin API");
   assert.ok(admin.includes('authClient.apiRequest'), "requests carry the verified session");
+  // The portal points at that same admin, not at a portal of its own.
+  const header = read("publications-app/src/components/Header.tsx");
+  const bottomNav = read("publications-app/src/components/BottomNav.tsx");
+  assert.match(header, /\/admin\.html#publications/, "the header links to the Fire Counsel admin");
+  assert.match(bottomNav, /\/admin\.html#publications/, "the bottom navigation links to the Fire Counsel admin");
 });

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import {
-  ArrowRight,
   Bell,
   BookOpen,
+  FileText,
   Menu,
+  Plus,
   ShieldCheck,
   Users,
   X,
@@ -18,12 +19,15 @@ interface HeaderProps {
   onNavigate: (route: PortalRoute) => void;
 }
 
-const DESKTOP_NAV: { label: string; route: PortalRoute }[] = [
-  { label: 'Publications', route: { name: 'home' } },
-  { label: 'Authors', route: { name: 'authors' } },
-];
+type NavItem = { label: string; route?: PortalRoute; url?: string };
 
-const ADMIN_URL = '/admin';
+const DESKTOP_NAV: NavItem[] = [
+  { label: 'Publications', route: { name: 'home' } },
+  { label: 'Issues', route: { name: 'issues' } },
+  { label: 'Authors', route: { name: 'authors' } },
+  { label: 'Admin', url: '/admin.html#publications' },
+];
+const ADMIN_URL = '/admin.html#publications';
 
 export function Header({
   route,
@@ -92,12 +96,23 @@ export function Header({
           className="hidden md:flex items-center gap-6 text-[14px] font-medium"
         >
           {DESKTOP_NAV.map((item) => {
-            const active = isActive(item.route.name);
+            if (item.url) {
+              return (
+                <a
+                  key={item.label}
+                  href={item.url}
+                  className="relative py-2 whitespace-nowrap shrink-0 text-[#A1A1AA] hover:text-[#F5F5F5] transition-colors"
+                >
+                  {item.label}
+                </a>
+              );
+            }
+            const active = isActive(item.route!.name);
             return (
               <button
                 key={item.label}
                 type="button"
-                onClick={() => go(item.route)}
+                onClick={() => go(item.route!)}
                 className={`relative py-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active ? 'text-[#FF8A00]' : 'text-[#A1A1AA] hover:text-[#F5F5F5]'
                 }`}
@@ -140,7 +155,7 @@ export function Header({
               setBellOpen(false);
               setAvatarOpen((v) => !v);
             }}
-            aria-label="Editorial menu"
+            aria-label="Admin and account menu"
             className="w-10 h-10 rounded-full fc-btn-primary text-[16px] font-bold flex items-center justify-center hover:brightness-105 active:scale-95 transition cursor-pointer shrink-0"
           >
             M
@@ -175,7 +190,7 @@ export function Header({
                       className="w-full py-2.5 text-left group cursor-pointer"
                     >
                       <p className="text-[11px] font-medium text-[#FF8A00]">
-                        Article · {art.practiceArea}
+                        {art.contentType === 'pdf' ? 'PDF Brief' : 'Article'} · {art.practiceArea}
                       </p>
                       <p className="mt-0.5 text-[13px] text-[#F5F5F5] line-clamp-2 group-hover:text-[#FFB02E] transition-colors">
                         {art.title}
@@ -190,7 +205,7 @@ export function Header({
             </>
           )}
 
-          {/* Editorial menu: the Fire Counsel admin lives on the main site */}
+          {/* Avatar / Admin Quick Menu */}
           {avatarOpen && (
             <>
               <div
@@ -198,27 +213,25 @@ export function Header({
                 onClick={() => setAvatarOpen(false)}
                 aria-hidden="true"
               />
-              <div className="absolute right-0 top-[52px] z-50 w-[250px] rounded-[16px] border border-[rgba(255,255,255,0.12)] bg-[#101012] p-2 shadow-[0_20px_50px_rgba(0,0,0,0.65)]">
+              <div className="absolute right-0 top-[52px] z-50 w-[230px] rounded-[16px] border border-[rgba(255,255,255,0.12)] bg-[#101012] p-2 shadow-[0_20px_50px_rgba(0,0,0,0.65)]">
                 <div className="px-3 py-2 border-b border-[rgba(255,255,255,0.08)]">
-                  <p className="text-[13px] font-semibold text-[#F5F5F5]">Editorial Team</p>
-                  <p className="text-[11px] text-[#777780]">Fire Counsel Admin</p>
+                  <p className="text-[13px] font-semibold text-[#F5F5F5]">Editorial Admin</p>
+                  <p className="text-[11px] text-[#777780]">Fire Counsel Portal</p>
                 </div>
                 <a
                   href={ADMIN_URL}
-                  className="mt-1 w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] text-[#F5F5F5] hover:bg-[#151518] cursor-pointer"
+                  className="mt-1 w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] text-[#FF8A00] font-medium hover:bg-[#151518]"
                 >
-                  <ShieldCheck className="w-4 h-4 text-[#FF8A00]" />
-                  <span>Fire Counsel Admin</span>
-                  <ArrowRight className="w-3.5 h-3.5 ml-auto text-[#777780]" />
+                  <Plus className="w-4 h-4" />
+                  <span>Post Article / PDF</span>
                 </a>
-                <button
-                  type="button"
-                  onClick={() => go({ name: 'authors' })}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] text-[#F5F5F5] hover:bg-[#151518] cursor-pointer"
+                <a
+                  href={ADMIN_URL}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] text-[#F5F5F5] hover:bg-[#151518]"
                 >
-                  <Users className="w-4 h-4 text-[#A1A1AA]" />
-                  <span>Authors &amp; Contributors</span>
-                </button>
+                  <ShieldCheck className="w-4 h-4 text-[#A1A1AA]" />
+                  <span>Admin Backside</span>
+                </a>
               </div>
             </>
           )}
@@ -253,17 +266,31 @@ export function Header({
               </div>
 
               <nav className="mt-4 space-y-1">
-                {[
-                  { label: 'Publications', icon: BookOpen, target: { name: 'home' } as PortalRoute },
-                  { label: 'Authors & Board', icon: Users, target: { name: 'authors' } as PortalRoute },
-                ].map((item) => {
+                {([
+                  { label: 'Publications', icon: BookOpen, route: { name: 'home' } as PortalRoute },
+                  { label: 'Journal Issues', icon: FileText, route: { name: 'issues' } as PortalRoute },
+                  { label: 'Authors & Board', icon: Users, route: { name: 'authors' } as PortalRoute },
+                  { label: 'Admin Backside', icon: ShieldCheck, url: ADMIN_URL },
+                ] as { label: string; icon: typeof BookOpen; route?: PortalRoute; url?: string }[]).map((item) => {
                   const Icon = item.icon;
-                  const active = isActive(item.target.name);
+                  const active = item.route ? isActive(item.route.name) : false;
+                  if (item.url) {
+                    return (
+                      <a
+                        key={item.label}
+                        href={item.url}
+                        className="w-full flex items-center gap-3 px-3.5 py-3 rounded-[12px] text-[15px] font-medium transition-colors text-[#E7E7E7] hover:bg-[#151518]"
+                      >
+                        <Icon className="w-5 h-5 shrink-0" />
+                        <span>{item.label}</span>
+                      </a>
+                    );
+                  }
                   return (
                     <button
                       key={item.label}
                       type="button"
-                      onClick={() => go(item.target)}
+                      onClick={() => go(item.route!)}
                       className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-[12px] text-[15px] font-medium cursor-pointer transition-colors ${
                         active
                           ? 'bg-[#FF8A00]/12 text-[#FF8A00]'
@@ -283,8 +310,8 @@ export function Header({
                 href={ADMIN_URL}
                 className="w-full py-3 px-4 rounded-[14px] fc-btn-primary text-[14px] font-bold flex items-center justify-center gap-2"
               >
-                <ShieldCheck className="w-4 h-4" />
-                <span>Fire Counsel Admin</span>
+                <Plus className="w-4 h-4" />
+                <span>Post Article or PDF</span>
               </a>
             </div>
           </aside>

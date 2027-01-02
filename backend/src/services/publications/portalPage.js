@@ -6,7 +6,7 @@
 // Scholar citation tags and Article + Breadcrumb JSON-LD are written into
 // <head>, so Google and social previews read the article without running
 // JavaScript. The portal then opens that article from the address
-// (see publications-app/src/lib/publications.ts).
+// (see publications-app/src/utils/share.ts and publications-app/src/App.tsx).
 //
 // The old standalone server-rendered listing and article pages
 // (services/publications/render.js) are deleted: there is only one portal.
