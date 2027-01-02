@@ -92,6 +92,18 @@ export default defineConfig({
       '@': rootDir,
     },
   },
+  /**
+   * The flashcards read with the Library's voice rules, which live beside
+   * library.html at the repository root (library-kokoro.mjs). Development is
+   * served from student-workspace, so the dev server is allowed to read the
+   * files of the repository it belongs to. The build needs no allowance: a
+   * relative import outside the package is bundled like any other.
+   */
+  server: {
+    fs: {
+      allow: [rootDir, repoDir],
+    },
+  },
   build: {
     outDir: path.resolve(rootDir, '../assets/student-workspace'),
     emptyOutDir: true,

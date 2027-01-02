@@ -317,7 +317,7 @@ test("library pronounce: hard words are said properly and the page text is never
   // The dictionary lives inside the speech pipeline only: sentences reach it
   // through normalizeForSpeech, and nothing else in the reader sees it.
   assert.match(normalizeForSpeech("§ 4 of the Act (see Pt 23)"), /section 4 of the Act «see part 23»/);
-  assert.match(normalizeForSpeech("In Abeokuta, per Sagay JCA"), /ah-beh-oh-koo-tah, per shah-guy JCA/);
+  assert.match(normalizeForSpeech("In Abeokuta, per Sagay JCA"), /ah-beh-oh-koo-tah, per shah-guy J C A/, "a title of the bench is said as letters");
   assert.match(read("library-voice-worker.mjs"), /library-pronounce\.mjs|splitPhonemes/, "the worker reads through the same rules");
 });
 

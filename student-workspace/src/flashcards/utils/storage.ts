@@ -8,6 +8,7 @@ import type {
   ReviewLogEntry,
 } from "../types";
 import { createCardId } from "./spacedRepetition";
+import { DEFAULT_FLASHCARD_VOICE, FLASHCARD_VOICES } from "../voice/kokoro";
 
 const STORAGE_KEY_DECKS = "fire_counsel_flashcards_v1";
 const STORAGE_KEY_LOGS = "fire_counsel_review_log_v1";
@@ -16,10 +17,12 @@ const STORAGE_KEY_AUDIO_PREFS = "fire_counsel_audio_prefs_v1";
 
 export const DEFAULT_AUDIO_PREFS: AudioPreferences = {
   engine: "ai",
-  aiVoice: "Kore",
+  aiVoice: DEFAULT_FLASHCARD_VOICE,
   rate: 1,
   pauseSeconds: 5,
 };
+
+const VOICE_IDS = new Set(FLASHCARD_VOICES.map((voice) => voice.id));
 
 export function loadDailyGoal(): number {
   try {
@@ -49,10 +52,12 @@ export function loadAudioPrefs(): AudioPreferences {
     if (!raw) return DEFAULT_AUDIO_PREFS;
     const p = JSON.parse(raw) as Partial<AudioPreferences>;
     const engine = p.engine === "device" ? "device" : "ai";
+    // A voice saved before the Library's voices arrived ("Kore", "Charon")
+    // is not a device voice any more: the closest one is heard instead.
     const aiVoice =
-      p.aiVoice === "Charon" || p.aiVoice === "Puck" || p.aiVoice === "Aoede"
+      typeof p.aiVoice === "string" && VOICE_IDS.has(p.aiVoice)
         ? p.aiVoice
-        : "Kore";
+        : DEFAULT_FLASHCARD_VOICE;
     const rate =
       p.rate === 0.85 || p.rate === 1.25 || p.rate === 1.5 ? p.rate : 1;
     const pauseSeconds =

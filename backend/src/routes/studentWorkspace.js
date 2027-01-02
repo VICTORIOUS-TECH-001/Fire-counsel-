@@ -1105,19 +1105,6 @@ export function createStudentWorkspaceRouter({
     } catch (error) { return handleError(res, error, "Could not grade spoken answer."); }
   });
 
-  // Victorious is a text-only AI router and cannot synthesize audio. The client
-  // detects this failure and gracefully falls back to the browser's built-in
-  // speechSynthesis, so TTS still works without a new Gemini/audio endpoint.
-  router.post("/flashcards/tts", async (req, res) => {
-    try {
-      await ensureUser(req);
-      return res.status(501).json({
-        error: "Speech synthesis is not available through the Victorious text AI router. The client will use the browser's built-in speech synthesis instead.",
-        code: "TTS_NOT_AVAILABLE"
-      });
-    } catch (error) { return handleError(res, error); }
-  });
-
   // ---------------- AI Legal Author / Writing Studio ("many authors") ----------------
   router.get("/authors/options", (_req, res) => {
     return res.json({ data: { types: LEGAL_AUTHOR_TYPES, styles: LEGAL_AUTHOR_STYLES } });

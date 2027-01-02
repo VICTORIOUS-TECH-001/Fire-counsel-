@@ -74,7 +74,8 @@ export type VoiceEngine = "ai" | "device";
 
 export interface AudioPreferences {
   engine: VoiceEngine;
-  aiVoice: "Kore" | "Charon" | "Puck" | "Aoede";
+  /** A Kokoro voice id from the Library (FLASHCARD_VOICES), e.g. "bf_emma". */
+  aiVoice: string;
   rate: 0.85 | 1 | 1.25 | 1.5;
   pauseSeconds: 3 | 5 | 8;
 }
